@@ -1,0 +1,2211 @@
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import {
+  type BookIsnadProgressSummary,
+  classifyNarratorJarhTadil,
+  type EncyclopediaBrowseItem,
+  type EncyclopediaBrowseResponse,
+  type EncyclopediaGradeBreakdown,
+  type HadithAttributeTag,
+  type HadithSectionFilterKey,
+  type IndexedHadithIsnadRecord,
+  type IndexedIsnadNode,
+  type IndexedIsnadRoute,
+  type IsnadCoverageStatusResponse,
+  type IsnadVerificationStatus,
+  type JarhTadilGradeKey,
+  type NarratorRecord,
+  type PrimaryHadithGrade
+} from '../data/hadithEncyclopediaTypes.ts';
+import { INITIAL_NARRATORS } from '../data/hadithNarratorsAndBooks.ts';
+import { applyNarratorScholarlyEnrichments } from '../data/hadithNarratorJarhEnrichment.ts';
+import {
+  analyzePerNarrationTadlis,
+  detectNarratorTransmissionFromRawIsnad
+} from '../utils/hadithTadlisAnalyzer.ts';
+import { computeDocumentedHadithGrading, loadBookGradesMap } from './hadithGradingEngine.ts';
+
+let enrichedNarratorsCache: Record<string, NarratorRecord> | null = null;
+function getEnrichedNarratorsMap(): Record<string, NarratorRecord> {
+  if (!enrichedNarratorsCache) {
+    enrichedNarratorsCache = applyNarratorScholarlyEnrichments(INITIAL_NARRATORS);
+  }
+  return enrichedNarratorsCache;
+}
+
+export const ISNAD_UNAVAILABLE_MESSAGE =
+  'لم يكتمل توثيق إسناد هذا الحديث';
+
+const ISNAD_DATA_DIR = path.resolve(process.cwd(), 'data', 'hadith-isnad');
+
+export interface EngineBookSourceMeta {
+  bookId: string;
+  bookTitleAr: string;
+  collectorShortName: string;
+  verifiedHadithCount: number;
+}
+
+export interface EngineParsedHadithInput {
+  id: number;
+  idInBook: number;
+  chapterId: number;
+  chapterTitleAr: string;
+  bookId: string;
+  bookTitleAr: string;
+  fullText: string;
+  isnadText: string;
+  matnText: string;
+}
+
+interface PersistedBookIsnadFile {
+  bookId: string;
+  bookTitleAr: string;
+  isSahihain: boolean;
+  totalHadiths: number;
+  processedCount: number;
+  completeCount: number;
+  incompleteCount: number;
+  insufficientCount: number;
+  totalRoutes: number;
+  femaleLinkedHadiths: number;
+  completedBook: boolean;
+  lastUpdatedAt: string;
+  recordsByIdInBook: Record<string, IndexedHadithIsnadRecord>;
+}
+
+export interface NarratorIndexedHadithRef {
+  bookId: string;
+  bookTitleAr: string;
+  idInBook: number;
+  chapterId: number;
+  chapterTitleAr: string;
+  status: IsnadVerificationStatus;
+  routesCount: number;
+  excerpt: string;
+  hasFemaleNarrator: boolean;
+}
+
+type NarratorIndexMap = Record<string, NarratorIndexedHadithRef[]>;
+
+const SAFE_FILENAME_RE = /^[a-z0-9._-]+$/;
+
+function ensureIsnadDataDir(): void {
+  if (!fs.existsSync(ISNAD_DATA_DIR)) {
+    fs.mkdirSync(ISNAD_DATA_DIR, { recursive: true });
+  }
+}
+
+function resolveSafeIsnadFile(filename: string): string {
+  if (!SAFE_FILENAME_RE.test(filename)) {
+    throw new Error('INVALID_ISNAD_FILENAME');
+  }
+  const resolved = path.resolve(ISNAD_DATA_DIR, filename);
+  if (!resolved.startsWith(ISNAD_DATA_DIR + path.sep)) {
+    throw new Error('PATH_TRAVERSAL_BLOCKED');
+  }
+  return resolved;
+}
+
+function writeJsonAtomic(filename: string, data: unknown): void {
+  ensureIsnadDataDir();
+  const targetPath = resolveSafeIsnadFile(filename);
+  const tmpPath = resolveSafeIsnadFile(`${filename}.tmp`);
+  fs.writeFileSync(tmpPath, JSON.stringify(data), 'utf8');
+  fs.renameSync(tmpPath, targetPath);
+}
+
+function readJsonSafe<T>(filename: string): T | null {
+  try {
+    const targetPath = resolveSafeIsnadFile(filename);
+    if (!fs.existsSync(targetPath)) return null;
+    const raw = fs.readFileSync(targetPath, 'utf8');
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeArabicIsnadToken(input: string): string {
+  return (input || '')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/ـ/g, '')
+    .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Generic single-word Arabic names that must NEVER be matched alone
+ * to prevent false attribution across different narrators.
+ */
+const AMBIGUOUS_SINGLE_NAMES = new Set([
+  'محمد',
+  'عبد',
+  'عبد الله',
+  'عبدالله',
+  'علي',
+  'عمر',
+  'عمرو',
+  'سعيد',
+  'يحيي',
+  'احمد',
+  'ابراهيم',
+  'الحسن',
+  'حسن',
+  'الحسين',
+  'حسين',
+  'سليمان',
+  'عبد الرحمن',
+  'اسماعيل',
+  'اسحاق',
+  'موسي',
+  'عيسي',
+  'يزيد',
+  'خالد',
+  'زيد',
+  'بكر',
+  'جعفر',
+  'صالح',
+  'سعد',
+  'طلحه',
+  'الزبير',
+  'اسماء',
+  'فاطمه',
+  'زينب',
+  'صفيه',
+  'هند',
+  'حفصه',
+  'عمران',
+  'عبيد الله',
+  'عبيدالله',
+  'سفيان',
+  'حماد',
+  'هشام',
+  'عطاء',
+  'نافع',
+  'بمعناه',
+  'نحوه',
+  'بمثله',
+  'مثله',
+  'فقال',
+  'فقالت',
+  'جميعا',
+  'كلاهما'
+]);
+
+/**
+ * Extra verified classical short forms used in Bukhari/Muslim chains
+ * when unambiguous (checked AFTER full patronymic matches).
+ */
+const EXTRA_CANONICAL_ALIASES: Record<string, string[]> = {
+  // === العشرة المبشرون بالجنة وكبار الصحابة ===
+  'abu-bakr-alsiddiq': ['ابو بكر الصديق', 'ابي بكر الصديق', 'ابا بكر الصديق', 'عبد الله بن ابي قحافه'],
+  'umar-ibn-alkhattab': ['عمر بن الخطاب', 'امير المؤمنين عمر'],
+  'uthman-ibn-affan': ['عثمان بن عفان', 'امير المؤمنين عثمان'],
+  'ali-ibn-abi-talib': ['علي بن ابي طالب', 'امير المؤمنين علي'],
+  'talhah-ibn-ubaydullah': ['طلحه بن عبيد الله', 'طلحه بن عبيدالله'],
+  'alzubayr-ibn-alawwam': ['الزبير بن العوام', 'ابن العوام'],
+  'abd-alrahman-ibn-awf': ['عبد الرحمن بن عوف', 'عبدالرحمن بن عوف'],
+  'sad-ibn-abi-waqqas': ['سعد بن ابي وقاص', 'سعد بن مالك'],
+  'said-ibn-zayd': ['سعيد بن زيد', 'سعيد بن زيد بن عمرو'],
+  'abu-ubaydah-ibn-aljarrah': ['ابو عبيده بن الجراح', 'ابي عبيده بن الجراح', 'عامر بن الجراح'],
+
+  // === المكثرون وسائر الصحابة الرجال ===
+  'abu-hurairah': ['ابو هريره', 'ابي هريره', 'ابا هريره'],
+  'ibn-umar': ['ابن عمر', 'عبد الله بن عمر', 'عبدالله بن عمر'],
+  'ibn-abbas': ['ابن عباس', 'عبد الله بن عباس', 'عبدالله بن عباس'],
+  'anas-ibn-malik': ['انس', 'انس بن مالك'],
+  'jabir-ibn-abdullah': ['جابر', 'جابرا', 'جابر بن عبد الله', 'جابر بن عبدالله', 'جابر بن عبد الله الانصاري'],
+  'abu-said-alkhudri': ['ابو سعيد الخدري', 'ابي سعيد الخدري', 'ابا سعيد الخدري', 'ابو سعيد', 'ابي سعيد', 'ابا سعيد'],
+  'abdullah-ibn-masud': ['ابن مسعود', 'عبد الله بن مسعود', 'عبدالله بن مسعود'],
+  'abdullah-ibn-amr': ['عبد الله بن عمرو', 'عبدالله بن عمرو', 'عبد الله بن عمرو بن العاص'],
+  'abu-musa-alashari': ['ابو موسي', 'ابي موسي', 'ابا موسي', 'ابو موسي الاشعري', 'ابي موسي الاشعري', 'ابا موسي الاشعري', 'عبد الله بن قيس'],
+  'abu-dharr-alghifari': ['ابو ذر', 'ابي ذر', 'ابا ذر', 'ابو ذر الغفاري', 'ابي ذر الغفاري', 'جندب بن جناده'],
+  'abu-aldarda': ['ابو الدرداء', 'ابي الدرداء', 'ابا الدرداء', 'عويمر بن زيد'],
+  'albara-ibn-azib': ['البراء', 'البراء بن عازب'],
+  'muadh-ibn-jabal': ['معاذ بن جبل', 'معاذ'],
+  'hudhayfah-ibn-alyaman': ['حذيفه', 'حذيفه بن اليمان'],
+  'ubayy-ibn-kab': ['ابي بن كعب'],
+  'salman-alfarisi': ['سلمان الفارسي', 'سلمان الخير'],
+  'bilal-ibn-rabah': ['بلال بن رباح', 'بلال المؤذن'],
+  'ammar-ibn-yasir': ['عمار بن ياسر'],
+  'zayd-ibn-thabit': ['زيد بن ثابت'],
+  'abu-ayyub-alansari': ['ابو ايوب', 'ابي ايوب', 'ابو ايوب الانصاري', 'ابي ايوب الانصاري'],
+  'abu-qatadah-alansari': ['ابو قتاده', 'ابي قتاده', 'ابو قتاده الانصاري', 'ابي قتاده الانصاري'],
+  'imran-ibn-husayn': ['عمران بن حصين', 'عمران بن الحصين'],
+  'sahl-ibn-sad': ['سهل بن سعد', 'سهل بن سعد الساعدي'],
+  'alnuman-ibn-bashir': ['النعمان بن بشير', 'نعمان بن بشير'],
+  'jarir-ibn-abdullah': ['جرير بن عبد الله', 'جرير بن عبدالله', 'جرير البجلي'],
+  'almughirah-ibn-shubah': ['المغيره بن شعبه', 'المغيره'],
+  'samurah-ibn-jundub': ['سمره بن جندب', 'سمره'],
+  'muawiyah-ibn-abi-sufyan': ['معاويه بن ابي سفيان', 'معاويه'],
+  'amr-ibn-alas': ['عمرو بن العاص'],
+  'khalid-ibn-alwalid': ['خالد بن الوليد'],
+  'abdullah-ibn-alzubayr': ['عبد الله بن الزبير', 'عبدالله بن الزبير', 'ابن الزبير'],
+  'salamah-ibn-alakwa': ['سلمه بن الاكوع'],
+  'uqbah-ibn-amir': ['عقبه بن عامر', 'عقبه بن عامر الجهني'],
+  'kab-ibn-malik': ['كعب بن مالك'],
+  'thawban-mawla': ['ثوبان', 'ثوبان مولي رسول الله'],
+  'abu-umamah-albahili': ['ابو امامه', 'ابي امامه', 'ابو امامه الباهلي', 'ابي امامه الباهلي'],
+  'abu-bakrah-althaqafi': ['ابو بكره', 'ابي بكره', 'نفيع بن الحارث'],
+  'abu-barzah-alaslami': ['ابو برزه', 'ابي برزه', 'ابو برزه الاسلمي'],
+  'abu-masud-albadri': ['ابو مسعود', 'ابي مسعود', 'ابو مسعود الانصاري', 'ابو مسعود البدري', 'عقبه بن عمرو'],
+  'rafi-ibn-khadij': ['رافع بن خديج'],
+  'shaddad-ibn-aws': ['شداد بن اوس'],
+  'wathilah-ibn-alasqa': ['واثله بن الاسقع', 'واثله'],
+  'hakim-ibn-hizam': ['حكيم بن حزام'],
+  'almiqdad-ibn-alaswad': ['المقداد بن الاسود', 'المقداد بن عمرو', 'المقداد'],
+  'abu-talhah-alansari': ['ابو طلحه', 'ابي طلحه', 'ابو طلحه الانصاري'],
+  'almiswar-ibn-makhramah': ['المسور بن مخرمه', 'المسور'],
+  'maqil-ibn-yasar': ['معقل بن يسار'],
+  'iyad-ibn-himar': ['عياض بن حمار'],
+  'wail-ibn-hujr': ['وايل بن حجر'],
+  'abdullah-ibn-abi-awfa': ['عبد الله بن ابي اوفي', 'عبدالله بن ابي اوفي', 'ابن ابي اوفي'],
+  'zayd-ibn-arqam': ['زيد بن ارقم'],
+  'jundub-ibn-abdullah': ['جندب بن عبد الله', 'جندب بن عبدالله', 'جندب البجلي'],
+  'abu-thalabah-alkhushani': ['ابو ثعلبه', 'ابي ثعلبه', 'ابو ثعلبه الخشني'],
+  'kab-ibn-ujrah': ['كعب بن عجره'],
+  'alnawwas-ibn-saman': ['النواس بن سمعان'],
+  'adi-ibn-hatim': ['عدي بن حاتم'],
+  'awf-ibn-malik': ['عوف بن مالك', 'عوف بن مالك الاشجعي'],
+  'abu-humayd-alsaidi': ['ابو حميد الساعدي', 'ابي حميد الساعدي', 'ابو حميد'],
+
+  // === أمهات المؤمنين والصحابيات والراويات من النساء ===
+  'aishah-bint-abi-bakr': ['عايشه ام المؤمنين', 'ام المؤمنين عايشه', 'عايشه بنت ابي بكر', 'عايشه زوج النبي'],
+  'umm-salamah': ['ام سلمه', 'ام سلمه زوج النبي', 'ام سلمه ام المؤمنين', 'هند بنت ابي اميه'],
+  'hafsah-bint-umar': ['حفصه بنت عمر', 'حفصه زوج النبي', 'حفصه ام المؤمنين'],
+  'maymunah-bint-alharith': ['ميمونه زوج النبي', 'ميمونه بنت الحارث', 'ميمونه ام المؤمنين'],
+  'umm-habibah': ['ام حبيبه', 'ام حبيبه بنت ابي سفيان', 'رمله بنت ابي سفيان', 'رمله بنت صخر', 'رمله بنت صخر بن حرب'],
+  'sawdah-bint-zamah': ['سوده بنت زمعه', 'سوده زوج النبي', 'سوده ام المؤمنين', 'ام المؤمنين سوده'],
+  'zaynab-bint-jahsh': ['زينب بنت جحش', 'زينب ام المؤمنين', 'زينب زوج النبي'],
+  'juwayriyah-bint-alharith': ['جويريه بنت الحارث', 'جويريه ام المؤمنين', 'جويريه زوج النبي', 'جويريه'],
+  'safiyyah-bint-huyayy': ['صفيه بنت حيي', 'صفيه زوج النبي', 'صفيه ام المؤمنين'],
+  'fatimah-bint-muhammad': ['فاطمه بنت رسول الله', 'فاطمه عليها السلام', 'فاطمه بنت النبي', 'فاطمه الزهراء'],
+  'asma-bint-abi-bakr': ['اسماء بنت ابي بكر', 'اسماء ابنه ابي بكر'],
+  'asma-bint-umays': ['اسماء بنت عميس'],
+  'asma-bint-yazid': ['اسماء بنت يزيد'],
+  'umm-atiyyah': ['ام عطيه', 'ام عطيه الانصاريه', 'نسيبه بنت الحارث'],
+  'umm-sulaym': ['ام سليم', 'ام سليم بنت ملحان'],
+  'al-rubayyi-bint-muawwidh': ['الربيع بنت معوذ', 'ربيع بنت معوذ'],
+  'umm-hani': ['ام هاني', 'ام هاني بنت ابي طالب'],
+  'umm-qays-bint-mihsan': ['ام قيس بنت محصن', 'ام قيس'],
+  'umm-alfadl': ['ام الفضل', 'ام الفضل بنت الحارث', 'لبابه بنت الحارث'],
+  'alshifa-bint-abdullah': ['الشفاء بنت عبد الله', 'الشفاء بنت عبدالله', 'الشفاء العدويه'],
+  'umm-haram-bint-milhan': ['ام حرام', 'ام حرام بنت ملحان'],
+  'umm-waraqah-bint-abdullah': ['ام ورقه', 'ام ورقه بنت عبد الله', 'ام ورقه بنت نوفل'],
+  'fatimah-bint-abi-hubaysh': ['فاطمه بنت ابي حبيش'],
+  'khawlah-bint-thalabah': ['خوله بنت ثعلبه', 'خوله بنت مالك'],
+  'umm-kurz-alkabiyyah': ['ام كرز', 'ام كرز الكعبيه'],
+  'umm-alhusayn-alahmasiyyah': ['ام الحصين', 'ام الحصين الاحمسيه'],
+  'hamnah-bint-jahsh': ['حمنه بنت جحش', 'حمنه'],
+  'umm-sharik-alamiriyyah': ['ام شريك', 'ام شريك العامريه'],
+  'asma-bint-shakal': ['اسماء بنت شكل'],
+  'fatimah-bint-qays': ['فاطمه بنت قيس'],
+  'zaynab-bint-abi-salamah': ['زينب بنت ابي سلمه'],
+  'umm-khalid-bint-khalid': ['ام خالد بنت خالد', 'ام خالد'],
+  'khawlah-bint-hakim': ['خوله بنت حكيم'],
+  'subayah-al-aslamiyyah': ['سبيعه الاسلميه', 'سبيعه بنت الحارث', 'سبيعه'],
+  'barirah-mawlat-aishah': ['بريره', 'بريره مولاه عايشه'],
+  'amrah-bint-abdalrahman': ['عمره بنت عبد الرحمن', 'عمره'],
+  'hafsah-bint-sirin': ['حفصه بنت سيرين', 'حفصه ام الهذيل'],
+  'safiyyah-bint-shaybah': ['صفيه بنت شيبه'],
+  'muadhah-al-adawiyyah': ['معاذه العدويه', 'معاذه بنت عبد الله', 'معاذه'],
+  'umm-aldarda-alsughra': ['ام الدرداء', 'ام الدرداء الصغري', 'هجيمه بنت حيي'],
+  'fatimah-bint-almundhir': ['فاطمه بنت المنذر'],
+  'aishah-bint-talhah': ['عايشه بنت طلحه'],
+  'aishah-bint-sad': ['عايشه بنت سعد', 'عايشه بنت سعد بن ابي وقاص'],
+  'safiyyah-bint-abi-ubayd': ['صفيه بنت ابي عبيد'],
+  'fatimah-bint-alhusayn': ['فاطمه بنت الحسين'],
+  'sumayyah-albasriyyah': ['سميه البصريه'],
+  'umm-kulthum-bint-abi-bakr': ['ام كلثوم بنت ابي بكر'],
+  'umm-alhasan-albasriyyah': ['ام الحسن', 'خيره ام الحسن'],
+  'abdah-bint-abdalrahman': ['عبده بنت عبد الرحمن'],
+  'zaynab-bint-kab': ['زينب بنت كعب'],
+
+  // === التابعون وأتباع التابعين وشيوخ المصنفين والمدلسون ===
+  'ibn-shihab-alzuhri': ['الزهري', 'ابن شهاب', 'محمد بن مسلم بن شهاب', 'ابن شهاب الزهري'],
+  'qatadah-ibn-diamah': ['قتاده', 'قتاده بن دعامه', 'ابي الخطاب قتاده'],
+  'mujahid-ibn-jabr': ['مجاهد', 'مجاهد بن جبر'],
+  'abu-salih-alsamman': ['ابو صالح', 'ابي صالح', 'ابو صالح السمان', 'ابي صالح السمان', 'ذكوان السمان'],
+  'alawzai': ['الاوزاعي', 'عبد الرحمن بن عمرو الاوزاعي'],
+  'abu-abd-alrahman-alsulami': ['ابو عبد الرحمن السلمي', 'ابي عبد الرحمن السلمي'],
+  'alhasan-albasri': ['الحسن البصري', 'الحسن بن ابي الحسن', 'الحسن عن'],
+  'nafi-mawla-ibn-umar': ['نافع مولي ابن عمر', 'نافع عن ابن عمر'],
+  'abu-ishaq-alsabii': ['ابو اسحاق', 'ابي اسحاق', 'ابو اسحاق السبيعي', 'ابي اسحاق السبيعي', 'عمرو بن عبد الله السبيعي'],
+  'abu-alzubayr-almakki': ['ابو الزبير', 'ابي الزبير', 'ابو الزبير المكي', 'محمد بن مسلم بن تدرس'],
+  'hushaym-ibn-bashir': ['هشيم', 'هشيم بن بشير'],
+  'hammad-ibn-salamah': ['حماد بن سلمه'],
+  'said-ibn-jubayr': ['سعيد بن جبير'],
+  'tawus-ibn-kaysan': ['طاووس', 'طاوس', 'طاووس بن كيسان'],
+  'ibrahim-alnakhaee': ['ابراهيم النخعي', 'ابراهيم بن يزيد النخعي'],
+  'amir-alshabi': ['الشعبي', 'عامر الشعبي', 'عامر بن شراحيل'],
+  'abu-wail-shaqiq': ['ابو وايل', 'ابي وايل', 'شقيق بن سلمه', 'شقيق'],
+  'ubaydullah-ibn-abdullah-ibn-utbah': ['عبيد الله بن عبد الله', 'عبيد الله بن عبد الله بن عتبه', 'عبيدالله بن عبدالله'],
+  'amr-ibn-dinar': ['عمرو بن دينار'],
+  'abu-qilabah-aljarmi': ['ابو قلابه', 'ابي قلابه', 'عبد الله بن زيد الجرمي'],
+  'makhul-alshami': ['مكحول', 'مكحول الشامي'],
+  'umar-ibn-abd-alaziz': ['عمر بن عبد العزيز', 'عمر بن عبدالعزيز'],
+  'muhammad-ibn-almunkadir': ['محمد بن المنكدر', 'ابن المنكدر'],
+  'abu-alzinad': ['ابو الزناد', 'ابي الزناد', 'عبد الله بن ذكوان'],
+  'alaraj-abd-alrahman': ['الاعرج', 'عبد الرحمن بن هرمز الاعرج', 'عبد الرحمن بن هرمز'],
+  'hammam-ibn-munabbih': ['همام بن منبه'],
+  'mamar-ibn-rashid': ['معمر', 'معمر بن راشد'],
+  'yunus-ibn-yazid-alayli': ['يونس بن يزيد', 'يونس الايلي'],
+  'uqayl-ibn-khalid': ['عقيل بن خالد', 'عقيل عن ابن شهاب'],
+  'shuayb-ibn-abi-hamzah': ['شعيب بن ابي حمزه', 'شعيب عن الزهري'],
+  'abu-muawiyah-aldarir': ['ابو معاويه', 'ابي معاويه', 'ابو معاويه الضرير', 'محمد بن خازم'],
+  'jarir-ibn-abd-alhamid': ['جرير بن عبد الحميد'],
+  'yazid-ibn-harun': ['يزيد بن هارون'],
+  'abd-alrazzaq-alsanani': ['عبد الرزاق', 'عبدالرزاق', 'عبد الرزاق الصنعاني'],
+  'affan-ibn-muslim': ['عفان', 'عفان بن مسلم'],
+  'said-ibn-mansur': ['سعيد بن منصور'],
+  'hannad-ibn-alsari': ['هناد', 'هناد بن السري'],
+  'bundar-muhammad-ibn-bashshar': ['بندار', 'محمد بن بشار'],
+  'amr-ibn-shuayb': ['عمرو بن شعيب'],
+  'malik-ibn-anas': ['مالك', 'مالك بن انس'],
+  'shubah-ibn-alhajjaj': ['شعبه', 'شعبه بن الحجاج'],
+  'sufyan-althawri': ['سفيان الثوري', 'الثوري'],
+  'sufyan-ibn-uyaynah': ['سفيان بن عيينه', 'ابن عيينه'],
+  'urwah-ibn-alzubayr': ['عروه', 'عروه بن الزبير'],
+  'hisham-ibn-urwah': ['هشام بن عروه'],
+  'alqasim-ibn-muhammad': ['القاسم بن محمد'],
+  'muhammad-ibn-sirin': ['ابن سيرين', 'محمد بن سيرين'],
+  'ayyub-alsakhtiyani': ['ايوب السختياني'],
+  'saeed-ibn-almusayyib': ['سعيد بن المسيب', 'ابن المسيب'],
+  'al-aswad-ibn-yazid': ['الاسود بن يزيد'],
+  'masruq-ibn-alajda': ['مسروق', 'مسروق بن الاجدع'],
+  'sulayman-ibn-yasar': ['سليمان بن يسار'],
+  'kuraib-mawla-ibn-abbas': ['كريب', 'كريب مولي ابن عباس'],
+  'ibn-jurayj': ['ابن جريج', 'عبد الملك بن جريج'],
+  'al-layth-ibn-sad': ['الليث', 'الليث بن سعد', 'ليث بن سعد'],
+  'abu-bakr-ibn-abi-shaybah': ['ابو بكر بن ابي شيبه', 'ابي بكر بن ابي شيبه', 'ابن ابي شيبه'],
+  'ishaq-ibn-rahawayh': ['اسحاق بن ابراهيم', 'اسحاق بن راهويه'],
+  'yahya-ibn-yahya-altamimi': ['يحيي بن يحيي', 'يحيي بن يحيي التميمي'],
+  'qutaybah-ibn-said': ['قتيبه', 'قتيبه بن سعيد'],
+  'musaddad-ibn-musarhad': ['مسدد', 'مسدد بن مسرهد'],
+  'zuhayr-ibn-harb': ['زهير بن حرب'],
+  'alqanabi': ['القعنبي', 'عبد الله بن مسلمه القعنبي', 'عبد الله بن مسلمه'],
+  'alamash': ['الاعمش', 'سليمان الاعمش'],
+  'waki-ibn-aljarrah': ['وكيع', 'وكيع بن الجراح'],
+  'muhammad-ibn-almuthanna': ['محمد بن المثني'],
+  'ghundar': ['غندر', 'محمد بن جعفر غندر'],
+  'hammad-ibn-zayd': ['حماد بن زيد'],
+  'yahya-ibn-said-alansari': ['يحيي بن سعيد الانصاري'],
+  'yahya-ibn-said-alqattan': ['يحيي بن سعيد القطان'],
+  'mansur-ibn-almutamir': ['منصور بن المعتمر'],
+  'alwalid-ibn-muslim': ['الوليد بن مسلم'],
+  'yahya-ibn-abi-kathir': ['يحيي بن ابي كثير'],
+  'ata-ibn-abi-rabah': ['عطاء بن ابي رباح']
+};
+
+interface NarratorLookupTables {
+  exactMap: Map<string, NarratorRecord>;
+  multiWordEntries: Array<{ norm: string; record: NarratorRecord }>;
+  allNarrators: NarratorRecord[];
+}
+
+let cachedLookup: NarratorLookupTables | null = null;
+
+function getNarratorLookupTables(): NarratorLookupTables {
+  if (cachedLookup) return cachedLookup;
+
+  const exactMap = new Map<string, NarratorRecord>();
+  const multiWordEntries: Array<{ norm: string; record: NarratorRecord }> = [];
+  const seenMulti = new Set<string>();
+  const allNarrators = Object.values(INITIAL_NARRATORS).filter(
+    (n) => n.id !== 'prophet-muhammad'
+  );
+
+  const registerKey = (rawKey: string, rec: NarratorRecord) => {
+    const norm = normalizeArabicIsnadToken(rawKey);
+    if (!norm || norm.length < 4) return;
+    if (AMBIGUOUS_SINGLE_NAMES.has(norm)) return;
+    if (!exactMap.has(norm)) {
+      exactMap.set(norm, rec);
+    }
+    const wordCount = norm.split(' ').length;
+    if (wordCount >= 2 && norm.length >= 7) {
+      const dedupKey = `${norm}::${rec.id}`;
+      if (!seenMulti.has(dedupKey)) {
+        seenMulti.add(dedupKey);
+        multiWordEntries.push({ norm, record: rec });
+      }
+    }
+  };
+
+  for (const rec of allNarrators) {
+    registerKey(rec.fullName, rec);
+    registerKey(rec.shortName, rec);
+    if (Array.isArray(rec.aliases)) {
+      for (const al of rec.aliases) {
+        registerKey(al, rec);
+      }
+    }
+    const extra = EXTRA_CANONICAL_ALIASES[rec.id];
+    if (extra) {
+      for (const al of extra) {
+        registerKey(al, rec);
+      }
+    }
+  }
+
+  // Sort longest multi-word phrases first so e.g. "عائشة بنت طلحة" ALWAYS beats "عائشة"
+  multiWordEntries.sort((a, b) => b.norm.length - a.norm.length);
+
+  cachedLookup = { exactMap, multiWordEntries, allNarrators };
+  return cachedLookup;
+}
+
+/**
+ * Strict, non-speculative narrator matching:
+ * 1) Exact match against normalized fullName / shortName / verified aliases
+ * 2) Specific disambiguation for bare "عائشة" (only when NOT بنت طلحة / بنت سعد / بنت قدامة)
+ *    and bare "حفصة" / "ميمونة" ONLY when explicit Sahabi context (top layer or رضي الله عنها)
+ * 3) Bounded word-boundary multi-word phrase match (longest first)
+ * NEVER guesses when ambiguous.
+ */
+export function matchCanonicalNarratorStrict(
+  rawName: string,
+  opts: { isTopLayer: boolean; hasRidaMarker: boolean }
+): NarratorRecord | undefined {
+  const { exactMap, multiWordEntries } = getNarratorLookupTables();
+  const rawNorm = normalizeArabicIsnadToken(rawName);
+  if (!rawNorm || rawNorm.length < 3) return undefined;
+
+  // Strip classical honorific suffixes (رضي الله عنه/عنها/عنهما/عنهم or truncated رضي الله)
+  const norm = rawNorm
+    .replace(/\bرضي الله عنه[ما]*\b/g, ' ')
+    .replace(/\bرضي الله عنهم\b/g, ' ')
+    .replace(/\bرضي الله\b/g, ' ')
+    .replace(/\bعليها السلام\b/g, ' ')
+    .replace(/\bعليه السلام\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!norm || norm.length < 3) return undefined;
+
+  // Guard: never confuse al-Humaydi (Bukhari's shaykh: عبد الله بن الزبير الحميدي) with Sahabi Ibn al-Zubayr
+  const isHumaydi = norm.includes('الحميدي');
+
+  // 1. Exact match (includes full names and multi-word aliases)
+  const exact = exactMap.get(norm);
+  if (exact) {
+    if (isHumaydi && exact.id === 'abdullah-ibn-alzubayr') {
+      return INITIAL_NARRATORS['alhumaydi'] || undefined;
+    }
+    return exact;
+  }
+
+  // 2. Bounded multi-word phrase match (longest first -> prevents confusing عائشة بنت طلحة with أم المؤمنين عائشة)
+  const padded = ` ${norm} `;
+  for (const entry of multiWordEntries) {
+    if (padded.includes(` ${entry.norm} `)) {
+      if (isHumaydi && entry.record.id === 'abdullah-ibn-alzubayr') {
+        return INITIAL_NARRATORS['alhumaydi'] || undefined;
+      }
+      // Guard: never match bare Abu Bakr patronymics like "بن أبي بكر" or "أبو بكر بن حفص" to Abu Bakr al-Siddiq
+      if (
+        entry.record.id === 'abu-bakr-alsiddiq' &&
+        !norm.includes('الصديق') &&
+        !norm.includes('قحافه') &&
+        (norm.includes('بن ') || norm.includes('مولي'))
+      ) {
+        continue;
+      }
+      return entry.record;
+    }
+  }
+
+  // 3. Careful classical Sahabah/Sahabiyat disambiguation ONLY when unambiguous top-layer or rida marker
+  if (
+    (norm === 'ابو بكر' || norm === 'ابي بكر' || norm === 'ابا بكر') &&
+    (opts.isTopLayer || opts.hasRidaMarker)
+  ) {
+    return INITIAL_NARRATORS['abu-bakr-alsiddiq'];
+  }
+  if (
+    (norm === 'عايشه' || norm === 'عن عايشه') &&
+    !norm.includes('طلحه') &&
+    !norm.includes('سعد') &&
+    !norm.includes('قدامه')
+  ) {
+    return INITIAL_NARRATORS['aishah-bint-abi-bakr'];
+  }
+  if (norm === 'ميمونه' && (opts.isTopLayer || opts.hasRidaMarker)) {
+    return INITIAL_NARRATORS['maymunah-bint-alharith'];
+  }
+  if (norm === 'حفصه' && (opts.isTopLayer || opts.hasRidaMarker)) {
+    return INITIAL_NARRATORS['hafsah-bint-umar'];
+  }
+
+  return undefined;
+}
+
+/**
+ * Extracts raw Isnad prefix if `isnadText` was empty in the upstream JSON split.
+ */
+function resolveBestIsnadSourceText(hadith: EngineParsedHadithInput): string {
+  const direct = (hadith.isnadText || '').trim();
+  if (direct.length >= 12) return direct;
+
+  const full = (hadith.fullText || '').replace(/\s+/g, ' ').trim();
+  if (full.length < 15) return direct;
+
+  // Try locating Prophet ﷺ or transmission verb boundary inside fullText
+  const cutPatterns = [
+    /(?:صلى الله عليه وسلم|صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ|ﷺ)\s*(?:قال|قَالَ|يقول|يَقُولُ|كان|كَانَ|نهى|نَهَى|أمر|أَمَرَ|أنه|أَنَّهُ|أن|أَنَّ)?\s*[:،]?/u,
+    /[«"]/u
+  ];
+  for (const re of cutPatterns) {
+    const m = re.exec(full);
+    if (m && m.index > 10 && m.index < 650) {
+      return full.slice(0, m.index + m[0].length).trim();
+    }
+  }
+
+  // Check if fullText starts with a classical transmission verb
+  if (
+    /^(?:حدثنا|حَدَّثَنَا|حدثني|حَدَّثَنِي|أخبرنا|أَخْبَرَنَا|أخبرني|أَخْبَرَنِي|وحدثنا|وَحَدَّثَنَا|وحدثني|وَحَدَّثَنِي|عن|عَنْ)/u.test(
+      full
+    )
+  ) {
+    const colon = full.indexOf(':');
+    if (colon > 12 && colon < 420) {
+      return full.slice(0, colon + 1).trim();
+    }
+    return full.slice(0, Math.min(260, full.length)).trim();
+  }
+
+  return direct;
+}
+
+
+function stripTashkilPreserveLetters(input: string): string {
+  return (input || '')
+    .replace(/[\u200E\u200F\u202A-\u202E\u061C\uFEFF]/g, ' ')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/ـ/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const CONJOINED_NARRATOR_STARTERS =
+  '(?:أبو|أبي|ابو|ابي|ابن|أم|ام|محمد|عبد|علي|عمر|عمرو|عثمان|سعيد|سعد|يحيى|يحيي|أحمد|احمد|إبراهيم|ابراهيم|إسحاق|اسحاق|إسماعيل|اسماعيل|خالد|زيد|سليمان|معمر|شعبة|شعبه|سفيان|مالك|قتيبة|قتيبه|مسدد|وكيع|هشام|حماد|عائشة|عايشه|حفصة|حفصه|زهير|هناد|نصر|بشر|الحسن|الحسين|أنس|انس|جابر|عطاء|نافع|عكرمة|عكرمه|قتادة|قتاده|الأعمش|الاعمش|يونس|شعيب|الليث|منصور|جرير|يزيد|عيسى|عيسي|موسى|موسي|هارون|داود|صالح|طلحة|طلحه|الزبير|عبدالله|عبيدالله|عبيد|مخلد|حجاج|عفان|آدم|ادم|روح|صفوان|عاصم|هشيم|يحي|زكريا|الوليد|معاوية|معاويه|شريك|جبارة|أسباط|اسباط|عمران|إدريس|ادريس|سهل|سالم|أبان|ابان|أيوب|ايوب|ثابت|حبيب|حصين|خلف|ربعي|زياد|سلمة|سلمه|سماك|شيبان|طارق|عامر|عباد|عتبة|عتبه|عطية|عطيه|عقبة|عقبه|عمارة|عماره|عوف|غندر|فضيل|قيس|كثير|مجاهد|مسلم|مطرف|مغيرة|مغيره|مكحول|ميمون|نعيم|وهب|وهيب)';
+
+const CONJOINED_SPLIT_RE = new RegExp(
+  `\\s+و(?=${CONJOINED_NARRATOR_STARTERS}(?:\\s|$))`,
+  'gu'
+);
+
+const STOP_FRAGMENTS = new Set([
+  'ان',
+  'انه',
+  'انها',
+  'عن',
+  'قال',
+  'قالت',
+  'فقال',
+  'فقالت',
+  'يقول',
+  'تقول',
+  'رسول الله',
+  'النبي',
+  'نبي الله',
+  'كلاهما',
+  'جميعا',
+  'ابيه',
+  'ابيها',
+  'امه',
+  'امها',
+  'اخيه',
+  'جده',
+  'عمه',
+  'رجل',
+  'امراه',
+  'بعض ازواج النبي',
+  'بمعناه',
+  'نحوه',
+  'بمثله',
+  'مثله',
+  'بهذا الاسناد',
+  'بهذا الحديث',
+  'مثل حديثه',
+  'نحو حديثه',
+  'في الحديث',
+  'ذلك',
+  'هذا',
+  'واللفظ له',
+  'واللفظ لفلان',
+  'الاستطابه',
+  'غيره'
+]);
+
+const TRANSMISSION_SPLIT_RE =
+  /(?:^|\s)(?:وحدثنا|وحدثني|وحدثتني|وحدثتنا|وحدثه|وحدثها|وأخبرنا|وأخبرني|وأخبرتني|وأخبرتنا|واخبرنا|واخبرني|واخبرتني|واخبرتنا|وأنبأنا|وأنبأني|وانبانا|وانباني|حدثنا|حدثني|حدثتنا|حدثتني|حدثه|حدثها|أخبرنا|أخبرني|أخبرتنا|أخبرتني|أخبره|أخبرها|اخبرنا|اخبرني|اخبرتنا|اخبرتني|اخبره|اخبرها|أنبأنا|أنبأني|أنبأتني|أنبأتنا|انبانا|انباني|انباتني|انباتنا|سمعتها|سمعته|سمعت|سمع|عنها|عنه|عن)(?=\s|$)/gu;
+
+function cleanSingleNarratorToken(raw: string): string {
+  // Trim trailing Matn/speech spillover
+  let s = raw
+    .replace(/[\u200E\u200F\u202A-\u202E\u061C\uFEFF]/g, ' ')
+    // Normalize classical clarifications like "محمد - يعني ابن عمرو -" -> "محمد بن عمرو"
+    .replace(/\s*[-–—]?\s*يعني\s+(?:ابن|بن)\s+/gu, ' بن ')
+    .replace(/\s*[-–—]?\s*يعني\s+/gu, ' ')
+    .replace(/\s*[-–—]+\s*/g, ' ')
+    .replace(
+      /(?:،|\s)+(?:قالت|قال|فقالت|فقال|تقول|يقول|أن النبي|ان النبي|أن رسول الله|ان رسول الله|أنه|انه|أنها|انها|كان رسول الله|كانت|كان|أتيت|اتيت|دخل|خرج|سئل|أمر|نهى|شهدت|رأيت|رايت|بمعناه|بمثله|مثله|نحوه|واللفظ|بهذا الإسناد|بهذا الاسناد)(?=\s|،|:|$).*$/u,
+      ''
+    )
+    .replace(/[،,:؛."«»()\[\]{}?!*]/g, ' ')
+    .replace(
+      /(?:^|\s)(?:أن|ان|أنه|انه|أنها|انها|رسول الله|النبي|قال|قالت|فقال|فقالت|يقول|تقول|كلاهما|جميعا|واللفظ له|نحوه|بمثله|مثله|بمعناه|قالا|يعني)(?=\s|$)/gu,
+      ' '
+    )
+    .replace(/^(?:و|ف)\s+/u, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Strip any leading transmission verb if still present
+  s = s
+    .replace(
+      /^(?:وحدثنا|وحدثني|وأخبرنا|وأخبرني|حدثنا|حدثني|حدثتني|أخبرنا|أخبرني|أخبرتني|اخبرنا|اخبرني|أنبأنا|سمعت|سمع|عنها|عنه|عن)\s+/u,
+      ''
+    )
+    .trim();
+
+  return s;
+}
+
+/**
+ * Splits a single node text if it contains two conjoined narrators ("سعيد بن منصور وقتيبة بن سعيد"
+ * or "عثمان وأبو بكر ابنا أبي شيبة" or "أبي رزين وأبي صالح") into clean individual narrator names.
+ */
+function splitConjoinedNarratorPair(cleanName: string): string[] {
+  // Handle classical "X و Y ابنا Z" (e.g. "عثمان وأبو بكر ابنا أبي شيبة")
+  const dualSonsMatch = cleanName.match(/^(.+?)\s+و(.+?)\s+ابنا\s+(.+)$/u);
+  if (dualSonsMatch) {
+    const first = `${dualSonsMatch[1].trim()} بن ${dualSonsMatch[3].trim()}`;
+    const second = `${dualSonsMatch[2].trim()} بن ${dualSonsMatch[3].trim()}`;
+    return [first, second].map(cleanSingleNarratorToken).filter((x) => x.length >= 3);
+  }
+
+  // Only split on " و<KnownNarratorStarter>" when the fragment isn't a single known canonical name
+  const parts = cleanName
+    .split(CONJOINED_SPLIT_RE)
+    .map(cleanSingleNarratorToken)
+    .filter((p) => {
+      if (p.length < 3 || p.length > 44) return false;
+      const norm = normalizeArabicIsnadToken(p);
+      return norm.length >= 3 && !STOP_FRAGMENTS.has(norm) && norm.split(' ').length <= 6;
+    });
+
+  if (parts.length > 1) {
+    return parts.slice(0, 3);
+  }
+  return [cleanName];
+}
+
+/**
+ * Extracts narrator slots from a single route segment (supports masculine AND feminine Arabic verbs
+ * across all classical diacritic forms, punctuation without spaces like «،عن», and conjoined dual shaykhs).
+ * Each slot holds 1 narrator (or 2-3 parallel alternatives when classical Isnad says «حدثنا A و B»).
+ */
+interface ExtractedSingleChain {
+  slotsBottomUp: string[][]; // Each slot is 1..3 alternative narrators at that layer (Collector-side -> Prophet-side)
+  explicitSahabiNormSet: Set<string>;
+}
+
+function parseSegmentNarrators(segment: string): ExtractedSingleChain {
+  const explicitSahabiNormSet = new Set<string>();
+  const plain = stripTashkilPreserveLetters(segment);
+
+  const ridaRegex =
+    /(?:عن|سمعت|أخبرتني|حدثتني|اخبرتني|حدثتنا|اخبرتنا)\s+([^\s،,:]+(?:\s+[^\s،,:]+){0,4})\s+رضي الله عن/gu;
+  let rMatch: RegExpExecArray | null;
+  while ((rMatch = ridaRegex.exec(plain)) !== null) {
+    if (rMatch[1]) {
+      explicitSahabiNormSet.add(normalizeArabicIsnadToken(rMatch[1]));
+    }
+  }
+
+  const wifeRegex =
+    /([^\s،,:]+(?:\s+[^\s،,:]+){0,2})\s+(?:زوج النبي|أم المؤمنين|ام المؤمنين)/gu;
+  let wMatch: RegExpExecArray | null;
+  while ((wMatch = wifeRegex.exec(plain)) !== null) {
+    if (wMatch[1]) {
+      explicitSahabiNormSet.add(normalizeArabicIsnadToken(wMatch[1]));
+    }
+  }
+
+  // Pad punctuation with spaces FIRST so "عَنِ الأَعْمَشِ،عَنْ أَبِي صَالِحٍ" and "حَدَّثَنَا. أَبُو أُسَامَةَ" ALWAYS split!
+  const spaced = plain
+    .replace(/([،,:؛.()\[\]{}«»"])/g, ' $1 ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const cleaned = spaced
+    .replace(/صلى الله عليه وسلم|عليه السلام|ﷺ/gu, ' ')
+    .replace(/رضي الله عنهم|رضي الله عنهما|رضي الله عنه|رضي الله عنها/gu, ' ')
+    .replace(
+      /(?:قالا|كلاهما|جميعا|قالت|قال|يقول|تقول)\s*[:،.]?\s*(?=(?:حدثنا|حدثني|حدثتني|حدثتنا|أخبرنا|أخبرني|أخبرتني|أخبرتنا|اخبرنا|اخبرني|اخبرتني|عن|سمعت|سمع))/gu,
+      ' | '
+    )
+    .replace(
+      /(?:أنه سمع|انه سمع|أنها سمعت|انها سمعت|أنه أخبره|انه اخبره|أنها أخبرته|انها اخبرته|أنها قالت|انها قالت|أنه قال|انه قال|وقال\s+|وقالت\s+|سمعتها|سمعت|سمع|سألت|سالت|قال\s*:|قالت\s*:|يقول\s*:|تقول\s*:)/gu,
+      ' | '
+    )
+    .replace(TRANSMISSION_SPLIT_RE, ' | ');
+
+  const slotsBottomUp: string[][] = [];
+
+  for (const rawPart of cleaned.split('|')) {
+    // Defensive second split in case any transmission verb remained embedded inside the fragment
+    const subParts = rawPart
+      .replace(TRANSMISSION_SPLIT_RE, ' | ')
+      .split('|');
+
+    for (const sub of subParts) {
+      const cleanPart = cleanSingleNarratorToken(sub);
+      if (cleanPart.length < 3 || cleanPart.length > 56) continue;
+      const norm = normalizeArabicIsnadToken(cleanPart);
+      if (norm.length < 3 || STOP_FRAGMENTS.has(norm)) continue;
+      if (norm.split(' ').length > 7) continue;
+
+      // Split conjoined dual shaykhs ("A و B") into parallel narrator alternatives (NEVER 2 narrators in 1 card!)
+      const splitAlts = splitConjoinedNarratorPair(cleanPart).filter((alt) => {
+        const altNorm = normalizeArabicIsnadToken(alt);
+        return (
+          alt.length >= 3 &&
+          alt.length <= 44 &&
+          altNorm.length >= 3 &&
+          !STOP_FRAGMENTS.has(altNorm) &&
+          altNorm.split(' ').length <= 6
+        );
+      });
+
+      if (splitAlts.length > 0) {
+        slotsBottomUp.push(splitAlts);
+      }
+    }
+  }
+
+  return { slotsBottomUp, explicitSahabiNormSet };
+}
+
+/**
+ * Expands slots with parallel conjoined shaykhs (e.g. [ [A, B], [C], [D] ]) into separate clean routes
+ * (Route 1: A -> C -> D, Route 2: B -> C -> D), capped safely at 4 branches per segment.
+ */
+function expandParallelSlots(slotsBottomUp: string[][], maxBranches = 4): string[][] {
+  if (slotsBottomUp.length === 0) return [];
+  let acc: string[][] = [[]];
+  for (const slot of slotsBottomUp) {
+    const next: string[][] = [];
+    const alts = slot.slice(0, 3);
+    for (const prefix of acc) {
+      for (const alt of alts) {
+        next.push([...prefix, alt]);
+        if (next.length >= maxBranches) break;
+      }
+      if (next.length >= maxBranches) break;
+    }
+    acc = next;
+  }
+  return acc;
+}
+
+/**
+ * Splits classical Isnads containing explicit «ح» (تحويل الإسناد) markers AND conjoined dual-shaykh pairs
+ * into individual verified routes, NEVER merging two narrators into a single card.
+ */
+function splitClassicalIsnadRoutes(isnadText: string): Array<{
+  rawSegment: string;
+  namesTopDown: string[];
+  explicitSahabiNormSet: Set<string>;
+}> {
+  const trimmed = stripTashkilPreserveLetters(isnadText);
+  if (trimmed.length < 8) return [];
+
+  const tahwilSegments = trimmed
+    .split(/(?:\s+ح\s+|\s+ح،\s+|،\s*ح\s+|^\s*ح\s+)/u)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 8);
+
+  const parsedSegments = tahwilSegments.slice(0, 6).map((seg) => ({
+    seg,
+    parsed: parseSegmentNarrators(seg)
+  }));
+
+  const validSegments = parsedSegments.filter((p) => p.parsed.slotsBottomUp.length > 0);
+  if (validSegments.length === 0) return [];
+
+  const routes: Array<{
+    rawSegment: string;
+    namesTopDown: string[];
+    explicitSahabiNormSet: Set<string>;
+  }> = [];
+
+  const lastSeg = validSegments[validSegments.length - 1];
+  const hasExplicitSharedPivot =
+    validSegments.length > 1 &&
+    /(?:كلاهما|جميعا|قالا)/u.test(lastSeg.seg);
+
+  let sharedUpperBottomUp: string[][] = [];
+  if (hasExplicitSharedPivot && lastSeg.parsed.slotsBottomUp.length >= 3) {
+    const pivotMatch = lastSeg.seg.match(/(?:كلاهما|جميعا|قالا)\s+(.+)$/u);
+    if (pivotMatch && pivotMatch[1]) {
+      sharedUpperBottomUp = parseSegmentNarrators(pivotMatch[1]).slotsBottomUp;
+    }
+  }
+
+  for (let i = 0; i < validSegments.length; i++) {
+    const item = validSegments[i];
+    let slots = [...item.parsed.slotsBottomUp];
+    const ridaSet = new Set(item.parsed.explicitSahabiNormSet);
+
+    if (
+      i < validSegments.length - 1 &&
+      sharedUpperBottomUp.length >= 1 &&
+      slots.length <= 3
+    ) {
+      const existingNorms = new Set(slots.flat().map(normalizeArabicIsnadToken));
+      for (const upperSlot of sharedUpperBottomUp) {
+        const filteredUpper = upperSlot.filter(
+          (u) => !existingNorms.has(normalizeArabicIsnadToken(u))
+        );
+        if (filteredUpper.length > 0) {
+          slots.push(filteredUpper);
+        }
+      }
+      lastSeg.parsed.explicitSahabiNormSet.forEach((v) => ridaSet.add(v));
+    }
+
+    const expandedChains = expandParallelSlots(slots, 4);
+    for (const bottomUp of expandedChains) {
+      const topDown: string[] = [];
+      for (const name of [...bottomUp].reverse()) {
+        const norm = normalizeArabicIsnadToken(name);
+        if (
+          topDown.length === 0 ||
+          normalizeArabicIsnadToken(topDown[topDown.length - 1]) !== norm
+        ) {
+          topDown.push(name);
+        }
+      }
+
+      if (topDown.length > 0) {
+        routes.push({
+          rawSegment: item.seg,
+          namesTopDown: topDown.slice(0, 16),
+          explicitSahabiNormSet: ridaSet
+        });
+      }
+    }
+  }
+
+  return routes.slice(0, 8);
+}
+
+/**
+ * Extracts a structured, verified, deduplicated Isnad + Documented Grading record for ANY Hadith
+ * without inventing narrators, skipping chains, or fabricating grades.
+ */
+export function extractHadithIsnadRecord(
+  hadith: EngineParsedHadithInput,
+  collectorShortName: string,
+  externalGrades?: Array<{ name?: string; grade?: string }>
+): IndexedHadithIsnadRecord {
+  const sourceIsnad = resolveBestIsnadSourceText(hadith);
+  const rawRoutes = splitClassicalIsnadRoutes(sourceIsnad);
+
+  const routes: IndexedIsnadRoute[] = [];
+  const seenRouteHashes = new Set<string>();
+  const matchedNarratorSet = new Set<string>();
+  const femaleNarratorSet = new Set<string>();
+  let detectedCompanionName: string | undefined;
+  let detectedCompanionId: string | undefined;
+
+  for (const r of rawRoutes) {
+    const nodes: IndexedIsnadNode[] = [
+      {
+        name: 'النبي محمد ﷺ',
+        roleKind: 'prophet',
+        subtitle: 'مصدر الوحي ﷺ',
+        matchedNarratorId: 'prophet-muhammad',
+        tabaqah: 'prophet'
+      }
+    ];
+
+    r.namesTopDown.forEach((rawName, idx) => {
+      const norm = normalizeArabicIsnadToken(rawName);
+      const hasRida = r.explicitSahabiNormSet.has(norm);
+      const matched = matchCanonicalNarratorStrict(rawName, {
+        isTopLayer: idx === 0,
+        hasRidaMarker: hasRida
+      });
+
+      const detectedFormula = detectNarratorTransmissionFromRawIsnad(
+        r.rawSegment,
+        matched
+          ? [rawName, matched.shortName, ...(EXTRA_CANONICAL_ALIASES[matched.id] || []).slice(0, 4)]
+          : [rawName]
+      );
+      const transmissionLabel =
+        detectedFormula.kind !== 'unspecified' ? detectedFormula.label : undefined;
+      const auditionKind =
+        detectedFormula.kind !== 'unspecified' ? detectedFormula.kind : undefined;
+
+      if (matched) {
+        matchedNarratorSet.add(matched.id);
+        if (matched.gender === 'female') {
+          femaleNarratorSet.add(matched.id);
+        }
+        if (matched.tabaqah === 'sahabi' && !detectedCompanionName) {
+          detectedCompanionName = matched.shortName;
+          detectedCompanionId = matched.id;
+        }
+        nodes.push({
+          name: matched.shortName,
+          roleKind: matched.tabaqah === 'sahabi' ? 'sahabi' : 'narrator',
+          subtitle: matched.tabaqahLabel,
+          matchedNarratorId: matched.id,
+          gender: matched.gender || 'male',
+          tabaqah: matched.tabaqah,
+          ...(transmissionLabel ? { transmissionLabel } : {}),
+          ...(auditionKind ? { auditionKind } : {})
+        });
+      } else if (hasRida) {
+        if (!detectedCompanionName) {
+          detectedCompanionName = rawName;
+        }
+        nodes.push({
+          name: rawName,
+          roleKind: 'sahabi',
+          subtitle: 'الصحابي راوي الحديث',
+          tabaqah: 'sahabi',
+          ...(transmissionLabel ? { transmissionLabel } : {}),
+          ...(auditionKind ? { auditionKind } : {})
+        });
+      } else {
+        if (idx === 0 && !detectedCompanionName && rawName.length <= 42) {
+          detectedCompanionName = rawName;
+        }
+        nodes.push({
+          name: rawName,
+          roleKind: 'narrator',
+          subtitle:
+            idx === 0
+              ? 'الراوي الأعلى في السند'
+              : `راوٍ في السند (الترتيب ${idx + 1})`,
+          ...(transmissionLabel ? { transmissionLabel } : {}),
+          ...(auditionKind ? { auditionKind } : {})
+        });
+      }
+    });
+
+    nodes.push({
+      name: collectorShortName,
+      roleKind: 'collector',
+      subtitle: `${hadith.bookTitleAr} · حديث ${hadith.idInBook}`,
+      tabaqah: 'musannif'
+    });
+
+    const seqSignature = nodes
+      .map((n) => n.matchedNarratorId || normalizeArabicIsnadToken(n.name))
+      .join('>');
+    const routeHash = crypto.createHash('sha1').update(seqSignature).digest('hex').slice(0, 12);
+
+    if (!seenRouteHashes.has(routeHash)) {
+      seenRouteHashes.add(routeHash);
+      routes.push({
+        routeHash,
+        label: `الطريق ${routes.length + 1}`,
+        rawSegment: r.rawSegment,
+        nodes
+      });
+    }
+  }
+
+  let status: IsnadVerificationStatus = 'insufficient';
+  if (routes.some((rt) => rt.nodes.length >= 4)) {
+    status = 'complete';
+  } else if (routes.some((rt) => rt.nodes.length === 3)) {
+    status = 'incomplete';
+  }
+
+  const grading = computeDocumentedHadithGrading({
+    bookId: hadith.bookId,
+    bookTitleAr: hadith.bookTitleAr,
+    idInBook: hadith.idInBook,
+    fullText: hadith.fullText,
+    isnadStatus: status,
+    externalGrades
+  });
+
+  // Per-narration Tadlis study across ALL mudallis narrators — NEVER modifies primaryGrade!
+  const tadlisFindings = analyzePerNarrationTadlis({
+    bookId: hadith.bookId,
+    routes,
+    narrators: getEnrichedNarratorsMap(),
+    rawIsnadFallback: sourceIsnad
+  });
+
+  const femaleNarratorIds = Array.from(femaleNarratorSet);
+  const matchedNarratorIds = Array.from(matchedNarratorSet);
+
+  return {
+    bookId: hadith.bookId,
+    idInBook: hadith.idInBook,
+    chapterId: hadith.chapterId,
+    chapterTitleAr: hadith.chapterTitleAr,
+    status,
+    routesCount: routes.length,
+    routes,
+    matchedNarratorIds,
+    femaleNarratorIds,
+    hasFemaleNarrator: femaleNarratorIds.length > 0,
+    excerpt: (hadith.matnText || hadith.fullText || '').slice(0, 220),
+    unavailableMessage: status === 'insufficient' ? ISNAD_UNAVAILABLE_MESSAGE : undefined,
+    primaryGrade: grading.primaryGrade,
+    primaryGradeLabelAr: grading.primaryGradeLabelAr,
+    attributes: grading.attributes,
+    scholarRulings: grading.scholarRulings,
+    gradeReasonAr: grading.gradeReasonAr,
+    companionNameAr: detectedCompanionName,
+    companionId: detectedCompanionId,
+    hasDisagreement: grading.hasDisagreement,
+    ...(tadlisFindings.length > 0 ? { tadlisFindings } : {})
+  };
+}
+
+interface CompactEncyclopediaIndexEntry {
+  b: string; // bookId
+  bt: string; // bookTitleAr
+  n: number; // idInBook
+  c: number; // chapterId
+  ct: string; // chapterTitleAr
+  g: PrimaryHadithGrade; // primaryGrade
+  gl: string; // primaryGradeLabelAr
+  a: HadithAttributeTag[]; // attributes
+  d?: 1; // hasDisagreement
+  cm?: string; // companionNameAr
+  ci?: string; // companionId
+  st: IsnadVerificationStatus; // isnad status
+  rc: number; // routesCount
+  mn: string[]; // matchedNarratorIds
+  f?: 1; // hasFemaleNarrator
+  ex: string; // excerpt (up to 420 chars)
+  ss?: string; // scholarSummary
+  ns: string; // comprehensive normalized search blob (book + number + chapter + grade + companion + ALL Isnad narrators + matn)
+}
+
+let encyclopediaIndexCache: CompactEncyclopediaIndexEntry[] | null = null;
+let narratorIndexCache: NarratorIndexMap | null = null;
+
+function getEncyclopediaIndex(): CompactEncyclopediaIndexEntry[] {
+  if (encyclopediaIndexCache) return encyclopediaIndexCache;
+  const loaded = readJsonSafe<CompactEncyclopediaIndexEntry[]>('encyclopedia-index.json');
+  encyclopediaIndexCache = Array.isArray(loaded) ? loaded : [];
+  return encyclopediaIndexCache;
+}
+
+function getNarratorIndexCached(): NarratorIndexMap {
+  if (narratorIndexCache) return narratorIndexCache;
+  narratorIndexCache = readJsonSafe<NarratorIndexMap>('narrator-index.json') || {};
+  return narratorIndexCache;
+}
+
+function getBookFilename(bookId: string): string {
+  return `book-${bookId}.json`;
+}
+
+export function loadPersistedBookPublic(bookId: string): PersistedBookIsnadFile | null {
+  return readJsonSafe<PersistedBookIsnadFile>(getBookFilename(bookId));
+}
+
+export function writePersistedBookPublic(bookFile: PersistedBookIsnadFile): void {
+  recomputeBookCounts(bookFile);
+  writeJsonAtomic(getBookFilename(bookFile.bookId), bookFile);
+}
+
+export function readIsnadAuxJson<T>(filename: string): T | null {
+  return readJsonSafe<T>(filename);
+}
+
+export function writeIsnadAuxJson(filename: string, data: unknown): void {
+  writeJsonAtomic(filename, data);
+}
+
+function loadPersistedBook(bookId: string): PersistedBookIsnadFile | null {
+  return readJsonSafe<PersistedBookIsnadFile>(getBookFilename(bookId));
+}
+
+function recomputeBookCounts(bookFile: PersistedBookIsnadFile): void {
+  const records = Object.values(bookFile.recordsByIdInBook);
+  let completeCount = 0;
+  let incompleteCount = 0;
+  let insufficientCount = 0;
+  let totalRoutes = 0;
+  let femaleLinkedHadiths = 0;
+
+  for (const rec of records) {
+    if (rec.status === 'complete') completeCount++;
+    else if (rec.status === 'incomplete') incompleteCount++;
+    else insufficientCount++;
+    totalRoutes += rec.routesCount;
+    if (rec.hasFemaleNarrator) femaleLinkedHadiths++;
+  }
+
+  bookFile.processedCount = records.length;
+  bookFile.completeCount = completeCount;
+  bookFile.incompleteCount = incompleteCount;
+  bookFile.insufficientCount = insufficientCount;
+  bookFile.totalRoutes = totalRoutes;
+  bookFile.femaleLinkedHadiths = femaleLinkedHadiths;
+  bookFile.completedBook =
+    bookFile.totalHadiths > 0 && bookFile.processedCount >= bookFile.totalHadiths;
+  bookFile.lastUpdatedAt = new Date().toISOString();
+}
+
+/**
+ * Rebuilds the fast summary + narrator inverted index + full encyclopedia browse/grade index
+ * from all persisted per-book files on disk.
+ */
+export function rebuildCoverageSummaryAndNarratorIndex(
+  allSources: EngineBookSourceMeta[]
+): IsnadCoverageStatusResponse {
+  const booksSummaries: BookIsnadProgressSummary[] = [];
+  const narratorIndex: NarratorIndexMap = {};
+  const allNarratorCounts: Record<string, { hadiths: number; routes: number }> = {};
+  const femaleNarratorCounts: Record<string, { hadiths: number; routes: number }> = {};
+  const compactEntries: CompactEncyclopediaIndexEntry[] = [];
+
+  const primaryGrades: Record<PrimaryHadithGrade, number> = {
+    sahih: 0,
+    hasan: 0,
+    daif: 0,
+    'daif-jiddan': 0,
+    mawdu: 0,
+    unverified: 0
+  };
+
+  const attributes: Record<HadithAttributeTag, number> = {
+    munkar: 0,
+    shadh: 0,
+    malul: 0,
+    disputed: 0,
+    mursal: 0,
+    mauquf: 0,
+    maqtu: 0,
+    muallaq: 0,
+    mutawatir: 0,
+    'agreed-upon': 0
+  };
+
+  const femaleIdSet = new Set(
+    Object.values(INITIAL_NARRATORS)
+      .filter((n) => n.gender === 'female')
+      .map((n) => n.id)
+  );
+
+  let totalHadithsInDatabase = 0;
+  let processedHadiths = 0;
+  let completeIsnadCount = 0;
+  let incompleteIsnadCount = 0;
+  let insufficientDataCount = 0;
+  let totalVerifiedRoutes = 0;
+
+  let totalSahihHadiths = 0;
+  let processedSahihHadiths = 0;
+  let completeSahihCount = 0;
+  let incompleteSahihCount = 0;
+  let insufficientSahihCount = 0;
+  let totalSahihRoutes = 0;
+
+  for (const src of allSources) {
+    const isSahihain = src.bookId === 'bukhari' || src.bookId === 'muslim';
+    const persisted = loadPersistedBook(src.bookId);
+
+    const bookTotal = persisted?.totalHadiths || src.verifiedHadithCount;
+    const bookProcessed = persisted?.processedCount || 0;
+    const bookComplete = persisted?.completeCount || 0;
+    const bookIncomplete = persisted?.incompleteCount || 0;
+    const bookInsufficient = persisted?.insufficientCount || 0;
+    const bookRoutes = persisted?.totalRoutes || 0;
+    const bookFemaleLinked = persisted?.femaleLinkedHadiths || 0;
+    const bookDone = Boolean(persisted?.completedBook);
+
+    const bookGradeCounts: Record<PrimaryHadithGrade, number> = {
+      sahih: 0,
+      hasan: 0,
+      daif: 0,
+      'daif-jiddan': 0,
+      mawdu: 0,
+      unverified: 0
+    };
+
+    if (persisted) {
+      const sortedRecs = Object.values(persisted.recordsByIdInBook).sort(
+        (a, b) => a.idInBook - b.idInBook
+      );
+      for (const rec of sortedRecs) {
+        const pGrade: PrimaryHadithGrade =
+          rec.primaryGrade || (isSahihain ? 'sahih' : 'unverified');
+        const pLabel =
+          rec.primaryGradeLabelAr ||
+          (isSahihain ? `صحيح (${src.bookTitleAr})` : 'لم يتحدد حكمه بعد');
+        const recAttrs: HadithAttributeTag[] = Array.isArray(rec.attributes)
+          ? rec.attributes
+          : [];
+
+        primaryGrades[pGrade] += 1;
+        bookGradeCounts[pGrade] += 1;
+
+        for (const attr of recAttrs) {
+          if (attr in attributes) {
+            attributes[attr] += 1;
+          }
+        }
+
+        const scholarSummary =
+          rec.scholarRulings && rec.scholarRulings.length > 0
+            ? rec.scholarRulings
+                .slice(0, 2)
+                .map((r) => `${r.scholar}: ${r.rulingAr.slice(0, 48)}`)
+                .join(' · ')
+            : undefined;
+
+        // Collect ALL narrator names across ALL routes (both matched canonical names & raw Isnad names)
+        const allIsnadNamesSet = new Set<string>();
+        for (const rt of rec.routes || []) {
+          for (const nd of rt.nodes || []) {
+            if (nd.roleKind === 'prophet' || nd.roleKind === 'collector') continue;
+            if (nd.name) allIsnadNamesSet.add(nd.name);
+            if (nd.matchedNarratorId && INITIAL_NARRATORS[nd.matchedNarratorId]) {
+              const nr = INITIAL_NARRATORS[nd.matchedNarratorId];
+              allIsnadNamesSet.add(nr.shortName);
+              allIsnadNamesSet.add(nr.fullName);
+              if (nr.kunyahAndLaqab && !nr.kunyahAndLaqab.includes('لم تتوفر')) {
+                allIsnadNamesSet.add(nr.kunyahAndLaqab);
+              }
+            }
+          }
+        }
+        const gradeKeywordsMap: Record<PrimaryHadithGrade, string> = {
+          sahih: 'صحيح حديث صحيح',
+          hasan: 'حسن حديث حسن',
+          daif: 'ضعيف حديث ضعيف',
+          'daif-jiddan': 'ضعيف جدا حديث ضعيف جدا',
+          mawdu: 'موضوع مكذوب حديث موضوع',
+          unverified: 'لم يتحدد حكمه بعد'
+        };
+        const attrKeywordsMap: Record<HadithAttributeTag, string> = {
+          munkar: 'منكر',
+          shadh: 'شاذ',
+          malul: 'معلول معلل علل',
+          disputed: 'مختلف فيه',
+          mursal: 'مرسل',
+          mauquf: 'موقوف',
+          maqtu: 'مقطوع',
+          muallaq: 'معلق',
+          mutawatir: 'متواتر',
+          'agreed-upon': 'متفق عليه'
+        };
+        const bookAliasesMap: Record<string, string> = {
+          bukhari: 'البخاري صحيح البخاري',
+          muslim: 'مسلم صحيح مسلم',
+          'abu-dawud': 'ابو داود ابي داود سنن ابي داود',
+          tirmidhi: 'الترمذي جامع الترمذي سنن الترمذي',
+          nasai: 'النسائي سنن النسائي المجتبى',
+          'ibn-majah': 'ابن ماجه سنن ابن ماجه',
+          malik: 'مالك الموطا موطا مالك',
+          ahmad: 'احمد مسند احمد',
+          darimi: 'الدارمي سنن الدارمي',
+          'aladab-almufrad': 'الادب المفرد البخاري',
+          shamail: 'الشمائل الشمائل المحمديه الترمذي',
+          bulugh: 'بلوغ المرام ابن حجر',
+          riyad: 'رياض الصالحين النووي',
+          nawawi40: 'الاربعون النوويه النووي',
+          qudsi40: 'الاربعون القدسيه الحديث القدسي'
+        };
+        const attrWords = recAttrs.map((a) => attrKeywordsMap[a] || a).join(' ');
+        const isnadNamesBlob = Array.from(allIsnadNamesSet).join(' ');
+
+        compactEntries.push({
+          b: rec.bookId,
+          bt: src.bookTitleAr,
+          n: rec.idInBook,
+          c: rec.chapterId,
+          ct: rec.chapterTitleAr,
+          g: pGrade,
+          gl: pLabel,
+          a: recAttrs,
+          ...(rec.hasDisagreement ? { d: 1 } : {}),
+          ...(rec.companionNameAr ? { cm: rec.companionNameAr } : {}),
+          ...(rec.companionId ? { ci: rec.companionId } : {}),
+          st: rec.status,
+          rc: rec.routesCount,
+          mn: rec.matchedNarratorIds,
+          ...(rec.hasFemaleNarrator ? { f: 1 } : {}),
+          ex: rec.excerpt,
+          ...(scholarSummary ? { ss: scholarSummary } : {}),
+          ns: normalizeArabicIsnadToken(
+            `${src.bookTitleAr} ${bookAliasesMap[rec.bookId] || ''} ${rec.idInBook} ${gradeKeywordsMap[pGrade] || ''} ${pLabel} ${attrWords} ${rec.chapterTitleAr} ${rec.companionNameAr || ''} ${isnadNamesBlob} ${rec.excerpt}`
+          )
+        });
+
+        for (const nid of rec.matchedNarratorIds) {
+          if (!allNarratorCounts[nid]) {
+            allNarratorCounts[nid] = { hadiths: 0, routes: 0 };
+          }
+          allNarratorCounts[nid].hadiths += 1;
+          const routeHits = rec.routes.filter((rt) =>
+            rt.nodes.some((nd) => nd.matchedNarratorId === nid)
+          ).length;
+          allNarratorCounts[nid].routes += Math.max(1, routeHits);
+
+          if (femaleIdSet.has(nid)) {
+            if (!femaleNarratorCounts[nid]) {
+              femaleNarratorCounts[nid] = { hadiths: 0, routes: 0 };
+            }
+            femaleNarratorCounts[nid].hadiths += 1;
+            femaleNarratorCounts[nid].routes += Math.max(1, routeHits);
+          }
+
+          if (!narratorIndex[nid]) narratorIndex[nid] = [];
+          narratorIndex[nid].push({
+            bookId: rec.bookId,
+            bookTitleAr: src.bookTitleAr,
+            idInBook: rec.idInBook,
+            chapterId: rec.chapterId,
+            chapterTitleAr: rec.chapterTitleAr,
+            status: rec.status,
+            routesCount: rec.routesCount,
+            excerpt: rec.excerpt,
+            hasFemaleNarrator: rec.hasFemaleNarrator
+          });
+        }
+      }
+    }
+
+    booksSummaries.push({
+      bookId: src.bookId,
+      bookTitleAr: src.bookTitleAr,
+      isSahihain,
+      totalHadiths: bookTotal,
+      processedCount: bookProcessed,
+      completeCount: bookComplete,
+      incompleteCount: bookIncomplete,
+      insufficientCount: bookInsufficient,
+      totalRoutes: bookRoutes,
+      femaleLinkedHadiths: bookFemaleLinked,
+      completedBook: bookDone,
+      lastUpdatedAt: persisted?.lastUpdatedAt || null,
+      gradeCounts: bookGradeCounts
+    });
+
+    totalHadithsInDatabase += bookTotal;
+    processedHadiths += bookProcessed;
+    completeIsnadCount += bookComplete;
+    incompleteIsnadCount += bookIncomplete;
+    insufficientDataCount += bookInsufficient;
+    totalVerifiedRoutes += bookRoutes;
+
+    if (isSahihain) {
+      totalSahihHadiths += bookTotal;
+      processedSahihHadiths += bookProcessed;
+      completeSahihCount += bookComplete;
+      incompleteSahihCount += bookIncomplete;
+      insufficientSahihCount += bookInsufficient;
+      totalSahihRoutes += bookRoutes;
+    }
+  }
+
+  const allCanonical = Object.values(INITIAL_NARRATORS).filter(
+    (n) => n.id !== 'prophet-muhammad'
+  );
+  const femaleAll = allCanonical.filter((n) => n.gender === 'female');
+  const femaleSahabiyat = femaleAll.filter((n) => n.tabaqah === 'sahabi');
+
+  const round2 = (num: number, den: number) =>
+    den > 0 ? Number(((num / den) * 100).toFixed(2)) : 0;
+
+  const gradeBreakdown: EncyclopediaGradeBreakdown = {
+    primaryGrades,
+    attributes,
+    totalUniqueHadiths: processedHadiths
+  };
+
+  const summary: IsnadCoverageStatusResponse = {
+    ok: true,
+    updatedAt: new Date().toISOString(),
+    overall: {
+      totalHadithsInDatabase,
+      processedHadiths,
+      completeIsnadCount,
+      incompleteIsnadCount,
+      insufficientDataCount,
+      totalVerifiedRoutes,
+      completionPercent: round2(completeIsnadCount, totalHadithsInDatabase),
+      auditedPercent: round2(processedHadiths, totalHadithsInDatabase),
+      allScanned: totalHadithsInDatabase > 0 && processedHadiths >= totalHadithsInDatabase
+    },
+    sahihScope: {
+      totalSahihHadiths,
+      processedSahihHadiths,
+      completeSahihCount,
+      incompleteSahihCount,
+      insufficientSahihCount,
+      totalSahihRoutes,
+      completionPercent: round2(completeSahihCount, totalSahihHadiths),
+      auditedPercent: round2(processedSahihHadiths, totalSahihHadiths),
+      allSahihScanned: totalSahihHadiths > 0 && processedSahihHadiths >= totalSahihHadiths
+    },
+    gradeBreakdown,
+    narratorsSummary: {
+      totalCanonicalNarrators: allCanonical.length,
+      maleNarratorsCount: allCanonical.length - femaleAll.length,
+      femaleNarratorsCount: femaleAll.length,
+      femaleSahabiyatCount: femaleSahabiyat.length,
+      femaleTabiiyatAndLaterCount: femaleAll.length - femaleSahabiyat.length,
+      femaleNarratorHadithCounts: femaleNarratorCounts,
+      allNarratorHadithCounts: allNarratorCounts
+    },
+    books: booksSummaries
+  };
+
+  writeJsonAtomic('summary.json', summary);
+  writeJsonAtomic('narrator-index.json', narratorIndex);
+  writeJsonAtomic('encyclopedia-index.json', compactEntries);
+  encyclopediaIndexCache = compactEntries;
+  narratorIndexCache = narratorIndex;
+  return summary;
+}
+
+export function getIsnadCoverageStatus(
+  allSources: EngineBookSourceMeta[]
+): IsnadCoverageStatusResponse {
+  const existing = readJsonSafe<IsnadCoverageStatusResponse>('summary.json');
+  if (
+    existing &&
+    existing.ok &&
+    existing.gradeBreakdown &&
+    Array.isArray(existing.books) &&
+    existing.books.length === allSources.length
+  ) {
+    return existing;
+  }
+  return rebuildCoverageSummaryAndNarratorIndex(allSources);
+}
+
+/**
+ * Processes a resumable, non-duplicating batch of Hadiths (including documented scholarly grading + Isnad routes)
+ * and saves progress to disk immediately.
+ */
+export async function processIsnadBatch(opts: {
+  scope: 'sahihain' | 'all' | 'book';
+  bookId?: string;
+  batchSize: number;
+  forceRegrade?: boolean;
+  forceReparse?: boolean;
+  allSources: EngineBookSourceMeta[];
+  loadBookHadiths: (bookId: string) => Promise<EngineParsedHadithInput[]>;
+}): Promise<{
+  status: IsnadCoverageStatusResponse;
+  batchReport: {
+    processedBookId: string | null;
+    processedBookTitleAr: string | null;
+    newlyProcessedInBatch: number;
+    remainingInBook: number;
+    allTargetCompleted: boolean;
+  };
+}> {
+  const safeBatchSize = Math.max(50, Math.min(8000, Math.floor(opts.batchSize || 1500)));
+
+  let candidateSources: EngineBookSourceMeta[] = [];
+  if (opts.scope === 'book' && opts.bookId) {
+    const found = opts.allSources.find((s) => s.bookId === opts.bookId);
+    if (found) candidateSources = [found];
+  } else if (opts.scope === 'sahihain') {
+    candidateSources = opts.allSources.filter(
+      (s) => s.bookId === 'bukhari' || s.bookId === 'muslim'
+    );
+  } else {
+    candidateSources = opts.allSources;
+  }
+
+  let targetSource: EngineBookSourceMeta | null = null;
+  let existingFile: PersistedBookIsnadFile | null = null;
+
+  for (const src of candidateSources) {
+    const pf = loadPersistedBook(src.bookId);
+    const needsUpgrade =
+      opts.forceReparse ||
+      (opts.forceRegrade &&
+        pf &&
+        Object.values(pf.recordsByIdInBook).some((rec) => !rec.primaryGrade));
+    if (!pf || !pf.completedBook || needsUpgrade) {
+      targetSource = src;
+      existingFile = pf;
+      break;
+    }
+  }
+
+  if (!targetSource) {
+    const status = getIsnadCoverageStatus(opts.allSources);
+    return {
+      status,
+      batchReport: {
+        processedBookId: null,
+        processedBookTitleAr: null,
+        newlyProcessedInBatch: 0,
+        remainingInBook: 0,
+        allTargetCompleted: true
+      }
+    };
+  }
+
+  const [bookHadiths, gradesMap] = await Promise.all([
+    opts.loadBookHadiths(targetSource.bookId),
+    loadBookGradesMap(targetSource.bookId)
+  ]);
+
+  const bookFile: PersistedBookIsnadFile = existingFile || {
+    bookId: targetSource.bookId,
+    bookTitleAr: targetSource.bookTitleAr,
+    isSahihain: targetSource.bookId === 'bukhari' || targetSource.bookId === 'muslim',
+    totalHadiths: bookHadiths.length,
+    processedCount: 0,
+    completeCount: 0,
+    incompleteCount: 0,
+    insufficientCount: 0,
+    totalRoutes: 0,
+    femaleLinkedHadiths: 0,
+    completedBook: false,
+    lastUpdatedAt: new Date().toISOString(),
+    recordsByIdInBook: {}
+  };
+
+  bookFile.totalHadiths = bookHadiths.length;
+
+  let newlyProcessed = 0;
+  for (const h of bookHadiths) {
+    if (newlyProcessed >= safeBatchSize) break;
+    const key = String(h.idInBook);
+    const existingRec = bookFile.recordsByIdInBook[key];
+    if (
+      !opts.forceReparse &&
+      existingRec &&
+      (!opts.forceRegrade || existingRec.primaryGrade)
+    ) {
+      continue;
+    }
+
+    const extGrades = gradesMap.get(h.idInBook) || gradesMap.get(h.id);
+    bookFile.recordsByIdInBook[key] = extractHadithIsnadRecord(
+      h,
+      targetSource.collectorShortName,
+      extGrades
+    );
+    newlyProcessed++;
+  }
+
+  recomputeBookCounts(bookFile);
+  writeJsonAtomic(getBookFilename(targetSource.bookId), bookFile);
+  const status = rebuildCoverageSummaryAndNarratorIndex(opts.allSources);
+
+  const remainingInBook = Math.max(0, bookFile.totalHadiths - bookFile.processedCount);
+  const allTargetCompleted = candidateSources.every((src) => {
+    const bSummary = status.books.find((b) => b.bookId === src.bookId);
+    return Boolean(bSummary?.completedBook);
+  });
+
+  return {
+    status,
+    batchReport: {
+      processedBookId: targetSource.bookId,
+      processedBookTitleAr: targetSource.bookTitleAr,
+      newlyProcessedInBatch: newlyProcessed,
+      remainingInBook,
+      allTargetCompleted
+    }
+  };
+}
+
+/**
+ * Returns the persisted Isnad + Grading record for a single Hadith (or computes & returns on-the-fly).
+ */
+export async function getSingleHadithIsnadRecord(opts: {
+  bookId: string;
+  idInBook: number;
+  sourceMeta: EngineBookSourceMeta;
+  loadBookHadiths: (bookId: string) => Promise<EngineParsedHadithInput[]>;
+}): Promise<IndexedHadithIsnadRecord | null> {
+  const persisted = loadPersistedBook(opts.bookId);
+  const existing = persisted?.recordsByIdInBook[String(opts.idInBook)];
+  if (existing && existing.primaryGrade) {
+    if (!existing.tadlisFindings) {
+      const computedTadlis = analyzePerNarrationTadlis({
+        bookId: existing.bookId,
+        routes: existing.routes,
+        narrators: getEnrichedNarratorsMap()
+      });
+      if (computedTadlis.length > 0) {
+        return { ...existing, tadlisFindings: computedTadlis };
+      }
+    }
+    return existing;
+  }
+
+  const [allHadiths, gradesMap] = await Promise.all([
+    opts.loadBookHadiths(opts.bookId),
+    loadBookGradesMap(opts.bookId)
+  ]);
+  const found = allHadiths.find(
+    (h) => h.idInBook === opts.idInBook || h.id === opts.idInBook
+  );
+  if (!found) return null;
+
+  const extGrades = gradesMap.get(found.idInBook) || gradesMap.get(found.id);
+  return extractHadithIsnadRecord(found, opts.sourceMeta.collectorShortName, extGrades);
+}
+
+/**
+ * Expands a normalized Arabic search token into flexible morphological / genitive variants
+ * (e.g., أبو <-> أبي، النية <-> النيات/نية، البخاري <-> بخاري) without losing precision.
+ */
+function expandArabicSearchTokenVariants(token: string): string[] {
+  const variants = new Set<string>([token]);
+  // Strip definite article "ال" for flexible stem matching (e.g. "النيه" -> "نيه", "البخاري" -> "بخاري")
+  if (token.startsWith('ال') && token.length >= 4) {
+    variants.add(token.slice(2));
+  }
+  // Nominative <-> Genitive Abu/Abi ("ابو" <-> "ابي")
+  if (token === 'ابو') variants.add('ابي');
+  if (token === 'ابي') variants.add('ابو');
+  // Famous Arabic stem equivalents (النية -> بالنيات / نيات)
+  if (token === 'النيه' || token === 'نيه') {
+    variants.add('النيات');
+    variants.add('بالنيات');
+    variants.add('نيات');
+    variants.add('نوي');
+  }
+  if (token === 'الاعمال' || token === 'اعمال') {
+    variants.add('اعمال');
+    variants.add('الاعمال');
+  }
+  if (token === 'صلاه' || token === 'الصلاه') {
+    variants.add('صلاه');
+    variants.add('الصلوه');
+    variants.add('صلوه');
+  }
+  if (token === 'زكاه' || token === 'الزكاه') {
+    variants.add('زكاه');
+    variants.add('الزكوه');
+    variants.add('زكوه');
+  }
+  return Array.from(variants);
+}
+
+
+const QUERY_STOP_ONLY_FILLERS = new Set([
+  'حديث',
+  'احاديث',
+  'روايه',
+  'روايات',
+  'عن',
+  'رضي',
+  'الله',
+  'عنه',
+  'عنها',
+  'عنهما',
+  'عنهم',
+  'السيده',
+  'الامام',
+  'الصحابي',
+  'الصحابيه'
+]);
+
+function findCanonicalNarratorsMatchingQuery(normQ: string): NarratorRecord[] {
+  if (!normQ || normQ.length < 2) return [];
+  const cleanedQ = normQ
+    .replace(/(?:^|\s)(?:حديث|احاديث|روايه|عن|رضي الله عنها|رضي الله عنه|رضي الله عنهما|السيده|الامام|الصحابي|الصحابيه)(?=\s|$)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleanedQ || cleanedQ.length < 2) return [];
+
+  const qVariants = new Set<string>([cleanedQ]);
+  if (cleanedQ.includes('ابو ')) qVariants.add(cleanedQ.replace(/ابو /g, 'ابي '));
+  if (cleanedQ.includes('ابي ')) qVariants.add(cleanedQ.replace(/ابي /g, 'ابو '));
+
+  const enriched = applyNarratorScholarlyEnrichments(INITIAL_NARRATORS);
+  const scored: Array<{ rec: NarratorRecord; score: number }> = [];
+
+  for (const rec of Object.values(enriched)) {
+    if (rec.id === 'prophet-muhammad') continue;
+    const fields = [
+      rec.shortName,
+      rec.fullName,
+      rec.kunyahAndLaqab || '',
+      ...(rec.aliases || []),
+      ...(EXTRA_CANONICAL_ALIASES[rec.id] || [])
+    ]
+      .map(normalizeArabicIsnadToken)
+      .filter((f) => f.length >= 2);
+
+    const teacherStudentBlob = normalizeArabicIsnadToken(
+      [
+        ...(rec.documentedTeachers || []),
+        ...(rec.documentedStudents || [])
+      ].join(' ')
+    );
+
+    let bestScore = 0;
+    for (const qv of qVariants) {
+      for (const f of fields) {
+        if (f === qv) {
+          bestScore = Math.max(bestScore, 100);
+        } else if (f.startsWith(`${qv} `) || f.endsWith(` ${qv}`) || f.includes(` ${qv} `)) {
+          bestScore = Math.max(bestScore, 80);
+        } else if (qv.length >= 4 && f.includes(qv)) {
+          bestScore = Math.max(bestScore, 60);
+        } else if (f.length >= 4 && qv.includes(f)) {
+          bestScore = Math.max(bestScore, 50);
+        }
+      }
+      // Also check teacher/student name match when query has >= 2 words
+      if (bestScore === 0 && qv.includes(' ') && teacherStudentBlob.includes(qv)) {
+        bestScore = 25;
+      }
+    }
+
+    if (bestScore >= 50) {
+      scored.push({ rec, score: bestScore });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 8).map((s) => s.rec);
+}
+
+/**
+ * Fast, comprehensive multi-faceted search & filter across ALL 42,144+ indexed Hadiths in sub-30ms.
+ * Searches Matn, Companion, ALL Isnad narrators (via canonical ID + text), Teachers/Students,
+ * Book titles, Hadith numbers, and Hadith Grades/Terminology seamlessly.
+ */
+export function browseEncyclopediaHadiths(opts: {
+  grade: HadithSectionFilterKey;
+  bookId?: string;
+  q?: string;
+  companion?: string;
+  narratorId?: string;
+  narratorGrade?: JarhTadilGradeKey | 'all';
+  defect?: HadithAttributeTag | 'all';
+  isnadStatus?: IsnadVerificationStatus | 'all';
+  femaleOnly?: boolean;
+  page: number;
+  limit: number;
+}): EncyclopediaBrowseResponse {
+  const entries = getEncyclopediaIndex();
+  const narratorIndex = getNarratorIndexCached();
+  const safeLimit = Math.max(1, Math.min(40, opts.limit || 20));
+  const safePage = Math.max(1, Math.min(5000, opts.page || 1));
+
+  // Precompute narrator IDs matching a specific Jarh wa Ta'dil grade filter if requested
+  let narratorGradeMatchSet: Set<string> | null = null;
+  if (opts.narratorGrade && opts.narratorGrade !== 'all') {
+    const enriched = applyNarratorScholarlyEnrichments(INITIAL_NARRATORS);
+    narratorGradeMatchSet = new Set<string>();
+    for (const rec of Object.values(enriched)) {
+      const cls = classifyNarratorJarhTadil(rec);
+      if (opts.narratorGrade === 'mudallis') {
+        if (cls.isMudallis) narratorGradeMatchSet.add(rec.id);
+      } else if (cls.primaryKey === opts.narratorGrade) {
+        narratorGradeMatchSet.add(rec.id);
+      }
+    }
+  }
+
+  const normQ = opts.q ? normalizeArabicIsnadToken(opts.q) : '';
+  const normCompanion = opts.companion ? normalizeArabicIsnadToken(opts.companion) : '';
+
+  // Detect matched canonical narrators for query (enables exact ID-based narrator search even when name is absent from Matn!)
+  const matchedCanonicalNarrators = normQ ? findCanonicalNarratorsMatchingQuery(normQ) : [];
+  const matchedCanonicalIdSet = new Set(matchedCanonicalNarrators.map((n) => n.id));
+
+  // Detect pure grade query intent (e.g. "حديث صحيح", "حديث ضعيف", "حديث حسن", "حديث موضوع", "حديث معلول")
+  let impliedGradeFromQuery: HadithSectionFilterKey | null = null;
+  const strippedQueryForIntent = normQ
+    .replace(/^(?:حديث|احاديث)\s+/g, '')
+    .trim();
+  if (normQ) {
+    if (strippedQueryForIntent === 'صحيح' || strippedQueryForIntent === 'الصحيح') {
+      impliedGradeFromQuery = 'sahih';
+    } else if (strippedQueryForIntent === 'حسن' || strippedQueryForIntent === 'الحسن') {
+      impliedGradeFromQuery = 'hasan';
+    } else if (strippedQueryForIntent === 'ضعيف' || strippedQueryForIntent === 'الضعيف') {
+      impliedGradeFromQuery = 'daif';
+    } else if (strippedQueryForIntent === 'ضعيف جدا') {
+      impliedGradeFromQuery = 'daif-jiddan';
+    } else if (strippedQueryForIntent === 'موضوع' || strippedQueryForIntent === 'الموضوع') {
+      impliedGradeFromQuery = 'mawdu';
+    } else if (strippedQueryForIntent === 'معلول' || strippedQueryForIntent === 'المعلول') {
+      impliedGradeFromQuery = 'malul';
+    } else if (strippedQueryForIntent === 'منكر' || strippedQueryForIntent === 'المنكر') {
+      impliedGradeFromQuery = 'munkar';
+    } else if (strippedQueryForIntent === 'شاذ' || strippedQueryForIntent === 'الشاذ') {
+      impliedGradeFromQuery = 'shadh';
+    }
+  }
+
+  // Build effective token groups (each token expands to Arabic variants; filler words like "حديث" are dropped when paired with content words)
+  const rawTokens = normQ ? normQ.split(' ').filter((t) => t.length >= 1) : [];
+  const nonFillerTokens = rawTokens.filter(
+    (t) => !QUERY_STOP_ONLY_FILLERS.has(t) && t.length >= 2
+  );
+  const activeTokens =
+    nonFillerTokens.length > 0
+      ? nonFillerTokens
+      : rawTokens.filter((t) => t.length >= 1);
+  const tokenVariantGroups = activeTokens.map(expandArabicSearchTokenVariants);
+
+  // Detect numeric Hadith ID query
+  const numericQuery = /^\d+$/.test(normQ) ? Number(normQ) : null;
+
+  const scoredResults: Array<{ entry: CompactEncyclopediaIndexEntry; score: number }> = [];
+
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+
+    // 1. Primary Grade OR Overlapping Attribute Section Filter
+    const requestedGrade: HadithSectionFilterKey = opts.grade || 'all';
+    const effectiveGrade =
+      requestedGrade !== 'all' ? requestedGrade : impliedGradeFromQuery || 'all';
+    if (effectiveGrade !== 'all') {
+      if (
+        effectiveGrade === 'munkar' ||
+        effectiveGrade === 'shadh' ||
+        effectiveGrade === 'malul' ||
+        effectiveGrade === 'disputed'
+      ) {
+        if (!e.a.includes(effectiveGrade)) continue;
+      } else {
+        if (e.g !== effectiveGrade) continue;
+      }
+    }
+
+    // 2. Book filter
+    if (opts.bookId && opts.bookId !== 'all' && e.b !== opts.bookId) continue;
+
+    // 3. Specific Defect / Attribute filter
+    if (opts.defect && opts.defect !== 'all' && !e.a.includes(opts.defect)) continue;
+
+    // 4. Isnad Status filter
+    if (opts.isnadStatus && opts.isnadStatus !== 'all' && e.st !== opts.isnadStatus) continue;
+
+    // 5. Female narrators filter
+    if (opts.femaleOnly && !e.f) continue;
+
+    // 6. Specific Narrator ID filter (exact ID — never conflates similarly named narrators!)
+    if (opts.narratorId && opts.narratorId !== 'all') {
+      if (!e.mn.includes(opts.narratorId) && e.ci !== opts.narratorId) continue;
+    }
+
+    // 7. Narrator Jarh wa Ta'dil grade filter
+    if (narratorGradeMatchSet) {
+      let hasMatchingNarrator = false;
+      for (const nid of e.mn) {
+        if (narratorGradeMatchSet.has(nid)) {
+          hasMatchingNarrator = true;
+          break;
+        }
+      }
+      if (!hasMatchingNarrator) continue;
+    }
+
+    // 8. Companion text/ID filter
+    if (normCompanion) {
+      const compHit =
+        e.ci === opts.companion ||
+        (e.cm ? normalizeArabicIsnadToken(e.cm).includes(normCompanion) : false);
+      if (!compHit) continue;
+    }
+
+    // 9. Comprehensive Multi-Field Search (canonical narrator ID OR exact Hadith number OR multi-token Arabic variant match)
+    let score = 0;
+    if (normQ && !impliedGradeFromQuery) {
+      let matchedByCanonicalNarrator = false;
+      if (matchedCanonicalIdSet.size > 0) {
+        if (e.ci && matchedCanonicalIdSet.has(e.ci)) {
+          matchedByCanonicalNarrator = true;
+          score += 120; // Companion direct narration ranks highest!
+        } else {
+          for (const nid of e.mn) {
+            if (matchedCanonicalIdSet.has(nid)) {
+              matchedByCanonicalNarrator = true;
+              score += 90; // Appears in Isnad chain
+              break;
+            }
+          }
+        }
+      }
+
+      let matchedByNumber = false;
+      if (numericQuery !== null && e.n === numericQuery) {
+        matchedByNumber = true;
+        score += 110;
+      }
+
+      let matchedByTokens = false;
+      if (tokenVariantGroups.length > 0) {
+        let allGroupsHit = true;
+        for (const group of tokenVariantGroups) {
+          let groupHit = false;
+          for (const v of group) {
+            if (e.ns.includes(v)) {
+              groupHit = true;
+              break;
+            }
+          }
+          if (!groupHit) {
+            allGroupsHit = false;
+            break;
+          }
+        }
+        if (allGroupsHit) {
+          matchedByTokens = true;
+          score += 60;
+        }
+      }
+
+      if (!matchedByCanonicalNarrator && !matchedByNumber && !matchedByTokens) {
+        continue;
+      }
+    }
+
+    // Slight boost for complete Isnad & Sahihain when ranking search matches
+    if (normQ) {
+      if (e.st === 'complete') score += 5;
+      if (e.b === 'bukhari' || e.b === 'muslim') score += 4;
+    }
+
+    scoredResults.push({ entry: e, score });
+  }
+
+  if (normQ && !impliedGradeFromQuery) {
+    scoredResults.sort((a, b) => b.score - a.score);
+  }
+
+  const total = scoredResults.length;
+  const totalPages = Math.max(1, Math.ceil(total / safeLimit));
+  const clampedPage = Math.min(safePage, totalPages);
+  const start = (clampedPage - 1) * safeLimit;
+  const slice = scoredResults.slice(start, start + safeLimit);
+
+  const items: EncyclopediaBrowseItem[] = slice.map(({ entry: e }) => ({
+    bookId: e.b,
+    bookTitleAr: e.bt,
+    idInBook: e.n,
+    chapterId: e.c,
+    chapterTitleAr: e.ct,
+    primaryGrade: e.g,
+    primaryGradeLabelAr: e.gl,
+    attributes: e.a,
+    hasDisagreement: Boolean(e.d),
+    companionNameAr: e.cm,
+    companionId: e.ci,
+    status: e.st,
+    routesCount: e.rc,
+    excerpt: e.ex,
+    hasFemaleNarrator: Boolean(e.f),
+    scholarSummary: e.ss,
+    matchedNarratorNames: e.mn
+      .map((nid) => INITIAL_NARRATORS[nid]?.shortName)
+      .filter((x): x is string => Boolean(x))
+      .slice(0, 5)
+  }));
+
+  const matchedNarratorChips = matchedCanonicalNarrators
+    .map((n) => ({
+      id: n.id,
+      shortName: n.shortName,
+      fullName: n.fullName,
+      tabaqahLabel: n.tabaqahLabel,
+      gender: n.gender,
+      hadithCount: (narratorIndex[n.id] || []).length
+    }))
+    .filter((c) => c.hadithCount > 0)
+    .sort((a, b) => b.hadithCount - a.hadithCount);
+
+  return {
+    ok: true,
+    total,
+    page: clampedPage,
+    limit: safeLimit,
+    totalPages,
+    items,
+    matchedNarrators: matchedNarratorChips.length > 0 ? matchedNarratorChips : undefined,
+    appliedFilters: {
+      grade: opts.grade,
+      bookId: opts.bookId || 'all',
+      defect: opts.defect || 'all',
+      narratorGrade: opts.narratorGrade || 'all',
+      isnadStatus: opts.isnadStatus || 'all',
+      q: opts.q || ''
+    }
+  };
+}
+
+/**
+ * Finds genuine cross-book parallel narrations / wording variants across the 42,144+ indexed corpus
+ * using distinctive Matn words (never fabricated).
+ */
+export function findParallelNarrationsInIndex(opts: {
+  bookId: string;
+  idInBook: number;
+  matnText: string;
+  limit?: number;
+}): Array<{
+  bookId: string;
+  bookTitleAr: string;
+  idInBook: number;
+  chapterTitleAr: string;
+  primaryGrade: PrimaryHadithGrade;
+  primaryGradeLabelAr: string;
+  companionNameAr?: string;
+  excerpt: string;
+}> {
+  const stopWords = new Set([
+    'قال',
+    'قالت',
+    'كان',
+    'كانت',
+    'رسول',
+    'الله',
+    'النبي',
+    'صلي',
+    'عليه',
+    'وسلم',
+    'رضي',
+    'عنه',
+    'عنها',
+    'عنهم',
+    'عنهما',
+    'ان',
+    'انه',
+    'انها',
+    'من',
+    'في',
+    'علي',
+    'الي',
+    'عن',
+    'ما',
+    'لا',
+    'لم',
+    'لن',
+    'هو',
+    'هي',
+    'هم',
+    'هذا',
+    'هذه',
+    'ذلك',
+    'تلك',
+    'الذي',
+    'التي',
+    'الذين',
+    'ثم',
+    'اذا',
+    'فان',
+    'وان',
+    'فقال',
+    'يقول',
+    'حدثنا',
+    'اخبرنا',
+    'سمعت'
+  ]);
+
+  const norm = normalizeArabicIsnadToken(opts.matnText || '');
+  const distinctive = Array.from(
+    new Set(norm.split(' ').filter((w) => w.length >= 4 && !stopWords.has(w)))
+  ).slice(0, 5);
+
+  if (distinctive.length < 3) return [];
+
+  const entries = getEncyclopediaIndex();
+  const maxResults = opts.limit || 6;
+  const results: Array<{
+    bookId: string;
+    bookTitleAr: string;
+    idInBook: number;
+    chapterTitleAr: string;
+    primaryGrade: PrimaryHadithGrade;
+    primaryGradeLabelAr: string;
+    companionNameAr?: string;
+    excerpt: string;
+  }> = [];
+
+  const threshold = distinctive.length >= 4 ? 4 : 3;
+
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (e.b === opts.bookId && e.n === opts.idInBook) continue;
+    let hits = 0;
+    for (const w of distinctive) {
+      if (e.ns.includes(w)) hits++;
+    }
+    if (hits >= threshold) {
+      results.push({
+        bookId: e.b,
+        bookTitleAr: e.bt,
+        idInBook: e.n,
+        chapterTitleAr: e.ct,
+        primaryGrade: e.g,
+        primaryGradeLabelAr: e.gl,
+        companionNameAr: e.cm,
+        excerpt: e.ex
+      });
+      if (results.length >= maxResults) break;
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Returns paginated indexed Hadiths for a specific canonical narrator (male or female).
+ */
+export function getIndexedHadithsByNarrator(opts: {
+  narratorId: string;
+  page: number;
+  limit: number;
+  bookId?: string;
+}): {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  items: NarratorIndexedHadithRef[];
+} {
+  const index = getNarratorIndexCached();
+  let list = index[opts.narratorId] || [];
+  if (opts.bookId && opts.bookId !== 'all') {
+    list = list.filter((item) => item.bookId === opts.bookId);
+  }
+  const safeLimit = Math.max(1, Math.min(50, opts.limit || 20));
+  const safePage = Math.max(1, Math.min(500, opts.page || 1));
+  const total = list.length;
+  const start = (safePage - 1) * safeLimit;
+
+  return {
+    total,
+    page: safePage,
+    limit: safeLimit,
+    totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    items: list.slice(start, start + safeLimit)
+  };
+}

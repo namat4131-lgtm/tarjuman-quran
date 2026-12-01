@@ -1,0 +1,136 @@
+import {
+  LIBRARY_CATEGORIES,
+  type LibraryAuditMetadata,
+  type LibraryAuthorRecord,
+  type LibraryBookRecord,
+  type LibraryCategoryId,
+  type LibraryVolumeItem,
+  type BookFileStatus,
+  isSameBookIdentity,
+  matchesLibrarySearch,
+  normalizeLibraryArabic,
+  formatFileSizeArabic
+} from './islamicLibraryTypes.ts';
+import { CATALOG_GROUPS_PART1, type CompactAuthorGroupSeed } from './islamicLibraryCatalogPart1.ts';
+import {
+  CATALOG_GROUPS_PART2,
+  DEDUPLICATION_AUDIT_NOTES,
+  EXCLUDED_ENTRIES_AUDIT,
+  MERGED_DUPLICATE_RECORDS_COUNT
+} from './islamicLibraryCatalogPart2.ts';
+
+export {
+  LIBRARY_CATEGORIES,
+  isSameBookIdentity,
+  matchesLibrarySearch,
+  normalizeLibraryArabic,
+  formatFileSizeArabic
+};
+export type {
+  LibraryAuditMetadata,
+  LibraryAuthorRecord,
+  LibraryBookRecord,
+  LibraryCategoryId,
+  LibraryVolumeItem,
+  BookFileStatus
+};
+
+const ALL_AUTHOR_GROUPS: CompactAuthorGroupSeed[] = [
+  ...CATALOG_GROUPS_PART1,
+  ...CATALOG_GROUPS_PART2
+];
+
+function makeSlugId(authorId: string, index: number): string {
+  return `book-${authorId}-${index + 1}`;
+}
+
+function buildSeedData(): {
+  authors: LibraryAuthorRecord[];
+  books: LibraryBookRecord[];
+  audit: LibraryAuditMetadata;
+} {
+  const authors: LibraryAuthorRecord[] = [];
+  const books: LibraryBookRecord[] = [];
+
+  for (const group of ALL_AUTHOR_GROUPS) {
+    authors.push({
+      id: group.id,
+      name: group.name,
+      shortName: group.shortName,
+      deathYear: group.deathYear,
+      specialties: group.specialties,
+      bio: group.bio,
+      cardColorHex: group.color
+    });
+
+    group.books.forEach((b, idx) => {
+      const bookId = makeSlugId(group.id, idx);
+      const status: BookFileStatus = b.needsReview ? 'needs-review' : 'awaiting-pdf';
+      const volumes: LibraryVolumeItem[] =
+        b.volumes && b.volumes.length > 0
+          ? b.volumes.map((v, vIdx) => ({
+              id: `${bookId}-v-${vIdx + 1}`,
+              number: v.number,
+              title: v.title,
+              description: v.description,
+              status
+            }))
+          : [
+              {
+                id: `${bookId}-v-1`,
+                number: '1',
+                title: `${b.title} (النسخة الرئيسية)`,
+                status
+              }
+            ];
+
+      const volumesCount = b.volumesCount || Math.max(1, volumes.length);
+      const volumesCountLabel =
+        b.volumesLabel ||
+        (volumesCount === 1
+          ? 'مجلد واحد'
+          : volumesCount === 2
+          ? 'مجلدان'
+          : `${volumesCount} أجزاء / مجلدات`);
+
+      books.push({
+        id: bookId,
+        title: b.title,
+        alternativeTitles: b.altTitles || [],
+        authorId: group.id,
+        authorName: group.name,
+        primaryCategory: b.cat,
+        secondaryCategories: (b.sec || []).filter((c) => c !== b.cat),
+        summary:
+          b.summary ||
+          `كتاب «${b.title}» من مؤلفات ${group.name}، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.`,
+        volumesCount,
+        volumesCountLabel,
+        bundledFilesNote: b.bundledNote,
+        volumes,
+        pdfAttachments: [],
+        status,
+        needsReview: Boolean(b.needsReview),
+        reviewNote: b.reviewNote,
+        updatedAt: '2026-11-26T00:00:00.000Z'
+      });
+    });
+  }
+
+  const audit: LibraryAuditMetadata = {
+    extractedTitlesCount: books.length + MERGED_DUPLICATE_RECORDS_COUNT,
+    mergedDuplicatesCount: MERGED_DUPLICATE_RECORDS_COUNT,
+    notAddedCount: 0,
+    deduplicationNotes: [...DEDUPLICATION_AUDIT_NOTES],
+    excludedEntries: [...EXCLUDED_ENTRIES_AUDIT],
+    lastUpdatedAt: '2026-11-26T00:00:00.000Z'
+  };
+
+  return { authors, books, audit };
+}
+
+const BUILT = buildSeedData();
+
+export const LIBRARY_AUTHORS_SEED: LibraryAuthorRecord[] = BUILT.authors;
+export const LIBRARY_BOOKS_SEED: LibraryBookRecord[] = BUILT.books;
+export const INITIAL_LIBRARY_AUDIT: LibraryAuditMetadata = BUILT.audit;

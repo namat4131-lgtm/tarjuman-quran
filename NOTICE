@@ -1,0 +1,29 @@
+ترجمان القرآن (Tarjuman Al-Quran)
+Copyright (c) 2026 Tarjuman Al-Quran Project
+
+This software includes or integrates third-party open-source components, fonts,
+and external Islamic scholarly services. All respective copyrights and licenses
+belong to their original authors and institutions:
+
+1. Qibla Finder Module (public/qibla-finder/)
+   Copyright (c) 2026 S3eidat
+   Licensed under the MIT License (see public/qibla-finder/LICENSE).
+
+2. Uthmani Mushaf Font (public/fonts/UthmanicHafs1Ver18.woff2)
+   KFGQPC Uthmanic Script HAFS — King Fahd Glorious Qur'an Printing Complex (مجمع الملك فهد لطباعة المصحف الشريف).
+   Used exclusively for faithful rendering of the Holy Qur'an in Uthmani script.
+
+3. Open-Source Libraries (see package.json)
+   - React & React DOM (MIT License)
+   - Vite & @vitejs/plugin-react (MIT License)
+   - Tailwind CSS & @tailwindcss/vite (MIT License)
+   - Express (MIT License)
+   - Lucide React Icons (ISC License)
+   - Motion (MIT License)
+   - PDF.js / pdfjs-dist (Apache License 2.0)
+   - @google/genai SDK (Apache License 2.0)
+
+4. External Audio, Qur'an & Hadith APIs
+   Qur'an recitations, Mushaf page APIs, prayer times, and external PDF book
+   links are streamed or referenced from their official external providers as
+   documented in ATTRIBUTION.md.

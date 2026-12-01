@@ -1,0 +1,781 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { ViewType, Theme, Language } from './types';
+import { CityLocation, DEFAULT_APP_CITY, normalizeToMainCity } from './data/geoDatabase';
+import { 
+  PrayerCalculationSettings, 
+  DEFAULT_PRAYER_SETTINGS 
+} from './data/prayerCalculation';
+import { SURAHS_LIST } from './data/quranData';
+import { Navbar } from './components/Navbar';
+import { BottomNav } from './components/BottomNav';
+import { AudioPlayerFloating } from './components/AudioPlayerFloating';
+import { CascadingLocationPickerModal } from './components/CascadingLocationPickerModal';
+import { AppThemeModal } from './components/AppThemeSelector';
+import {
+  AppColorThemeId,
+  applyAppThemeToDocument,
+  loadSavedAppColorTheme,
+  loadSavedThemeMode,
+  saveAppColorTheme,
+  saveThemeMode,
+} from './data/appThemes';
+import { unifiedAudioEngine } from './utils/unifiedAudioEngine';
+import { useGlobalDomTranslator } from './utils/globalTranslator';
+import {
+  TRANSLATIONS,
+  getLanguageDir,
+  LANGUAGE_OPTIONS,
+  normalizeStoredLanguage
+} from './utils/i18n';
+
+// Eager HomeView for instant first paint; all other sections lazy-load on demand for fast startup & low RAM
+import { HomeView } from './views/HomeView';
+
+const QuranView = React.lazy(() =>
+  import('./views/QuranView').then((m) => ({ default: m.QuranView }))
+);
+const PrayerTimesView = React.lazy(() =>
+  import('./views/PrayerTimesView').then((m) => ({ default: m.PrayerTimesView }))
+);
+const AdhkarView = React.lazy(() =>
+  import('./views/AdhkarView').then((m) => ({ default: m.AdhkarView }))
+);
+const TasbihView = React.lazy(() =>
+  import('./views/TasbihView').then((m) => ({ default: m.TasbihView }))
+);
+const FeelingsView = React.lazy(() =>
+  import('./views/FeelingsView').then((m) => ({ default: m.FeelingsView }))
+);
+const KhitmaView = React.lazy(() =>
+  import('./views/KhitmaView').then((m) => ({ default: m.KhitmaView }))
+);
+const RecitersView = React.lazy(() =>
+  import('./views/RecitersView').then((m) => ({ default: m.RecitersView }))
+);
+const RuqyahView = React.lazy(() =>
+  import('./views/RuqyahView').then((m) => ({ default: m.RuqyahView }))
+);
+const KidsView = React.lazy(() =>
+  import('./views/KidsView').then((m) => ({ default: m.KidsView }))
+);
+const QuizView = React.lazy(() =>
+  import('./views/QuizView').then((m) => ({ default: m.QuizView }))
+);
+const DhikrGroupView = React.lazy(() =>
+  import('./views/DhikrGroupView').then((m) => ({ default: m.DhikrGroupView }))
+);
+const ProfileView = React.lazy(() =>
+  import('./views/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+const OwnerView = React.lazy(() =>
+  import('./views/OwnerView').then((m) => ({ default: m.OwnerView }))
+);
+const QiblaView = React.lazy(() =>
+  import('./views/QiblaView').then((m) => ({ default: m.QiblaView }))
+);
+const ChannelsView = React.lazy(() =>
+  import('./views/ChannelsView').then((m) => ({ default: m.ChannelsView }))
+);
+const HadithEncyclopediaView = React.lazy(() =>
+  import('./views/HadithEncyclopediaView').then((m) => ({ default: m.HadithEncyclopediaView }))
+);
+const IslamicLibraryView = React.lazy(() =>
+  import('./views/IslamicLibraryView').then((m) => ({ default: m.IslamicLibraryView }))
+);
+
+import {
+  AuthUserSession,
+  getActiveAuthSession,
+  syncAccountsToServerInBackground
+} from './utils/authService';
+
+export default function App() {
+  const [currentView, setCurrentViewState] = useState<ViewType>(() => {
+    if (typeof window !== 'undefined') {
+      if (window.location.search.includes('owner_reset_token=')) {
+        return 'owner';
+      }
+      if (window.location.search.includes('reset_token=')) {
+        return 'auth';
+      }
+    }
+    return 'home';
+  });
+
+  const previousViewRef = useRef<ViewType>('home');
+  const currentViewRef = useRef<ViewType>(currentView);
+  currentViewRef.current = currentView;
+
+  // Unified navigation handler that pushes browser history state so phone Back button works naturally
+  const setCurrentView = React.useCallback((nextView: ViewType) => {
+    const prev = currentViewRef.current;
+    if (nextView !== prev) {
+      if (prev !== 'qibla') {
+        previousViewRef.current = prev;
+      }
+      currentViewRef.current = nextView;
+      setCurrentViewState(nextView);
+      if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+        try {
+          window.history.pushState({ view: nextView, from: prev }, '');
+        } catch {
+          // ignore history restrictions in sandboxed environments
+        }
+      }
+    } else if (nextView === 'qibla') {
+      setCurrentViewState('qibla');
+    }
+  }, []);
+
+  const handleBackFromQibla = React.useCallback(() => {
+    const fallbackView =
+      previousViewRef.current && previousViewRef.current !== 'qibla'
+        ? previousViewRef.current
+        : 'home';
+    currentViewRef.current = fallbackView;
+    setCurrentViewState(fallbackView);
+  }, []);
+
+  // Sync with phone hardware Back button (popstate) & Escape key
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.history.replaceState({ view: currentViewRef.current }, '');
+    } catch {
+      // ignore
+    }
+
+    const handlePopState = (event: PopStateEvent) => {
+      const targetView = (event.state && (event.state.view as ViewType)) || '';
+      if (targetView && targetView !== currentViewRef.current) {
+        currentViewRef.current = targetView;
+        setCurrentViewState(targetView);
+      } else if (currentViewRef.current === 'qibla') {
+        const fallback =
+          previousViewRef.current && previousViewRef.current !== 'qibla'
+            ? previousViewRef.current
+            : 'home';
+        currentViewRef.current = fallback;
+        setCurrentViewState(fallback);
+      } else if (currentViewRef.current !== 'home') {
+        currentViewRef.current = 'home';
+        setCurrentViewState('home');
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && currentViewRef.current === 'qibla') {
+        handleBackFromQibla();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [handleBackFromQibla]);
+
+  const [authUser, setAuthUser] = useState<AuthUserSession | null>(() =>
+    getActiveAuthSession()
+  );
+
+  useEffect(() => {
+    syncAccountsToServerInBackground();
+  }, []);
+  
+  // Theme state: dark (ليلي) / light (نهاري) — persisted globally & per user
+  const [theme, setTheme] = useState<Theme>(() => loadSavedThemeMode(getActiveAuthSession()?.id));
+
+  // Unified 5-theme color system («السمات والألوان»): rose | blue | green | purple | gold
+  const [appColorTheme, setAppColorTheme] = useState<AppColorThemeId>(() =>
+    loadSavedAppColorTheme(getActiveAuthSession()?.id)
+  );
+  const [previewColorTheme, setPreviewColorTheme] = useState<AppColorThemeId | null>(null);
+  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
+
+  // Reload per-user saved theme preferences whenever account session changes
+  useEffect(() => {
+    const uid = authUser?.id || null;
+    setTheme(loadSavedThemeMode(uid));
+    setAppColorTheme(loadSavedAppColorTheme(uid));
+    setPreviewColorTheme(null);
+  }, [authUser?.id]);
+
+  // Language state: ar (العربية RTL) | en (English LTR) | tr (Türkçe LTR) | ku (کوردی سۆرانی RTL) | kmr (Kurdî Kurmancî LTR)
+  const [language, setLanguage] = useState<Language>(() => {
+    try {
+      return normalizeStoredLanguage(localStorage.getItem('nur_language'));
+    } catch {
+      return 'ar';
+    }
+  });
+
+  // Synchronize all UI texts, attributes, modals, and directionality across the entire app
+  useGlobalDomTranslator(language, currentView);
+
+  const [selectedCity, setSelectedCity] = useState<CityLocation>(() => {
+    try {
+      const saved = localStorage.getItem('nur_selected_city_v3') || localStorage.getItem('nur_selected_city');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && (parsed.defaultMethod as string) === 'Tehran') {
+          parsed.defaultMethod = 'Egypt';
+        }
+        return normalizeToMainCity(parsed);
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_APP_CITY;
+  });
+
+  const [prayerSettings, setPrayerSettings] = useState<PrayerCalculationSettings>(() => {
+    try {
+      const saved = localStorage.getItem('nur_prayer_settings_v3');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && ((parsed.method as string) === 'Tehran' || !parsed.method)) {
+          parsed.method = 'Egypt';
+        }
+        return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_PRAYER_SETTINGS;
+  });
+
+  const [isCitySelectorOpen, setIsCitySelectorOpen] = useState(false);
+
+  // Medina Mushaf page state
+  const [mushafPage, setMushafPage] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem('nur_mushaf_last_page')) || 24;
+    } catch {
+      return 24;
+    }
+  });
+
+  // Full-Screen Immersive Mushaf Controls state (Default false = pure Mushaf page only)
+  const [isMushafControlsVisible, setIsMushafControlsVisible] = useState(false);
+  const [quranViewMode, setQuranViewMode] = useState<'mushaf' | 'surahs'>('mushaf');
+  const isMushafFullscreenActive = (currentView === 'quran' || currentView === 'quran-mushaf') && quranViewMode === 'mushaf';
+
+  // Unified Audio state for Quran & Reciters
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioTitle, setAudioTitle] = useState<string>('');
+  const [audioSubtitle, setAudioSubtitle] = useState<string>('');
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [audioProgress, setAudioProgress] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
+  const [currentlyPlayingSurah, setCurrentlyPlayingSurah] = useState<number | null>(null);
+  const [currentlyPlayingReciterName, setCurrentlyPlayingReciterName] = useState<string>('');
+
+  // Sync Day/Night mode & active/preview color theme to root html tag & storage
+  useEffect(() => {
+    saveThemeMode(theme, authUser?.id);
+    applyAppThemeToDocument(theme, previewColorTheme ?? appColorTheme, undefined, authUser?.id);
+  }, [theme, appColorTheme, previewColorTheme, authUser?.id]);
+
+  // Sync language and direction to html tag
+  useEffect(() => {
+    try {
+      localStorage.setItem('nur_language', language);
+      const meta = LANGUAGE_OPTIONS.find((l) => l.code === language);
+      document.documentElement.lang = meta?.bcp47 || language;
+      document.documentElement.dir = getLanguageDir(language);
+    } catch {
+      // ignore
+    }
+  }, [language]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => {
+      const next: Theme = prev === 'dark' ? 'light' : 'dark';
+      saveThemeMode(next, authUser?.id);
+      return next;
+    });
+  };
+
+  const handleApplyAppColorTheme = (nextColorTheme: AppColorThemeId) => {
+    setAppColorTheme(nextColorTheme);
+    setPreviewColorTheme(null);
+    saveAppColorTheme(nextColorTheme, authUser?.id);
+  };
+
+  const handleSelectLanguage = (lang: Language) => {
+    setLanguage(lang);
+  };
+
+  // Audio handlers powered by unifiedAudioEngine
+  const handlePlaySurahAudio = (surahNumber: number, surahName: string, reciterName: string, url: string) => {
+    setCurrentlyPlayingSurah(surahNumber);
+    setCurrentlyPlayingReciterName(reciterName);
+    setAudioTitle(`سورة ${surahName}`);
+    setAudioSubtitle(`بصوت القارئ ${reciterName}`);
+    setAudioUrl(url);
+    setAudioError(null);
+    setIsLoadingAudio(true);
+
+    // Derive next/prev surah URL if standard 3-digit surah URL pattern (e.g. /001.mp3)
+    const buildAdjacentSurahUrl = (targetSurahNum: number): string | null => {
+      if (targetSurahNum < 1 || targetSurahNum > 114) return null;
+      const padded = String(targetSurahNum).padStart(3, '0');
+      if (/\/\d{3}\.mp3(\?.*)?$/i.test(url)) {
+        return url.replace(/\/\d{3}\.mp3(\?.*)?$/i, `/${padded}.mp3`);
+      }
+      return null;
+    };
+
+    const nextSurahUrl = buildAdjacentSurahUrl(surahNumber + 1);
+    if (nextSurahUrl) {
+      unifiedAudioEngine.preloadNext(nextSurahUrl);
+    }
+
+    unifiedAudioEngine.playTrack(
+      {
+        id: `global-quran-${surahNumber}-${reciterName}`,
+        section: 'global-quran',
+        title: `سورة ${surahName}`,
+        reciterName,
+        surahOrDhikrName: surahName,
+        trackNumber: surahNumber,
+        primaryUrl: url
+      },
+      {
+        onPlay: () => {
+          setIsPlayingAudio(true);
+          setIsLoadingAudio(false);
+          setAudioError(null);
+        },
+        onPause: () => {
+          setIsPlayingAudio(false);
+        },
+        onLoadingChange: (loading) => {
+          setIsLoadingAudio(loading);
+        },
+        onLoadedMetadata: (dur) => {
+          setAudioDuration(dur);
+        },
+        onTimeUpdate: (cur, dur) => {
+          setAudioProgress(cur);
+          if (dur > 0) setAudioDuration(dur);
+        },
+        onEnded: () => {
+          // Automatically advance to the next Surah with the same reciter & riwayah
+          const nextNum = surahNumber + 1;
+          const nextSurahMeta = SURAHS_LIST.find(s => s.number === nextNum);
+          const nextUrl = buildAdjacentSurahUrl(nextNum);
+          if (nextSurahMeta && nextUrl) {
+            handlePlaySurahAudio(nextSurahMeta.number, nextSurahMeta.name, reciterName, nextUrl);
+          } else {
+            setIsPlayingAudio(false);
+            setIsLoadingAudio(false);
+            setAudioProgress(0);
+          }
+        },
+        onNext: () => {
+          const nextNum = surahNumber + 1;
+          const nextSurahMeta = SURAHS_LIST.find(s => s.number === nextNum);
+          const nextUrl = buildAdjacentSurahUrl(nextNum);
+          if (nextSurahMeta && nextUrl) {
+            handlePlaySurahAudio(nextSurahMeta.number, nextSurahMeta.name, reciterName, nextUrl);
+          }
+        },
+        onPrev: () => {
+          const prevNum = surahNumber - 1;
+          const prevSurahMeta = SURAHS_LIST.find(s => s.number === prevNum);
+          const prevUrl = buildAdjacentSurahUrl(prevNum);
+          if (prevSurahMeta && prevUrl) {
+            handlePlaySurahAudio(prevSurahMeta.number, prevSurahMeta.name, reciterName, prevUrl);
+          }
+        },
+        onError: (msg) => {
+          setIsPlayingAudio(false);
+          setIsLoadingAudio(false);
+          setAudioError(msg);
+        },
+        onSectionPreempted: () => {
+          setIsPlayingAudio(false);
+          setIsLoadingAudio(false);
+        }
+      }
+    );
+  };
+
+  const handleRetryAudio = () => {
+    if (!audioUrl || !currentlyPlayingSurah) return;
+    const surahMeta = SURAHS_LIST.find(s => s.number === currentlyPlayingSurah);
+    handlePlaySurahAudio(
+      currentlyPlayingSurah,
+      surahMeta ? surahMeta.name : '',
+      currentlyPlayingReciterName || 'مشاري بن راشد العفاسي',
+      audioUrl
+    );
+  };
+
+  const handlePlayQuickSurah = (surahNumber: number) => {
+    const s = SURAHS_LIST.find(x => x.number === surahNumber) || SURAHS_LIST[0];
+    const defaultUrl = `https://cdn.mp3quran.net/audio/mishary-alafasy/r1/${String(s.number).padStart(3, '0')}.mp3`;
+    handlePlaySurahAudio(s.number, s.name, 'مشاري بن راشد العفاسي', defaultUrl);
+  };
+
+  const handleTogglePlayAudio = () => {
+    if (!audioUrl) return;
+    if (isPlayingAudio) {
+      unifiedAudioEngine.pause();
+      setIsPlayingAudio(false);
+    } else {
+      setAudioError(null);
+      if (unifiedAudioEngine.getActiveSection() === 'global-quran') {
+        unifiedAudioEngine.resume();
+      } else if (currentlyPlayingSurah) {
+        handleRetryAudio();
+      }
+    }
+  };
+
+  const handleSeekAudio = (seconds: number) => {
+    unifiedAudioEngine.seekTo(seconds);
+    setAudioProgress(seconds);
+  };
+
+  const handleCloseAudio = () => {
+    unifiedAudioEngine.stopSection('global-quran');
+    setIsPlayingAudio(false);
+    setIsLoadingAudio(false);
+    setAudioError(null);
+    setAudioUrl(null);
+    setCurrentlyPlayingSurah(null);
+    setCurrentlyPlayingReciterName('');
+  };
+
+  const handleSelectCity = (city: CityLocation) => {
+    const cleanCity = normalizeToMainCity(city);
+    setSelectedCity(cleanCity);
+    try {
+      localStorage.setItem('nur_selected_city_v3', JSON.stringify(cleanCity));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleUpdatePrayerSettings = (newSettings: PrayerCalculationSettings) => {
+    setPrayerSettings(newSettings);
+    try {
+      localStorage.setItem('nur_prayer_settings_v3', JSON.stringify(newSettings));
+    } catch {
+      // ignore
+    }
+  };
+
+  // Scroll to top & cleanly stop section-scoped audio on view change
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (currentView !== 'adhkar' && currentView !== 'adhkar-sleep') {
+      unifiedAudioEngine.stopSection('adhkar');
+      unifiedAudioEngine.stopSection('sleep-adhkar');
+    }
+    if (currentView !== 'ruqyah' && currentView !== 'adhkar') {
+      unifiedAudioEngine.stopSection('ruqyah');
+    }
+    if (currentView !== 'quran' && currentView !== 'quran-mushaf') {
+      unifiedAudioEngine.stopSection('mushaf-ayah');
+    }
+  }, [currentView]);
+
+  return (
+    <div
+      className="min-h-screen flex flex-col font-sans transition-colors duration-300 selection:bg-amber-500/25"
+      style={{
+        backgroundColor: 'var(--bg-primary)',
+        color: 'var(--text-primary)',
+      }}
+    >
+      
+      {/* Top Navbar with Language Dropdown, Sky Icon, Day/Night Toggle & Color Themes */}
+      {!isMushafFullscreenActive && (
+        <Navbar
+          currentView={currentView}
+          setCurrentView={setCurrentView}
+          selectedCity={selectedCity}
+          onOpenCitySelector={() => setIsCitySelectorOpen(true)}
+          isPlayingAudio={isPlayingAudio}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onOpenThemesModal={() => setIsThemeModalOpen(true)}
+          language={language}
+          onSelectLanguage={handleSelectLanguage}
+        />
+      )}
+
+      {/* Main View Area */}
+      <main className={isMushafFullscreenActive ? "flex-1 w-full p-0" : "flex-1 max-w-4xl w-full mx-auto px-4 pt-3"}>
+        {currentView === 'home' && (
+          <HomeView
+            setCurrentView={setCurrentView}
+            selectedCity={selectedCity}
+            onOpenCitySelector={() => setIsCitySelectorOpen(true)}
+            onPlaySurah={handlePlayQuickSurah}
+            theme={theme}
+            language={language}
+            prayerSettings={prayerSettings}
+          />
+        )}
+
+        <React.Suspense
+          fallback={
+            <div className="p-10 text-center text-xs font-bold opacity-70 animate-pulse">
+              {TRANSLATIONS[language].loadingSection}
+            </div>
+          }
+        >
+        {(currentView === 'quran' || currentView === 'quran-mushaf') && (
+          <QuranView
+            onPlaySurahAudio={handlePlaySurahAudio}
+            currentlyPlayingSurah={currentlyPlayingSurah}
+            isPlaying={isPlayingAudio}
+            onTogglePlay={handleTogglePlayAudio}
+            initialMushafPage={mushafPage}
+            defaultToMushaf={true}
+            isControlsVisible={isMushafControlsVisible}
+            onToggleControlsVisibility={(vis) => setIsMushafControlsVisible(vis)}
+            onViewModeChange={(mode) => setQuranViewMode(mode)}
+            theme={theme}
+          />
+        )}
+
+        {currentView === 'prayer' && (
+          <PrayerTimesView
+            selectedCity={selectedCity}
+            onSelectCity={handleSelectCity}
+            setCurrentView={setCurrentView}
+            onOpenCitySelector={() => setIsCitySelectorOpen(true)}
+            prayerSettings={prayerSettings}
+            theme={theme}
+          />
+        )}
+
+        {currentView === 'qibla' && (
+          <QiblaView
+            selectedCity={selectedCity}
+            onSelectCity={handleSelectCity}
+            onOpenCitySelector={() => setIsCitySelectorOpen(true)}
+            onBack={handleBackFromQibla}
+            theme={theme}
+          />
+        )}
+
+        {(currentView === 'adhkar' || currentView === 'adhkar-sleep') && (
+          <AdhkarView
+            initialCategory={currentView === 'adhkar-sleep' ? 'sleep' : 'morning'}
+            theme={theme}
+            onOpenMushafPage={(page) => {
+              setMushafPage(page);
+              try {
+                localStorage.setItem('nur_mushaf_last_page', String(page));
+                localStorage.setItem('nur_khitma_page', String(page));
+                localStorage.setItem('nur_quran_view_mode', 'mushaf');
+              } catch {
+                // ignore
+              }
+              setQuranViewMode('mushaf');
+              setIsMushafControlsVisible(true);
+              setCurrentView('quran-mushaf');
+            }}
+          />
+        )}
+
+        {currentView === 'tasbih' && (
+          <TasbihView />
+        )}
+
+        {currentView === 'feelings' && (
+          <FeelingsView onBack={() => setCurrentView('home')} />
+        )}
+
+        {currentView === 'khitma' && (
+          <KhitmaView 
+            onOpenMushafPage={(page) => {
+              setMushafPage(page);
+              setCurrentView('quran-mushaf');
+            }}
+            setCurrentView={setCurrentView}
+            theme={theme}
+          />
+        )}
+
+        {currentView === 'reciters' && (
+          <RecitersView
+            onPlaySurahAudio={handlePlaySurahAudio}
+            currentlyPlayingSurah={currentlyPlayingSurah}
+            currentlyPlayingReciterName={currentlyPlayingReciterName}
+            isPlaying={isPlayingAudio}
+            isLoadingAudio={isLoadingAudio}
+            audioError={audioError}
+            onTogglePlay={handleTogglePlayAudio}
+            onRetryAudio={handleRetryAudio}
+            theme={theme}
+          />
+        )}
+
+        {currentView === 'ruqyah' && (
+          <RuqyahView theme={theme} />
+        )}
+
+        {currentView === 'kids' && (
+          <KidsView theme={theme} onBack={() => setCurrentView('home')} />
+        )}
+
+        {currentView === 'quiz' && (
+          <QuizView theme={theme} onBack={() => setCurrentView('home')} />
+        )}
+
+        {currentView === 'dhikr-group' && (
+          <DhikrGroupView theme={theme} onBack={() => setCurrentView('home')} />
+        )}
+
+        {currentView === 'channels' && (
+          <React.Suspense
+            fallback={
+              <div className="p-8 text-center text-xs font-bold opacity-70">
+                جاري فتح قسم منوعات...
+              </div>
+            }
+          >
+            <ChannelsView
+              theme={theme}
+              language={language}
+              onBack={() => setCurrentView('home')}
+            />
+          </React.Suspense>
+        )}
+
+        {currentView === 'hadith-encyclopedia' && (
+          <React.Suspense
+            fallback={
+              <div className="p-8 text-center text-xs font-bold opacity-70">
+                جاري فتح موسوعة الحديث النبوي الشريف...
+              </div>
+            }
+          >
+            <HadithEncyclopediaView
+              theme={theme}
+              onToggleTheme={handleToggleTheme}
+              onBack={() => setCurrentView('home')}
+            />
+          </React.Suspense>
+        )}
+
+        {currentView === 'islamic-library' && (
+          <React.Suspense
+            fallback={
+              <div className="p-8 text-center text-xs font-bold opacity-70">
+                جاري فتح المكتبة الإسلامية الشاملة...
+              </div>
+            }
+          >
+            <IslamicLibraryView
+              theme={theme}
+              ownerToken={authUser?.ownerToken}
+              onBack={() => setCurrentView('home')}
+            />
+          </React.Suspense>
+        )}
+
+        {(currentView === 'profile' ||
+          currentView === 'settings' ||
+          currentView === 'auth' ||
+          currentView === 'about') && (
+          <ProfileView
+            initialSection={currentView}
+            setCurrentView={setCurrentView}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            appColorTheme={appColorTheme}
+            previewColorTheme={previewColorTheme}
+            onPreviewColorTheme={setPreviewColorTheme}
+            onApplyColorTheme={handleApplyAppColorTheme}
+            language={language}
+            onSelectLanguage={handleSelectLanguage}
+            selectedCity={selectedCity}
+            onOpenCitySelector={() => setIsCitySelectorOpen(true)}
+            authUser={authUser}
+            onAuthUserChange={setAuthUser}
+          />
+        )}
+
+        {currentView === 'owner' && (
+          <OwnerView
+            theme={theme}
+            language={language}
+            authUser={authUser}
+            onAuthUserChange={setAuthUser}
+            setCurrentView={setCurrentView}
+          />
+        )}
+        </React.Suspense>
+      </main>
+
+      {/* Floating Audio Bar (Only visible when controls are active or in other views) */}
+      {audioUrl && (!isMushafFullscreenActive || isMushafControlsVisible) && (
+        <AudioPlayerFloating
+          title={audioTitle}
+          subtitle={audioSubtitle}
+          isPlaying={isPlayingAudio}
+          isLoading={isLoadingAudio}
+          error={audioError}
+          onTogglePlay={handleTogglePlayAudio}
+          onRetry={handleRetryAudio}
+          onClose={handleCloseAudio}
+          progress={audioProgress}
+          duration={audioDuration}
+          onSeek={handleSeekAudio}
+          theme={theme}
+        />
+      )}
+
+      {/* Bottom Floating Navigation Bar */}
+      <BottomNav
+        currentView={currentView}
+        setCurrentView={(view) => {
+          setCurrentView(view);
+          setIsMushafControlsVisible(false);
+        }}
+        theme={theme}
+        language={language}
+        isVisible={isMushafFullscreenActive ? isMushafControlsVisible : true}
+        authUser={authUser}
+      />
+
+      {/* Comprehensive Cascading Location & Prayer Settings Modal */}
+      <CascadingLocationPickerModal
+        isOpen={isCitySelectorOpen}
+        onClose={() => setIsCitySelectorOpen(false)}
+        selectedCity={selectedCity}
+        onSelectCity={handleSelectCity}
+        settings={prayerSettings}
+        onUpdateSettings={handleUpdatePrayerSettings}
+        theme={theme}
+      />
+
+      {/* Unified App Themes Modal («السمات والألوان») */}
+      <AppThemeModal
+        isOpen={isThemeModalOpen}
+        onClose={() => setIsThemeModalOpen(false)}
+        mode={theme}
+        onToggleMode={handleToggleTheme}
+        appliedTheme={appColorTheme}
+        previewTheme={previewColorTheme}
+        onPreviewTheme={setPreviewColorTheme}
+        onApplyTheme={handleApplyAppColorTheme}
+        userId={authUser?.id}
+      />
+
+    </div>
+  );
+}

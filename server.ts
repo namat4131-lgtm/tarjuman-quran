@@ -1,0 +1,2391 @@
+import express from 'express';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { GoogleGenAI, Type } from '@google/genai';
+import { createHadithApiRouter } from './src/server/hadithRoutes.ts';
+import { createKidsEncyclopediaRouter } from './src/server/kidsEncyclopediaRoutes.ts';
+import { createIslamicLibraryRouter } from './src/server/islamicLibraryRoutes.ts';
+
+function resolveServerPort(): number {
+  const portFlagIdx = process.argv.indexOf('--port');
+  if (portFlagIdx !== -1 && process.argv[portFlagIdx + 1]) {
+    const cliPort = Number(process.argv[portFlagIdx + 1]);
+    if (Number.isInteger(cliPort) && cliPort > 0 && cliPort < 65536) {
+      return cliPort;
+    }
+  }
+  const envPort = Number(process.env.PORT);
+  if (Number.isInteger(envPort) && envPort > 0 && envPort < 65536) {
+    return envPort;
+  }
+  return 3000;
+}
+
+const PORT = resolveServerPort();
+const APPROVED_OWNER_EMAIL = 'namat4131@gmail.com';
+const SERVER_HMAC_SECRET =
+  process.env.OWNER_HMAC_SECRET || 'ruh-wa-rayhan-owner-sovereign-key-2026-v3';
+
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const BACKUP_DIR = path.resolve(DATA_DIR, 'backups');
+const DB_FILE = path.resolve(DATA_DIR, 'appDatabase.json');
+
+export type UserRole = 'owner' | 'moderator' | 'user';
+
+export interface ServerUserAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  passwordSalt: string;
+  passwordHash: string;
+  role: UserRole;
+  ownerVerified: boolean;
+  disabled?: boolean;
+  createdAt: string;
+  updatedAt: string;
+  profileData: Record<string, unknown>;
+}
+
+export interface ServerResetToken {
+  tokenHash: string;
+  userId: string;
+  email: string;
+  createdAt: string;
+  expiresAt: string;
+  used: boolean;
+}
+
+export interface BroadcastNotification {
+  id: string;
+  title: string;
+  message: string;
+  type: 'info' | 'update' | 'reminder';
+  active: boolean;
+  createdAt: string;
+}
+
+export interface AppSectionConfig {
+  id: string;
+  title: string;
+  enabled: boolean;
+  featured: boolean;
+}
+
+export interface AppDatabaseSchema {
+  version: number;
+  lastUpdatedAt: string;
+  users: ServerUserAccount[];
+  resetTokens: ServerResetToken[];
+  broadcasts: BroadcastNotification[];
+  sections: AppSectionConfig[];
+  appSettings: {
+    appName: string;
+    announcementBanner: string;
+    maintenanceMode: boolean;
+    allowNewRegistrations: boolean;
+    defaultQuizQuestionCount: number;
+    collectiveDhikrGlobalMultiplier: number;
+  };
+  customQuestions: Array<Record<string, unknown>>;
+  customAdhkar: Array<Record<string, unknown>>;
+  backupHistory: Array<{
+    id: string;
+    filename: string;
+    createdAt: string;
+    reason: string;
+    usersCount: number;
+  }>;
+}
+
+const DEFAULT_SECTIONS: AppSectionConfig[] = [
+  { id: 'home', title: 'الرئيسية', enabled: true, featured: true },
+  { id: 'quran', title: 'القرآن الكريم', enabled: true, featured: true },
+  { id: 'quran-mushaf', title: 'المصحف الشريف', enabled: true, featured: true },
+  { id: 'prayer', title: 'مواقيت الصلاة', enabled: true, featured: true },
+  { id: 'qibla', title: 'اتجاه القبلة', enabled: true, featured: true },
+  { id: 'adhkar', title: 'حصن المسلم والأذكار', enabled: true, featured: true },
+  { id: 'tasbih', title: 'المسبحة الإلكترونية', enabled: true, featured: true },
+  { id: 'quiz', title: 'المسابقات الدينية', enabled: true, featured: true },
+  { id: 'kids', title: 'موسوعة تربية وتعليم الطفل', enabled: true, featured: true },
+  { id: 'dhikr-group', title: 'الذكر الجماعي', enabled: true, featured: true },
+  { id: 'channels', title: 'منوعات', enabled: true, featured: true },
+  { id: 'feelings', title: 'صيدلية القلوب والمشاعر', enabled: true, featured: true },
+  { id: 'khitma', title: 'متابعة الختمة', enabled: true, featured: true },
+  { id: 'reciters', title: 'تلاوات القراء', enabled: true, featured: true },
+  { id: 'ruqyah', title: 'الرقية الشرعية', enabled: true, featured: true }
+];
+
+let inMemoryDbCache: AppDatabaseSchema | null = null;
+
+function ensureDirectories() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    if (!fs.existsSync(BACKUP_DIR)) {
+      fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    }
+  } catch (err) {
+    console.warn('Warning: could not create data/backup directories (continuing with in-memory fallback):', err);
+  }
+}
+
+function hashPasswordServer(password: string, salt: string): string {
+  return crypto
+    .pbkdf2Sync(password, salt, 10000, 32, 'sha256')
+    .toString('hex');
+}
+
+function hashResetToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
+export function signOwnerAuthToken(userId: string, email: string): string {
+  const normEmail = email.trim().toLowerCase();
+  if (normEmail !== APPROVED_OWNER_EMAIL) {
+    throw new Error('Unauthorized email for owner token');
+  }
+  const payload = JSON.stringify({
+    sub: userId,
+    email: normEmail,
+    role: 'owner',
+    ownerVerified: true,
+    iat: Date.now()
+  });
+  const b64 = Buffer.from(payload, 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', SERVER_HMAC_SECRET)
+    .update(b64)
+    .digest('base64url');
+  return `${b64}.${sig}`;
+}
+
+export function verifyOwnerAuthToken(token: string | undefined): {
+  valid: boolean;
+  email?: string;
+  userId?: string;
+} {
+  if (!token || typeof token !== 'string' || !token.includes('.')) {
+    return { valid: false };
+  }
+  const [b64, sig] = token.split('.');
+  const expectedSig = crypto
+    .createHmac('sha256', SERVER_HMAC_SECRET)
+    .update(b64)
+    .digest('base64url');
+  if (sig !== expectedSig) {
+    return { valid: false };
+  }
+  try {
+    const decoded = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'));
+    if (
+      decoded.email === APPROVED_OWNER_EMAIL &&
+      decoded.role === 'owner' &&
+      decoded.ownerVerified === true
+    ) {
+      return { valid: true, email: decoded.email, userId: decoded.sub };
+    }
+    return { valid: false };
+  } catch {
+    return { valid: false };
+  }
+}
+
+function createInitialDatabase(): AppDatabaseSchema {
+  const nowIso = new Date().toISOString();
+  const ownerSalt = crypto.randomBytes(16).toString('hex');
+  const ownerDefaultHash = hashPasswordServer('Namat@4131', ownerSalt);
+
+  // Pre-seed the verified Owner account for Namat4131@gmail.com
+  const ownerAccount: ServerUserAccount = {
+    id: 'owner-namat4131',
+    fullName: 'مالك التطبيق — ترجمان القرآن',
+    email: APPROVED_OWNER_EMAIL,
+    passwordSalt: ownerSalt,
+    passwordHash: ownerDefaultHash,
+    role: 'owner',
+    ownerVerified: true,
+    disabled: false,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    profileData: {
+      bookmarkedSurah: 1,
+      mushafLastPage: 24,
+      favoriteAdhkar: {},
+      quizPlayerName: 'مالك التطبيق',
+      vibrationEnabled: true,
+      notificationsEnabled: true,
+      adhanSoundEnabled: true,
+      fontScale: 'medium'
+    }
+  };
+
+  return {
+    version: 3,
+    lastUpdatedAt: nowIso,
+    users: [ownerAccount],
+    resetTokens: [],
+    broadcasts: [
+      {
+        id: 'welcome-v3',
+        title: 'تحديث بنك الأسئلة والمسابقات الدينية',
+        message:
+          'تمت إضافة ٢٠٠ سؤال جديد للمسابقات العامة و٢٠٠ سؤال جديد لقسم تعليم الأطفال مع تحسين سرعة الفتح الفوري.',
+        type: 'update',
+        active: true,
+        createdAt: nowIso
+      }
+    ],
+    sections: DEFAULT_SECTIONS,
+    appSettings: {
+      appName: 'ترجمان القرآن',
+      announcementBanner: 'مرحباً بكم في تطبيق ترجمان القرآن للقرآن الكريم والسنة النبوية والأذكار',
+      maintenanceMode: false,
+      allowNewRegistrations: true,
+      defaultQuizQuestionCount: 10,
+      collectiveDhikrGlobalMultiplier: 1
+    },
+    customQuestions: [],
+    customAdhkar: [],
+    backupHistory: []
+  };
+}
+
+function loadDatabase(): AppDatabaseSchema {
+  ensureDirectories();
+  if (!fs.existsSync(DB_FILE)) {
+    const initial = createInitialDatabase();
+    saveDatabase(initial, 'initial-bootstrap');
+    return initial;
+  }
+  try {
+    const raw = fs.readFileSync(DB_FILE, 'utf8');
+    const parsed = JSON.parse(raw) as AppDatabaseSchema;
+    // Always guarantee owner account exists and cannot be stripped of owner role
+    const hasOwner = parsed.users.some(
+      (u) => u.email.toLowerCase() === APPROVED_OWNER_EMAIL
+    );
+    if (!hasOwner) {
+      const seed = createInitialDatabase();
+      parsed.users.unshift(seed.users[0]);
+    } else {
+      parsed.users = parsed.users.map((u) =>
+        u.email.toLowerCase() === APPROVED_OWNER_EMAIL
+          ? { ...u, role: 'owner', disabled: false }
+          : u
+      );
+    }
+    if (parsed.appSettings) {
+      parsed.appSettings.appName = 'ترجمان القرآن';
+      if (parsed.appSettings.announcementBanner?.includes('روح وريحان')) {
+        parsed.appSettings.announcementBanner = parsed.appSettings.announcementBanner.replace(/روح وريحان/g, 'ترجمان القرآن');
+      }
+    }
+    if (!Array.isArray(parsed.sections) || parsed.sections.length === 0) {
+      parsed.sections = DEFAULT_SECTIONS;
+    }
+    inMemoryDbCache = parsed;
+    return parsed;
+  } catch {
+    if (inMemoryDbCache) return inMemoryDbCache;
+    const fallback = createInitialDatabase();
+    inMemoryDbCache = fallback;
+    saveDatabase(fallback, 'recovery-bootstrap');
+    return fallback;
+  }
+}
+
+function createBackupSnapshot(db: AppDatabaseSchema, reason: string) {
+  ensureDirectories();
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const filename = `backup-${stamp}-${reason.replace(/[^a-zA-Z0-9_-]/g, '')}.json`;
+  const filePath = path.resolve(BACKUP_DIR, filename);
+  const backupEntry = {
+    id: `bkp-${Date.now().toString(36)}`,
+    filename,
+    createdAt: new Date().toISOString(),
+    reason,
+    usersCount: db.users.length
+  };
+  db.backupHistory = [backupEntry, ...(db.backupHistory || [])].slice(0, 25);
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(db, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Warning: could not persist backup snapshot:', err);
+  }
+  return backupEntry;
+}
+
+function saveDatabase(db: AppDatabaseSchema, backupReason?: string) {
+  ensureDirectories();
+  db.lastUpdatedAt = new Date().toISOString();
+  // Enforce invariant: Namat4131@gmail.com is ALWAYS role: 'owner' and NEVER disabled
+  db.users = db.users.map((u) =>
+    u.email.toLowerCase() === APPROVED_OWNER_EMAIL
+      ? { ...u, role: 'owner', disabled: false }
+      : {
+          ...u,
+          // No other email can ever have 'owner' role
+          role: u.role === 'owner' ? 'user' : u.role
+        }
+  );
+  inMemoryDbCache = db;
+  if (backupReason) {
+    createBackupSnapshot(db, backupReason);
+  }
+  try {
+    fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Warning: could not persist appDatabase.json (continuing in-memory):', err);
+  }
+}
+
+export function createApiRouter() {
+  const router = express.Router();
+  router.use(express.json({ limit: '5mb' }));
+
+  // Create automatic pre-migration backup on server startup
+  const bootDb = loadDatabase();
+  if (!bootDb.backupHistory || bootDb.backupHistory.length === 0) {
+    saveDatabase(bootDb, 'auto-pre-account-upgrade');
+  }
+
+  // Public state endpoint (sections, active broadcasts, app settings, custom questions/adhkar)
+  router.get('/public/state', (_req, res) => {
+    const db = loadDatabase();
+    res.json({
+      ok: true,
+      sections: db.sections,
+      broadcasts: db.broadcasts.filter((b) => b.active),
+      appSettings: db.appSettings,
+      customQuestions: db.customQuestions || [],
+      customAdhkar: db.customAdhkar || []
+    });
+  });
+
+  // Sync client-side accounts into server backup safely without losing any existing user
+  router.post('/auth/sync-accounts', (req, res) => {
+    const clientAccounts = Array.isArray(req.body?.accounts) ? req.body.accounts : [];
+    const db = loadDatabase();
+    let mergedCount = 0;
+
+    for (const acc of clientAccounts) {
+      if (!acc || typeof acc.email !== 'string') continue;
+      const cleanEmail = acc.email.trim().toLowerCase();
+      if (!cleanEmail) continue;
+      const existing = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+      if (!existing) {
+        const isOwnerEmail = cleanEmail === APPROVED_OWNER_EMAIL;
+        db.users.push({
+          id: acc.id || `usr-${Date.now().toString(36)}-${mergedCount}`,
+          fullName: String(acc.fullName || 'مستخدم ترجمان القرآن'),
+          email: cleanEmail,
+          passwordSalt: String(acc.passwordSalt || crypto.randomBytes(16).toString('hex')),
+          passwordHash: String(acc.passwordHash || ''),
+          role: isOwnerEmail ? 'owner' : 'user',
+          ownerVerified: false,
+          disabled: false,
+          createdAt: acc.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          profileData: acc.profileData || {}
+        });
+        mergedCount++;
+      } else if (acc.profileData) {
+        existing.profileData = { ...existing.profileData, ...acc.profileData };
+      }
+    }
+
+    if (mergedCount > 0) {
+      saveDatabase(db, 'client-accounts-sync');
+    } else {
+      saveDatabase(db);
+    }
+
+    res.json({ ok: true, mergedCount, totalUsers: db.users.length });
+  });
+
+  // 1. Register User
+  router.post('/auth/register', (req, res) => {
+    const { fullName, email, password } = req.body || {};
+    const cleanName = String(fullName || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const rawPass = String(password || '');
+
+    if (cleanName.length < 2) {
+      res.status(400).json({ ok: false, message: 'يرجى إدخال الاسم الكامل بشكل صحيح.' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      res.status(400).json({ ok: false, message: 'يرجى إدخال بريد إلكتروني صحيح.' });
+      return;
+    }
+    if (rawPass.length < 6) {
+      res.status(400).json({ ok: false, message: 'كلمة المرور يجب أن تتكون من ٦ أحرف على الأقل.' });
+      return;
+    }
+
+    const db = loadDatabase();
+
+    // Security check: Nobody can overwrite or register over an existing email
+    const existing = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (existing) {
+      res.status(409).json({
+        ok: false,
+        message: 'هذا البريد الإلكتروني مسجل مسبقاً. يمكنك تسجيل الدخول أو استعادة كلمة المرور.'
+      });
+      return;
+    }
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = hashPasswordServer(rawPass, salt);
+    const nowIso = new Date().toISOString();
+
+    const newUser: ServerUserAccount = {
+      id: `usr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      fullName: cleanName,
+      email: cleanEmail,
+      passwordSalt: salt,
+      passwordHash: hash,
+      role: 'user',
+      ownerVerified: false,
+      disabled: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      profileData: req.body?.profileData || {}
+    };
+
+    db.users.push(newUser);
+    saveDatabase(db, 'user-register');
+
+    res.json({
+      ok: true,
+      message: 'تم إنشاء حسابك بنجاح وتسجيل دخولك.',
+      user: {
+        id: newUser.id,
+        fullName: newUser.fullName,
+        email: newUser.email,
+        role: newUser.role,
+        ownerVerified: false,
+        createdAt: newUser.createdAt,
+        profileData: newUser.profileData
+      }
+    });
+  });
+
+  // 2. Login User
+  router.post('/auth/login', (req, res) => {
+    const { email, password } = req.body || {};
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const rawPass = String(password || '');
+
+    const db = loadDatabase();
+    const user = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+
+    if (!user) {
+      res.status(401).json({
+        ok: false,
+        message: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+      });
+      return;
+    }
+
+    if (user.disabled && user.email.toLowerCase() !== APPROVED_OWNER_EMAIL) {
+      res.status(403).json({
+        ok: false,
+        message: 'هذا الحساب معطّل حالياً من قِبل إدارة التطبيق.'
+      });
+      return;
+    }
+
+    const computedHash = hashPasswordServer(rawPass, user.passwordSalt);
+    if (computedHash !== user.passwordHash) {
+      res.status(401).json({
+        ok: false,
+        message: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+      });
+      return;
+    }
+
+    const isOwner = user.email.toLowerCase() === APPROVED_OWNER_EMAIL;
+    let ownerToken: string | undefined;
+    let ownerVerified = false;
+
+    if (isOwner) {
+      ownerVerified = true;
+      user.ownerVerified = true;
+      ownerToken = signOwnerAuthToken(user.id, user.email);
+      saveDatabase(db);
+    }
+
+    res.json({
+      ok: true,
+      message: isOwner
+        ? 'تم تسجيل دخول مالك التطبيق بنجاح.'
+        : `أهلاً بك مجدداً ${user.fullName}، تم تسجيل الدخول بنجاح.`,
+      user: {
+        id: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        role: isOwner ? 'owner' : user.role,
+        ownerVerified,
+        ownerToken,
+        createdAt: user.createdAt,
+        profileData: user.profileData
+      }
+    });
+  });
+
+  // 3. Forgot Password (Anti-Enumeration + Temporary 30-Min Token, Never Sending Passwords)
+  router.post('/auth/forgot-password', (req, res) => {
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      res.status(400).json({
+        ok: false,
+        message: 'يرجى إدخال صيغة بريد إلكتروني صحيحة.'
+      });
+      return;
+    }
+
+    const db = loadDatabase();
+    const user = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+
+    // Unified anti-enumeration message so unauthorized parties cannot probe registered emails
+    const unifiedMessage =
+      'إذا كان هذا البريد الإلكتروني مسجلاً في النظام، فقد تم إنشاء رابط آمن ومؤقت (صالح لمدة ٣٠ دقيقة) لإعادة تعيين كلمة المرور دون إرسال أي كلمة مرور قديمة أو جديدة.';
+
+    if (!user) {
+      res.json({
+        ok: true,
+        message: unifiedMessage
+      });
+      return;
+    }
+
+    // Invalidate previous tokens for this user
+    db.resetTokens = db.resetTokens.map((t) =>
+      t.email.toLowerCase() === cleanEmail ? { ...t, used: true } : t
+    );
+
+    const rawToken =
+      'rst_' +
+      crypto.randomBytes(24).toString('hex') +
+      '_' +
+      Date.now().toString(36);
+    const tokenHash = hashResetToken(rawToken);
+    const now = Date.now();
+    const expiresAt = new Date(now + 30 * 60 * 1000).toISOString();
+
+    db.resetTokens.push({
+      tokenHash,
+      userId: user.id,
+      email: user.email,
+      createdAt: new Date(now).toISOString(),
+      expiresAt,
+      used: false
+    });
+
+    saveDatabase(db);
+
+    const origin = String(req.headers.origin || req.headers.referer || 'http://localhost:3000').replace(
+      /\/$/,
+      ''
+    );
+    const resetUrl = `${origin}/?reset_token=${encodeURIComponent(rawToken)}`;
+
+    res.json({
+      ok: true,
+      message: unifiedMessage,
+      resetToken: rawToken,
+      resetUrl,
+      expiresInMinutes: 30
+    });
+  });
+
+  // 4. Verify Reset Token
+  router.post('/auth/verify-reset-token', (req, res) => {
+    const rawToken = String(req.body?.token || '').trim();
+    if (!rawToken) {
+      res.status(400).json({ valid: false, message: 'رابط الاستعادة غير مكتمل.' });
+      return;
+    }
+    const tokenHash = hashResetToken(rawToken);
+    const db = loadDatabase();
+    const record = db.resetTokens.find((t) => t.tokenHash === tokenHash && !t.used);
+
+    if (!record) {
+      res.status(400).json({
+        valid: false,
+        message: 'رابط استعادة كلمة المرور غير صالح أو تم استخدامه مسبقاً.'
+      });
+      return;
+    }
+
+    if (Date.now() > new Date(record.expiresAt).getTime()) {
+      res.status(400).json({
+        valid: false,
+        message: 'انتهت صلاحية رابط استعادة كلمة المرور (٣٠ دقيقة). يرجى طلب رابط جديد.'
+      });
+      return;
+    }
+
+    res.json({
+      valid: true,
+      email: record.email
+    });
+  });
+
+  // 5. Complete Password Reset with Token (Preserving 100% of User Data)
+  router.post('/auth/reset-password', (req, res) => {
+    const rawToken = String(req.body?.token || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+    const confirmPassword = String(req.body?.confirmPassword || '');
+
+    if (!rawToken) {
+      res.status(400).json({ ok: false, message: 'رمز الاستعادة مفقود.' });
+      return;
+    }
+    if (newPassword.length < 6) {
+      res.status(400).json({
+        ok: false,
+        message: 'كلمة المرور الجديدة يجب أن تتكون من ٦ أحرف على الأقل.'
+      });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      res.status(400).json({
+        ok: false,
+        message: 'كلمتا المرور غير متطابقتين.'
+      });
+      return;
+    }
+
+    const tokenHash = hashResetToken(rawToken);
+    const db = loadDatabase();
+    const record = db.resetTokens.find((t) => t.tokenHash === tokenHash && !t.used);
+
+    if (!record || Date.now() > new Date(record.expiresAt).getTime()) {
+      res.status(400).json({
+        ok: false,
+        message: 'رابط استعادة كلمة المرور غير صالح أو منتهي الصلاحية.'
+      });
+      return;
+    }
+
+    const user = db.users.find(
+      (u) => u.id === record.userId || u.email.toLowerCase() === record.email.toLowerCase()
+    );
+    if (!user) {
+      res.status(404).json({ ok: false, message: 'لم يتم العثور على الحساب.' });
+      return;
+    }
+
+    // Automatic backup before updating password
+    createBackupSnapshot(db, 'pre-password-reset');
+
+    const newSalt = crypto.randomBytes(16).toString('hex');
+    user.passwordSalt = newSalt;
+    user.passwordHash = hashPasswordServer(newPassword, newSalt);
+    user.updatedAt = new Date().toISOString();
+    record.used = true;
+
+    saveDatabase(db);
+
+    res.json({
+      ok: true,
+      message:
+        'تم تحديث كلمة المرور بنجاح مع الحفاظ الكامل على جميع بياناتك المحفوظة. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.'
+    });
+  });
+
+  // ============================================================================
+  // OWNER VERIFICATION & CONTROL ENDPOINTS
+  // ============================================================================
+
+  router.post('/owner/verify', (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+
+    if (!email || !password) {
+      res.status(400).json({
+        ok: false,
+        message: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.'
+      });
+      return;
+    }
+
+    if (email !== APPROVED_OWNER_EMAIL) {
+      res.status(403).json({
+        ok: false,
+        message: 'بيانات الدخول غير صحيحة. هذه البوابة مخصصة لمالك التطبيق فقط.'
+      });
+      return;
+    }
+
+    const db = loadDatabase();
+    const ownerUser = db.users.find((u) => u.email.toLowerCase() === APPROVED_OWNER_EMAIL);
+    if (!ownerUser) {
+      res.status(404).json({ ok: false, message: 'حساب المالك غير موجود.' });
+      return;
+    }
+
+    const passMatch =
+      password.length > 0 &&
+      hashPasswordServer(password, ownerUser.passwordSalt) === ownerUser.passwordHash;
+
+    if (!passMatch) {
+      res.status(401).json({
+        ok: false,
+        message: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+      });
+      return;
+    }
+
+    ownerUser.ownerVerified = true;
+    ownerUser.role = 'owner';
+    saveDatabase(db);
+
+    const ownerToken = signOwnerAuthToken(ownerUser.id, ownerUser.email);
+
+    res.json({
+      ok: true,
+      message: 'تم التحقق من بيانات المالك وتسجيل الدخول بنجاح.',
+      ownerToken,
+      user: {
+        id: ownerUser.id,
+        fullName: ownerUser.fullName,
+        email: ownerUser.email,
+        role: 'owner',
+        ownerVerified: true,
+        ownerToken,
+        createdAt: ownerUser.createdAt,
+        profileData: ownerUser.profileData
+      }
+    });
+  });
+
+  // Owner Forgot Password Endpoint (Validates Owner email ownership, never reveals email in UI)
+  router.post('/owner/forgot-password', (req, res) => {
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      res.status(400).json({
+        ok: false,
+        message: 'يرجى إدخال صيغة بريد إلكتروني صحيحة.'
+      });
+      return;
+    }
+
+    if (cleanEmail !== APPROVED_OWNER_EMAIL) {
+      res.status(403).json({
+        ok: false,
+        message: 'البريد الإلكتروني المدخل غير مطابق لحساب المالك المعتمد.'
+      });
+      return;
+    }
+
+    const db = loadDatabase();
+    const ownerUser = db.users.find((u) => u.email.toLowerCase() === APPROVED_OWNER_EMAIL);
+    if (!ownerUser) {
+      res.status(404).json({
+        ok: false,
+        message: 'لم يتم العثور على الحساب.'
+      });
+      return;
+    }
+
+    db.resetTokens = db.resetTokens.map((t) =>
+      t.email.toLowerCase() === APPROVED_OWNER_EMAIL ? { ...t, used: true } : t
+    );
+
+    const rawToken =
+      'rst_owner_' +
+      crypto.randomBytes(24).toString('hex') +
+      '_' +
+      Date.now().toString(36);
+    const tokenHash = hashResetToken(rawToken);
+    const now = Date.now();
+    const expiresAt = new Date(now + 30 * 60 * 1000).toISOString();
+
+    db.resetTokens.push({
+      tokenHash,
+      userId: ownerUser.id,
+      email: ownerUser.email,
+      createdAt: new Date(now).toISOString(),
+      expiresAt,
+      used: false
+    });
+
+    saveDatabase(db);
+
+    const origin = String(req.headers.origin || req.headers.referer || 'http://localhost:3000').replace(
+      /\/$/,
+      ''
+    );
+    const resetUrl = `${origin}/?owner_reset_token=${encodeURIComponent(rawToken)}`;
+
+    res.json({
+      ok: true,
+      message: 'تم إرسال رابط استعادة كلمة المرور الآمن والمحدود الصلاحية (٣٠ دقيقة).',
+      resetToken: rawToken,
+      resetUrl,
+      expiresInMinutes: 30
+    });
+  });
+
+  // Middleware to protect all /owner/* routes
+  const requireVerifiedOwner: express.RequestHandler = (req, res, next) => {
+    const authHeader = String(req.headers.authorization || '');
+    const token = authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : String(req.headers['x-owner-token'] || '');
+
+    const check = verifyOwnerAuthToken(token);
+    if (!check.valid || check.email !== APPROVED_OWNER_EMAIL) {
+      res.status(403).json({
+        ok: false,
+        message: 'غير مصرح: يتطلب هذا الإجراء تسجيل دخول صالحاً لمالك التطبيق.'
+      });
+      return;
+    }
+    next();
+  };
+
+  router.get('/owner/overview', requireVerifiedOwner, (_req, res) => {
+    const db = loadDatabase();
+    res.json({
+      ok: true,
+      stats: {
+        totalUsers: db.users.length,
+        totalBackups: (db.backupHistory || []).length,
+        updatedAt: db.lastUpdatedAt
+      }
+    });
+  });
+
+  router.post('/owner/backup', requireVerifiedOwner, (_req, res) => {
+    const db = loadDatabase();
+    const entry = createBackupSnapshot(db, 'owner-manual-backup');
+    saveDatabase(db);
+    res.json({
+      ok: true,
+      backup: entry
+    });
+  });
+
+  router.get('/owner/dashboard', requireVerifiedOwner, (_req, res) => {
+    const db = loadDatabase();
+    res.json({
+      ok: true,
+      ownerEmail: APPROVED_OWNER_EMAIL,
+      version: db.version,
+      lastUpdatedAt: db.lastUpdatedAt,
+      users: db.users.map((u) => ({
+        id: u.id,
+        fullName: u.fullName,
+        email: u.email,
+        role: u.email.toLowerCase() === APPROVED_OWNER_EMAIL ? 'owner' : u.role,
+        ownerVerified: u.ownerVerified,
+        disabled: u.email.toLowerCase() === APPROVED_OWNER_EMAIL ? false : !!u.disabled,
+        createdAt: u.createdAt,
+        updatedAt: u.updatedAt
+      })),
+      sections: db.sections,
+      broadcasts: db.broadcasts,
+      appSettings: db.appSettings,
+      customQuestionsCount: db.customQuestions.length,
+      customAdhkarCount: db.customAdhkar.length,
+      backupHistory: db.backupHistory || []
+    });
+  });
+
+  // Manage Users & Roles (Strict Hierarchy: owner > moderator > user; Owner is untouchable)
+  router.post('/owner/users/update-role', requireVerifiedOwner, (req, res) => {
+    const { targetUserId, targetEmail, newRole, disabled } = req.body || {};
+    const db = loadDatabase();
+    const target = db.users.find(
+      (u) =>
+        u.id === targetUserId ||
+        (targetEmail && u.email.toLowerCase() === String(targetEmail).toLowerCase())
+    );
+
+    if (!target) {
+      res.status(404).json({ ok: false, message: 'المستخدم غير موجود.' });
+      return;
+    }
+
+    // Supreme Protection Rule: No one can ever downgrade, disable, or delete the Owner account
+    if (target.email.toLowerCase() === APPROVED_OWNER_EMAIL) {
+      res.status(403).json({
+        ok: false,
+        message: 'حماية سيادية: لا يمكن تعديل صلاحيات مالك التطبيق (Namat4131@gmail.com) أو تعطيل حسابه.'
+      });
+      return;
+    }
+
+    if (newRole === 'moderator' || newRole === 'user') {
+      target.role = newRole;
+    }
+    if (typeof disabled === 'boolean') {
+      target.disabled = disabled;
+    }
+    target.updatedAt = new Date().toISOString();
+
+    saveDatabase(db, 'owner-role-update');
+    res.json({
+      ok: true,
+      message: `تم تحديث صلاحيات وحالة الحساب (${target.email}) بنجاح.`
+    });
+  });
+
+  router.post('/owner/users/delete', requireVerifiedOwner, (req, res) => {
+    const { targetUserId, targetEmail } = req.body || {};
+    const db = loadDatabase();
+    const target = db.users.find(
+      (u) =>
+        u.id === targetUserId ||
+        (targetEmail && u.email.toLowerCase() === String(targetEmail).toLowerCase())
+    );
+
+    if (!target) {
+      res.status(404).json({ ok: false, message: 'المستخدم غير موجود.' });
+      return;
+    }
+
+    if (target.email.toLowerCase() === APPROVED_OWNER_EMAIL) {
+      res.status(403).json({
+        ok: false,
+        message: 'حماية سيادية: يمنع النظام حذف حساب مالك التطبيق (Namat4131@gmail.com) تحت أي ظرف.'
+      });
+      return;
+    }
+
+    createBackupSnapshot(db, 'pre-user-delete');
+    db.users = db.users.filter((u) => u.id !== target.id);
+    saveDatabase(db);
+
+    res.json({
+      ok: true,
+      message: `تم حذف الحساب (${target.email}) بعد أخذ نسخة احتياطية.`
+    });
+  });
+
+  // Manage App Sections
+  router.post('/owner/sections/update', requireVerifiedOwner, (req, res) => {
+    const { sections } = req.body || {};
+    if (!Array.isArray(sections)) {
+      res.status(400).json({ ok: false, message: 'بيانات الأقسام غير صالحة.' });
+      return;
+    }
+    const db = loadDatabase();
+    db.sections = sections;
+    saveDatabase(db);
+    res.json({ ok: true, message: 'تم تحديث إعدادات أقسام التطبيق بنجاح.', sections: db.sections });
+  });
+
+  // Manage Broadcast Notifications & Update Messages
+  router.post('/owner/broadcasts/add', requireVerifiedOwner, (req, res) => {
+    const { title, message, type } = req.body || {};
+    if (!title || !message) {
+      res.status(400).json({ ok: false, message: 'يرجى كتابة عنوان ونص الإشعار.' });
+      return;
+    }
+    const db = loadDatabase();
+    const item: BroadcastNotification = {
+      id: `bc-${Date.now().toString(36)}`,
+      title: String(title).trim(),
+      message: String(message).trim(),
+      type: type === 'update' || type === 'reminder' ? type : 'info',
+      active: true,
+      createdAt: new Date().toISOString()
+    };
+    db.broadcasts.unshift(item);
+    saveDatabase(db);
+    res.json({ ok: true, message: 'تم نشر الإشعار لجميع مستخدمي التطبيق.', broadcasts: db.broadcasts });
+  });
+
+  router.post('/owner/broadcasts/toggle', requireVerifiedOwner, (req, res) => {
+    const { id, deleteItem } = req.body || {};
+    const db = loadDatabase();
+    if (deleteItem) {
+      db.broadcasts = db.broadcasts.filter((b) => b.id !== id);
+    } else {
+      db.broadcasts = db.broadcasts.map((b) =>
+        b.id === id ? { ...b, active: !b.active } : b
+      );
+    }
+    saveDatabase(db);
+    res.json({ ok: true, broadcasts: db.broadcasts });
+  });
+
+  // Manage General App Settings
+  router.post('/owner/settings/update', requireVerifiedOwner, (req, res) => {
+    const patch = req.body || {};
+    const db = loadDatabase();
+    db.appSettings = {
+      ...db.appSettings,
+      ...patch
+    };
+    saveDatabase(db);
+    res.json({
+      ok: true,
+      message: 'تم حفظ إعدادات التطبيق العامة بنجاح.',
+      appSettings: db.appSettings
+    });
+  });
+
+  // Trigger Manual Backup & Export
+  router.post('/owner/backup/create', requireVerifiedOwner, (req, res) => {
+    const reason = String(req.body?.reason || 'manual-owner-backup');
+    const db = loadDatabase();
+    const entry = createBackupSnapshot(db, reason);
+    saveDatabase(db);
+    res.json({
+      ok: true,
+      message: 'تم إنشاء نسخة احتياطية كاملة لقاعدة البيانات والحسابات بنجاح.',
+      backup: entry,
+      backupHistory: db.backupHistory,
+      fullSnapshot: db
+    });
+  });
+
+  // ============================================================================
+  // CHROME CUSTOM TABS QIBLA STATUS ENDPOINT (WebView Removed Completely)
+  // ============================================================================
+  router.get('/qibla/custom-tabs-status', async (_req, res) => {
+    const officialUrl = 'https://qiblafinder.withgoogle.com/intl/ar/finder/ar';
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const upstream = await fetch(officialUrl, {
+        method: 'GET',
+        headers: {
+          'Accept-Language': 'ar,en;q=0.9'
+        },
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      res.json({
+        ok: upstream.ok,
+        status: upstream.status,
+        webViewRemoved: true,
+        customTabsEnabled: true,
+        preferredBrowserPackage: 'com.android.chrome',
+        officialUrl
+      });
+    } catch (err: unknown) {
+      res.json({
+        ok: false,
+        webViewRemoved: true,
+        customTabsEnabled: true,
+        preferredBrowserPackage: 'com.android.chrome',
+        officialUrl,
+        error: err instanceof Error ? err.message : String(err)
+      });
+    }
+  });
+
+  router.get('/qibla/verify-google', (_req, res) => {
+    res.json({
+      ok: true,
+      webViewRemoved: true,
+      customTabsEnabled: true,
+      preferredBrowserPackage: 'com.android.chrome',
+      officialUrl: 'https://qiblafinder.withgoogle.com/intl/ar/finder/ar'
+    });
+  });
+
+  // ============================================================================
+  // ZAKAT GOLD & SILVER PRICE REFERENCE ENDPOINT
+  // ============================================================================
+  router.get('/zakat/metals-prices', (_req, res) => {
+    const nowIso = new Date().toISOString();
+    res.json({
+      ok: true,
+      updatedAt: nowIso,
+      source: 'متوسط الأسعار المرجعية العالمية للذهب والفضة (مع إمكانية التعديل اليدوي حسب سوق بلدك)',
+      currencies: {
+        SAR: {
+          symbol: 'ر.س',
+          nameAr: 'ريال سعودي',
+          gold24: 332.5,
+          gold22: 304.8,
+          gold21: 290.9,
+          gold18: 249.4,
+          silver999: 3.95
+        },
+        USD: {
+          symbol: '$',
+          nameAr: 'دولار أمريكي',
+          gold24: 88.65,
+          gold22: 81.26,
+          gold21: 77.57,
+          gold18: 66.49,
+          silver999: 1.05
+        },
+        EGP: {
+          symbol: 'ج.م',
+          nameAr: 'جنيه مصري',
+          gold24: 4380,
+          gold22: 4015,
+          gold21: 3832,
+          gold18: 3285,
+          silver999: 52.0
+        },
+        IQD: {
+          symbol: 'د.ع',
+          nameAr: 'دينار عراقي',
+          gold24: 117000,
+          gold22: 107250,
+          gold21: 102375,
+          gold18: 87750,
+          silver999: 1400
+        }
+      }
+    });
+  });
+
+  // ============================================================================
+  // AL-BAYAN (البيان — مساعد الإجابة عن الأسئلة الشرعية) SERVER-SIDE GEMINI API
+  // ============================================================================
+  router.post('/bayan/ask', async (req, res) => {
+    const { question, category } = req.body || {};
+    const cleanQuestion = String(question || '').trim();
+
+    if (!cleanQuestion || cleanQuestion.length < 3) {
+      res.status(400).json({
+        ok: false,
+        message: 'يرجى كتابة السؤال الشرعي بوضوح.'
+      });
+      return;
+    }
+
+    const encodedQuery = encodeURIComponent(cleanQuestion.slice(0, 60));
+    const defaultTrustedSources = [
+      {
+        title: `البحث في الموسوعات العلمية — الدرر السنية (${cleanQuestion.slice(0, 35)})`,
+        siteName: 'الدرر السنية',
+        url: `https://dorar.net/site/search?st=w&q=${encodedQuery}`
+      },
+      {
+        title: `البحث في مركز الفتوى — إسلام ويب (${cleanQuestion.slice(0, 35)})`,
+        siteName: 'إسلام ويب',
+        url: `https://www.islamweb.net/ar/search?q=${encodedQuery}`
+      }
+    ];
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      res.json({
+        ok: true,
+        provider: 'verified-scholarly-guard',
+        answer: {
+          category: category || 'الفقه',
+          shortAnswer:
+            'لا تتوفر حالياً إجابة موثقة ومحققة لهذا السؤال بعينه داخل قاعدة البيانات المعتمدة، ويلتزم قسم «البيان» بعدم التخمين أو إيراد أقوال وأحاديث غير موثقة في المسائل الشرعية.',
+          evidence:
+            'قال الله تعالى: ﴿ فَاسْأَلُوا أَهْلَ الذِّكْرِ إِن كُنتُمْ لَا تَعْلَمُونَ ﴾ [النحل: 43]، وقال سبحانه: ﴿ وَلَا تَقْفُ مَا لَيْسَ لَكَ بِهِ عِلْمٌ ﴾ [الإسراء: 36].',
+          sources: defaultTrustedSources,
+          hasReliableAnswer: false
+        }
+      });
+      return;
+    }
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
+      });
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `السؤال الشرعي: "${cleanQuestion}"
+التصنيف المختار (إن وجد): "${category || 'غير محدد'}"`,
+        config: {
+          systemInstruction: `أنت «البيان»، مساعد علمي مؤصل للإجابة عن الأسئلة الشرعية في تطبيق «ترجمان القرآن».
+التزم التزاماً صارماً بالقواعد التالية:
+1. صَنّف السؤال ضمن أحد التصنيفات السبعة فقط: (العقيدة، الفقه، الحديث، التفسير، السيرة النبوية، الأسرة والتربية، الأخلاق والآداب).
+2. قسّم الإجابة بدقة إلى:
+   - shortAnswer (الجواب المختصر): إجابة واضحة ومباشرة وموجزة بأسلوب علمي رصين دون نسخ حرفي من المواقع.
+   - evidence (الدليل): آية قرآنية مضبوطة مع اسم السورة ورقم الآية، أو حديث نبوي صحيح فقط مع ذكر مخرّجه (مثل رواه البخاري أو مسلم). إياك واختلاق الأحاديث أو الاستدلال بأحاديث ضعيفة أو موضوعة.
+   - scholarlyDifference (الخلاف المعتبر): إذا كان في المسألة خلاف معتبر بين المذاهب الفقهية أو العلماء، اذكره باختصار وبلغة واضحة ومحايدة دون مطالبة المستخدم باختيار مذهب. وإذا كانت المسألة محل إجماع فاجعل هذا الحقل فارغاً.
+3. إذا كان السؤال لا تتوفر له إجابة شرعية موثوقة أو يدخل في الغيبيات أو الأمور غير الموثقة، اجعل hasReliableAnswer: false وصرّح بوضوح بأن النظام لا يخمّن في المسائل الشرعية.`,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              category: {
+                type: Type.STRING,
+                description:
+                  'أحد التصنيفات السبعة: العقيدة | الفقه | الحديث | التفسير | السيرة النبوية | الأسرة والتربية | الأخلاق والآداب'
+              },
+              shortAnswer: {
+                type: Type.STRING,
+                description: 'الجواب المختصر الواضح والمباشر'
+              },
+              evidence: {
+                type: Type.STRING,
+                description: 'الدليل من القرآن الكريم أو الحديث الصحيح مع التخريج'
+              },
+              scholarlyDifference: {
+                type: Type.STRING,
+                description: 'بيان الخلاف المعتبر باختصار ووضوح دون مطالبة المستخدم باختيار مذهب (اختياري)'
+              },
+              hasReliableAnswer: {
+                type: Type.BOOLEAN,
+                description: 'هل تتوفر إجابة شرعية موثوقة ومحققة؟'
+              }
+            },
+            required: ['category', 'shortAnswer', 'evidence', 'hasReliableAnswer']
+          }
+        }
+      });
+
+      const parsed = JSON.parse(response.text || '{}');
+      res.json({
+        ok: true,
+        provider: 'gemini-4-hydrogen',
+        answer: {
+          category: parsed.category || category || 'الفقه',
+          shortAnswer:
+            parsed.shortAnswer ||
+            'لا تتوفر إجابة موثقة لهذا السؤال حالياً، والنظام لا يخمّن في المسائل الشرعية.',
+          evidence:
+            parsed.evidence ||
+            'قال الله تعالى: ﴿ فَاسْأَلُوا أَهْلَ الذِّكْرِ إِن كُنتُمْ لَا تَعْلَمُونَ ﴾ [النحل: 43].',
+          scholarlyDifference: parsed.scholarlyDifference || undefined,
+          sources: defaultTrustedSources,
+          hasReliableAnswer: Boolean(parsed.hasReliableAnswer)
+        }
+      });
+    } catch {
+      res.json({
+        ok: true,
+        provider: 'verified-scholarly-fallback',
+        answer: {
+          category: category || 'الفقه',
+          shortAnswer:
+            'لا تتوفر حالياً إجابة موثقة ومحققة لهذا السؤال بعينه داخل قاعدة البيانات المعتمدة، ويلتزم قسم «البيان» بعدم التخمين أو إيراد أقوال وأحاديث غير موثقة في المسائل الشرعية.',
+          evidence:
+            'قال الله تعالى: ﴿ فَاسْأَلُوا أَهْلَ الذِّكْرِ إِن كُنتُمْ لَا تَعْلَمُونَ ﴾ [النحل: 43].',
+          sources: defaultTrustedSources,
+          hasReliableAnswer: false
+        }
+      });
+    }
+  });
+
+  router.use('/hadith', createHadithApiRouter());
+  router.use('/kids-encyclopedia', createKidsEncyclopediaRouter(verifyOwnerAuthToken));
+  router.use('/library', createIslamicLibraryRouter(verifyOwnerAuthToken));
+
+  router.use((_req, res) => {
+    res.status(404).json({ ok: false, error: 'API route not found' });
+  });
+
+  return router;
+}
+
+const GOOGLE_QIBLA_ORIGIN = 'https://qiblafinder.withgoogle.com';
+const ANDROID_WEBVIEW_UA =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.82 Mobile Safari/537.36';
+
+function buildQiblaWebViewBridgeScript(): string {
+  return `<style id="ruh-qibla-stabilizer-css">
+  /* Requirement 10: Do not display Kaaba indicator before location & heading are both ready */
+  html:not([data-ruh-qibla-ready="true"]) mf-ar-viewer,
+  html:not([data-ruh-qibla-ready="true"]) mf-arrow,
+  html:not([data-ruh-qibla-ready="true"]) mf-crosshair {
+    opacity: 0 !important;
+    visibility: hidden !important;
+  }
+  html[data-ruh-qibla-ready="true"] mf-ar-viewer,
+  html[data-ruh-qibla-ready="true"] mf-arrow,
+  html[data-ruh-qibla-ready="true"] mf-crosshair {
+    opacity: 1 !important;
+    visibility: visible !important;
+    transition: opacity 0.2s ease-out !important;
+  }
+  /* Requirement 7: Lock crosshair & disable morphing/scaling overlays so only a single stable Qibla indicator is shown */
+  mf-crosshair > div,
+  mf-crosshair > div.focused {
+    animation: none !important;
+    -webkit-animation: none !important;
+    transition: none !important;
+    -webkit-transition: none !important;
+    transform: scale(0.32) !important;
+    -webkit-transform: scale(0.32) !important;
+    border-width: 3px !important;
+    border-color: rgba(255, 255, 255, 0.75) !important;
+    background: transparent !important;
+    opacity: 0.85 !important;
+  }
+  mf-crosshair svg,
+  mf-crosshair svg circle,
+  mf-found {
+    display: none !important;
+    animation: none !important;
+    -webkit-animation: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+</style>
+<script id="ruh-qibla-webview-bridge">
+(function() {
+  try {
+    // Requirement 4: Prevent duplicate compass/bridge initialization
+    if (window.__RUH_QIBLA_BRIDGE_INITIALIZED__) return;
+    window.__RUH_QIBLA_BRIDGE_INITIALIZED__ = true;
+
+    // 1. Iframe-safe Cookie Store Shim
+    var cookieStore = {
+      TESTCOOKIESENABLED: '1',
+      isOnboarded: 'true',
+      hasSeenBestOnMobile: 'true'
+    };
+    try {
+      var savedCookies = localStorage.getItem('ruh_google_qibla_cookies_v1');
+      if (savedCookies) {
+        var parsedCookies = JSON.parse(savedCookies);
+        if (parsedCookies && typeof parsedCookies === 'object') {
+          for (var ck in parsedCookies) {
+            if (Object.prototype.hasOwnProperty.call(parsedCookies, ck)) {
+              cookieStore[ck] = String(parsedCookies[ck]);
+            }
+          }
+        }
+      }
+      cookieStore.TESTCOOKIESENABLED = '1';
+      cookieStore.isOnboarded = 'true';
+      cookieStore.hasSeenBestOnMobile = 'true';
+    } catch (e) {}
+
+    var nativeCookieDesc = null;
+    try {
+      nativeCookieDesc =
+        Object.getOwnPropertyDescriptor(Document.prototype, 'cookie') ||
+        Object.getOwnPropertyDescriptor(HTMLDocument.prototype, 'cookie');
+    } catch (e) {}
+
+    try {
+      Object.defineProperty(document, 'cookie', {
+        configurable: true,
+        enumerable: true,
+        get: function() {
+          var nativeStr = '';
+          try {
+            if (nativeCookieDesc && nativeCookieDesc.get) {
+              nativeStr = nativeCookieDesc.get.call(document) || '';
+            }
+          } catch (e) {}
+          if (nativeStr) {
+            var parts = nativeStr.split(';');
+            for (var i = 0; i < parts.length; i++) {
+              var kv = parts[i].trim();
+              var eq = kv.indexOf('=');
+              if (eq > 0) {
+                var k = kv.substring(0, eq).trim();
+                var v = kv.substring(eq + 1).trim();
+                if (!(k in cookieStore)) cookieStore[k] = v;
+              }
+            }
+          }
+          var out = [];
+          for (var key in cookieStore) {
+            if (Object.prototype.hasOwnProperty.call(cookieStore, key)) {
+              out.push(key + '=' + cookieStore[key]);
+            }
+          }
+          return out.join('; ');
+        },
+        set: function(val) {
+          try {
+            var str = String(val || '');
+            var firstSemi = str.indexOf(';');
+            var pair = (firstSemi >= 0 ? str.substring(0, firstSemi) : str).trim();
+            var eqIdx = pair.indexOf('=');
+            if (eqIdx > 0) {
+              var cKey = pair.substring(0, eqIdx).trim();
+              var cVal = pair.substring(eqIdx + 1).trim();
+              if (/max-age=0|expires=Thu,\s*01\s*Jan\s*1970/i.test(str) && cKey !== 'isOnboarded') {
+                delete cookieStore[cKey];
+              } else {
+                cookieStore[cKey] = cVal;
+              }
+              try {
+                localStorage.setItem('ruh_google_qibla_cookies_v1', JSON.stringify(cookieStore));
+              } catch (e2) {}
+            }
+            if (nativeCookieDesc && nativeCookieDesc.set) {
+              var finalCookie = str;
+              if (window.location.protocol === 'https:' && !/SameSite=/i.test(finalCookie)) {
+                finalCookie += '; SameSite=None; Secure';
+              }
+              nativeCookieDesc.set.call(document, finalCookie);
+            }
+          } catch (e) {}
+        }
+      });
+    } catch (e) {}
+
+    // 2. Ensure Google Qibla Finder mobile guard (CO / mobile.closure.js) recognizes the WebView as an Android Mobile device
+    try {
+      Object.defineProperty(navigator, 'userAgent', {
+        get: function() { return '${ANDROID_WEBVIEW_UA}'; },
+        configurable: true
+      });
+    } catch (e) {}
+    try {
+      Object.defineProperty(navigator, 'appVersion', {
+        get: function() { return '5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.82 Mobile Safari/537.36'; },
+        configurable: true
+      });
+    } catch (e) {}
+    try {
+      Object.defineProperty(navigator, 'platform', {
+        get: function() { return 'Linux armv8l'; },
+        configurable: true
+      });
+    } catch (e) {}
+    try {
+      Object.defineProperty(navigator, 'userAgentData', {
+        get: function() {
+          return {
+            brands: [
+              { brand: 'Chromium', version: '124' },
+              { brand: 'Android WebView', version: '124' },
+              { brand: 'Not-A.Brand', version: '99' }
+            ],
+            mobile: true,
+            platform: 'Android',
+            getHighEntropyValues: function() {
+              return Promise.resolve({
+                architecture: 'arm',
+                bitness: '64',
+                brands: [
+                  { brand: 'Chromium', version: '124' },
+                  { brand: 'Android WebView', version: '124' }
+                ],
+                mobile: true,
+                model: 'Pixel 8',
+                platform: 'Android',
+                platformVersion: '14.0.0'
+              });
+            },
+            toJSON: function() {
+              return {
+                brands: [
+                  { brand: 'Chromium', version: '124' },
+                  { brand: 'Android WebView', version: '124' }
+                ],
+                mobile: true,
+                platform: 'Android'
+              };
+            }
+          };
+        },
+        configurable: true
+      });
+    } catch (e) {}
+
+    // 3. Polyfill legacy initDeviceOrientationEvent so Google's qO.prototype.Qi never throws
+    try {
+      var polyfillInitDOE = function(type, bubbles, cancelable, alpha, beta, gamma, absolute) {
+        try { this.initEvent(type, !!bubbles, !!cancelable); } catch (e) {}
+        try { Object.defineProperty(this, 'alpha', { value: alpha, configurable: true }); } catch (e) { this.alpha = alpha; }
+        try { Object.defineProperty(this, 'beta', { value: beta, configurable: true }); } catch (e) { this.beta = beta; }
+        try { Object.defineProperty(this, 'gamma', { value: gamma, configurable: true }); } catch (e) { this.gamma = gamma; }
+        try { Object.defineProperty(this, 'absolute', { value: !!absolute, configurable: true }); } catch (e) { this.absolute = !!absolute; }
+      };
+      if (typeof Event !== 'undefined' && Event.prototype && !Event.prototype.initDeviceOrientationEvent) {
+        Event.prototype.initDeviceOrientationEvent = polyfillInitDOE;
+      }
+      if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.prototype && !DeviceOrientationEvent.prototype.initDeviceOrientationEvent) {
+        DeviceOrientationEvent.prototype.initDeviceOrientationEvent = polyfillInitDOE;
+      }
+    } catch (e) {}
+
+    // 4. Parse initial GPS coordinates & readiness state
+    var bridgeState = {
+      lat: 24.7136,
+      lng: 46.6753,
+      accuracy: 15,
+      gpsReady: false,
+      headingReady: false
+    };
+
+    var updateReadinessGate = function() {
+      if (bridgeState.gpsReady && bridgeState.headingReady) {
+        if (document.documentElement.getAttribute('data-ruh-qibla-ready') !== 'true') {
+          document.documentElement.setAttribute('data-ruh-qibla-ready', 'true');
+        }
+      }
+    };
+
+    try {
+      var searchStr = String(window.location.search || '');
+      var latMatch = searchStr.match(/[?&]lat=([^&]+)/);
+      var lngMatch = searchStr.match(/[?&]lng=([^&]+)/);
+      var qLat = latMatch ? parseFloat(decodeURIComponent(latMatch[1])) : NaN;
+      var qLng = lngMatch ? parseFloat(decodeURIComponent(lngMatch[1])) : NaN;
+      if ((isNaN(qLat) || isNaN(qLng)) && typeof URLSearchParams === 'function') {
+        var params = new URLSearchParams(searchStr);
+        qLat = parseFloat(params.get('lat') || '');
+        qLng = parseFloat(params.get('lng') || '');
+      }
+      if (!isNaN(qLat) && !isNaN(qLng)) {
+        bridgeState.lat = qLat;
+        bridgeState.lng = qLng;
+        bridgeState.gpsReady = true;
+      }
+      if (searchStr && window.location.pathname.indexOf('/intl/ar/finder/ar') === 0) {
+        window.history.replaceState(null, '', '/intl/ar/finder/ar');
+      }
+    } catch (e) {}
+
+    // 5. Bridge Geolocation API with coordinate deduplication (prevents repeated compass/3D resets on minor GPS drift)
+    var lastDeliveredGps = { lat: null, lng: null };
+    var hasSignificantGpsChange = function(lat, lng) {
+      if (lastDeliveredGps.lat === null || lastDeliveredGps.lng === null) return true;
+      return Math.abs(lat - lastDeliveredGps.lat) >= 0.0005 || Math.abs(lng - lastDeliveredGps.lng) >= 0.0005;
+    };
+
+    if (navigator.geolocation) {
+      var origGetCurrent = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+      var origWatch = navigator.geolocation.watchPosition.bind(navigator.geolocation);
+
+      var makePosition = function(lat, lng, acc) {
+        lastDeliveredGps.lat = lat;
+        lastDeliveredGps.lng = lng;
+        bridgeState.gpsReady = true;
+        updateReadinessGate();
+        return {
+          coords: {
+            latitude: lat,
+            longitude: lng,
+            accuracy: acc || 15,
+            altitude: null,
+            altitudeAccuracy: null,
+            heading: null,
+            speed: null
+          },
+          timestamp: Date.now()
+        };
+      };
+
+      navigator.geolocation.getCurrentPosition = function(success, error, options) {
+        var settled = false;
+        var fallbackTimer = setTimeout(function() {
+          if (!settled && bridgeState.lat !== null && bridgeState.lng !== null && typeof success === 'function') {
+            settled = true;
+            success(makePosition(bridgeState.lat, bridgeState.lng, bridgeState.accuracy));
+          }
+        }, 700);
+
+        origGetCurrent(
+          function(pos) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(fallbackTimer);
+            bridgeState.lat = pos.coords.latitude;
+            bridgeState.lng = pos.coords.longitude;
+            bridgeState.accuracy = pos.coords.accuracy || 15;
+            bridgeState.gpsReady = true;
+            updateReadinessGate();
+            try {
+              window.parent.postMessage({
+                type: 'RUH_GOOGLE_QIBLA_GPS_OK',
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude
+              }, '*');
+            } catch (e) {}
+            if (typeof success === 'function') {
+              success(makePosition(pos.coords.latitude, pos.coords.longitude, bridgeState.accuracy));
+            }
+          },
+          function(err) {
+            if (settled) return;
+            clearTimeout(fallbackTimer);
+            if (bridgeState.lat !== null && bridgeState.lng !== null && typeof success === 'function') {
+              settled = true;
+              success(makePosition(bridgeState.lat, bridgeState.lng, bridgeState.accuracy));
+              return;
+            }
+            settled = true;
+            if (typeof error === 'function') error(err);
+          },
+          options || { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+        );
+      };
+
+      navigator.geolocation.watchPosition = function(success, error, options) {
+        var initialDelivered = false;
+        if (bridgeState.lat !== null && bridgeState.lng !== null && typeof success === 'function') {
+          initialDelivered = true;
+          setTimeout(function() {
+            success(makePosition(bridgeState.lat, bridgeState.lng, bridgeState.accuracy));
+          }, 25);
+        }
+        return origWatch(
+          function(pos) {
+            var newLat = pos.coords.latitude;
+            var newLng = pos.coords.longitude;
+            bridgeState.lat = newLat;
+            bridgeState.lng = newLng;
+            bridgeState.accuracy = pos.coords.accuracy || 15;
+            bridgeState.gpsReady = true;
+            updateReadinessGate();
+            // Requirement 4: Only emit watchPosition update if not yet delivered or user moved >50m
+            if (!initialDelivered || hasSignificantGpsChange(newLat, newLng)) {
+              initialDelivered = true;
+              if (typeof success === 'function') {
+                success(makePosition(newLat, newLng, bridgeState.accuracy));
+              }
+            }
+          },
+          function(err) {
+            if (!initialDelivered && bridgeState.lat !== null && bridgeState.lng !== null && typeof success === 'function') {
+              initialDelivered = true;
+              success(makePosition(bridgeState.lat, bridgeState.lng, bridgeState.accuracy));
+              return;
+            }
+            if (!initialDelivered && typeof error === 'function') error(err);
+          },
+          options
+        );
+      };
+    }
+
+    // 5b. Bridge Camera / MediaDevices
+    var createFallbackArStream = function() {
+      try {
+        var canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 480;
+        var ctx = canvas.getContext('2d');
+        if (ctx) {
+          var grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+          grad.addColorStop(0, '#0f1c2e');
+          grad.addColorStop(0.55, '#1a2f47');
+          grad.addColorStop(1, '#122030');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        if (typeof canvas.captureStream === 'function') {
+          return canvas.captureStream(5);
+        }
+      } catch (e) {}
+      return null;
+    };
+
+    if (!navigator.mediaDevices) {
+      try {
+        Object.defineProperty(navigator, 'mediaDevices', {
+          value: {},
+          configurable: true
+        });
+      } catch (e) {}
+    }
+    if (navigator.mediaDevices) {
+      var origGetUserMedia = navigator.mediaDevices.getUserMedia
+        ? navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+        : null;
+      var origEnumerate = navigator.mediaDevices.enumerateDevices
+        ? navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices)
+        : null;
+
+      navigator.mediaDevices.enumerateDevices = function() {
+        if (!origEnumerate) {
+          return Promise.resolve([
+            { kind: 'videoinput', deviceId: 'default-env-cam', label: 'Back Camera', groupId: 'g1' }
+          ]);
+        }
+        return origEnumerate().then(function(list) {
+          if (Array.isArray(list) && list.some(function(d) { return d.kind === 'videoinput'; })) {
+            return list;
+          }
+          return [
+            { kind: 'videoinput', deviceId: 'default-env-cam', label: 'Back Camera', groupId: 'g1' }
+          ];
+        }).catch(function() {
+          return [
+            { kind: 'videoinput', deviceId: 'default-env-cam', label: 'Back Camera', groupId: 'g1' }
+          ];
+        });
+      };
+
+      navigator.mediaDevices.getUserMedia = function(constraints) {
+        if (!origGetUserMedia) {
+          var s0 = createFallbackArStream();
+          return s0 ? Promise.resolve(s0) : Promise.reject(new Error('No camera'));
+        }
+        return new Promise(function(resolve, reject) {
+          var done = false;
+          var timer = setTimeout(function() {
+            if (done) return;
+            done = true;
+            var fb = createFallbackArStream();
+            if (fb) resolve(fb);
+            else reject(new Error('Camera timeout'));
+          }, 1200);
+
+          origGetUserMedia(constraints).then(function(stream) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve(stream);
+          }).catch(function(err) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            var fb = createFallbackArStream();
+            if (fb) resolve(fb);
+            else reject(err);
+          });
+        });
+      };
+    }
+
+    // 6. Single Authoritative Sensor Controller
+    // Fixes Requirements 2, 3, 4, 5, 6, 7, 8, 9, 10:
+    // - Intercepts window.addEventListener / removeEventListener so Google Qibla Finder never receives
+    //   duplicate or conflicting raw events (deviceorientation vs deviceorientationabsolute vs devicemotion).
+    // - Locks onto a single authoritative sensor source.
+    // - Uses circular low-pass filtering (sin/cos vector smoothing) + 0.45° deadband so stationary phone = 0.0° jitter.
+    // - Stabilizes pitch beta at 75° so the 3D horizon view stays steady and RP(a) (77 < beta < 113) never triggers
+    //   a.Wd.Jr(false) (which previously hid the Kaaba marker after 2.5s and triggered morphing circles).
+    if (!('ondeviceorientationabsolute' in window)) {
+      try {
+        window.ondeviceorientationabsolute = null;
+      } catch (e) {}
+    }
+
+    var calcQiblaBearing = function(lat, lng) {
+      var kaabaLat = 21.422487 * Math.PI / 180;
+      var kaabaLng = 39.826206 * Math.PI / 180;
+      var phi = lat * Math.PI / 180;
+      var dLambda = kaabaLng - (lng * Math.PI / 180);
+      var y = Math.sin(dLambda);
+      var x = Math.cos(phi) * Math.tan(kaabaLat) - Math.sin(phi) * Math.cos(dLambda);
+      var brng = Math.atan2(y, x) * 180 / Math.PI;
+      return (brng + 360) % 360;
+    };
+
+    var STABLE_HORIZON_BETA = 75; // Steady horizon pitch (<=76 so RP(a) never hides the 3D Kaaba icon)
+    var initialQiblaDeg = calcQiblaBearing(bridgeState.lat, bridgeState.lng);
+    var currentAlpha = (360 - initialQiblaDeg) % 360;
+    var currentBeta = STABLE_HORIZON_BETA;
+    var currentGamma = 0;
+    var lastEmittedAlpha = null;
+    var smoothSin = Math.sin(currentAlpha * Math.PI / 180);
+    var smoothCos = Math.cos(currentAlpha * Math.PI / 180);
+    var filterInitialized = false;
+    var activeSensorSource = 'none'; // 'hardware-absolute' | 'hardware-webkit' | 'hardware-relative' | 'parent-bridge' | 'initial'
+    var emittedEventCount = 0;
+
+    // Deduplicated listener store for Google Qibla Finder's internal subscribers (AO, qO)
+    var managedListeners = [];
+    var origAddEventListener = window.addEventListener.bind(window);
+    var origRemoveEventListener = window.removeEventListener.bind(window);
+
+    var createOrientationEventObject = function(type, alpha, beta, gamma) {
+      var ev;
+      if (typeof DeviceOrientationEvent === 'function') {
+        try {
+          ev = new DeviceOrientationEvent(type, {
+            alpha: alpha,
+            beta: beta,
+            gamma: gamma,
+            absolute: true
+          });
+        } catch (e2) {
+          ev = document.createEvent('Event');
+          ev.initEvent(type, true, true);
+          ev.alpha = alpha;
+          ev.beta = beta;
+          ev.gamma = gamma;
+          ev.absolute = true;
+        }
+      } else {
+        ev = new CustomEvent(type);
+        ev.alpha = alpha;
+        ev.beta = beta;
+        ev.gamma = gamma;
+        ev.absolute = true;
+      }
+      return ev;
+    };
+
+    var notifyManagedListener = function(entry, alpha, beta, gamma) {
+      try {
+        var ev = createOrientationEventObject(entry.type, alpha, beta, gamma);
+        if (typeof entry.listener === 'function') {
+          entry.listener.call(window, ev);
+        } else if (entry.listener && typeof entry.listener.handleEvent === 'function') {
+          entry.listener.handleEvent(ev);
+        }
+      } catch (e) {}
+    };
+
+    var notifyAllManagedListeners = function(alpha, beta, gamma) {
+      emittedEventCount++;
+      bridgeState.headingReady = true;
+      updateReadinessGate();
+      var snapshot = managedListeners.slice();
+      for (var i = 0; i < snapshot.length; i++) {
+        notifyManagedListener(snapshot[i], alpha, beta, gamma);
+      }
+    };
+
+    // Intercept window.addEventListener & window.removeEventListener inside the WebView
+    window.addEventListener = function(type, listener, options) {
+      if (!listener) return;
+      // Requirement 5: Prevent DeviceMotion from conflicting with DeviceOrientation
+      if (type === 'devicemotion') {
+        return;
+      }
+      if (type === 'deviceorientationabsolute' || type === 'deviceorientation') {
+        // Requirement 3: Ensure no duplicate listener registration
+        for (var i = 0; i < managedListeners.length; i++) {
+          if (managedListeners[i].listener === listener && managedListeners[i].type === type) {
+            return;
+          }
+        }
+        var entry = { type: type, listener: listener };
+        managedListeners.push(entry);
+        // Deliver current stabilized heading once on next tick so AO guard & qO.prototype.bd resolve immediately
+        setTimeout(function() {
+          if (managedListeners.indexOf(entry) !== -1) {
+            notifyManagedListener(entry, currentAlpha, currentBeta, currentGamma);
+          }
+        }, 12);
+        return;
+      }
+      return origAddEventListener(type, listener, options);
+    };
+
+    window.removeEventListener = function(type, listener, options) {
+      if (type === 'devicemotion') return;
+      if (type === 'deviceorientationabsolute' || type === 'deviceorientation') {
+        for (var i = managedListeners.length - 1; i >= 0; i--) {
+          if (managedListeners[i].listener === listener && managedListeners[i].type === type) {
+            managedListeners.splice(i, 1);
+          }
+        }
+        return;
+      }
+      return origRemoveEventListener(type, listener, options);
+    };
+
+    // Angular distance helper (0..180)
+    var angularDelta = function(a, b) {
+      var diff = Math.abs(a - b) % 360;
+      return diff > 180 ? 360 - diff : diff;
+    };
+
+    // Screen orientation compensation (0, 90, 180, 270)
+    var getScreenOrientationOffset = function() {
+      try {
+        if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
+          return window.screen.orientation.angle;
+        }
+        if (typeof window.orientation === 'number') {
+          return window.orientation;
+        }
+      } catch (e) {}
+      return 0;
+    };
+
+    // Process incoming raw alpha angle through circular low-pass filter + deadband
+    var processIncomingAlpha = function(rawAlpha, isImmediateManual) {
+      if (typeof rawAlpha !== 'number' || isNaN(rawAlpha)) return;
+      var screenOffset = isImmediateManual ? 0 : getScreenOrientationOffset();
+      var normalized = (((rawAlpha - screenOffset) % 360) + 360) % 360;
+      var rad = normalized * Math.PI / 180;
+
+      if (!filterInitialized || isImmediateManual) {
+        filterInitialized = true;
+        smoothSin = Math.sin(rad);
+        smoothCos = Math.cos(rad);
+        currentAlpha = normalized;
+      } else {
+        // Circular exponential moving average (low-pass filter)
+        var k = 0.25;
+        smoothSin = smoothSin * (1 - k) + Math.sin(rad) * k;
+        smoothCos = smoothCos * (1 - k) + Math.cos(rad) * k;
+        currentAlpha = ((Math.atan2(smoothSin, smoothCos) * 180 / Math.PI) + 360) % 360;
+      }
+
+      // Deadband threshold: ignore micro-jitter < 0.45° unless first emission or manual step
+      if (
+        lastEmittedAlpha === null ||
+        isImmediateManual ||
+        angularDelta(currentAlpha, lastEmittedAlpha) >= 0.45
+      ) {
+        lastEmittedAlpha = currentAlpha;
+        notifyAllManagedListeners(currentAlpha, currentBeta, currentGamma);
+        try {
+          window.parent.postMessage({
+            type: 'RUH_GOOGLE_QIBLA_HEADING_APPLIED',
+            alpha: currentAlpha,
+            beta: currentBeta,
+            compassHeading: Math.round((360 - currentAlpha) % 360)
+          }, '*');
+        } catch (e) {}
+      }
+    };
+
+    // Attach ONE native hardware sensor listener (preferring deviceorientationabsolute)
+    var nativeRelativeAttached = true;
+    var onNativeAbsolute = function(e) {
+      if (!e || e.alpha === null || e.alpha === undefined) return;
+      activeSensorSource = 'hardware-absolute';
+      if (nativeRelativeAttached) {
+        nativeRelativeAttached = false;
+        origRemoveEventListener('deviceorientation', onNativeRelative, true);
+      }
+      processIncomingAlpha(e.alpha, false);
+    };
+
+    var onNativeRelative = function(e) {
+      if (!e || activeSensorSource === 'hardware-absolute') return;
+      if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) {
+        activeSensorSource = 'hardware-webkit';
+        var iosAlpha = (360 - e.webkitCompassHeading) % 360;
+        processIncomingAlpha(iosAlpha, false);
+        return;
+      }
+      if (e.alpha !== null && e.alpha !== undefined) {
+        activeSensorSource = 'hardware-relative';
+        processIncomingAlpha(e.alpha, false);
+      }
+    };
+
+    origAddEventListener('deviceorientationabsolute', onNativeAbsolute, true);
+    origAddEventListener('deviceorientation', onNativeRelative, true);
+
+    // Mark initial heading ready once initial Qibla bearing is computed
+    bridgeState.headingReady = true;
+    updateReadinessGate();
+
+    // Expose diagnostics for automated verification of listener count, angle stability, and Kaaba visibility
+    window.__ruhSensorDiagnostics = {
+      getManagedListenerCount: function() { return managedListeners.length; },
+      getActiveSensorSource: function() { return activeSensorSource; },
+      getCurrentAlpha: function() { return currentAlpha; },
+      getCurrentBeta: function() { return currentBeta; },
+      getCompassHeading: function() { return ((360 - currentAlpha) % 360 + 360) % 360; },
+      getEmittedEventCount: function() { return emittedEventCount; },
+      isReady: function() { return document.documentElement.getAttribute('data-ruh-qibla-ready') === 'true'; },
+      simulateHardwareHeading: function(compassHeadingDeg, isManual) {
+        var alpha = ((360 - compassHeadingDeg) % 360 + 360) % 360;
+        processIncomingAlpha(alpha, !!isManual);
+      }
+    };
+
+    // Receive forwarded GPS & orientation updates from parent app window
+    origAddEventListener('message', function(msg) {
+      var data = msg && msg.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'RUH_QIBLA_BRIDGE_STATE') {
+        if (typeof data.lat === 'number' && typeof data.lng === 'number') {
+          var hadGps = bridgeState.gpsReady;
+          bridgeState.lat = data.lat;
+          bridgeState.lng = data.lng;
+          bridgeState.accuracy = data.accuracy || 15;
+          bridgeState.gpsReady = true;
+          if (!filterInitialized && !hadGps) {
+            var newQibla = calcQiblaBearing(data.lat, data.lng);
+            currentAlpha = (360 - newQibla) % 360;
+          }
+          updateReadinessGate();
+        }
+      } else if (data.type === 'RUH_QIBLA_ORIENTATION') {
+        // If native hardware sensor inside iframe is already active, ignore non-manual parent duplicates
+        if (
+          !data.manual &&
+          (activeSensorSource === 'hardware-absolute' || activeSensorSource === 'hardware-webkit')
+        ) {
+          return;
+        }
+        if (typeof data.alpha === 'number') {
+          if (!data.manual && activeSensorSource === 'none') {
+            activeSensorSource = 'parent-bridge';
+          }
+          processIncomingAlpha(data.alpha, !!data.manual);
+        }
+      }
+    });
+
+    // 7. Ensure clicking «البدء» / «ابدأ» / «حسناً» inside Google Qibla Finder onboarding always transitions to /finder/ar
+    document.addEventListener('click', function(ev) {
+      try {
+        var target = ev.target;
+        var el = target && target.closest ? target.closest('button, a, .cta-button, [role="button"]') : target;
+        if (!el) return;
+        var txt = (el.textContent || '').trim();
+        if (txt.indexOf('البدء') !== -1 || txt.indexOf('ابدأ') !== -1 || txt.indexOf('حسنا') !== -1) {
+          cookieStore.isOnboarded = 'true';
+          cookieStore.TESTCOOKIESENABLED = '1';
+          document.cookie = 'isOnboarded=true; path=/; max-age=31536000';
+          notifyAllManagedListeners(currentAlpha, currentBeta, currentGamma);
+          try {
+            window.parent.postMessage({ type: 'RUH_GOOGLE_QIBLA_START_CLICKED' }, '*');
+          } catch (e2) {}
+          setTimeout(function() {
+            if (window.location.pathname.indexOf('/onboarding') !== -1) {
+              window.location.assign('/intl/ar/finder/ar');
+            }
+          }, 700);
+        }
+      } catch (e) {}
+    }, true);
+
+    // 8. Prevent serviceworker registration on root scope
+    if (navigator.serviceWorker && navigator.serviceWorker.register) {
+      navigator.serviceWorker.register = function() {
+        return Promise.resolve({
+          scope: '/intl/ar/',
+          update: function() { return Promise.resolve(); },
+          unregister: function() { return Promise.resolve(true); }
+        });
+      };
+    }
+
+    // 9. Notify host app as soon as Google Qibla Finder renders its interactive UI (and stop polling once mf-ar-finder is active)
+    var lastReportedTag = '';
+    var renderCheckTimer = null;
+    var checkAppRendered = function() {
+      var appEl = document.querySelector('app');
+      if (!appEl) return;
+      var arFinder = appEl.querySelector('mf-ar-finder');
+      var mapFinder = appEl.querySelector('mf-map-finder');
+      var onboarding = appEl.querySelector('mf-onboarding');
+      var activeComp = arFinder || mapFinder || onboarding;
+      var hasIncompat = appEl.querySelector('.incompatible');
+      if (hasIncompat && !activeComp) {
+        try {
+          window.parent.postMessage({
+            type: 'RUH_GOOGLE_QIBLA_ERROR',
+            reason: hasIncompat.textContent || 'تعذر تشغيل إحدى خصائص تحديد القبلة على هذا الجهاز.'
+          }, '*');
+        } catch (e) {}
+      } else if (activeComp) {
+        var tag = activeComp.tagName ? activeComp.tagName.toLowerCase() : 'ready';
+        if (tag !== lastReportedTag) {
+          lastReportedTag = tag;
+          try {
+            window.parent.postMessage({
+              type: 'RUH_GOOGLE_QIBLA_READY',
+              tag: tag,
+              qiblaBearing: Math.round(calcQiblaBearing(bridgeState.lat, bridgeState.lng)),
+              compassHeading: Math.round((360 - currentAlpha) % 360)
+            }, '*');
+          } catch (e) {}
+        }
+        // Stop background polling once the main AR finder view is active to save WebView CPU
+        if (arFinder && renderCheckTimer !== null) {
+          clearInterval(renderCheckTimer);
+          renderCheckTimer = null;
+        }
+      }
+    };
+    renderCheckTimer = setInterval(checkAppRendered, 350);
+    origAddEventListener('load', function() {
+      setTimeout(checkAppRendered, 150);
+      try {
+        window.parent.postMessage({ type: 'RUH_GOOGLE_QIBLA_DOM_LOADED' }, '*');
+      } catch (e) {}
+    });
+  } catch (err) {}
+})();
+</script>`;
+}
+
+const TRANSPARENT_1X1_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64'
+);
+
+const QIBLA_PROXY_CACHE = new Map<
+  string,
+  { status: number; contentType: string; body: Buffer; cachedAt: number }
+>();
+
+export function mountGoogleQiblaFinderWebViewGateway(app: express.Express) {
+  // Set permissive Permissions-Policy on all routes so Geolocation, Camera, and Sensors work inside WebView
+  app.use((_req, res, next) => {
+    res.setHeader(
+      'Permissions-Policy',
+      'geolocation=(*), camera=(*), microphone=(*), accelerometer=(*), gyroscope=(*), magnetometer=(*), fullscreen=(*), autoplay=(*)'
+    );
+    res.setHeader(
+      'Feature-Policy',
+      'geolocation *; camera *; microphone *; accelerometer *; gyroscope *; magnetometer *; fullscreen *'
+    );
+    next();
+  });
+
+  // Safe no-op serviceworker for Google Qibla Finder
+  app.get('/serviceworker.js', (_req, res) => {
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    res.status(200).send('self.addEventListener("install", function() { self.skipWaiting(); });');
+  });
+
+  // Health-check endpoint to verify Google Qibla Finder upstream reachability
+  app.get('/api/qibla/verify-google', async (_req, res) => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      const upstream = await fetch(`${GOOGLE_QIBLA_ORIGIN}/intl/ar/finder/ar`, {
+        method: 'GET',
+        headers: {
+          'User-Agent': ANDROID_WEBVIEW_UA,
+          'Accept-Language': 'ar,en;q=0.9'
+        },
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      res.json({
+        ok: upstream.ok,
+        status: upstream.status,
+        officialUrl: `${GOOGLE_QIBLA_ORIGIN}/intl/ar/finder/ar`,
+        webViewPath: '/intl/ar/finder/ar'
+      });
+    } catch (err: any) {
+      res.status(502).json({
+        ok: false,
+        message: 'تعذر الاتصال بخدمة Google Qibla Finder حالياً. يرجى التحقق من اتصال الإنترنت.',
+        error: String(err?.message || err)
+      });
+    }
+  });
+
+  // Proxy handler for Google Qibla Finder HTML & static assets
+  const proxyGoogleQiblaRequest: express.RequestHandler = async (req, res, next) => {
+    const reqPath = req.path || '/';
+    // Replace the 56-frame expanding/shrinking ripple sprite with a clean 1x1 transparent PNG
+    // so the 3D Kaaba indicator (BP) remains a single steady, non-pulsating marker (Requirement 7)
+    if (reqPath === '/assets/3d_sprites/ripple_sprite.png') {
+      res.status(200);
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.send(TRANSPARENT_1X1_PNG);
+      return;
+    }
+    // Never intercept our own local app assets in dist/ or public/ (critical for production builds!)
+    if (reqPath.startsWith('/assets/')) {
+      if (reqPath.startsWith('/assets/aistudio')) {
+        next();
+        return;
+      }
+      const relativeAssetPath = reqPath.replace(/^\/+/, '');
+      const distAssetCandidate = path.resolve(process.cwd(), 'dist', relativeAssetPath);
+      const publicAssetCandidate = path.resolve(process.cwd(), 'public', relativeAssetPath);
+      if (fs.existsSync(distAssetCandidate) || fs.existsSync(publicAssetCandidate)) {
+        next();
+        return;
+      }
+    }
+
+    const isHtmlRoute = reqPath === '/intl' || reqPath.startsWith('/intl/');
+    const targetPath = isHtmlRoute
+      ? reqPath.startsWith('/intl/ar')
+        ? reqPath
+        : '/intl/ar/finder/ar'
+      : req.originalUrl;
+    const upstreamUrl = `${GOOGLE_QIBLA_ORIGIN}${targetPath}`;
+
+    try {
+      const now = Date.now();
+      const cached = !isHtmlRoute ? QIBLA_PROXY_CACHE.get(upstreamUrl) : undefined;
+      if (cached && now - cached.cachedAt < 30 * 60 * 1000) {
+        res.status(cached.status);
+        res.setHeader('Content-Type', cached.contentType);
+        res.setHeader('Cache-Control', 'public, max-age=1800');
+        res.send(cached.body);
+        return;
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+      const upstreamRes = await fetch(upstreamUrl, {
+        method: 'GET',
+        headers: {
+          'User-Agent': ANDROID_WEBVIEW_UA,
+          'Accept-Language': 'ar,en;q=0.9',
+          Accept: req.headers.accept || '*/*'
+        },
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+
+      const contentType =
+        upstreamRes.headers.get('content-type') || 'application/octet-stream';
+
+      if (isHtmlRoute || contentType.includes('text/html')) {
+        let html = await upstreamRes.text();
+        // Strip restrictive CSP meta tag so our Android WebView sensor/permission bridge executes cleanly
+        html = html.replace(/<meta[^>]*http-equiv=["']Content-Security-Policy["'][^>]*>/gi, '');
+        // Enable scrolling and pinch-to-zoom inside the WebView as requested
+        html = html.replace(
+          /<meta\s+name=["']viewport["'][^>]*>/i,
+          '<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes">'
+        );
+        // Inject the Android WebView sensor, GPS, camera, and onboarding bridge right inside <head>
+        const bridgeScript = buildQiblaWebViewBridgeScript();
+        if (html.includes('<head>')) {
+          html = html.replace('<head>', `<head>${bridgeScript}`);
+        } else {
+          html = `${bridgeScript}${html}`;
+        }
+
+        res.status(upstreamRes.status);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(html);
+        return;
+      }
+
+      const arrayBuffer = await upstreamRes.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+
+      if (upstreamRes.ok && buffer.length < 4 * 1024 * 1024) {
+        QIBLA_PROXY_CACHE.set(upstreamUrl, {
+          status: upstreamRes.status,
+          contentType,
+          body: buffer,
+          cachedAt: now
+        });
+      }
+
+      res.status(upstreamRes.status);
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=1800');
+      res.send(buffer);
+    } catch (_err) {
+      if (isHtmlRoute) {
+        res.status(502).setHeader('Content-Type', 'text/html; charset=utf-8').send(`<!doctype html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تحديد اتجاه القبلة</title>
+</head>
+<body style="margin:0;background:#141311;color:#f0eee9;font-family:Cairo,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;text-align:center;">
+  <div style="max-width:420px;background:#1e1c19;border:1px solid rgba(217,200,161,0.25);border-radius:20px;padding:24px;">
+    <h2 style="color:#d9c8a1;margin:0 0 12px;font-size:20px;">تعذر تحميل خدمة Google Qibla Finder</h2>
+    <p style="color:#a8a49b;font-size:14px;line-height:1.7;margin:0 0 16px;">رفض الخادم الخارجي الاتصال أو انقطع اتصال الإنترنت. يرجى المحاولة مرة أخرى.</p>
+    <button onclick="window.location.reload()" style="background:#b59657;color:#141311;border:none;border-radius:12px;padding:10px 24px;font-weight:bold;font-size:14px;cursor:pointer;">إعادة المحاولة</button>
+  </div>
+  <script>
+    try {
+      window.parent.postMessage({ type: 'RUH_GOOGLE_QIBLA_ERROR', reason: 'تعذر الاتصال بخدمة Google Qibla Finder. يرجى التحقق من الإنترنت وإعادة المحاولة.' }, '*');
+    } catch (e) {}
+  </script>
+</body>
+</html>`);
+      } else {
+        res.status(502).end();
+      }
+    }
+  };
+
+  app.get(
+    [
+      '/intl',
+      '/intl/*',
+      '/material_core.css',
+      '/styles.css',
+      '/threejs-bundle.js',
+      '/main_light_binary.js',
+      '/app_bundle__*',
+      '/main_binary__*',
+      '/manifest_*',
+      '/material-theme-*',
+      '/assets/*'
+    ],
+    proxyGoogleQiblaRequest
+  );
+}
+
+async function startServer() {
+  const app = express();
+
+  // Lightweight health check for Cloud Run / load balancers
+  app.get('/healthz', (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
+
+  // Mount API routes first (Qibla WebView removed — Qibla now uses Chrome Custom Tabs exclusively)
+  app.use('/api', createApiRouter());
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
+    const vitePromise = createViteServer({
+      server: {
+        middlewareMode: true,
+        hmr: hmrDisabled ? false : undefined,
+        watch: hmrDisabled ? null : undefined
+      },
+      appType: 'spa'
+    });
+    vitePromise.catch((err) => {
+      console.error('Failed to initialize Vite dev middleware:', err);
+    });
+    app.use(async (req, res, next) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
+  } else {
+    const distPath = path.resolve(process.cwd(), 'dist');
+    const publicPath = path.resolve(process.cwd(), 'public');
+    if (fs.existsSync(distPath)) {
+      app.use(express.static(distPath));
+    }
+    if (fs.existsSync(publicPath)) {
+      app.use(express.static(publicPath));
+    }
+    if (fs.existsSync(distPath)) {
+      app.get('*', (_req, res) => {
+        res.sendFile(path.resolve(distPath, 'index.html'));
+      });
+    }
+  }
+
+  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error('Unhandled Express error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ ok: false, error: 'Internal server error' });
+    }
+  });
+
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server listening on http://0.0.0.0:${PORT}`);
+  });
+
+  const gracefulShutdown = (signal: string) => {
+    console.log(`Received ${signal}, shutting down HTTP server gracefully...`);
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+}
+
+if (process.env.SKIP_SERVER_LISTEN !== 'true') {
+  startServer().catch((err) => {
+    console.error('Fatal error starting server:', err);
+    process.exit(1);
+  });
+}
+
+

@@ -1,0 +1,404 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: 'UthmanicHafs';
+  src: url('/fonts/UthmanicHafs1Ver18.woff2') format('woff2'),
+       url('https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
+@theme {
+  --font-sans: 'Cairo', 'Tajawal', 'Amiri', 'Scheherazade New', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-quran: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
+  --font-display: 'Reem Kufi', 'Amiri', serif;
+
+  /* Whacka-Inspired Softened Tonal Palette — Preserving Ruh wa Raihan Identity */
+  /* Warm Champagne & Sand-Gold (Calm Accent) */
+  --color-amber-50: #fbf9f3;
+  --color-amber-100: #f4efe2;
+  --color-amber-200: #e8dfc6;
+  --color-amber-300: #d9c8a1;
+  --color-amber-400: #c7ae79;
+  --color-amber-500: #b59657;
+  --color-amber-600: #9a7c42;
+  --color-amber-700: #7d6233;
+  --color-amber-800: #654f2a;
+  --color-amber-900: #524024;
+  --color-amber-950: #302413;
+
+  --color-yellow-50: #fbf9f3;
+  --color-yellow-100: #f4efe2;
+  --color-yellow-200: #e8dfc6;
+  --color-yellow-300: #d9c8a1;
+  --color-yellow-400: #c7ae79;
+  --color-yellow-500: #b59657;
+  --color-yellow-600: #9a7c42;
+  --color-yellow-700: #7d6233;
+  --color-yellow-800: #654f2a;
+  --color-yellow-900: #524024;
+  --color-yellow-950: #302413;
+
+  --color-orange-50: #fbf8f3;
+  --color-orange-100: #f5efe3;
+  --color-orange-200: #eadcc4;
+  --color-orange-300: #dbc29d;
+  --color-orange-400: #c8a373;
+  --color-orange-500: #b48854;
+  --color-orange-600: #986f41;
+  --color-orange-700: #7c5835;
+  --color-orange-800: #65482e;
+  --color-orange-900: #533c28;
+  --color-orange-950: #2d1f14;
+
+  /* Raihan Spiritual Sage-Emerald (Primary Brand Identity) */
+  --color-emerald-50: #f3f8f5;
+  --color-emerald-100: #e3efe8;
+  --color-emerald-200: #c7dfd2;
+  --color-emerald-300: #9ec6b2;
+  --color-emerald-400: #72a88e;
+  --color-emerald-500: #4f8c70;
+  --color-emerald-600: #3d7259;
+  --color-emerald-700: #325c49;
+  --color-emerald-800: #294a3c;
+  --color-emerald-900: #233d32;
+  --color-emerald-950: #12221b;
+
+  /* Soft Eucalyptus & Mint-Sage */
+  --color-teal-50: #f2f8f7;
+  --color-teal-100: #e1efed;
+  --color-teal-200: #c5dfdb;
+  --color-teal-300: #9dc6c0;
+  --color-teal-400: #71a7a0;
+  --color-teal-500: #528b84;
+  --color-teal-600: #40706a;
+  --color-teal-700: #355b57;
+  --color-teal-800: #2d4946;
+  --color-teal-900: #263d3b;
+  --color-teal-950: #142221;
+
+  /* Muted Terracotta-Rose (Never Harsh Red) */
+  --color-rose-50: #fbf5f4;
+  --color-rose-100: #f5eae8;
+  --color-rose-200: #ead5d2;
+  --color-rose-300: #dab6b1;
+  --color-rose-400: #c4918a;
+  --color-rose-500: #ae736b;
+  --color-rose-600: #945b53;
+  --color-rose-700: #7a4a44;
+  --color-rose-800: #653f3a;
+  --color-rose-900: #543632;
+  --color-rose-950: #2e1b19;
+
+  --color-red-50: #fbf5f4;
+  --color-red-100: #f5eae8;
+  --color-red-200: #ead5d2;
+  --color-red-300: #dab6b1;
+  --color-red-400: #c4918a;
+  --color-red-500: #ae736b;
+  --color-red-600: #945b53;
+  --color-red-700: #7a4a44;
+  --color-red-800: #653f3a;
+  --color-red-900: #543632;
+  --color-red-950: #2e1b19;
+
+  /* Calm Horizon Slate-Blue */
+  --color-cyan-50: #f3f7fa;
+  --color-cyan-100: #e4eef5;
+  --color-cyan-200: #c9dde9;
+  --color-cyan-300: #a3c4d9;
+  --color-cyan-400: #78a5c2;
+  --color-cyan-500: #5889a8;
+  --color-cyan-600: #456f8c;
+  --color-cyan-700: #395a72;
+  --color-cyan-800: #314b5f;
+  --color-cyan-900: #2b3f4f;
+  --color-cyan-950: #192631;
+
+  --color-sky-50: #f3f7fa;
+  --color-sky-100: #e4eef5;
+  --color-sky-200: #c9dde9;
+  --color-sky-300: #a3c4d9;
+  --color-sky-400: #78a5c2;
+  --color-sky-500: #5889a8;
+  --color-sky-600: #456f8c;
+  --color-sky-700: #395a72;
+  --color-sky-800: #314b5f;
+  --color-sky-900: #2b3f4f;
+  --color-sky-950: #192631;
+
+  --color-blue-50: #f3f7fa;
+  --color-blue-100: #e4eef5;
+  --color-blue-200: #c9dde9;
+  --color-blue-300: #a3c4d9;
+  --color-blue-400: #78a5c2;
+  --color-blue-500: #5889a8;
+  --color-blue-600: #456f8c;
+  --color-blue-700: #395a72;
+  --color-blue-800: #314b5f;
+  --color-blue-900: #2b3f4f;
+  --color-blue-950: #192631;
+
+  /* Softened Lavender-Mauve */
+  --color-purple-50: #f8f6fa;
+  --color-purple-100: #efeaf4;
+  --color-purple-200: #dfd6e9;
+  --color-purple-300: #c7b8d8;
+  --color-purple-400: #ab95c2;
+  --color-purple-500: #8f76aa;
+  --color-purple-600: #765e90;
+  --color-purple-700: #614d76;
+  --color-purple-800: #504061;
+  --color-purple-900: #423650;
+  --color-purple-950: #261e2f;
+
+  --color-indigo-50: #f6f7fb;
+  --color-indigo-100: #ebedf5;
+  --color-indigo-200: #d6daea;
+  --color-indigo-300: #b8c0da;
+  --color-indigo-400: #96a1c5;
+  --color-indigo-500: #7984ae;
+  --color-indigo-600: #616b93;
+  --color-indigo-700: #505879;
+  --color-indigo-800: #434964;
+  --color-indigo-900: #393e54;
+  --color-indigo-950: #232634;
+
+  /* Organic Warm Stone & Calm Waka Taupe-Neutral (Zero Green Cast on Backgrounds) */
+  --color-stone-50: #faf8f4;
+  --color-stone-100: #f3efe7;
+  --color-stone-200: #e5dfd3;
+  --color-stone-300: #d2c9b8;
+  --color-stone-400: #b0a695;
+  --color-stone-500: #857b6c;
+  --color-stone-600: #665e52;
+  --color-stone-700: #4d473e;
+  --color-stone-800: #34302a;
+  --color-stone-900: #211f1b;
+  --color-stone-950: #141311;
+
+  --color-neutral-50: #f8f7f4;
+  --color-neutral-100: #f0eee9;
+  --color-neutral-200: #e2dfd7;
+  --color-neutral-300: #cbc7bc;
+  --color-neutral-400: #a6a297;
+  --color-neutral-500: #807c72;
+  --color-neutral-600: #615e56;
+  --color-neutral-700: #484640;
+  --color-neutral-800: #2d2a26;
+  --color-neutral-900: #1d1b18;
+  --color-neutral-950: #141311;
+}
+
+/* Central Theme System Variables — Unified 5-Theme System (Creamy Day Mode + Calm Dark Night Mode) */
+:root,
+html.light {
+  --bg-primary: #f6f1e6;
+  --bg-surface: #faf6ec;
+  --bg-card: #fdfbf4;
+  --bg-subcard: #efe8d8;
+  --nav-bg: rgba(250, 246, 236, 0.94);
+  --menu-bg: #fdfbf4;
+  --heading-color: #211e18;
+  --text-primary: #211e18;
+  --text-secondary: #5e5648;
+  --border-color: #dfd5c0;
+  --primary-color: #9a7c42;
+  --primary-hover: #7d6233;
+  --primary-soft: rgba(154, 124, 66, 0.13);
+  --accent-color: #b59657;
+  --subtle-green-touch: #3d7259;
+  --input-bg: #f8f3e8;
+  --icon-color: #8a6d37;
+  color-scheme: light;
+}
+
+html.dark {
+  --bg-primary: #12110f;
+  --bg-surface: #181714;
+  --bg-card: #1f1d19;
+  --bg-subcard: #27241f;
+  --nav-bg: rgba(22, 20, 18, 0.94);
+  --menu-bg: #1f1d19;
+  --heading-color: #f2efe9;
+  --text-primary: #f2efe9;
+  --text-secondary: #afa99e;
+  --border-color: rgba(217, 200, 161, 0.15);
+  --primary-color: #c9b07a;
+  --primary-hover: #d9c8a1;
+  --primary-soft: rgba(199, 174, 121, 0.15);
+  --accent-color: #b59657;
+  --subtle-green-touch: #639e82;
+  --input-bg: #1b1916;
+  --icon-color: #d9c8a1;
+  color-scheme: dark;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  scroll-behavior: smooth;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+html[data-app-theme="custom"] h1,
+html[data-app-theme="custom"] h2,
+html[data-app-theme="custom"] h3 {
+  color: var(--heading-color);
+}
+
+.font-quran {
+  font-family: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
+  font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mushaf-uthmani {
+  font-family: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
+  font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Exact inline Ayah highlight that wraps strictly around the selected Ayah's words across 1, 2, or 3+ lines */
+.ayah-highlight-active {
+  background-color: rgba(196, 174, 120, 0.32);
+  box-shadow: 0 0 0 1px rgba(168, 142, 85, 0.26);
+  border-radius: 6px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  padding-right: 3px;
+  padding-left: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Custom scrollbar for calm & cohesive look */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(154, 124, 66, 0.3);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(154, 124, 66, 0.48);
+}
+
+/* Visible custom scrollbar inside reciters & modal lists */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 7px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(133, 123, 108, 0.1);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(154, 124, 66, 0.4);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(154, 124, 66, 0.6);
+}
+
+/* Gentle 3D tactile animations for «عالم المخلوقات في القرآن» */
+@keyframes qcWalkBob {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  25% { transform: translateY(-7px) rotate(-2.5deg) scale(1.04); }
+  50% { transform: translateY(-2px) rotate(1.8deg) scale(1.02); }
+  75% { transform: translateY(-6px) rotate(-1.2deg) scale(1.03); }
+}
+
+@keyframes qcFlutter {
+  0%, 100% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-9px) rotate(3deg) scale(1.05); }
+  50% { transform: translateY(-4px) rotate(-3deg) scale(1.03); }
+  75% { transform: translateY(-8px) rotate(2deg) scale(1.04); }
+}
+
+@keyframes qcCrawlWiggle {
+  0%, 100% { transform: translateX(0) rotate(0deg) scale(1); }
+  25% { transform: translateX(-5px) rotate(-3deg) scale(1.04); }
+  50% { transform: translateX(5px) rotate(3deg) scale(1.04); }
+  75% { transform: translateX(-3px) rotate(-1.5deg) scale(1.02); }
+}
+
+@keyframes qcSway {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  30% { transform: rotate(-4deg) scale(1.04); }
+  65% { transform: rotate(3.5deg) scale(1.03); }
+}
+
+@keyframes qcHeartbeat {
+  0%, 100% { transform: scale(1); }
+  18% { transform: scale(1.1); }
+  34% { transform: scale(0.98); }
+  52% { transform: scale(1.08); }
+  74% { transform: scale(1); }
+}
+
+@keyframes qcRippleGlow {
+  0%, 100% { transform: scale(1) translateY(0); }
+  45% { transform: scale(1.07) translateY(-4px); }
+}
+
+.qc-anim-walk-bob {
+  animation: qcWalkBob 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center bottom;
+}
+
+.qc-anim-flutter {
+  animation: qcFlutter 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center center;
+}
+
+.qc-anim-crawl-wiggle {
+  animation: qcCrawlWiggle 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center center;
+}
+
+.qc-anim-sway {
+  animation: qcSway 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center bottom;
+}
+
+.qc-anim-heartbeat {
+  animation: qcHeartbeat 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center center;
+}
+
+.qc-anim-ripple-glow {
+  animation: qcRippleGlow 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qc-anim-walk-bob,
+  .qc-anim-flutter,
+  .qc-anim-crawl-wiggle,
+  .qc-anim-sway,
+  .qc-anim-heartbeat,
+  .qc-anim-ripple-glow {
+    animation: none !important;
+  }
+}
+

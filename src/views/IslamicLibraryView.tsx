@@ -1,0 +1,1265 @@
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  ArrowRight,
+  BookOpen,
+  Search,
+  FileText,
+  Layers,
+  Users,
+  BarChart3,
+  Settings,
+  AlertTriangle,
+  Filter,
+  X,
+  Plus,
+  Upload,
+  Trash2,
+  RefreshCw,
+  CheckCircle2,
+  Library,
+  Bookmark,
+  ArrowUpDown
+} from 'lucide-react';
+import {
+  LIBRARY_CATEGORIES,
+  LibraryAuthorRecord,
+  LibraryBookRecord,
+  LibraryCategoryId,
+  LibraryReportSnapshot,
+  BookFileStatus,
+  matchesLibrarySearch,
+  normalizeLibraryArabic,
+  formatFileSizeArabic
+} from '../data/islamicLibraryTypes';
+import {
+  LIBRARY_AUTHORS_SEED,
+  LIBRARY_BOOKS_SEED,
+  INITIAL_LIBRARY_AUDIT
+} from '../data/islamicLibraryData';
+import { IslamicLibraryAdminPanel } from '../components/IslamicLibraryAdminPanel';
+import { AddLibraryBookModal } from '../components/AddLibraryBookModal';
+import { IslamicLibraryPdfReader } from '../components/IslamicLibraryPdfReader';
+import { uploadLibraryPdfResumable } from '../utils/libraryPdfUpload';
+import { cachedFetchJson, invalidateFetchCache } from '../utils/fastFetchCache';
+
+interface IslamicLibraryViewProps {
+  theme: 'dark' | 'light';
+  onBack: () => void;
+  ownerToken?: string;
+}
+
+type LibraryMainTab = 'categories' | 'authors' | 'books' | 'report' | 'admin';
+
+interface AuthorWithCount extends LibraryAuthorRecord {
+  booksCount: number;
+}
+
+interface ReadingProgressEntry {
+  bookId: string;
+  pdfId: string;
+  page: number;
+  totalPages: number;
+  updatedAt: string;
+}
+
+const CATEGORY_MAP = new Map(LIBRARY_CATEGORIES.map((c) => [c.id, c]));
+
+function buildFallbackReport(books: LibraryBookRecord[]): LibraryReportSnapshot {
+  const active = books.filter((b) => !b.deleted);
+  const authorSet = new Set(active.map((b) => b.authorId));
+  const withPdf = active.filter(
+    (b) => (b.pdfAttachments?.length || 0) > 0 || b.volumes.some((v) => Boolean(v.pdfUrl))
+  ).length;
+  return {
+    extractedTitlesCount: Math.max(
+      INITIAL_LIBRARY_AUDIT.extractedTitlesCount,
+      active.length + INITIAL_LIBRARY_AUDIT.mergedDuplicatesCount
+    ),
+    authorsCount: authorSet.size,
+    addedBooksCount: active.length,
+    mergedDuplicatesCount: INITIAL_LIBRARY_AUDIT.mergedDuplicatesCount,
+    notAddedCount: INITIAL_LIBRARY_AUDIT.notAddedCount,
+    booksWithPdfCount: withPdf,
+    booksAwaitingPdfCount: Math.max(0, active.length - withPdf),
+    needsReviewCount: active.filter((b) => b.needsReview || b.status === 'needs-review').length,
+    uploadFailedCount: active.filter((b) => b.status === 'upload-failed').length,
+    deletedBooksCount: books.filter((b) => b.deleted).length,
+    totalVolumesCount: active.reduce((s, b) => s + Math.max(1, b.volumesCount || b.volumes.length), 0),
+    totalPdfFilesCount: active.reduce((s, b) => s + (b.pdfAttachments?.length || 0), 0),
+    deduplicationNotes: INITIAL_LIBRARY_AUDIT.deduplicationNotes,
+    excludedEntries: INITIAL_LIBRARY_AUDIT.excludedEntries
+  };
+}
+
+function buildFallbackAuthors(books: LibraryBookRecord[]): AuthorWithCount[] {
+  const counts: Record<string, number> = {};
+  for (const b of books) {
+    if (!b.deleted) counts[b.authorId] = (counts[b.authorId] || 0) + 1;
+  }
+  return LIBRARY_AUTHORS_SEED.filter((a) => (counts[a.id] || 0) > 0)
+    .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+    .map((a) => ({ ...a, booksCount: counts[a.id] || 0 }));
+}
+
+export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
+  theme,
+  onBack,
+  ownerToken: propOwnerToken
+}) => {
+  const isLight = theme === 'light';
+  const [sessionOwnerToken, setSessionOwnerToken] = useState<string | undefined>(propOwnerToken);
+
+  const [activeTab, setActiveTab] = useState<LibraryMainTab>('categories');
+  const [books, setBooks] = useState<LibraryBookRecord[]>(() => LIBRARY_BOOKS_SEED);
+  const [authors, setAuthors] = useState<AuthorWithCount[]>(() =>
+    buildFallbackAuthors(LIBRARY_BOOKS_SEED)
+  );
+  const [report, setReport] = useState<LibraryReportSnapshot>(() =>
+    buildFallbackReport(LIBRARY_BOOKS_SEED)
+  );
+  const [readingProgress, setReadingProgress] = useState<Record<string, ReadingProgressEntry>>({});
+  const [loading, setLoading] = useState(false);
+
+  // Filters & sorting
+  const [searchQuery, setSearchQuery] = useState('');
+  const [authorSearchQuery, setAuthorSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<LibraryCategoryId | 'all'>('all');
+  const [selectedAuthorId, setSelectedAuthorId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'all' | BookFileStatus>('all');
+  const [bookSortMode, setBookSortMode] = useState<'alphabetical' | 'category'>('alphabetical');
+  const [visibleBooksLimit, setVisibleBooksLimit] = useState<number>(24);
+
+  // Modals & Book Detail
+  const [showAddBookModal, setShowAddBookModal] = useState(false);
+  const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
+  const [volumeSearch, setVolumeSearch] = useState('');
+  const [activeReader, setActiveReader] = useState<{
+    bookId: string;
+    pdfId: string;
+    title: string;
+    url: string;
+    initialPage?: number;
+  } | null>(null);
+
+  // Inline quick PDF attach on Book Detail page
+  const detailFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [detailAttachVolId, setDetailAttachVolId] = useState<string | undefined>(undefined);
+  const [detailReplacePdfId, setDetailReplacePdfId] = useState<string | undefined>(undefined);
+  const [detailUploadProgress, setDetailUploadProgress] = useState<number>(0);
+  const [detailUploadStatus, setDetailUploadStatus] = useState<string | null>(null);
+  const [detailUploadError, setDetailUploadError] = useState<string | null>(null);
+  const [detailUploading, setDetailUploading] = useState(false);
+
+  useEffect(() => {
+    if (propOwnerToken) setSessionOwnerToken(propOwnerToken);
+  }, [propOwnerToken]);
+
+  // Reset pagination when filters change so initial render stays light on mobile devices
+  useEffect(() => {
+    setVisibleBooksLimit(24);
+  }, [selectedCategory, selectedAuthorId, statusFilter, searchQuery, bookSortMode]);
+
+  const loadCatalogFromServer = useCallback(async (forceRefresh = false) => {
+    setLoading(true);
+    try {
+      if (forceRefresh) invalidateFetchCache('/api/library/catalog');
+      const data = await cachedFetchJson<{
+        books?: LibraryBookRecord[];
+        authors?: AuthorWithCount[];
+        report?: LibraryReportSnapshot;
+        readingProgress?: Record<string, ReadingProgressEntry>;
+      }>('/api/library/catalog', { ttlMs: 45_000, retries: 1, forceRefresh });
+      if (Array.isArray(data.books)) setBooks(data.books);
+      if (Array.isArray(data.authors)) setAuthors(data.authors);
+      if (data.report) setReport(data.report);
+      if (data.readingProgress && typeof data.readingProgress === 'object') {
+        setReadingProgress(data.readingProgress);
+      }
+    } catch {
+      // keep seed gracefully
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCatalogFromServer();
+  }, [loadCatalogFromServer]);
+
+  const activeBooks = useMemo(() => books.filter((b) => !b.deleted), [books]);
+  const bookById = useMemo(() => new Map(activeBooks.map((b) => [b.id, b])), [activeBooks]);
+  const selectedBook = selectedBookId ? bookById.get(selectedBookId) || null : null;
+
+  const categoryCounts = useMemo(() => {
+    const map = new Map<LibraryCategoryId, number>();
+    for (const cat of LIBRARY_CATEGORIES) map.set(cat.id, 0);
+    for (const book of activeBooks) {
+      map.set(book.primaryCategory, (map.get(book.primaryCategory) || 0) + 1);
+      for (const sec of book.secondaryCategories) {
+        map.set(sec, (map.get(sec) || 0) + 1);
+      }
+    }
+    return map;
+  }, [activeBooks]);
+
+  const filteredBooks = useMemo(() => {
+    const list = activeBooks.filter((book) => {
+      if (
+        selectedCategory !== 'all' &&
+        book.primaryCategory !== selectedCategory &&
+        !book.secondaryCategories.includes(selectedCategory)
+      ) {
+        return false;
+      }
+      if (selectedAuthorId && book.authorId !== selectedAuthorId) {
+        return false;
+      }
+      if (statusFilter !== 'all' && book.status !== statusFilter) {
+        return false;
+      }
+      if (searchQuery.trim() && !matchesLibrarySearch(book, searchQuery, CATEGORY_MAP)) {
+        return false;
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (bookSortMode === 'category') {
+        const orderA = CATEGORY_MAP.get(a.primaryCategory)?.order ?? 99;
+        const orderB = CATEGORY_MAP.get(b.primaryCategory)?.order ?? 99;
+        if (orderA !== orderB) return orderA - orderB;
+      }
+      return a.title.localeCompare(b.title, 'ar');
+    });
+  }, [activeBooks, selectedCategory, selectedAuthorId, statusFilter, searchQuery, bookSortMode]);
+
+  const filteredAuthors = useMemo(() => {
+    const q = normalizeLibraryArabic(authorSearchQuery);
+    if (!q) return authors;
+    return authors.filter((a) => {
+      const hay = normalizeLibraryArabic(
+        `${a.name} ${a.shortName} ${a.specialties.join(' ')} ${a.bio}`
+      );
+      return hay.includes(q);
+    });
+  }, [authors, authorSearchQuery]);
+
+  const selectedAuthorObj = useMemo(
+    () => authors.find((a) => a.id === selectedAuthorId) || null,
+    [authors, selectedAuthorId]
+  );
+
+  const openCategoryBooks = (catId: LibraryCategoryId) => {
+    setSelectedCategory(catId);
+    setSelectedAuthorId(null);
+    setSelectedBookId(null);
+    setActiveTab('books');
+  };
+
+  const openAuthorBooks = (authorId: string) => {
+    setSelectedAuthorId(authorId);
+    setSelectedCategory('all');
+    setSelectedBookId(null);
+    setActiveTab('books');
+  };
+
+  const openBookDetail = (bookId: string) => {
+    setSelectedBookId(bookId);
+    setVolumeSearch('');
+    setDetailUploadError(null);
+    setDetailUploadStatus(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const statusBadge = (status: BookFileStatus) => {
+    switch (status) {
+      case 'pdf-attached':
+        return {
+          label: 'PDF مرفق',
+          cls: 'bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/35'
+        };
+      case 'needs-review':
+        return {
+          label: 'يحتاج مراجعة',
+          cls: 'bg-amber-600/15 text-amber-700 dark:text-amber-400 border-amber-500/35'
+        };
+      case 'upload-failed':
+        return {
+          label: 'فشل الرفع',
+          cls: 'bg-rose-600/15 text-rose-600 dark:text-rose-400 border-rose-500/35'
+        };
+      default:
+        return {
+          label: 'بانتظار إرفاق PDF',
+          cls: 'bg-blue-600/15 text-blue-600 dark:text-blue-400 border-blue-500/35'
+        };
+    }
+  };
+
+  const triggerDetailPdfPicker = (volumeId?: string, replacePdfId?: string) => {
+    if (!sessionOwnerToken) {
+      setDetailUploadError('سجّل الدخول كمالك من تبويب «إدارة المكتبة» أو زر «إضافة كتاب» لإرفاق ملفات PDF.');
+      return;
+    }
+    setDetailAttachVolId(volumeId);
+    setDetailReplacePdfId(replacePdfId);
+    setDetailUploadError(null);
+    setTimeout(() => detailFileInputRef.current?.click(), 20);
+  };
+
+  const handleDetailPdfPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const pickedFiles = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!pickedFiles.length || !selectedBook || !sessionOwnerToken) return;
+
+    setDetailUploading(true);
+    setDetailUploadError(null);
+    let okCount = 0;
+
+    for (let i = 0; i < pickedFiles.length; i++) {
+      const file = pickedFiles[i];
+      setDetailUploadProgress(1);
+      setDetailUploadStatus(`جاري رفع ${file.name}...`);
+      try {
+        await uploadLibraryPdfResumable({
+          file,
+          bookId: selectedBook.id,
+          ownerToken: sessionOwnerToken,
+          volumeId: detailAttachVolId,
+          replacePdfId: i === 0 ? detailReplacePdfId : undefined,
+          onProgress: (ev) => {
+            setDetailUploadProgress(ev.percent);
+            setDetailUploadStatus(
+              ev.stage === 'resuming'
+                ? `استكمال الرفع (${ev.percent}%) — ${file.name}`
+                : `جاري الرفع (${ev.percent}%) — ${file.name}`
+            );
+          }
+        });
+        okCount += 1;
+      } catch (err) {
+        setDetailUploadError(err instanceof Error ? err.message : 'فشل رفع الملف.');
+      }
+    }
+
+    setDetailUploading(false);
+    setDetailReplacePdfId(undefined);
+    setDetailAttachVolId(undefined);
+    if (okCount > 0) {
+      setDetailUploadStatus(`تم حفظ ${okCount} ملف PDF في التخزين الدائم بنجاح.`);
+      loadCatalogFromServer();
+    } else {
+      setDetailUploadStatus(null);
+      loadCatalogFromServer();
+    }
+  };
+
+  const handleDeleteDetailPdf = async (bookId: string, pdfId: string) => {
+    if (!sessionOwnerToken) return;
+    try {
+      const res = await fetch(
+        `/api/library/books/${encodeURIComponent(bookId)}/pdfs/${encodeURIComponent(pdfId)}`,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${sessionOwnerToken}` }
+        }
+      );
+      if (res.ok) {
+        setDetailUploadStatus('تم حذف ملف PDF من التخزين الدائم.');
+        loadCatalogFromServer();
+      }
+    } catch {
+      setDetailUploadError('تعذر حذف الملف.');
+    }
+  };
+
+  const surfaceCard = isLight
+    ? 'bg-white border-stone-200/90 text-stone-900 shadow-sm'
+    : 'bg-[#161c18] border-white/10 text-neutral-100';
+  const inputStyle = isLight
+    ? 'bg-white border-stone-300 text-stone-900 placeholder:text-stone-400 focus:border-emerald-700'
+    : 'bg-[#101412] border-white/15 text-neutral-100 placeholder:text-neutral-500 focus:border-emerald-500';
+
+  // =========================================================================
+  // BOOK DETAIL VIEW (MULTI-PDF + RESUMABLE UPLOAD + VOLUMES + READER)
+  // =========================================================================
+  if (selectedBook) {
+    const primaryCat = CATEGORY_MAP.get(selectedBook.primaryCategory);
+    const badge = statusBadge(selectedBook.status);
+    const filteredVolumes = selectedBook.volumes.filter((v) => {
+      if (!volumeSearch.trim()) return true;
+      const q = normalizeLibraryArabic(volumeSearch);
+      return normalizeLibraryArabic(`${v.number} ${v.title} ${v.description || ''}`).includes(q);
+    });
+
+    return (
+      <div className="pb-28 pt-2 max-w-5xl mx-auto space-y-5" dir="rtl">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setSelectedBookId(null)}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold transition ${
+              isLight
+                ? 'bg-white border-stone-200 text-stone-800 hover:bg-stone-50'
+                : 'bg-[#161c18] border-white/10 text-neutral-100 hover:bg-white/5'
+            }`}
+          >
+            <ArrowRight className="w-4 h-4" />
+            العودة إلى المكتبة
+          </button>
+          <span className={`px-3 py-1.5 rounded-xl border text-xs font-bold ${badge.cls}`}>
+            {badge.label}
+          </span>
+        </div>
+
+        <input
+          ref={detailFileInputRef}
+          type="file"
+          accept="application/pdf,.pdf"
+          multiple={!detailReplacePdfId}
+          onChange={handleDetailPdfPicked}
+          className="hidden"
+        />
+
+        <div className={`rounded-3xl border overflow-hidden ${surfaceCard}`}>
+          <div
+            className="p-6 sm:p-8 text-white"
+            style={{ backgroundColor: primaryCat?.cardBgHex || '#06684E' }}
+          >
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              {primaryCat && (
+                <button
+                  type="button"
+                  onClick={() => openCategoryBooks(primaryCat.id)}
+                  className="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold"
+                >
+                  {primaryCat.label}
+                </button>
+              )}
+              {selectedBook.secondaryCategories.map((scId) => {
+                const sc = CATEGORY_MAP.get(scId);
+                if (!sc) return null;
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => openCategoryBooks(sc.id)}
+                    className="px-2.5 py-1 rounded-lg bg-black/20 hover:bg-black/30 text-[11px] font-semibold"
+                  >
+                    {sc.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-extrabold leading-snug">
+              {selectedBook.title}
+            </h1>
+
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => openAuthorBooks(selectedBook.authorId)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-sm font-bold"
+              >
+                <Users className="w-4 h-4" />
+                {selectedBook.authorName}
+              </button>
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/20 text-xs font-bold">
+                <Layers className="w-4 h-4" />
+                {selectedBook.volumesCountLabel}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-6 sm:p-8 space-y-6">
+            {selectedBook.needsReview && (
+              <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="text-sm font-extrabold text-amber-600 dark:text-amber-400">
+                    بطاقة تحتاج مراجعة توثيقية
+                  </div>
+                  <p className="text-xs opacity-85 leading-relaxed">
+                    {selectedBook.reviewNote || 'يمكن مراجعة النسبة أو نقل الكتاب إلى المؤلف الصحيح من لوحة الإدارة.'}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {selectedBook.bundledFilesNote && (
+              <div className="rounded-2xl border border-blue-500/35 bg-blue-500/10 p-4 text-xs leading-relaxed">
+                <span className="font-extrabold">ملاحظة تجميع الملفات: </span>
+                {selectedBook.bundledFilesNote}
+              </div>
+            )}
+
+            <p className="text-sm leading-relaxed opacity-90">{selectedBook.summary}</p>
+
+            {/* Attached PDFs Section */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-extrabold flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  ملفات PDF المرفقة للكتاب ({selectedBook.pdfAttachments?.length || 0})
+                </h2>
+                <button
+                  type="button"
+                  disabled={detailUploading}
+                  onClick={() => triggerDetailPdfPicker(undefined, undefined)}
+                  className="px-4 py-2 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                >
+                  <Upload className="w-4 h-4" />
+                  إرفاق ملف PDF جديد
+                </button>
+              </div>
+
+              {detailUploading && (
+                <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 space-y-2">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span>{detailUploadStatus}</span>
+                    <span className="text-emerald-500">{detailUploadProgress}%</span>
+                  </div>
+                  <div className="w-full h-2.5 rounded-full bg-current/10 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-600 transition-all"
+                      style={{ width: `${detailUploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {detailUploadError && (
+                <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-500 font-bold">
+                  {detailUploadError}
+                </div>
+              )}
+              {!detailUploading && detailUploadStatus && (
+                <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs text-emerald-500 font-bold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4" />
+                  {detailUploadStatus}
+                </div>
+              )}
+
+              {(!selectedBook.pdfAttachments || selectedBook.pdfAttachments.length === 0) ? (
+                <div
+                  className={`rounded-2xl border p-5 text-center space-y-2 ${
+                    isLight ? 'bg-stone-50 border-stone-200' : 'bg-[#101512] border-white/10'
+                  }`}
+                >
+                  <div className="text-sm font-bold">بانتظار إرفاق ملف PDF لهذا الكتاب</div>
+                  <p className="text-xs opacity-70">
+                    يمكنك اختيار ملف PDF واحد أو عدة ملفات مباشرة من التنزيلات أو المستندات على هاتفك وحفظها في التخزين الدائم.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {selectedBook.pdfAttachments.map((att) => {
+                    const prog = readingProgress[`${selectedBook.id}::${att.id}`];
+                    return (
+                      <div
+                        key={att.id}
+                        className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+                          isLight ? 'bg-emerald-50/40 border-emerald-200' : 'bg-emerald-950/15 border-emerald-500/25'
+                        }`}
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="font-extrabold text-sm truncate">{att.originalName}</div>
+                          <div className="text-xs opacity-75 flex flex-wrap items-center gap-2">
+                            <span>الحجم: {formatFileSizeArabic(att.fileSizeBytes)}</span>
+                            {att.volumeTitle && <span>• {att.volumeTitle}</span>}
+                            {prog && (
+                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold">
+                                <Bookmark className="w-3.5 h-3.5" />
+                                آخر صفحة: {prog.page} / {prog.totalPages}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveReader({
+                                bookId: selectedBook.id,
+                                pdfId: att.id,
+                                title: att.volumeTitle || `${selectedBook.title} — ${att.originalName}`,
+                                url: att.pdfUrl,
+                                initialPage: prog?.page
+                              })
+                            }
+                            className="px-4 py-2 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                          >
+                            <BookOpen className="w-4 h-4" />
+                            {prog && prog.page > 1 ? `متابعة القراءة (ص ${prog.page})` : 'قراءة الكتاب'}
+                          </button>
+
+                          {sessionOwnerToken && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => triggerDetailPdfPicker(undefined, att.id)}
+                                className="px-3 py-2 rounded-xl bg-blue-600/15 text-blue-500 text-xs font-bold inline-flex items-center gap-1"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5" />
+                                استبدال
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteDetailPdf(selectedBook.id, att.id)}
+                                className="px-3 py-2 rounded-xl bg-rose-600/15 text-rose-500 text-xs font-bold inline-flex items-center gap-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                حذف
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Structured Volumes List */}
+            <div className="space-y-3 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-base font-extrabold flex items-center gap-2">
+                  <Layers className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  الأجزاء والمجلدات ({selectedBook.volumes.length})
+                </h2>
+                {selectedBook.volumes.length > 6 && (
+                  <div className="relative w-full sm:w-72">
+                    <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 opacity-50" />
+                    <input
+                      type="text"
+                      value={volumeSearch}
+                      onChange={(e) => setVolumeSearch(e.target.value)}
+                      placeholder="ابحث داخل الأجزاء..."
+                      className={`w-full rounded-xl border pr-9 pl-3 py-2 text-xs outline-none ${inputStyle}`}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {filteredVolumes.map((vol) => {
+                  const volProg = vol.pdfAttachmentId
+                    ? readingProgress[`${selectedBook.id}::${vol.pdfAttachmentId}`]
+                    : undefined;
+                  return (
+                    <div
+                      key={vol.id}
+                      className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 ${
+                        isLight ? 'bg-stone-50/80 border-stone-200' : 'bg-[#101512] border-white/10'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-emerald-600/15 text-emerald-600 dark:text-emerald-400">
+                            الجزء {vol.number}
+                          </span>
+                          <span className="text-[11px] font-bold opacity-75">
+                            {vol.pdfUrl ? 'PDF مرفق' : 'بانتظار إرفاق PDF'}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-sm">{vol.title}</h3>
+                        {vol.description && (
+                          <p className="text-xs opacity-75 leading-relaxed">{vol.description}</p>
+                        )}
+                        {vol.fileSizeBytes && (
+                          <p className="text-[11px] opacity-65">
+                            {vol.pdfFileName} ({formatFileSizeArabic(vol.fileSizeBytes)})
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {vol.pdfUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveReader({
+                                bookId: selectedBook.id,
+                                pdfId: vol.pdfAttachmentId || vol.id,
+                                title: `${selectedBook.title} — ${vol.title}`,
+                                url: vol.pdfUrl!,
+                                initialPage: volProg?.page
+                              })
+                            }
+                            className="px-3.5 py-1.5 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                            قراءة الجزء
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => triggerDetailPdfPicker(vol.id, vol.pdfAttachmentId)}
+                          className="px-3 py-1.5 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 text-xs font-bold inline-flex items-center gap-1"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          {vol.pdfUrl ? 'استبدال PDF الجزء' : 'إرفاق PDF لهذا الجزء'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {activeReader && (
+          <IslamicLibraryPdfReader
+            bookId={activeReader.bookId}
+            pdfId={activeReader.pdfId}
+            title={activeReader.title}
+            pdfUrl={activeReader.url}
+            initialPage={activeReader.initialPage}
+            theme={theme}
+            onClose={() => setActiveReader(null)}
+            onPageSaved={(bId, pId, page, totalPages) => {
+              setReadingProgress((prev) => ({
+                ...prev,
+                [`${bId}::${pId}`]: {
+                  bookId: bId,
+                  pdfId: pId,
+                  page,
+                  totalPages,
+                  updatedAt: new Date().toISOString()
+                }
+              }));
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // MAIN LIBRARY PORTAL
+  // =========================================================================
+  return (
+    <div className="pb-28 pt-2 max-w-6xl mx-auto space-y-6" dir="rtl">
+      {/* Top Hero Banner with Prominent «إضافة كتاب» Button */}
+      <div
+        className={`rounded-3xl border p-5 sm:p-7 relative overflow-hidden ${
+          isLight
+            ? 'bg-gradient-to-l from-[#06684E] via-[#0B5B4A] to-[#1C3D7A] border-emerald-800/30 text-white'
+            : 'bg-gradient-to-l from-[#064e3b] via-[#0d3b3e] to-[#172c57] border-emerald-500/25 text-white'
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition"
+              >
+                <ArrowRight className="w-3.5 h-3.5" />
+                العودة للرئيسية
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAddBookModal(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs sm:text-sm font-extrabold shadow-md transition"
+              >
+                <Plus className="w-4 h-4" />
+                إضافة كتاب
+              </button>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold flex items-center gap-2.5">
+              <Library className="w-7 h-7 text-amber-300 shrink-0" />
+              المكتبة الإسلامية الشاملة
+            </h1>
+            <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+              تضم جميع الكتب والمؤلفين من القائمة الكاملة موزعة على ١٥ تخصصاً علمياً، مع بطاقات مؤلفين ملونة، ورفع متدرج دائم لملفات PDF من الهاتف، وقارئ PDF داخلي يحفظ آخر صفحة ويدعم البحث والتكبير.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full lg:w-auto">
+            <div className="rounded-2xl bg-white/12 px-3.5 py-2.5 text-center backdrop-blur-sm">
+              <div className="text-xl font-extrabold">{report.addedBooksCount}</div>
+              <div className="text-[11px] text-white/85">كتاباً مسجلاً</div>
+            </div>
+            <div className="rounded-2xl bg-white/12 px-3.5 py-2.5 text-center backdrop-blur-sm">
+              <div className="text-xl font-extrabold">{report.authorsCount}</div>
+              <div className="text-[11px] text-white/85">مؤلفاً وعالماً</div>
+            </div>
+            <div className="rounded-2xl bg-white/12 px-3.5 py-2.5 text-center backdrop-blur-sm">
+              <div className="text-xl font-extrabold">{report.booksWithPdfCount}</div>
+              <div className="text-[11px] text-white/85">PDF مرفق</div>
+            </div>
+            <div className="rounded-2xl bg-white/12 px-3.5 py-2.5 text-center backdrop-blur-sm">
+              <div className="text-xl font-extrabold">{report.booksAwaitingPdfCount}</div>
+              <div className="text-[11px] text-white/85">بانتظار PDF</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Instant Global Search */}
+        <div className="mt-5 relative">
+          <Search className="w-5 h-5 absolute right-4 top-1/2 -translate-y-1/2 text-white/70" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              if (e.target.value.trim() && activeTab !== 'books') {
+                setActiveTab('books');
+              }
+            }}
+            placeholder="ابحث عن أي كتاب أو مؤلف أو تخصص أو جزء من مجلد..."
+            className="w-full rounded-2xl bg-white/15 border border-white/25 pr-12 pl-10 py-3 text-sm text-white placeholder:text-white/75 outline-none focus:bg-white/20 focus:border-white/50"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-white/15"
+              aria-label="مسح البحث"
+            >
+              <X className="w-4 h-4 text-white" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Main Navigation Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: 'categories' as LibraryMainTab, label: 'التصنيفات الـ ١٥', icon: <Layers className="w-4 h-4" /> },
+            { id: 'authors' as LibraryMainTab, label: `المؤلفون (${authors.length})`, icon: <Users className="w-4 h-4" /> },
+            { id: 'books' as LibraryMainTab, label: `فهرس الكتب (${activeBooks.length})`, icon: <BookOpen className="w-4 h-4" /> },
+            { id: 'report' as LibraryMainTab, label: 'تقرير الإنجاز الحقيقي', icon: <BarChart3 className="w-4 h-4" /> },
+            { id: 'admin' as LibraryMainTab, label: 'إدارة المكتبة', icon: <Settings className="w-4 h-4" /> }
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold flex items-center gap-2 border transition ${
+                activeTab === tab.id
+                  ? 'bg-[#06684E] text-white border-[#06684E] shadow-md'
+                  : isLight
+                  ? 'bg-white border-stone-200 text-stone-700 hover:bg-stone-50'
+                  : 'bg-[#161c18] border-white/10 text-neutral-300 hover:bg-white/5'
+              }`}
+            >
+              {tab.icon}
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowAddBookModal(true)}
+          className="px-4 py-2.5 rounded-2xl bg-[#1C3D7A] hover:bg-blue-800 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shadow-sm"
+        >
+          <Plus className="w-4 h-4" />
+          إضافة كتاب وإرفاق PDF
+        </button>
+      </div>
+
+      {/* =================================================================== */}
+      {/* TAB 1: 15 PRIMARY COLORED CATEGORIES */}
+      {/* =================================================================== */}
+      {activeTab === 'categories' && (
+        <div className="space-y-4">
+          <h2 className="text-lg font-extrabold">التصنيفات العلمية الرئيسية (١٥ تخصصاً)</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {LIBRARY_CATEGORIES.map((cat) => {
+              const count = categoryCounts.get(cat.id) || 0;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => openCategoryBooks(cat.id)}
+                  className="text-right rounded-3xl p-5 text-white transition-transform hover:-translate-y-0.5 shadow-md flex flex-col justify-between min-h-[146px]"
+                  style={{ backgroundColor: cat.cardBgHex }}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white/15">
+                        {cat.order}
+                      </span>
+                      <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-black/20">
+                        {count} كتاب
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-extrabold leading-snug">{cat.label}</h3>
+                    <p className="text-xs text-white/85 leading-relaxed line-clamp-2">
+                      {cat.description}
+                    </p>
+                  </div>
+                  <div className="pt-3 text-xs font-bold text-white/95 flex items-center justify-end">
+                    عرض كتب التخصص ←
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 2: COLORFUL AUTHOR CARDS (FULL NAMES, NO PORTRAITS) */}
+      {/* =================================================================== */}
+      {activeTab === 'authors' && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold">بطاقات المؤلفين ({filteredAuthors.length})</h2>
+              <p className="text-xs opacity-75 mt-0.5">
+                اضغط على بطاقة أي مؤلف لعرض جميع مؤلفاته مرتبة أبجدياً أو حسب التخصص.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-80">
+              <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 opacity-50" />
+              <input
+                type="text"
+                value={authorSearchQuery}
+                onChange={(e) => setAuthorSearchQuery(e.target.value)}
+                placeholder="ابحث باسم المؤلف أو التخصص..."
+                className={`w-full rounded-2xl border pr-10 pl-4 py-2.5 text-xs outline-none ${inputStyle}`}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredAuthors.map((author) => (
+              <button
+                key={author.id}
+                type="button"
+                onClick={() => openAuthorBooks(author.id)}
+                className="text-right rounded-3xl p-5 sm:p-6 text-white shadow-md transition-transform hover:-translate-y-0.5 flex flex-col justify-between min-h-[168px]"
+                style={{ backgroundColor: author.cardColorHex }}
+              >
+                <div className="space-y-2.5">
+                  <h3 className="text-base sm:text-lg font-extrabold leading-snug text-white">
+                    {author.name}
+                  </h3>
+                  <p className="text-xs font-medium text-white/90 leading-relaxed">
+                    {author.specialties.join(' • ')}
+                  </p>
+                </div>
+
+                <div className="pt-4 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-white/95">
+                  <span>عرض المؤلفات ←</span>
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-black/20">
+                    {author.booksCount} مؤلف
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 3: FULL BOOKS DIRECTORY + SORT (ALPHABETICAL / CATEGORY) */}
+      {/* =================================================================== */}
+      {activeTab === 'books' && (
+        <div className="space-y-4">
+          <div className={`rounded-3xl border p-4 space-y-3 ${surfaceCard}`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Filter className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value as LibraryCategoryId | 'all')}
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold outline-none ${inputStyle}`}
+                >
+                  <option value="all">جميع التصنيفات الـ ١٥ ({activeBooks.length})</option>
+                  {LIBRARY_CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.order}. {c.label} ({categoryCounts.get(c.id) || 0})
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as 'all' | BookFileStatus)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold outline-none ${inputStyle}`}
+                >
+                  <option value="all">كل الحالات</option>
+                  <option value="pdf-attached">PDF مرفق</option>
+                  <option value="awaiting-pdf">بانتظار إرفاق PDF</option>
+                  <option value="needs-review">يحتاج مراجعة</option>
+                  <option value="upload-failed">فشل الرفع</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBookSortMode((m) => (m === 'alphabetical' ? 'category' : 'alphabetical'))
+                  }
+                  className={`px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 ${inputStyle}`}
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5 text-emerald-500" />
+                  الترتيب: {bookSortMode === 'alphabetical' ? 'أبجدياً' : 'حسب التخصص'}
+                </button>
+              </div>
+
+              <div className="text-xs font-bold opacity-75">
+                عرض {filteredBooks.length} من {activeBooks.length} كتاب
+                {loading ? ' · جاري التحديث...' : ''}
+              </div>
+            </div>
+
+            {selectedAuthorObj && (
+              <div
+                className="rounded-2xl p-4 text-white flex flex-wrap items-center justify-between gap-3"
+                style={{ backgroundColor: selectedAuthorObj.cardColorHex }}
+              >
+                <div className="space-y-1">
+                  <div className="text-base font-extrabold">{selectedAuthorObj.name}</div>
+                  <div className="text-xs text-white/90">
+                    {selectedAuthorObj.deathYear ? `${selectedAuthorObj.deathYear} • ` : ''}
+                    {selectedAuthorObj.specialties.join(' • ')}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedAuthorId(null)}
+                  className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-bold inline-flex items-center gap-1"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  عرض جميع المؤلفين
+                </button>
+              </div>
+            )}
+          </div>
+
+          {filteredBooks.length === 0 ? (
+            <div className={`rounded-3xl border p-10 text-center space-y-3 ${surfaceCard}`}>
+              <BookOpen className="w-10 h-10 mx-auto opacity-40" />
+              <div className="font-extrabold text-base">لا توجد كتب مطابقة للبحث الحالي</div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('all');
+                  setSelectedAuthorId(null);
+                  setStatusFilter('all');
+                }}
+                className="px-4 py-2 rounded-xl bg-[#06684E] text-white text-xs font-bold"
+              >
+                إعادة ضبط الفلاتر
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredBooks.slice(0, visibleBooksLimit).map((book) => {
+                  const primaryCat = CATEGORY_MAP.get(book.primaryCategory);
+                  const badge = statusBadge(book.status);
+                  const firstPdf = book.pdfAttachments?.[0];
+                  const prog = firstPdf ? readingProgress[`${book.id}::${firstPdf.id}`] : undefined;
+
+                  return (
+                    <div
+                      key={book.id}
+                      className={`rounded-3xl border p-5 flex flex-col justify-between gap-4 transition hover:shadow-md ${surfaceCard}`}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span
+                            className="text-[11px] font-bold px-2.5 py-1 rounded-lg text-white"
+                            style={{ backgroundColor: primaryCat?.cardBgHex || '#06684E' }}
+                          >
+                            {primaryCat?.shortLabel}
+                          </span>
+                          <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => openBookDetail(book.id)}
+                          className="text-right block w-full group"
+                        >
+                          <h3 className="text-base font-extrabold leading-snug group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">
+                            {book.title}
+                          </h3>
+                        </button>
+
+                        <div className="flex flex-wrap items-center gap-2 text-xs opacity-80">
+                          <button
+                            type="button"
+                            onClick={() => openAuthorBooks(book.authorId)}
+                            className="font-bold hover:underline text-right"
+                          >
+                            {book.authorName}
+                          </button>
+                          <span>•</span>
+                          <span>{book.volumesCountLabel}</span>
+                        </div>
+
+                        {book.bundledFilesNote && (
+                          <p className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">
+                            {book.bundledFilesNote}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-current/10">
+                        <button
+                          type="button"
+                          onClick={() => openBookDetail(book.id)}
+                          className="px-4 py-2 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-extrabold"
+                        >
+                          فتح البطاقة والأجزاء ({book.volumes.length})
+                        </button>
+
+                        {firstPdf && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveReader({
+                                bookId: book.id,
+                                pdfId: firstPdf.id,
+                                title: book.title,
+                                url: firstPdf.pdfUrl,
+                                initialPage: prog?.page
+                              })
+                            }
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 text-xs font-bold inline-flex items-center gap-1"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                            {prog && prog.page > 1 ? `متابعة (ص ${prog.page})` : 'قراءة PDF'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {filteredBooks.length > visibleBooksLimit && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleBooksLimit((prev) => prev + 24)}
+                    className="px-6 py-2.5 rounded-2xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer"
+                  >
+                    عرض المزيد من الكتب ({Math.min(24, filteredBooks.length - visibleBooksLimit)} من أصل {filteredBooks.length - visibleBooksLimit} متبقٍ)
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 4: REAL 7-POINT COMPLETION REPORT */}
+      {/* =================================================================== */}
+      {activeTab === 'report' && (
+        <div className={`rounded-3xl border p-6 space-y-5 ${surfaceCard}`}>
+          <div>
+            <h2 className="text-lg font-extrabold flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              تقرير الإنجاز الحقيقي للمكتبة الإسلامية
+            </h2>
+            <p className="text-xs opacity-75 mt-1">
+              جميع الأرقام السبعة أدناه محسوبة فعلياً من قاعدة البيانات المحفوظة على الخادم.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { label: '١. إجمالي العناوين المستخرجة', value: report.extractedTitlesCount, tone: 'text-emerald-500' },
+              { label: '٢. عدد المؤلفين', value: report.authorsCount, tone: 'text-blue-500' },
+              { label: '٣. عدد الكتب المضافة', value: report.addedBooksCount, tone: 'text-emerald-500' },
+              { label: '٤. الكتب المكررة التي جرى دمجها', value: report.mergedDuplicatesCount, tone: 'text-amber-500' },
+              { label: '٥. الكتب التي لم تتم إضافتها', value: report.notAddedCount, tone: 'text-stone-500 dark:text-neutral-300' },
+              { label: '٦. الكتب التي أُرفق بها PDF', value: report.booksWithPdfCount, tone: 'text-emerald-500' },
+              { label: '٧. الكتب التي تنتظر إرفاق PDF', value: report.booksAwaitingPdfCount, tone: 'text-blue-500' },
+              { label: 'إجمالي الأجزاء والمجلدات المفهرسة', value: report.totalVolumesCount, tone: 'text-purple-500' }
+            ].map((item, idx) => (
+              <div
+                key={idx}
+                className={`rounded-2xl border p-4 text-center space-y-1 ${
+                  isLight ? 'bg-stone-50 border-stone-200' : 'bg-[#101512] border-white/10'
+                }`}
+              >
+                <div className={`text-2xl font-extrabold ${item.tone}`}>{item.value}</div>
+                <div className="text-[11px] font-bold opacity-80 leading-snug">{item.label}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-2.5 pt-2">
+            <h3 className="text-sm font-extrabold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              ضوابط الدمج والفصل المطبّقة على القائمة الأصلية
+            </h3>
+            <ul className="space-y-1.5 text-xs opacity-85 leading-relaxed list-disc pr-5">
+              {report.deduplicationNotes.map((note, idx) => (
+                <li key={idx}>{note}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 5: ADMIN MANAGEMENT */}
+      {/* =================================================================== */}
+      {activeTab === 'admin' && (
+        <IslamicLibraryAdminPanel
+          theme={theme}
+          ownerToken={sessionOwnerToken}
+          onOwnerTokenAcquired={(tok) => setSessionOwnerToken(tok)}
+          onDataChanged={loadCatalogFromServer}
+        />
+      )}
+
+      {/* ADD BOOK MODAL */}
+      {showAddBookModal && (
+        <AddLibraryBookModal
+          theme={theme}
+          authors={authors}
+          ownerToken={sessionOwnerToken}
+          onOwnerTokenAcquired={(tok) => setSessionOwnerToken(tok)}
+          onClose={() => setShowAddBookModal(false)}
+          onSaved={() => loadCatalogFromServer()}
+        />
+      )}
+
+      {/* IN-APP PDF READER */}
+      {activeReader && (
+        <IslamicLibraryPdfReader
+          bookId={activeReader.bookId}
+          pdfId={activeReader.pdfId}
+          title={activeReader.title}
+          pdfUrl={activeReader.url}
+          initialPage={activeReader.initialPage}
+          theme={theme}
+          onClose={() => setActiveReader(null)}
+          onPageSaved={(bId, pId, page, totalPages) => {
+            setReadingProgress((prev) => ({
+              ...prev,
+              [`${bId}::${pId}`]: {
+                bookId: bId,
+                pdfId: pId,
+                page,
+                totalPages,
+                updatedAt: new Date().toISOString()
+              }
+            }));
+          }}
+        />
+      )}
+    </div>
+  );
+};
