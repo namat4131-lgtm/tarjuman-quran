@@ -236,14 +236,19 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   };
 
-  // Filter surahs
-  const filteredSurahs = SURAHS_LIST.filter(s => {
-    const matchesSearch = s.name.includes(searchQuery) || 
-      s.englishName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      String(s.number).includes(searchQuery);
-    const matchesJuz = selectedJuz === 'all' || s.juzStart === selectedJuz;
-    return matchesSearch && matchesJuz;
-  });
+  // Filter surahs (memoized to prevent redundant work on unrelated re-renders)
+  const filteredSurahs = React.useMemo(() => {
+    const qLower = searchQuery.toLowerCase();
+    return SURAHS_LIST.filter((s) => {
+      const matchesSearch =
+        !searchQuery ||
+        s.name.includes(searchQuery) ||
+        s.englishName.toLowerCase().includes(qLower) ||
+        String(s.number).includes(searchQuery);
+      const matchesJuz = selectedJuz === 'all' || s.juzStart === selectedJuz;
+      return matchesSearch && matchesJuz;
+    });
+  }, [searchQuery, selectedJuz]);
 
   // Open Surah
   const handleOpenSurah = async (surah: SurahMeta) => {
@@ -719,15 +724,15 @@ export const QuranView: React.FC<QuranViewProps> = ({
               ))}
             </div>
 
-            {/* Surahs List */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {/* Surahs List (GPU-isolated & ghost-free scrolling) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 scroll-smooth-isolated">
               {filteredSurahs.map((surah) => (
                 <div
                   key={surah.number}
-                  className={`p-3.5 rounded-2xl border transition-all group shadow-sm flex flex-col justify-between gap-3 ${
+                  className={`p-3.5 rounded-2xl border group shadow-sm flex flex-col justify-between gap-3 virtual-row-isolated ${
                     isLight
-                      ? 'bg-white hover:bg-amber-50/40 border-stone-200 hover:border-amber-400'
-                      : 'bg-neutral-900/70 hover:bg-neutral-900 border-white/5 hover:border-amber-500/30'
+                      ? 'bg-white hover:bg-[#fcf8ee] border-stone-200 hover:border-amber-400'
+                      : 'bg-[#171614] hover:bg-[#201e1b] border-white/10 hover:border-amber-500/30'
                   }`}
                 >
                   <div 
@@ -736,10 +741,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className={`w-10 h-10 rounded-xl border flex items-center justify-center font-bold text-xs group-hover:scale-105 transition-all font-mono ${
+                        className={`w-10 h-10 rounded-xl border flex items-center justify-center font-bold text-xs font-mono ${
                           isLight
-                            ? 'bg-amber-100/80 border-amber-300 text-amber-900 group-hover:bg-amber-200/80'
-                            : 'bg-amber-500/10 border-amber-500/25 text-amber-300 group-hover:bg-amber-500/20'
+                            ? 'bg-amber-100/80 border-amber-300 text-amber-900'
+                            : 'bg-amber-500/10 border-amber-500/25 text-amber-300'
                         }`}
                       >
                         {toArabicDigits(surah.number)}

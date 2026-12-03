@@ -34,12 +34,14 @@ export async function cachedFetchJson<T>(
   options?: {
     ttlMs?: number;
     retries?: number;
+    timeoutMs?: number;
     forceRefresh?: boolean;
     fetchInit?: RequestInit;
   }
 ): Promise<T> {
   const ttlMs = options?.ttlMs ?? 60_000;
   const retries = options?.retries ?? 1;
+  const timeoutMs = options?.timeoutMs ?? 12_000;
   const cacheKey = `${options?.fetchInit?.method || 'GET'}:${url}`;
 
   if (!options?.forceRefresh) {
@@ -57,8 +59,28 @@ export async function cachedFetchJson<T>(
   const execute = async (): Promise<T> => {
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
+      const controller = new AbortController();
+      const callerSignal = options?.fetchInit?.signal;
+      const onCallerAbort = () => controller.abort();
+      if (callerSignal) {
+        if (callerSignal.aborted) {
+          controller.abort();
+        } else {
+          callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+        }
+      }
+      const timer =
+        timeoutMs > 0
+          ? setTimeout(() => {
+              controller.abort();
+            }, timeoutMs)
+          : null;
+
       try {
-        const res = await fetch(url, options?.fetchInit);
+        const res = await fetch(url, {
+          ...options?.fetchInit,
+          signal: controller.signal
+        });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
@@ -73,8 +95,17 @@ export async function cachedFetchJson<T>(
         return json;
       } catch (err) {
         lastError = err;
+        // Do not retry if caller explicitly aborted
+        if (callerSignal?.aborted) {
+          throw err;
+        }
         if (attempt < retries) {
           await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+        }
+      } finally {
+        if (timer) clearTimeout(timer);
+        if (callerSignal) {
+          callerSignal.removeEventListener('abort', onCallerAbort);
         }
       }
     }

@@ -4,12 +4,17 @@ import {
   browseEncyclopediaHadiths,
   type EngineBookSourceMeta,
   type EngineParsedHadithInput,
+  expandArabicSearchTokenVariants,
   findParallelNarrationsInIndex,
   getIndexedHadithsByNarrator,
   getIsnadCoverageStatus,
   getSingleHadithIsnadRecord,
   ISNAD_UNAVAILABLE_MESSAGE,
-  processIsnadBatch
+  matchesArabicVariantGroups,
+  matchesArabicVariantInNormalizedText,
+  normalizeArabicIsnadToken,
+  processIsnadBatch,
+  warmEncyclopediaIndexInBackground
 } from './hadithIsnadEngine.ts';
 import type {
   HadithAttributeTag,
@@ -298,21 +303,116 @@ interface CachedBookData {
   hadiths: ParsedHadith[];
 }
 
-const MAX_RAM_BOOKS = 4;
+const MAX_RAM_BOOKS = 6;
 const bookCache = new Map<string, CachedBookData>();
 const inflightFetches = new Map<string, Promise<CachedBookData>>();
 
 function normalizeArabicText(input: string): string {
-  return (input || '')
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/ـ/g, '')
-    .replace(/[«»"“”'’،,؛:.؟?!()[\]{}]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
+  return normalizeArabicIsnadToken(input);
+}
+
+function buildMatchedSnippet(fullText: string, variantGroups: string[][], maxLen = 400): string | undefined {
+  const cleaned = (fullText || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return undefined;
+  if (cleaned.length <= maxLen) return cleaned;
+  // Find approximate position of first matching variant in normalized text
+  const flatVariants = variantGroups.flat().filter((v) => v.length >= 2);
+  // Scan words in original text to preserve diacritics while locating match
+  const words = cleaned.split(' ');
+  let matchWordIdx = -1;
+  for (let i = 0; i < words.length; i++) {
+    const nw = normalizeArabicIsnadToken(words[i]);
+    if (!nw) continue;
+    if (flatVariants.some((v) => matchesArabicVariantInNormalizedText(nw, v))) {
+      matchWordIdx = i;
+      break;
+    }
+  }
+  if (matchWordIdx < 0) return cleaned.slice(0, maxLen).trim();
+  const startWord = Math.max(0, matchWordIdx - 14);
+  const endWord = Math.min(words.length, matchWordIdx + 32);
+  const slice = words.slice(startWord, endWord).join(' ').trim();
+  const prefix = startWord > 0 ? '… ' : '';
+  const suffix = endWord < words.length ? ' …' : '';
+  return `${prefix}${slice.slice(0, maxLen)}${suffix}`;
+}
+
+async function loadOpenBookBounded(bookId: string, timeoutMs = 3500): Promise<CachedBookData | null> {
+  const cached = bookCache.get(bookId);
+  if (cached) {
+    cached.lastAccessedAt = Date.now();
+    return cached;
+  }
+  try {
+    return await Promise.race([
+      loadOpenBook(bookId),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs))
+    ]);
+  } catch {
+    return null;
+  }
+}
+
+const FULL_TEXT_SEARCH_CACHE_MAX = 120;
+const FULL_TEXT_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+const fullTextSearchCache = new Map<
+  string,
+  { ts: number; data: Map<string, { snippet?: string; scoreBoost?: number }> }
+>();
+
+async function collectFullTextMatchesForQuery(
+  rawQuery: string,
+  bookIdFilter: string
+): Promise<Map<string, { snippet?: string; scoreBoost?: number }>> {
+  const resultMap = new Map<string, { snippet?: string; scoreBoost?: number }>();
+  const normQ = normalizeArabicIsnadToken(rawQuery);
+  if (!normQ || normQ.length < 2) return resultMap;
+
+  const cacheKey = `${bookIdFilter}::${normQ}::${bookCache.size}`;
+  const cachedEntry = fullTextSearchCache.get(cacheKey);
+  if (cachedEntry && Date.now() - cachedEntry.ts < FULL_TEXT_SEARCH_CACHE_TTL_MS) {
+    return cachedEntry.data;
+  }
+
+  const tokens = normQ.split(' ').filter((t) => t.length >= 2);
+  if (tokens.length === 0) return resultMap;
+  const variantGroups = tokens.map(expandArabicSearchTokenVariants);
+
+  // Strict book-filter isolation: if caller requested a specific book outside OPEN_BOOK_SOURCES, never leak Bukhari/Muslim
+  if (bookIdFilter !== 'all' && !OPEN_BOOK_SOURCES[bookIdFilter]) {
+    return resultMap;
+  }
+
+  // Target books: requested book OR Sahihain + any already cached full-text books
+  const targetBookIds =
+    bookIdFilter !== 'all'
+      ? [bookIdFilter]
+      : Array.from(new Set(['bukhari', 'muslim', ...Array.from(bookCache.keys())]));
+
+  await Promise.all(
+    targetBookIds.map(async (bid) => {
+      const bookData = await loadOpenBookBounded(bid, 8000);
+      if (!bookData) return;
+      for (const h of bookData.hadiths) {
+        if (matchesArabicVariantGroups(h.normalizedSearch, variantGroups)) {
+          const snippet = buildMatchedSnippet(h.matnText || h.fullText, variantGroups, 400);
+          const phraseBonus = tokens.length >= 2 && h.normalizedSearch.includes(normQ) ? 35 : 0;
+          resultMap.set(`${h.bookId}:${h.idInBook}`, {
+            snippet,
+            scoreBoost: 92 + phraseBonus
+          });
+        }
+      }
+    })
+  );
+
+  if (fullTextSearchCache.size >= FULL_TEXT_SEARCH_CACHE_MAX) {
+    const firstKey = fullTextSearchCache.keys().next().value;
+    if (firstKey) fullTextSearchCache.delete(firstKey);
+  }
+  fullTextSearchCache.set(cacheKey, { ts: Date.now(), data: resultMap });
+
+  return resultMap;
 }
 
 /**
@@ -545,6 +645,13 @@ const VALID_NARRATOR_ID_RE = /^[a-z0-9-]{2,80}$/;
 export function createHadithApiRouter(): express.Router {
   const router = express.Router();
 
+  // Warm the 15-book in-memory encyclopedia search index & Sahihain full-text cache right after startup (non-blocking)
+  warmEncyclopediaIndexInBackground();
+  setTimeout(() => {
+    void loadOpenBook('bukhari').catch(() => {});
+    void loadOpenBook('muslim').catch(() => {});
+  }, 600).unref();
+
   // 1. Live Open-Licensed Library Catalog & Real Verified Counts
   router.get('/library/catalog', (_req, res) => {
     const books = Object.values(OPEN_BOOK_SOURCES).map((src) => {
@@ -651,7 +758,8 @@ export function createHadithApiRouter(): express.Router {
         const normQ = normalizeArabicText(q);
         const tokens = normQ.split(' ').filter((t) => t.length > 0);
         if (tokens.length > 0) {
-          list = list.filter((h) => tokens.every((tk) => h.normalizedSearch.includes(tk)));
+          const variantGroups = tokens.map(expandArabicSearchTokenVariants);
+          list = list.filter((h) => matchesArabicVariantGroups(h.normalizedSearch, variantGroups));
         }
       }
 
@@ -786,13 +894,15 @@ export function createHadithApiRouter(): express.Router {
     }
   });
 
-  // 5. Fast Cross-Book Live Search (searches selected book or Bukhari + Muslim + any cached books)
+  // 5. Fast Unified Cross-Book Live Search (full-text Sahihain/open books + 15-book encyclopedia index, paginated)
   router.get('/library/search', async (req, res) => {
     const q = String(req.query.q || '').trim().slice(0, 180);
-    const bookId = String(req.query.bookId || 'all').trim();
-    const limit = Math.max(1, Math.min(30, Number(req.query.limit) || 15));
+    const rawBookId = String(req.query.bookId || 'all').trim();
+    const bookId = rawBookId === 'all' || /^[a-z0-9-]+$/.test(rawBookId) ? rawBookId : 'all';
+    const page = Math.max(1, Math.min(500, Number(req.query.page) || 1));
+    const limit = Math.max(1, Math.min(40, Number(req.query.limit) || 20));
 
-    const normQ = normalizeArabicText(q);
+    const normQ = normalizeArabicIsnadToken(q);
     if (normQ.length < 2) {
       res.status(400).json({ ok: false, error: 'أدخل كلمتين أو حرفين على الأقل للبحث في المكتبة.' });
       return;
@@ -803,56 +913,45 @@ export function createHadithApiRouter(): express.Router {
       return;
     }
 
-    const targetBookIds =
-      bookId !== 'all' && OPEN_BOOK_SOURCES[bookId]
-        ? [bookId]
-        : Array.from(new Set(['bukhari', 'muslim', ...Array.from(bookCache.keys())]));
+    const extraFullTextMatches = await collectFullTextMatchesForQuery(q, bookId);
+    const browseResult = browseEncyclopediaHadiths({
+      grade: 'all',
+      bookId,
+      q,
+      page,
+      limit,
+      extraFullTextMatches
+    });
 
-    const matches: Array<{
-      bookId: string;
-      bookTitleAr: string;
-      idInBook: number;
-      chapterId: number;
-      chapterTitleAr: string;
-      isnadText: string;
-      matnText: string;
-      fullText: string;
-      edition: string;
-      sourceLicense: string;
-    }> = [];
+    const pagedItems = browseResult.items.map((item) => {
+      const cachedBook = bookCache.get(item.bookId);
+      const fullEntry = cachedBook?.hadiths.find((h) => h.idInBook === item.idInBook);
+      const srcCfg = OPEN_BOOK_SOURCES[item.bookId];
+      return {
+        bookId: item.bookId,
+        bookTitleAr: item.bookTitleAr,
+        idInBook: item.idInBook,
+        chapterId: item.chapterId,
+        chapterTitleAr: item.chapterTitleAr,
+        isnadText: fullEntry?.isnadText || '',
+        matnText: fullEntry?.matnText || item.excerpt,
+        fullText: fullEntry?.fullText || item.excerpt,
+        edition: srcCfg?.edition || '',
+        sourceLicense: srcCfg?.sourceLicense || 'MIT License'
+      };
+    });
 
-    for (const bid of targetBookIds) {
-      if (matches.length >= limit) break;
-      try {
-        const bookData = await loadOpenBook(bid);
-        for (const h of bookData.hadiths) {
-          if (tokens.every((tk) => h.normalizedSearch.includes(tk))) {
-            matches.push({
-              bookId: h.bookId,
-              bookTitleAr: h.bookTitleAr,
-              idInBook: h.idInBook,
-              chapterId: h.chapterId,
-              chapterTitleAr: h.chapterTitleAr,
-              isnadText: h.isnadText,
-              matnText: h.matnText,
-              fullText: h.fullText,
-              edition: h.edition,
-              sourceLicense: h.sourceLicense
-            });
-            if (matches.length >= limit) break;
-          }
-        }
-      } catch {
-        // skip book if upstream temporarily unavailable
-      }
-    }
-
+    res.setHeader('Cache-Control', 'public, max-age=30');
     res.json({
       ok: true,
       query: q,
-      searchedBooks: targetBookIds,
-      totalReturned: matches.length,
-      items: matches
+      searchedBooks: bookId !== 'all' ? [bookId] : Object.keys(OPEN_BOOK_SOURCES),
+      total: browseResult.total,
+      page: browseResult.page,
+      limit: browseResult.limit,
+      totalPages: browseResult.totalPages,
+      totalReturned: pagedItems.length,
+      items: pagedItems
     });
   });
 
@@ -1269,12 +1368,12 @@ ${groundedContext}
     'insufficient'
   ]);
 
-  router.get('/encyclopedia/browse', (req, res) => {
+  router.get('/encyclopedia/browse', async (req, res) => {
     const rawGrade = String(req.query.grade || 'all').trim() as HadithSectionFilterKey;
     const grade: HadithSectionFilterKey = ALLOWED_SECTION_GRADES.has(rawGrade) ? rawGrade : 'all';
 
     const rawBookId = String(req.query.bookId || 'all').trim();
-    const bookId = rawBookId === 'all' || OPEN_BOOK_SOURCES[rawBookId] ? rawBookId : 'all';
+    const bookId = rawBookId === 'all' || /^[a-z0-9-]+$/.test(rawBookId) ? rawBookId : 'all';
 
     const rawDefect = String(req.query.defect || 'all').trim();
     const defect: HadithAttributeTag | 'all' = ALLOWED_ATTRIBUTES.has(rawDefect as HadithAttributeTag)
@@ -1306,6 +1405,10 @@ ${groundedContext}
     const limit = Math.max(1, Math.min(40, Number(req.query.limit) || 20));
 
     try {
+      const extraFullTextMatches = q
+        ? await collectFullTextMatchesForQuery(q, bookId)
+        : undefined;
+
       const result = browseEncyclopediaHadiths({
         grade,
         bookId,
@@ -1317,8 +1420,10 @@ ${groundedContext}
         isnadStatus,
         femaleOnly,
         page,
-        limit
+        limit,
+        extraFullTextMatches
       });
+      res.setHeader('Cache-Control', 'public, max-age=30');
       res.json(result);
     } catch {
       res.status(500).json({

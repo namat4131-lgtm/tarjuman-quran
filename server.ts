@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import { GoogleGenAI, Type } from '@google/genai';
 import { createHadithApiRouter } from './src/server/hadithRoutes.ts';
 import { createKidsEncyclopediaRouter } from './src/server/kidsEncyclopediaRoutes.ts';
@@ -2315,6 +2316,34 @@ async function startServer() {
   // Lightweight health check for Cloud Run / load balancers
   app.get('/healthz', (_req, res) => {
     res.status(200).json({ ok: true });
+  });
+
+  // Enable gzip compression for /api JSON responses (>= 1 KB) using Node built-in zlib
+  app.use('/api', (req, res, next) => {
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    if (!/\bgzip\b/i.test(acceptEncoding)) {
+      next();
+      return;
+    }
+    const origJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      if (res.headersSent) return res;
+      try {
+        const jsonStr = JSON.stringify(body);
+        if (jsonStr && Buffer.byteLength(jsonStr, 'utf8') >= 1024) {
+          const gz = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'), { level: 6 });
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Content-Encoding', 'gzip');
+          res.setHeader('Vary', 'Accept-Encoding');
+          res.setHeader('Content-Length', String(gz.length));
+          return res.send(gz);
+        }
+      } catch {
+        // fallback to uncompressed JSON on any edge error
+      }
+      return origJson(body);
+    }) as typeof res.json;
+    next();
   });
 
   // Mount API routes first (Qibla WebView removed — Qibla now uses Chrome Custom Tabs exclusively)

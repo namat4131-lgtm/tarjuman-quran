@@ -402,3 +402,19 @@ html[data-app-theme="custom"] h3 {
   }
 }
 
+/* Ghost-free, GPU-isolated scrolling for long Arabic indexes & lists */
+.scroll-smooth-isolated {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  contain: layout paint;
+  transform: translateZ(0);
+}
+
+.virtual-row-isolated {
+  contain: layout style paint;
+  backface-visibility: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
+}
+
+

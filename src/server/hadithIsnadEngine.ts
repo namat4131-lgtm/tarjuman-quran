@@ -108,11 +108,20 @@ function resolveSafeIsnadFile(filename: string): string {
 }
 
 function writeJsonAtomic(filename: string, data: unknown): void {
-  ensureIsnadDataDir();
-  const targetPath = resolveSafeIsnadFile(filename);
-  const tmpPath = resolveSafeIsnadFile(`${filename}.tmp`);
-  fs.writeFileSync(tmpPath, JSON.stringify(data), 'utf8');
-  fs.renameSync(tmpPath, targetPath);
+  try {
+    ensureIsnadDataDir();
+    const targetPath = resolveSafeIsnadFile(filename);
+    const tmpPath = resolveSafeIsnadFile(`${filename}.tmp`);
+    fs.writeFileSync(tmpPath, JSON.stringify(data), 'utf8');
+    fs.renameSync(tmpPath, targetPath);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
+      console.warn(`[HadithIndex] Skipping disk write for ${filename} on read-only filesystem (${code}).`);
+      return;
+    }
+    throw err;
+  }
 }
 
 function readJsonSafe<T>(filename: string): T | null {
@@ -128,13 +137,13 @@ function readJsonSafe<T>(filename: string): T | null {
 
 export function normalizeArabicIsnadToken(input: string): string {
   return (input || '')
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه')
     .replace(/ؤ/g, 'و')
     .replace(/ئ/g, 'ي')
-    .replace(/ـ/g, '')
+    .replace(/\u0640/g, '')
     .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -1106,12 +1115,309 @@ interface CompactEncyclopediaIndexEntry {
 
 let encyclopediaIndexCache: CompactEncyclopediaIndexEntry[] | null = null;
 let narratorIndexCache: NarratorIndexMap | null = null;
+const persistedBookCache = new Map<string, { data: PersistedBookIsnadFile; lastUsedAt: number }>();
+const MAX_PERSISTED_BOOK_CACHE = 6;
+
+const FALLBACK_BOOK_TITLES: Record<string, string> = {
+  bukhari: 'صحيح البخاري',
+  muslim: 'صحيح مسلم',
+  'abu-dawud': 'سنن أبي داود',
+  tirmidhi: 'جامع الترمذي',
+  nasai: 'سنن النسائي (المجتبى)',
+  'ibn-majah': 'سنن ابن ماجه',
+  malik: 'موطأ الإمام مالك',
+  ahmad: 'مسند الإمام أحمد',
+  darimi: 'سنن الدارمي',
+  'aladab-almufrad': 'الأدب المفرد',
+  shamail: 'الشمائل المحمدية',
+  bulugh: 'بلوغ المرام من أدلة الأحكام',
+  riyad: 'رياض الصالحين',
+  nawawi40: 'الأربعون النووية',
+  qudsi40: 'الأربعون القدسية'
+};
+
+const COMPACT_GRADE_KEYWORDS: Record<PrimaryHadithGrade, string> = {
+  sahih: 'صحيح حديث صحيح',
+  hasan: 'حسن حديث حسن',
+  daif: 'ضعيف حديث ضعيف',
+  'daif-jiddan': 'ضعيف جدا حديث ضعيف جدا',
+  mawdu: 'موضوع مكذوب حديث موضوع',
+  unverified: 'لم يتحدد حكمه بعد'
+};
+
+const COMPACT_ATTR_KEYWORDS: Record<HadithAttributeTag, string> = {
+  munkar: 'منكر',
+  shadh: 'شاذ',
+  malul: 'معلول معلل علل',
+  disputed: 'مختلف فيه',
+  mursal: 'مرسل',
+  mauquf: 'موقوف',
+  maqtu: 'مقطوع',
+  muallaq: 'معلق',
+  mutawatir: 'متواتر',
+  'agreed-upon': 'متفق عليه'
+};
+
+const COMPACT_BOOK_ALIASES: Record<string, string> = {
+  bukhari: 'البخاري صحيح البخاري',
+  muslim: 'مسلم صحيح مسلم',
+  'abu-dawud': 'ابو داود ابي داود سنن ابي داود',
+  tirmidhi: 'الترمذي جامع الترمذي سنن الترمذي',
+  nasai: 'النسائي سنن النسائي المجتبى',
+  'ibn-majah': 'ابن ماجه سنن ابن ماجه',
+  malik: 'مالك الموطا موطا مالك',
+  ahmad: 'احمد مسند احمد',
+  darimi: 'الدارمي سنن الدارمي',
+  'aladab-almufrad': 'الادب المفرد البخاري',
+  shamail: 'الشمائل الشمائل المحمديه الترمذي',
+  bulugh: 'بلوغ المرام ابن حجر',
+  riyad: 'رياض الصالحين النووي',
+  nawawi40: 'الاربعون النوويه النووي',
+  qudsi40: 'الاربعون القدسيه الحديث القدسي'
+};
+
+const BOOK_LOAD_ORDER = [
+  'bukhari',
+  'muslim',
+  'abu-dawud',
+  'tirmidhi',
+  'nasai',
+  'ibn-majah',
+  'malik',
+  'ahmad',
+  'darimi',
+  'aladab-almufrad',
+  'riyad',
+  'bulugh',
+  'qudsi40',
+  'shamail',
+  'nawawi40'
+];
+
+function buildCompactEntriesFromPersistedBooks(): CompactEncyclopediaIndexEntry[] {
+  const startMs = Date.now();
+  const entries: CompactEncyclopediaIndexEntry[] = [];
+  if (!fs.existsSync(ISNAD_DATA_DIR)) return entries;
+
+  const diskBookIds = fs
+    .readdirSync(ISNAD_DATA_DIR)
+    .filter((f) => f.startsWith('book-') && f.endsWith('.json'))
+    .map((f) => f.slice(5, -5));
+
+  const orderedBookIds = Array.from(
+    new Set([
+      ...BOOK_LOAD_ORDER.filter((id) => diskBookIds.includes(id)),
+      ...diskBookIds
+    ])
+  );
+
+  for (const bookId of orderedBookIds) {
+    const persisted = readJsonSafe<PersistedBookIsnadFile>(getBookFilename(bookId));
+    if (!persisted || !persisted.recordsByIdInBook) continue;
+    const isSahihain = bookId === 'bukhari' || bookId === 'muslim';
+    const bookTitleAr = persisted.bookTitleAr || FALLBACK_BOOK_TITLES[bookId] || bookId;
+    const bookAlias = COMPACT_BOOK_ALIASES[bookId] || '';
+
+    const sortedRecs = Object.values(persisted.recordsByIdInBook).sort(
+      (a, b) => a.idInBook - b.idInBook
+    );
+    for (const rec of sortedRecs) {
+      const pGrade: PrimaryHadithGrade =
+        rec.primaryGrade || (isSahihain ? 'sahih' : 'unverified');
+      const pLabel =
+        rec.primaryGradeLabelAr ||
+        (isSahihain ? `صحيح (${bookTitleAr})` : 'لم يتحدد حكمه بعد');
+      const recAttrs: HadithAttributeTag[] = Array.isArray(rec.attributes) ? rec.attributes : [];
+
+      const scholarSummary =
+        rec.scholarRulings && rec.scholarRulings.length > 0
+          ? rec.scholarRulings
+              .slice(0, 2)
+              .map((r) => `${r.scholar}: ${r.rulingAr.slice(0, 48)}`)
+              .join(' · ')
+          : undefined;
+
+      const narratorNames: string[] = [];
+      const seenNames = new Set<string>();
+      for (const nid of rec.matchedNarratorIds || []) {
+        const nr = INITIAL_NARRATORS[nid];
+        if (nr && !seenNames.has(nr.shortName)) {
+          seenNames.add(nr.shortName);
+          narratorNames.push(nr.shortName);
+        }
+      }
+      if (rec.companionNameAr && !seenNames.has(rec.companionNameAr)) {
+        narratorNames.push(rec.companionNameAr);
+      }
+
+      const attrWords = recAttrs.map((a) => COMPACT_ATTR_KEYWORDS[a] || a).join(' ');
+      entries.push({
+        b: rec.bookId || bookId,
+        bt: bookTitleAr,
+        n: rec.idInBook,
+        c: rec.chapterId,
+        ct: rec.chapterTitleAr || '',
+        g: pGrade,
+        gl: pLabel,
+        a: recAttrs,
+        ...(rec.hasDisagreement ? { d: 1 } : {}),
+        ...(rec.companionNameAr ? { cm: rec.companionNameAr } : {}),
+        ...(rec.companionId ? { ci: rec.companionId } : {}),
+        st: rec.status,
+        rc: rec.routesCount,
+        mn: rec.matchedNarratorIds || [],
+        ...(rec.hasFemaleNarrator ? { f: 1 } : {}),
+        ex: rec.excerpt || '',
+        ...(scholarSummary ? { ss: scholarSummary } : {}),
+        ns: normalizeArabicIsnadToken(
+          `${bookTitleAr} ${bookAlias} ${rec.idInBook} ${COMPACT_GRADE_KEYWORDS[pGrade] || ''} ${pLabel} ${attrWords} ${rec.chapterTitleAr || ''} ${rec.companionNameAr || ''} ${narratorNames.join(' ')} ${rec.excerpt || ''}`
+        )
+      });
+    }
+  }
+
+  console.log(
+    `[HadithIndex] Built in-memory encyclopedia search index (${entries.length} hadiths across ${orderedBookIds.length} books) in ${Date.now() - startMs}ms`
+  );
+  return entries;
+}
+
+function buildNormalizedSearchForEntry(e: {
+  b: string;
+  bt: string;
+  n: number;
+  ct: string;
+  g: PrimaryHadithGrade;
+  gl: string;
+  a: HadithAttributeTag[];
+  cm?: string;
+  mn: string[];
+  ex: string;
+}): string {
+  const bookAlias = COMPACT_BOOK_ALIASES[e.b] || '';
+  const attrWords = e.a.map((a) => COMPACT_ATTR_KEYWORDS[a] || a).join(' ');
+  const narratorNames: string[] = [];
+  const seenNames = new Set<string>();
+  for (const nid of e.mn) {
+    const nr = INITIAL_NARRATORS[nid];
+    if (nr && !seenNames.has(nr.shortName)) {
+      seenNames.add(nr.shortName);
+      narratorNames.push(nr.shortName);
+    }
+  }
+  if (e.cm && !seenNames.has(e.cm)) {
+    narratorNames.push(e.cm);
+  }
+  return normalizeArabicIsnadToken(
+    `${e.bt} ${bookAlias} ${e.n} ${COMPACT_GRADE_KEYWORDS[e.g] || ''} ${e.gl} ${attrWords} ${e.ct} ${e.cm || ''} ${narratorNames.join(' ')} ${e.ex}`
+  );
+}
+
+function serializeCompactIndexForDisk(entries: CompactEncyclopediaIndexEntry[]): unknown[] {
+  return entries.map((e) => {
+    const isSahihain = e.b === 'bukhari' || e.b === 'muslim';
+    const defaultTitle = FALLBACK_BOOK_TITLES[e.b] || e.b;
+    const defaultGradeLabel = isSahihain ? `صحيح (${defaultTitle})` : 'لم يتحدد حكمه بعد';
+    const out: Record<string, unknown> = {
+      b: e.b,
+      n: e.n,
+      c: e.c,
+      g: e.g,
+      st: e.st,
+      rc: e.rc,
+      ex: e.ex
+    };
+    if (e.bt && e.bt !== defaultTitle) out.bt = e.bt;
+    if (e.ct) out.ct = e.ct;
+    if (e.gl && e.gl !== defaultGradeLabel) out.gl = e.gl;
+    if (e.a && e.a.length > 0) out.a = e.a;
+    if (e.d) out.d = 1;
+    if (e.cm) out.cm = e.cm;
+    if (e.ci) out.ci = e.ci;
+    if (e.mn && e.mn.length > 0) out.mn = e.mn;
+    if (e.f) out.f = 1;
+    if (e.ss) out.ss = e.ss;
+    return out;
+  });
+}
+
+function hydrateCompactIndexEntries(
+  rawEntries: Partial<CompactEncyclopediaIndexEntry>[]
+): CompactEncyclopediaIndexEntry[] {
+  const result: CompactEncyclopediaIndexEntry[] = new Array(rawEntries.length);
+  for (let i = 0; i < rawEntries.length; i++) {
+    const r = rawEntries[i];
+    const b = r.b || '';
+    const isSahihain = b === 'bukhari' || b === 'muslim';
+    const bt = r.bt || FALLBACK_BOOK_TITLES[b] || b;
+    const g: PrimaryHadithGrade = r.g || (isSahihain ? 'sahih' : 'unverified');
+    const gl = r.gl || (isSahihain ? `صحيح (${bt})` : 'لم يتحدد حكمه بعد');
+    const ct = r.ct || '';
+    const a: HadithAttributeTag[] = Array.isArray(r.a) ? r.a : [];
+    const mn: string[] = Array.isArray(r.mn) ? r.mn : [];
+    const ex = r.ex || '';
+    const hydrated: CompactEncyclopediaIndexEntry = {
+      b,
+      bt,
+      n: Number(r.n) || 0,
+      c: Number(r.c) || 0,
+      ct,
+      g,
+      gl,
+      a,
+      ...(r.d ? { d: 1 } : {}),
+      ...(r.cm ? { cm: r.cm } : {}),
+      ...(r.ci ? { ci: r.ci } : {}),
+      st: r.st || 'complete',
+      rc: Number(r.rc) || 0,
+      mn,
+      ...(r.f ? { f: 1 } : {}),
+      ex,
+      ...(r.ss ? { ss: r.ss } : {}),
+      ns:
+        typeof r.ns === 'string' && r.ns.length > 0
+          ? r.ns
+          : buildNormalizedSearchForEntry({
+              b,
+              bt,
+              n: Number(r.n) || 0,
+              ct,
+              g,
+              gl,
+              a,
+              cm: r.cm,
+              mn,
+              ex
+            })
+    };
+    result[i] = hydrated;
+  }
+  return result;
+}
 
 function getEncyclopediaIndex(): CompactEncyclopediaIndexEntry[] {
-  if (encyclopediaIndexCache) return encyclopediaIndexCache;
-  const loaded = readJsonSafe<CompactEncyclopediaIndexEntry[]>('encyclopedia-index.json');
-  encyclopediaIndexCache = Array.isArray(loaded) ? loaded : [];
+  if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) {
+    return encyclopediaIndexCache;
+  }
+  const loaded = readJsonSafe<Partial<CompactEncyclopediaIndexEntry>[]>('encyclopedia-index.json');
+  if (Array.isArray(loaded) && loaded.length > 0) {
+    encyclopediaIndexCache = hydrateCompactIndexEntries(loaded);
+    return encyclopediaIndexCache;
+  }
+  encyclopediaIndexCache = buildCompactEntriesFromPersistedBooks();
   return encyclopediaIndexCache;
+}
+
+export function warmEncyclopediaIndexInBackground(): void {
+  if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) return;
+  setTimeout(() => {
+    try {
+      getEncyclopediaIndex();
+      getNarratorIndexCached();
+    } catch (err) {
+      console.warn('[HadithIndex] Background warm-up warning:', err);
+    }
+  }, 150).unref();
 }
 
 function getNarratorIndexCached(): NarratorIndexMap {
@@ -1124,13 +1430,38 @@ function getBookFilename(bookId: string): string {
   return `book-${bookId}.json`;
 }
 
+function loadPersistedBookCached(bookId: string): PersistedBookIsnadFile | null {
+  const hit = persistedBookCache.get(bookId);
+  if (hit) {
+    hit.lastUsedAt = Date.now();
+    return hit.data;
+  }
+  const loaded = readJsonSafe<PersistedBookIsnadFile>(getBookFilename(bookId));
+  if (!loaded) return null;
+  if (persistedBookCache.size >= MAX_PERSISTED_BOOK_CACHE) {
+    let oldestKey: string | null = null;
+    let oldestTs = Infinity;
+    for (const [k, v] of persistedBookCache.entries()) {
+      if (v.lastUsedAt < oldestTs) {
+        oldestTs = v.lastUsedAt;
+        oldestKey = k;
+      }
+    }
+    if (oldestKey) persistedBookCache.delete(oldestKey);
+  }
+  persistedBookCache.set(bookId, { data: loaded, lastUsedAt: Date.now() });
+  return loaded;
+}
+
 export function loadPersistedBookPublic(bookId: string): PersistedBookIsnadFile | null {
-  return readJsonSafe<PersistedBookIsnadFile>(getBookFilename(bookId));
+  return loadPersistedBookCached(bookId);
 }
 
 export function writePersistedBookPublic(bookFile: PersistedBookIsnadFile): void {
   recomputeBookCounts(bookFile);
   writeJsonAtomic(getBookFilename(bookFile.bookId), bookFile);
+  persistedBookCache.set(bookFile.bookId, { data: bookFile, lastUsedAt: Date.now() });
+  encyclopediaIndexCache = null;
 }
 
 export function readIsnadAuxJson<T>(filename: string): T | null {
@@ -1142,7 +1473,7 @@ export function writeIsnadAuxJson(filename: string, data: unknown): void {
 }
 
 function loadPersistedBook(bookId: string): PersistedBookIsnadFile | null {
-  return readJsonSafe<PersistedBookIsnadFile>(getBookFilename(bookId));
+  return loadPersistedBookCached(bookId);
 }
 
 function recomputeBookCounts(bookFile: PersistedBookIsnadFile): void {
@@ -1479,24 +1810,45 @@ export function rebuildCoverageSummaryAndNarratorIndex(
     books: booksSummaries
   };
 
-  writeJsonAtomic('summary.json', summary);
-  writeJsonAtomic('narrator-index.json', narratorIndex);
-  writeJsonAtomic('encyclopedia-index.json', compactEntries);
   encyclopediaIndexCache = compactEntries;
   narratorIndexCache = narratorIndex;
+  writeJsonAtomic('summary.json', summary);
+  writeJsonAtomic('narrator-index.json', narratorIndex);
+  writeJsonAtomic('encyclopedia-index.json', serializeCompactIndexForDisk(compactEntries));
   return summary;
+}
+
+let attemptedRebuildForMissingIndex = false;
+
+function hasNonEmptyEncyclopediaIndexFile(): boolean {
+  try {
+    const indexPath = resolveSafeIsnadFile('encyclopedia-index.json');
+    if (!fs.existsSync(indexPath)) return false;
+    const stat = fs.statSync(indexPath);
+    if (stat.size <= 16) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function getIsnadCoverageStatus(
   allSources: EngineBookSourceMeta[]
 ): IsnadCoverageStatusResponse {
+  const indexExists = hasNonEmptyEncyclopediaIndexFile();
+  if (!indexExists && !attemptedRebuildForMissingIndex) {
+    attemptedRebuildForMissingIndex = true;
+    return rebuildCoverageSummaryAndNarratorIndex(allSources);
+  }
+
   const existing = readJsonSafe<IsnadCoverageStatusResponse>('summary.json');
   if (
     existing &&
     existing.ok &&
     existing.gradeBreakdown &&
     Array.isArray(existing.books) &&
-    existing.books.length === allSources.length
+    existing.books.length === allSources.length &&
+    (indexExists || (Array.isArray(encyclopediaIndexCache) && encyclopediaIndexCache.length > 0))
   ) {
     return existing;
   }
@@ -1679,21 +2031,96 @@ export async function getSingleHadithIsnadRecord(opts: {
  * Expands a normalized Arabic search token into flexible morphological / genitive variants
  * (e.g., أبو <-> أبي، النية <-> النيات/نية، البخاري <-> بخاري) without losing precision.
  */
-function expandArabicSearchTokenVariants(token: string): string[] {
+const ARABIC_PROCLITIC_CHARS = new Set(['و', 'ف', 'ب', 'ل', 'ك']);
+
+/**
+ * Checks whether `variant` occurs at a valid Arabic word-start boundary inside `normalizedText`
+ * (either at the start of a word, after a single Arabic proclitic و/ف/ب/ل/ك, after ال, or after proclitic+ال).
+ * Prevents false substring hits such as "حياء" matching "أحياء" (احياء), while still supporting
+ * partial word prefixes (e.g. "الحي" -> "الحياء") and proclitic forms (e.g. "والحياء", "بالنيات").
+ */
+export function matchesArabicVariantInNormalizedText(
+  normalizedText: string,
+  variant: string
+): boolean {
+  if (!normalizedText || !variant) return false;
+  let pos = normalizedText.indexOf(variant);
+  while (pos !== -1) {
+    if (pos === 0 || normalizedText.charCodeAt(pos - 1) === 32) {
+      return true;
+    }
+    const prev1 = normalizedText[pos - 1];
+    // Single proclitic at word start: و/ف/ب/ل/ك + variant (e.g. والحياء, فحياء, بحياء)
+    if (
+      ARABIC_PROCLITIC_CHARS.has(prev1) &&
+      (pos === 1 || normalizedText.charCodeAt(pos - 2) === 32)
+    ) {
+      return true;
+    }
+    // Definite article "ال" at word start or after a single proclitic (e.g. الحياء, والحياء, بالنيات)
+    if (pos >= 2 && prev1 === 'ل' && normalizedText[pos - 2] === 'ا') {
+      if (pos === 2 || normalizedText.charCodeAt(pos - 3) === 32) {
+        return true;
+      }
+      const prev3 = normalizedText[pos - 3];
+      if (
+        ARABIC_PROCLITIC_CHARS.has(prev3) &&
+        (pos === 3 || normalizedText.charCodeAt(pos - 4) === 32)
+      ) {
+        return true;
+      }
+    }
+    pos = normalizedText.indexOf(variant, pos + 1);
+  }
+  return false;
+}
+
+export function matchesArabicVariantGroups(
+  normalizedText: string,
+  variantGroups: string[][]
+): boolean {
+  if (!normalizedText || variantGroups.length === 0) return false;
+  for (let i = 0; i < variantGroups.length; i++) {
+    const group = variantGroups[i];
+    let hit = false;
+    for (let j = 0; j < group.length; j++) {
+      if (matchesArabicVariantInNormalizedText(normalizedText, group[j])) {
+        hit = true;
+        break;
+      }
+    }
+    if (!hit) return false;
+  }
+  return true;
+}
+
+export function expandArabicSearchTokenVariants(token: string): string[] {
   const variants = new Set<string>([token]);
-  // Strip definite article "ال" for flexible stem matching (e.g. "النيه" -> "نيه", "البخاري" -> "بخاري")
+  // Strip definite article "ال" for flexible stem matching (e.g. "النيه" -> "نيه", "الحياء" -> "حياء", "البخاري" -> "بخاري")
   if (token.startsWith('ال') && token.length >= 4) {
     variants.add(token.slice(2));
+  }
+  // Strip single-letter Arabic proclitics (ب، و، ف، ل، ك) + optional ال (e.g. "بالنيات" -> "النيات" / "نيات", "والحياء" -> "الحياء" / "حياء")
+  if (/^[بوفلك]ال/.test(token) && token.length >= 6) {
+    variants.add(token.slice(1));
+    variants.add(token.slice(3));
+  } else if (/^[بوفلك]/.test(token) && token.length >= 5) {
+    variants.add(token.slice(1));
   }
   // Nominative <-> Genitive Abu/Abi ("ابو" <-> "ابي")
   if (token === 'ابو') variants.add('ابي');
   if (token === 'ابي') variants.add('ابو');
-  // Famous Arabic stem equivalents (النية -> بالنيات / نيات)
-  if (token === 'النيه' || token === 'نيه') {
+  // Famous Arabic morphological equivalents (النية <-> النيات/بالنيات/نيات)
+  if (token === 'النيه' || token === 'نيه' || token === 'النيات' || token === 'بالنيات' || token === 'نيات') {
+    variants.add('النيه');
+    variants.add('نيه');
     variants.add('النيات');
     variants.add('بالنيات');
     variants.add('نيات');
-    variants.add('نوي');
+  }
+  if (token === 'الحياء' || token === 'حياء') {
+    variants.add('الحياء');
+    variants.add('حياء');
   }
   if (token === 'الاعمال' || token === 'اعمال') {
     variants.add('اعمال');
@@ -1774,7 +2201,7 @@ function findCanonicalNarratorsMatchingQuery(normQ: string): NarratorRecord[] {
           bestScore = Math.max(bestScore, 80);
         } else if (qv.length >= 4 && f.includes(qv)) {
           bestScore = Math.max(bestScore, 60);
-        } else if (f.length >= 4 && qv.includes(f)) {
+        } else if (f.length >= 4 && qv.includes(f) && (f.includes(' ') || !qv.includes(' '))) {
           bestScore = Math.max(bestScore, 50);
         }
       }
@@ -1810,6 +2237,7 @@ export function browseEncyclopediaHadiths(opts: {
   femaleOnly?: boolean;
   page: number;
   limit: number;
+  extraFullTextMatches?: Map<string, { snippet?: string; scoreBoost?: number }>;
 }): EncyclopediaBrowseResponse {
   const entries = getEncyclopediaIndex();
   const narratorIndex = getNarratorIndexCached();
@@ -1962,36 +2390,40 @@ export function browseEncyclopediaHadiths(opts: {
       }
 
       let matchedByTokens = false;
-      if (tokenVariantGroups.length > 0) {
-        let allGroupsHit = true;
-        for (const group of tokenVariantGroups) {
-          let groupHit = false;
-          for (const v of group) {
-            if (e.ns.includes(v)) {
-              groupHit = true;
-              break;
-            }
-          }
-          if (!groupHit) {
-            allGroupsHit = false;
-            break;
-          }
-        }
-        if (allGroupsHit) {
-          matchedByTokens = true;
-          score += 60;
-        }
+      if (tokenVariantGroups.length > 0 && matchesArabicVariantGroups(e.ns, tokenVariantGroups)) {
+        matchedByTokens = true;
       }
 
-      if (!matchedByCanonicalNarrator && !matchedByNumber && !matchedByTokens) {
+      let matchedByFullText = false;
+      const fullTextHit = opts.extraFullTextMatches?.get(`${e.b}:${e.n}`);
+      if (fullTextHit) {
+        matchedByFullText = true;
+      }
+
+      if (!matchedByCanonicalNarrator && !matchedByNumber && !matchedByTokens && !matchedByFullText) {
         continue;
+      }
+
+      // Unified text-match scoring (avoids double-counting excerpt + full-text so long hadiths like Bukhari #7 rank fairly)
+      if (matchedByTokens || matchedByFullText) {
+        const textScore = Math.max(
+          matchedByTokens ? 90 : 0,
+          matchedByFullText ? fullTextHit?.scoreBoost ?? 90 : 0
+        );
+        score += textScore;
+        // Contiguous partial-phrase boost when user searches 2+ words
+        if (activeTokens.length >= 2 && e.ns.includes(normQ)) {
+          score += 35;
+        }
       }
     }
 
-    // Slight boost for complete Isnad & Sahihain when ranking search matches
+    // Slight boost for complete Isnad, Sahihain & early canonical numbers (e.g. Bukhari #1, #7, #9) when ranking search matches
     if (normQ) {
       if (e.st === 'complete') score += 5;
-      if (e.b === 'bukhari' || e.b === 'muslim') score += 4;
+      if (e.b === 'bukhari') score += 12;
+      else if (e.b === 'muslim') score += 8;
+      if (e.n <= 50 && (e.b === 'bukhari' || e.b === 'muslim')) score += 14;
     }
 
     scoredResults.push({ entry: e, score });
@@ -2007,28 +2439,31 @@ export function browseEncyclopediaHadiths(opts: {
   const start = (clampedPage - 1) * safeLimit;
   const slice = scoredResults.slice(start, start + safeLimit);
 
-  const items: EncyclopediaBrowseItem[] = slice.map(({ entry: e }) => ({
-    bookId: e.b,
-    bookTitleAr: e.bt,
-    idInBook: e.n,
-    chapterId: e.c,
-    chapterTitleAr: e.ct,
-    primaryGrade: e.g,
-    primaryGradeLabelAr: e.gl,
-    attributes: e.a,
-    hasDisagreement: Boolean(e.d),
-    companionNameAr: e.cm,
-    companionId: e.ci,
-    status: e.st,
-    routesCount: e.rc,
-    excerpt: e.ex,
-    hasFemaleNarrator: Boolean(e.f),
-    scholarSummary: e.ss,
-    matchedNarratorNames: e.mn
-      .map((nid) => INITIAL_NARRATORS[nid]?.shortName)
-      .filter((x): x is string => Boolean(x))
-      .slice(0, 5)
-  }));
+  const items: EncyclopediaBrowseItem[] = slice.map(({ entry: e }) => {
+    const ftHit = opts.extraFullTextMatches?.get(`${e.b}:${e.n}`);
+    return {
+      bookId: e.b,
+      bookTitleAr: e.bt,
+      idInBook: e.n,
+      chapterId: e.c,
+      chapterTitleAr: e.ct,
+      primaryGrade: e.g,
+      primaryGradeLabelAr: e.gl,
+      attributes: e.a,
+      hasDisagreement: Boolean(e.d),
+      companionNameAr: e.cm,
+      companionId: e.ci,
+      status: e.st,
+      routesCount: e.rc,
+      excerpt: ftHit?.snippet || e.ex,
+      hasFemaleNarrator: Boolean(e.f),
+      scholarSummary: e.ss,
+      matchedNarratorNames: e.mn
+        .map((nid) => INITIAL_NARRATORS[nid]?.shortName)
+        .filter((x): x is string => Boolean(x))
+        .slice(0, 5)
+    };
+  });
 
   const matchedNarratorChips = matchedCanonicalNarrators
     .map((n) => ({

@@ -43,6 +43,7 @@ import {
   X
 } from 'lucide-react';
 import { Theme } from '../types';
+import { cachedFetchJson } from '../utils/fastFetchCache';
 import {
   computeNarratorHadithStatsMap,
   formatArabicHadithCount,
@@ -732,18 +733,26 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       const params = new URLSearchParams({
         q: trimmed,
         bookId: targetBookId === 'all' ? 'all' : targetBookId,
-        limit: '20'
+        limit: '25',
+        page: '1'
       });
-      const res = await fetch(`/api/hadith/library/search?${params.toString()}`);
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setLiveSearchError(data.error || 'تعذّر إتمام البحث في المكتبة المفتوحة حالياً.');
+      const data = await cachedFetchJson<{
+        ok?: boolean;
+        error?: string;
+        items?: typeof liveSearchResults;
+      }>(`/api/hadith/library/search?${params.toString()}`, {
+        ttlMs: 120_000,
+        timeoutMs: 12_000,
+        retries: 1
+      });
+      if (!data || !data.ok) {
+        setLiveSearchError(data?.error || 'تعذّر إتمام البحث في المكتبة المفتوحة حالياً.');
         setLiveSearchResults([]);
         return;
       }
       setLiveSearchResults(data.items || []);
     } catch {
-      setLiveSearchError('تعذّر الاتصال بخادم المكتبة الحديثية حالياً.');
+      setLiveSearchError('تعذّر الاتصال بخادم المكتبة الحديثية أو انتهت مهلة الطلب. يرجى إعادة المحاولة.');
       setLiveSearchResults([]);
     } finally {
       setLiveSearchLoading(false);
@@ -3438,7 +3447,13 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
               <div className="sm:col-span-4">
                 <select
                   value={searchBookFilter}
-                  onChange={(e) => setSearchBookFilter(e.target.value)}
+                  onChange={(e) => {
+                    const nextBook = e.target.value;
+                    setSearchBookFilter(nextBook);
+                    if (searchQuery.trim().length >= 2) {
+                      executeGlobalSearch(searchQuery, nextBook);
+                    }
+                  }}
                   className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold outline-none ${
                     isDark
                       ? 'bg-[#101312] border-white/15 text-white'

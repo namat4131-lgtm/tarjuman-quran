@@ -32,7 +32,11 @@ import {
   getSurahBannerCirclesMeta,
   getPageSurahBanners
 } from '../data/quranData';
+import { VirtualList } from '../components/VirtualList';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
+
+const ALL_30_JUZS = Array.from({ length: 30 }, (_, i) => i + 1);
+const ALL_604_PAGES = Array.from({ length: 604 }, (_, i) => i + 1);
 import {
   LINGUISTIC_OPTIONS,
   LinguisticOption,
@@ -5377,11 +5381,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
         />
       )}
 
-      {/* Surahs Index Modal (فهرس السور الـ ١١٤) */}
+      {/* Surahs Index Modal (فهرس السور الـ ١١٤ — Virtualized & Ghost-Free) */}
       {isSurahModalOpen && (
         <div
           onClick={() => setIsSurahModalOpen(false)}
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -5425,63 +5429,69 @@ export const MushafView: React.FC<MushafViewProps> = ({
               <Search className="w-4 h-4 text-stone-400 absolute right-3 top-3" />
             </div>
 
-            <div className="overflow-y-auto space-y-1.5 pr-1 flex-1">
-              {SURAHS_LIST.filter(
+            <VirtualList
+              items={SURAHS_LIST.filter(
                 (s) =>
                   s.name.includes(surahSearchText) ||
                   s.englishName.toLowerCase().includes(surahSearchText.toLowerCase()) ||
                   String(s.number).includes(surahSearchText)
-              ).map((s) => (
-                <div
-                  key={s.number}
-                  onClick={() => {
-                    goToPage(s.pageStart);
-                    setIsSurahModalOpen(false);
-                  }}
-                  className={`cursor-pointer flex items-center justify-between p-3 rounded-xl border transition-all ${
-                    currentSurahNumber === s.number
-                      ? isDark
-                        ? 'bg-amber-500/20 border-amber-500 text-amber-200 font-bold'
-                        : 'bg-amber-100/80 border-amber-500 text-amber-950 font-bold'
-                      : isDark
-                      ? 'bg-[#211e19] border-white/10 hover:bg-white/5 text-neutral-200'
-                      : 'bg-white border-stone-200 hover:bg-amber-50/40 text-stone-800'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={`w-8 h-8 rounded-lg border flex items-center justify-center font-mono text-[13px] ${
-                        isDark
-                          ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-                          : 'bg-amber-100 border-amber-300 text-amber-900'
-                      }`}
-                    >
-                      {s.number}
-                    </span>
-                    <div>
-                      <h4 className="text-[13.5px] sm:text-sm font-bold">سورة {s.name}</h4>
-                      <p className="text-[11.5px] text-stone-500">
-                        {s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} · {s.numberOfAyahs}{' '}
-                        آية
-                      </p>
+              )}
+              itemHeight={64}
+              maxHeight="60dvh"
+              className="pr-1 flex-1"
+              getKey={(s) => s.number}
+              renderItem={(s) => (
+                <div className="pb-1.5 h-full">
+                  <div
+                    onClick={() => {
+                      goToPage(s.pageStart);
+                      setIsSurahModalOpen(false);
+                    }}
+                    className={`cursor-pointer h-full flex items-center justify-between px-3 rounded-xl border ${
+                      currentSurahNumber === s.number
+                        ? isDark
+                          ? 'bg-[#2d2517] border-amber-500 text-amber-200 font-bold'
+                          : 'bg-[#fdf2d7] border-amber-500 text-amber-950 font-bold'
+                        : isDark
+                        ? 'bg-[#211e19] border-white/10 hover:bg-[#2a2620] text-neutral-200'
+                        : 'bg-white border-stone-200 hover:bg-[#fcf8ee] text-stone-800'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center font-mono text-[13px] ${
+                          isDark
+                            ? 'bg-[#2c2518] border-amber-500/30 text-amber-300'
+                            : 'bg-amber-100 border-amber-300 text-amber-900'
+                        }`}
+                      >
+                        {s.number}
+                      </span>
+                      <div className="min-w-0">
+                        <h4 className="text-[13.5px] sm:text-sm font-bold truncate">سورة {s.name}</h4>
+                        <p className="text-[11.5px] text-stone-500 truncate">
+                          {s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} · {s.numberOfAyahs}{' '}
+                          آية
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-left font-mono text-[13px] text-stone-500 shrink-0">
+                      <span>ص {toArabicDigits(s.pageStart)}</span>
                     </div>
                   </div>
-
-                  <div className="text-left font-mono text-[13px] text-stone-500">
-                    <span>ص {toArabicDigits(s.pageStart)}</span>
-                  </div>
                 </div>
-              ))}
-            </div>
+              )}
+            />
           </div>
         </div>
       )}
 
-      {/* Ajzaa (30) & Hizbs (60) Index Modal (فهرس الأجزاء الثلاثين والأحزاب الستين) */}
+      {/* Ajzaa (30) & Hizbs (60) Index Modal (فهرس الأجزاء الثلاثين والأحزاب الستين — Virtualized & Ghost-Free) */}
       {isJuzModalOpen && (
         <div
           onClick={() => setIsJuzModalOpen(false)}
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -5519,7 +5529,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
               <button
                 type="button"
                 onClick={() => setJuzModalTab('juz')}
-                className={`py-2 rounded-xl text-[13.5px] font-extrabold transition-all cursor-pointer ${
+                className={`py-2 rounded-xl text-[13.5px] font-extrabold cursor-pointer ${
                   juzModalTab === 'juz'
                     ? 'bg-[#1b8a4e] text-white shadow-xs'
                     : isDark
@@ -5532,7 +5542,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
               <button
                 type="button"
                 onClick={() => setJuzModalTab('hizb')}
-                className={`py-2 rounded-xl text-[13.5px] font-extrabold transition-all cursor-pointer ${
+                className={`py-2 rounded-xl text-[13.5px] font-extrabold cursor-pointer ${
                   juzModalTab === 'hizb'
                     ? 'bg-[#1b8a4e] text-white shadow-xs'
                     : isDark
@@ -5545,30 +5555,34 @@ export const MushafView: React.FC<MushafViewProps> = ({
             </div>
 
             {juzModalTab === 'juz' ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 overflow-y-auto pr-1 flex-1">
-                {Array.from({ length: 30 }, (_, i) => {
-                  const jNum = i + 1;
+              <VirtualList
+                items={ALL_30_JUZS}
+                columns={2}
+                itemHeight={84}
+                maxHeight="58dvh"
+                className="pr-1 flex-1"
+                getKey={(jNum) => jNum}
+                renderItem={(jNum) => {
                   const hizbFirst = MUSHAF_60_HIZBS[(jNum - 1) * 2];
                   const startPage = hizbFirst ? hizbFirst.page : (jNum - 1) * 20 + 2;
                   const isSelected = currentJuz === jNum;
                   return (
                     <button
-                      key={jNum}
                       onClick={() => {
                         goToPage(startPage);
                         setIsJuzModalOpen(false);
                       }}
-                      className={`p-3 rounded-2xl border text-right transition-all flex flex-col justify-between cursor-pointer ${
+                      className={`h-full p-3 rounded-2xl border text-right flex flex-col justify-between cursor-pointer ${
                         isSelected
                           ? isDark
-                            ? 'bg-amber-500/20 border-amber-500 text-amber-200 font-bold shadow-md'
-                            : 'bg-amber-100 border-amber-500 text-amber-950 font-bold shadow-md'
+                            ? 'bg-[#2d2517] border-amber-500 text-amber-200 font-bold'
+                            : 'bg-[#fdf2d7] border-amber-500 text-amber-950 font-bold'
                           : isDark
-                          ? 'bg-[#211e19] border-white/10 hover:bg-white/5 text-neutral-200'
-                          : 'bg-white border-stone-200 hover:bg-amber-50/40 text-stone-800'
+                          ? 'bg-[#211e19] border-white/10 hover:bg-[#2a2620] text-neutral-200'
+                          : 'bg-white border-stone-200 hover:bg-[#fcf8ee] text-stone-800'
                       }`}
                     >
-                      <span className="text-[13.5px] font-bold">{ARABIC_JUZ_NAMES[jNum - 1]}</span>
+                      <span className="text-[13.5px] font-bold truncate">{ARABIC_JUZ_NAMES[jNum - 1]}</span>
                       <div className="flex items-center justify-between text-[11.5px] text-stone-500 font-mono mt-1.5">
                         <span>
                           الحزبان {toEnglishHizbNumber((jNum - 1) * 2 + 1)}-
@@ -5578,17 +5592,22 @@ export const MushafView: React.FC<MushafViewProps> = ({
                       </div>
                     </button>
                   );
-                })}
-              </div>
+                }}
+              />
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 overflow-y-auto pr-1 flex-1">
-                {MUSHAF_60_HIZBS.map((hItem) => {
+              <VirtualList
+                items={MUSHAF_60_HIZBS}
+                columns={2}
+                itemHeight={96}
+                maxHeight="58dvh"
+                className="pr-1 flex-1"
+                getKey={(hItem) => hItem.hizb}
+                renderItem={(hItem) => {
                   const isSelected = currentHizbMeta.hizb === hItem.hizb;
                   const sName =
                     SURAHS_LIST.find((s) => s.number === hItem.surah)?.name || '';
                   return (
                     <button
-                      key={hItem.hizb}
                       onClick={() => {
                         goToPage(hItem.page, hItem.ayah, hItem.surah);
                         setIsJuzModalOpen(false);
@@ -5596,14 +5615,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
                           `الانتقال إلى بداية الحزب ${toEnglishHizbNumber(hItem.hizb)} — سورة ${sName}: الآية ${toArabicDigits(hItem.ayah)} (ص ${toWesternPageNumber(hItem.page)})`
                         );
                       }}
-                      className={`p-3 rounded-2xl border text-right transition-all flex flex-col justify-between cursor-pointer ${
+                      className={`h-full p-3 rounded-2xl border text-right flex flex-col justify-between cursor-pointer ${
                         isSelected
                           ? isDark
-                            ? 'bg-amber-500/20 border-amber-500 text-amber-200 font-bold shadow-md'
-                            : 'bg-amber-100 border-amber-500 text-amber-950 font-bold shadow-md'
+                            ? 'bg-[#2d2517] border-amber-500 text-amber-200 font-bold'
+                            : 'bg-[#fdf2d7] border-amber-500 text-amber-950 font-bold'
                           : isDark
-                          ? 'bg-[#211e19] border-white/10 hover:bg-white/5 text-neutral-200'
-                          : 'bg-white border-stone-200 hover:bg-amber-50/40 text-stone-800'
+                          ? 'bg-[#211e19] border-white/10 hover:bg-[#2a2620] text-neutral-200'
+                          : 'bg-white border-stone-200 hover:bg-[#fcf8ee] text-stone-800'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -5625,22 +5644,22 @@ export const MushafView: React.FC<MushafViewProps> = ({
                       </div>
                     </button>
                   );
-                })}
-              </div>
+                }}
+              />
             )}
           </div>
         </div>
       )}
 
-      {/* Jump To Page Modal */}
+      {/* Jump To Page Modal (Input + Virtualized 604-Page Quick Index) */}
       {isJumpModalOpen && (
         <div
           onClick={() => setIsJumpModalOpen(false)}
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`border rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4 ${
+            className={`border rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[85dvh] flex flex-col ${
               isDark
                 ? 'bg-[#181613] border-amber-500/30 text-[#f2ede2]'
                 : 'bg-[#fffdf9] border-amber-400/60 text-stone-900'
@@ -5651,7 +5670,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 isDark ? 'border-white/10' : 'border-stone-200'
               }`}
             >
-              <h3 className="font-bold text-[15.5px]">الانتقال إلى صفحة في المصحف</h3>
+              <h3 className="font-bold text-[15.5px]">الانتقال إلى صفحة في المصحف (١ – ٦٠٤)</h3>
               <button
                 onClick={() => setIsJumpModalOpen(false)}
                 className="text-stone-400 hover:text-amber-500 p-1 cursor-pointer"
@@ -5660,46 +5679,66 @@ export const MushafView: React.FC<MushafViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleJumpSubmit} className="space-y-4">
-              <p className={`text-[13.5px] ${isDark ? 'text-neutral-300' : 'text-stone-600'}`}>
-                أدخل رقم الصفحة من ١ إلى ٦٠٤:
-              </p>
-
-              <input
-                type="number"
-                min="1"
-                max="604"
-                autoFocus
-                placeholder={`مثلاً: ${currentPage}`}
-                value={jumpInputValue}
-                onChange={(e) => setJumpInputValue(e.target.value)}
-                className={`w-full px-4 py-2.5 rounded-xl border font-mono text-center text-xl font-bold focus:outline-none focus:border-amber-500 ${
-                  isDark
-                    ? 'bg-[#221f1a] border-amber-500/40 text-amber-300'
-                    : 'bg-white border-amber-400 text-amber-900'
-                }`}
-              />
-
-              <div className="grid grid-cols-2 gap-2">
+            <form onSubmit={handleJumpSubmit} className="space-y-3">
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="604"
+                  autoFocus
+                  placeholder={`أدخل رقم الصفحة (مثلاً: ${currentPage})`}
+                  value={jumpInputValue}
+                  onChange={(e) => setJumpInputValue(e.target.value)}
+                  className={`flex-1 px-4 py-2.5 rounded-xl border font-mono text-center text-lg font-bold focus:outline-none focus:border-amber-500 ${
+                    isDark
+                      ? 'bg-[#221f1a] border-amber-500/40 text-amber-300'
+                      : 'bg-white border-amber-400 text-amber-900'
+                  }`}
+                />
                 <button
                   type="submit"
-                  className="py-2.5 rounded-xl bg-[#1b8a4e] hover:bg-[#15713f] text-white font-bold text-[13.5px] cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[#1b8a4e] hover:bg-[#15713f] text-white font-bold text-[13.5px] cursor-pointer shrink-0"
                 >
                   انتقال
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setIsJumpModalOpen(false)}
-                  className={`py-2.5 rounded-xl font-bold text-[13.5px] cursor-pointer ${
-                    isDark
-                      ? 'bg-white/10 hover:bg-white/15 text-neutral-200'
-                      : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-                  }`}
-                >
-                  إلغاء
-                </button>
               </div>
             </form>
+
+            <div className="text-[11.5px] font-bold opacity-70">
+              أو اختر الصفحة مباشرة من الفهرس السريع:
+            </div>
+
+            <VirtualList
+              items={ALL_604_PAGES}
+              columns={4}
+              itemHeight={48}
+              maxHeight="44dvh"
+              className="pr-1 flex-1"
+              getKey={(p) => p}
+              renderItem={(pageNum) => {
+                const isSelected = currentPage === pageNum;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      goToPage(pageNum);
+                      setIsJumpModalOpen(false);
+                    }}
+                    className={`h-full rounded-xl border font-mono text-xs font-bold flex items-center justify-center cursor-pointer ${
+                      isSelected
+                        ? isDark
+                          ? 'bg-[#2d2517] border-amber-500 text-amber-200'
+                          : 'bg-[#fdf2d7] border-amber-500 text-amber-950'
+                        : isDark
+                        ? 'bg-[#211e19] border-white/10 hover:bg-[#2a2620] text-neutral-200'
+                        : 'bg-white border-stone-200 hover:bg-[#fcf8ee] text-stone-800'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              }}
+            />
           </div>
         </div>
       )}

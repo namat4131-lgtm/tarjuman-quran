@@ -35,6 +35,7 @@ import {
 } from '../data/hadithEncyclopediaThemes';
 import { IslamicOrnament } from './IslamicIcons';
 import { copyHadithFormatted } from '../utils/copyHadithHelper';
+import { cachedFetchJson } from '../utils/fastFetchCache';
 
 export interface EncyclopediaBrowserSavedState {
   grade: HadithSectionFilterKey;
@@ -153,9 +154,11 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [manualCopyText, setManualCopyText] = useState<string | null>(null);
+  const [retryCounter, setRetryCounter] = useState<number>(0);
 
   const reqSeqRef = useRef<number>(0);
   const restoredScrollRef = useRef<boolean>(false);
+  const initialSavedScrollYRef = useRef<number>(savedState?.scrollY ?? 0);
 
   // Live-as-you-type debounced search for both main query and companion filter (240ms)
   useEffect(() => {
@@ -323,21 +326,27 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
     params.set('page', String(page));
     params.set('limit', '20');
 
-    fetch(`/api/hadith/encyclopedia/browse?${params.toString()}`, {
-      signal: controller.signal
+    const url = `/api/hadith/encyclopedia/browse?${params.toString()}`;
+
+    cachedFetchJson<EncyclopediaBrowseResponse & { error?: string }>(url, {
+      ttlMs: 120_000,
+      timeoutMs: 12_000,
+      retries: 1,
+      forceRefresh: retryCounter > 0,
+      fetchInit: { signal: controller.signal }
     })
-      .then((r) => r.json())
-      .then((res: EncyclopediaBrowseResponse & { error?: string }) => {
+      .then((res) => {
         if (controller.signal.aborted || myReqSeq !== reqSeqRef.current) return;
         if (res && res.ok) {
           setItems(Array.isArray(res.items) ? res.items : []);
           setMatchedNarrators(Array.isArray(res.matchedNarrators) ? res.matchedNarrators : []);
           setTotal(Number(res.total) || 0);
           setTotalPages(Number(res.totalPages) || 1);
-          if (!restoredScrollRef.current && savedState && savedState.scrollY > 0) {
+          if (!restoredScrollRef.current && initialSavedScrollYRef.current > 0) {
             restoredScrollRef.current = true;
+            const y = initialSavedScrollYRef.current;
             requestAnimationFrame(() => {
-              window.scrollTo({ top: savedState.scrollY, behavior: 'auto' });
+              window.scrollTo({ top: y, behavior: 'auto' });
             });
           }
         } else {
@@ -346,7 +355,7 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
       })
       .catch((err) => {
         if (err?.name === 'AbortError' || myReqSeq !== reqSeqRef.current) return;
-        setError('تعذّر الاتصال بخادم الموسوعة حالياً.');
+        setError('تعذّر الاتصال بخادم الموسوعة أو انتهت مهلة الطلب. يرجى إعادة المحاولة.');
       })
       .finally(() => {
         if (!controller.signal.aborted && myReqSeq === reqSeqRef.current) {
@@ -368,7 +377,7 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
     isnadStatus,
     femaleOnly,
     page,
-    savedState
+    retryCounter
   ]);
 
   const handleOpenHadithSavingScroll = (itemBookId: string, itemIdInBook: number) => {
@@ -922,10 +931,19 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
         </div>
       ) : error ? (
         <div
-          className="rounded-2xl border p-6 text-center text-sm font-bold text-rose-700 dark:text-rose-300"
+          className="rounded-2xl border p-6 text-center space-y-3"
           style={{ backgroundColor: 'var(--he-surface)', borderColor: 'var(--he-border)' }}
         >
-          {error}
+          <div className="text-sm font-bold text-rose-700 dark:text-rose-300">{error}</div>
+          <button
+            type="button"
+            onClick={() => setRetryCounter((c) => c + 1)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white cursor-pointer"
+            style={{ backgroundColor: encyclopediaTheme.primary }}
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>إعادة المحاولة</span>
+          </button>
         </div>
       ) : items.length === 0 ? (
         <div
@@ -936,13 +954,13 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
           <p className="text-xs opacity-75">جرّب تخفيف بعض الفلاتر أو إعادة التعيين لعرض كافة الأحاديث.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 scroll-smooth-isolated">
           {items.map((item) => {
             const gSpec = PRIMARY_HADITH_GRADE_META[item.primaryGrade || 'unverified'];
             return (
               <article
                 key={`${item.bookId}-${item.idInBook}`}
-                className="rounded-2xl border p-5 space-y-3 transition-colors"
+                className="rounded-2xl border p-5 space-y-3 virtual-row-isolated"
                 style={{ backgroundColor: 'var(--he-surface)', borderColor: 'var(--he-border)' }}
               >
                 {/* Clean unboxed metadata row */}

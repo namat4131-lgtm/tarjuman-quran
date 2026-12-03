@@ -11,6 +11,7 @@ import { BottomNav } from './components/BottomNav';
 import { AudioPlayerFloating } from './components/AudioPlayerFloating';
 import { CascadingLocationPickerModal } from './components/CascadingLocationPickerModal';
 import { AppThemeModal } from './components/AppThemeSelector';
+import { SectionLoadBoundary } from './components/SectionLoadBoundary';
 import {
   AppColorThemeId,
   applyAppThemeToDocument,
@@ -527,12 +528,11 @@ export default function App() {
           />
         )}
 
-        <React.Suspense
-          fallback={
-            <div className="p-10 text-center text-xs font-bold opacity-70 animate-pulse">
-              {TRANSLATIONS[language].loadingSection}
-            </div>
-          }
+        <SectionLoadBoundary
+          resetKey={currentView}
+          loadingLabel={TRANSLATIONS[language].loadingSection}
+          timeoutMs={9000}
+          onBackHome={() => setCurrentView('home')}
         >
         {(currentView === 'quran' || currentView === 'quran-mushaf') && (
           <QuranView
@@ -656,35 +656,19 @@ export default function App() {
         )}
 
         {currentView === 'hadith-encyclopedia' && (
-          <React.Suspense
-            fallback={
-              <div className="p-8 text-center text-xs font-bold opacity-70">
-                جاري فتح موسوعة الحديث النبوي الشريف...
-              </div>
-            }
-          >
-            <HadithEncyclopediaView
-              theme={theme}
-              onToggleTheme={handleToggleTheme}
-              onBack={() => setCurrentView('home')}
-            />
-          </React.Suspense>
+          <HadithEncyclopediaView
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBack={() => setCurrentView('home')}
+          />
         )}
 
         {currentView === 'islamic-library' && (
-          <React.Suspense
-            fallback={
-              <div className="p-8 text-center text-xs font-bold opacity-70">
-                جاري فتح المكتبة الإسلامية الشاملة...
-              </div>
-            }
-          >
-            <IslamicLibraryView
-              theme={theme}
-              ownerToken={authUser?.ownerToken}
-              onBack={() => setCurrentView('home')}
-            />
-          </React.Suspense>
+          <IslamicLibraryView
+            theme={theme}
+            ownerToken={authUser?.ownerToken}
+            onBack={() => setCurrentView('home')}
+          />
         )}
 
         {(currentView === 'profile' ||
@@ -718,7 +702,7 @@ export default function App() {
             setCurrentView={setCurrentView}
           />
         )}
-        </React.Suspense>
+        </SectionLoadBoundary>
       </main>
 
       {/* Floating Audio Bar (Only visible when controls are active or in other views) */}
