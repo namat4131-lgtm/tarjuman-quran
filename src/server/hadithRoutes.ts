@@ -12,6 +12,7 @@ import {
   getIsnadCoverageStatus,
   getSingleHadithIsnadRecord,
   ISNAD_UNAVAILABLE_MESSAGE,
+  loadPersistedBookPublic,
   matchesArabicVariantGroups,
   matchesArabicVariantInNormalizedText,
   normalizeArabicIsnadToken,
@@ -552,25 +553,10 @@ async function loadOpenBook(bookId: string, forceRefresh = false): Promise<Cache
     const timeout = setTimeout(() => controller.abort(), 18000);
     try {
       if (config.localPersistedBook) {
-        const localFilePath = path.resolve(
-          process.cwd(),
-          'data',
-          'hadith-isnad',
-          `book-${config.bookId}.json`
-        );
-        const rawLocal = JSON.parse(fs.readFileSync(localFilePath, 'utf8')) as {
-          lastUpdatedAt?: string;
-          recordsByIdInBook?: Record<
-            string,
-            {
-              idInBook?: number;
-              chapterId?: number;
-              chapterTitleAr?: string;
-              excerpt?: string;
-              routes?: Array<{ rawSegment?: string }>;
-            }
-          >;
-        };
+        const rawLocal = loadPersistedBookPublic(config.bookId);
+        if (!rawLocal || !rawLocal.recordsByIdInBook) {
+          throw new Error(`LOCAL_BOOK_MISSING_${config.bookId}`);
+        }
         const rawRecords = Object.values(rawLocal.recordsByIdInBook || {}).sort(
           (a, b) => (Number(a.idInBook) || 0) - (Number(b.idInBook) || 0)
         );

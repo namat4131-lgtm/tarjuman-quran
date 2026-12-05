@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import {
   type BookIsnadProgressSummary,
   classifyNarratorJarhTadil,
@@ -107,12 +108,38 @@ function resolveSafeIsnadFile(filename: string): string {
   return resolved;
 }
 
+function shouldCompressIsnadFile(filename: string): boolean {
+  return (
+    filename === 'encyclopedia-index.json' ||
+    filename === 'narrator-index.json' ||
+    (filename.startsWith('book-') && filename.endsWith('.json'))
+  );
+}
+
 function writeJsonAtomic(filename: string, data: unknown): void {
   try {
     ensureIsnadDataDir();
+    const jsonStr = JSON.stringify(data);
+    if (shouldCompressIsnadFile(filename)) {
+      const gzFilename = `${filename}.gz`;
+      const gzPath = resolveSafeIsnadFile(gzFilename);
+      const tmpGzPath = resolveSafeIsnadFile(`${gzFilename}.tmp`);
+      const compressed = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'), { level: 6 });
+      fs.writeFileSync(tmpGzPath, compressed);
+      fs.renameSync(tmpGzPath, gzPath);
+      const plainPath = resolveSafeIsnadFile(filename);
+      if (fs.existsSync(plainPath)) {
+        try {
+          fs.unlinkSync(plainPath);
+        } catch {
+          // ignore cleanup warning on read-only or busy files
+        }
+      }
+      return;
+    }
     const targetPath = resolveSafeIsnadFile(filename);
     const tmpPath = resolveSafeIsnadFile(`${filename}.tmp`);
-    fs.writeFileSync(tmpPath, JSON.stringify(data), 'utf8');
+    fs.writeFileSync(tmpPath, jsonStr, 'utf8');
     fs.renameSync(tmpPath, targetPath);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;
@@ -126,9 +153,20 @@ function writeJsonAtomic(filename: string, data: unknown): void {
 
 function readJsonSafe<T>(filename: string): T | null {
   try {
-    const targetPath = resolveSafeIsnadFile(filename);
-    if (!fs.existsSync(targetPath)) return null;
-    const raw = fs.readFileSync(targetPath, 'utf8');
+    const plainPath = resolveSafeIsnadFile(filename);
+    const gzPath = resolveSafeIsnadFile(`${filename}.gz`);
+    const hasPlain = fs.existsSync(plainPath);
+    const hasGz = fs.existsSync(gzPath);
+    if (!hasPlain && !hasGz) return null;
+
+    let useGz = hasGz && !hasPlain;
+    if (hasPlain && hasGz) {
+      useGz = fs.statSync(gzPath).mtimeMs >= fs.statSync(plainPath).mtimeMs;
+    }
+
+    const raw = useGz
+      ? zlib.gunzipSync(fs.readFileSync(gzPath)).toString('utf8')
+      : fs.readFileSync(plainPath, 'utf8');
     return JSON.parse(raw) as T;
   } catch {
     return null;
@@ -1208,10 +1246,14 @@ function buildCompactEntriesFromPersistedBooks(): CompactEncyclopediaIndexEntry[
   const entries: CompactEncyclopediaIndexEntry[] = [];
   if (!fs.existsSync(ISNAD_DATA_DIR)) return entries;
 
-  const diskBookIds = fs
-    .readdirSync(ISNAD_DATA_DIR)
-    .filter((f) => f.startsWith('book-') && f.endsWith('.json'))
-    .map((f) => f.slice(5, -5));
+  const diskBookIds = Array.from(
+    new Set(
+      fs
+        .readdirSync(ISNAD_DATA_DIR)
+        .filter((f) => f.startsWith('book-') && (f.endsWith('.json') || f.endsWith('.json.gz')))
+        .map((f) => (f.endsWith('.json.gz') ? f.slice(5, -8) : f.slice(5, -5)))
+    )
+  );
 
   const orderedBookIds = Array.from(
     new Set([
@@ -1408,12 +1450,17 @@ function getEncyclopediaIndex(): CompactEncyclopediaIndexEntry[] {
   if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) {
     return encyclopediaIndexCache;
   }
+  const summary = readJsonSafe<IsnadCoverageStatusResponse>('summary.json');
+  const expectedTotal = summary?.overall?.processedHadiths || 0;
   const loaded = readJsonSafe<Partial<CompactEncyclopediaIndexEntry>[]>('encyclopedia-index.json');
-  if (Array.isArray(loaded) && loaded.length > 0) {
+  if (Array.isArray(loaded) && loaded.length > 0 && (!expectedTotal || loaded.length >= expectedTotal)) {
     encyclopediaIndexCache = hydrateCompactIndexEntries(loaded);
     return encyclopediaIndexCache;
   }
   encyclopediaIndexCache = buildCompactEntriesFromPersistedBooks();
+  if (encyclopediaIndexCache.length > 0) {
+    writeJsonAtomic('encyclopedia-index.json', serializeCompactIndexForDisk(encyclopediaIndexCache));
+  }
   return encyclopediaIndexCache;
 }
 
@@ -1834,11 +1881,13 @@ let attemptedRebuildForMissingIndex = false;
 
 function hasNonEmptyEncyclopediaIndexFile(): boolean {
   try {
-    const indexPath = resolveSafeIsnadFile('encyclopedia-index.json');
-    if (!fs.existsSync(indexPath)) return false;
-    const stat = fs.statSync(indexPath);
-    if (stat.size <= 16) return false;
-    return true;
+    for (const candidate of ['encyclopedia-index.json.gz', 'encyclopedia-index.json']) {
+      const indexPath = resolveSafeIsnadFile(candidate);
+      if (fs.existsSync(indexPath) && fs.statSync(indexPath).size > 16) {
+        return true;
+      }
+    }
+    return false;
   } catch {
     return false;
   }
