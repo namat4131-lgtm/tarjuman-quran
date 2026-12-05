@@ -430,11 +430,13 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
       'يشترط العدالة والضبط واتصال السند، ويتوقف أحياناً في بعض الأسانيد بقوله «إن صح الخبر»، وقد قدّمه السيوطي على صحيح ابن حبان لشدة تحريه.',
     accentHex: '#0284C7',
     category: 'additional-sources',
-    estimatedHadithCount: 3079,
+    estimatedHadithCount: 2851,
     standardEdition: 'تحقيق د. محمد مصطفى الأعظمي (المطبوع الموجود من الكتاب)',
-    licenseInfo: 'فهرس علمي وتخريج موثق — لم يتوفر مصدر رقمي مفتوح الترخيص لكامل النص بعد (يمكن استيراد نسخة مرخصة عبر الإدارة)',
-    dataSourceName: 'فهرس المصادر الحديثية المحققة',
-    availability: 'curated-takhrij-only'
+    openApiSlug: 'ibn-khuzaymah',
+    approxSizeMb: 7.8,
+    licenseInfo: 'بيانات هذه الكتب من Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    dataSourceName: 'Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    availability: 'live-full-api'
   },
   'ibn-hibban': {
     id: 'ibn-hibban',
@@ -451,11 +453,13 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
       'ابتكر ترتيباً على خمسة أقسام (الأوامر والنواهي والإخبار والإباحات وأفعال النبي ﷺ)، ثم رتّبه الأمير علاء الدين بن بلبان على الأبواب الفقهية في «الإحسان». ويُعرف بتساهله النسبي في توثيق المجاهيل فيُراجع حكمه.',
     accentHex: '#0369A1',
     category: 'additional-sources',
-    estimatedHadithCount: 7491,
+    estimatedHadithCount: 7635,
     standardEdition: 'الإحسان في تقريب صحيح ابن حبان — تحقيق شعيب الأرنؤوط',
-    licenseInfo: 'فهرس علمي وتخريج موثق — لم يتوفر مصدر رقمي مفتوح الترخيص لكامل النص بعد',
-    dataSourceName: 'فهرس المصادر الحديثية المحققة',
-    availability: 'curated-takhrij-only'
+    openApiSlug: 'ibn-hibban',
+    approxSizeMb: 21.3,
+    licenseInfo: 'بيانات هذه الكتب من Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    dataSourceName: 'Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    availability: 'live-full-api'
   },
   hakim: {
     id: 'hakim',
@@ -472,11 +476,13 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
       'جمع فيه ما رآه صحيحاً على شرط البخاري ومسلم أو أحدهما أو صحيح الإسناد، غير أن النقاد نبّهوا إلى تساهله في التصحيح، لذا يُقرن غالباً بتعقيبات الحافظ الذهبي في «التلخيص».',
     accentHex: '#7C3AED',
     category: 'additional-sources',
-    estimatedHadithCount: 8803,
+    estimatedHadithCount: 8231,
     standardEdition: 'تحقيق مصطفى عبد القادر عطا (مع تلخيص الذهبي)',
-    licenseInfo: 'فهرس علمي وتخريج موثق — لم يتوفر مصدر رقمي مفتوح الترخيص لكامل النص بعد',
-    dataSourceName: 'فهرس المصادر الحديثية المحققة',
-    availability: 'curated-takhrij-only'
+    openApiSlug: 'hakim',
+    approxSizeMb: 21.9,
+    licenseInfo: 'بيانات هذه الكتب من Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    dataSourceName: 'Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    availability: 'live-full-api'
   },
   daraqutni: {
     id: 'daraqutni',

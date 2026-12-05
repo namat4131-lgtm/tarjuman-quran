@@ -7,6 +7,10 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { createHadithApiRouter } from './src/server/hadithRoutes.ts';
 import { createKidsEncyclopediaRouter } from './src/server/kidsEncyclopediaRoutes.ts';
 import { createIslamicLibraryRouter } from './src/server/islamicLibraryRoutes.ts';
+import {
+  LOCAL_BOOKS_NOT_FOUND_AR,
+  runGeminiWithLocalBooksTool
+} from './src/server/localBooksSearchTool.ts';
 
 function resolveServerPort(): number {
   const portFlagIdx = process.argv.indexOf('--port');
@@ -1198,54 +1202,72 @@ export function createApiRouter() {
         httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
       });
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: `السؤال الشرعي: "${cleanQuestion}"
-التصنيف المختار (إن وجد): "${category || 'غير محدد'}"`,
-        config: {
-          systemInstruction: `أنت «البيان»، مساعد علمي مؤصل للإجابة عن الأسئلة الشرعية في تطبيق «ترجمان القرآن».
+      const bayanSystemInstruction = `أنت «البيان»، مساعد علمي مؤصل للإجابة عن الأسئلة الشرعية في تطبيق «ترجمان القرآن».
 التزم التزاماً صارماً بالقواعد التالية:
 1. صَنّف السؤال ضمن أحد التصنيفات السبعة فقط: (العقيدة، الفقه، الحديث، التفسير، السيرة النبوية، الأسرة والتربية، الأخلاق والآداب).
 2. قسّم الإجابة بدقة إلى:
    - shortAnswer (الجواب المختصر): إجابة واضحة ومباشرة وموجزة بأسلوب علمي رصين دون نسخ حرفي من المواقع.
    - evidence (الدليل): آية قرآنية مضبوطة مع اسم السورة ورقم الآية، أو حديث نبوي صحيح فقط مع ذكر مخرّجه (مثل رواه البخاري أو مسلم). إياك واختلاق الأحاديث أو الاستدلال بأحاديث ضعيفة أو موضوعة.
    - scholarlyDifference (الخلاف المعتبر): إذا كان في المسألة خلاف معتبر بين المذاهب الفقهية أو العلماء، اذكره باختصار وبلغة واضحة ومحايدة دون مطالبة المستخدم باختيار مذهب. وإذا كانت المسألة محل إجماع فاجعل هذا الحقل فارغاً.
-3. إذا كان السؤال لا تتوفر له إجابة شرعية موثوقة أو يدخل في الغيبيات أو الأمور غير الموثقة، اجعل hasReliableAnswer: false وصرّح بوضوح بأن النظام لا يخمّن في المسائل الشرعية.`,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              category: {
-                type: Type.STRING,
-                description:
-                  'أحد التصنيفات السبعة: العقيدة | الفقه | الحديث | التفسير | السيرة النبوية | الأسرة والتربية | الأخلاق والآداب'
-              },
-              shortAnswer: {
-                type: Type.STRING,
-                description: 'الجواب المختصر الواضح والمباشر'
-              },
-              evidence: {
-                type: Type.STRING,
-                description: 'الدليل من القرآن الكريم أو الحديث الصحيح مع التخريج'
-              },
-              scholarlyDifference: {
-                type: Type.STRING,
-                description: 'بيان الخلاف المعتبر باختصار ووضوح دون مطالبة المستخدم باختيار مذهب (اختياري)'
-              },
-              hasReliableAnswer: {
-                type: Type.BOOLEAN,
-                description: 'هل تتوفر إجابة شرعية موثوقة ومحققة؟'
-              }
-            },
-            required: ['category', 'shortAnswer', 'evidence', 'hasReliableAnswer']
+3. إذا كان السؤال لا تتوفر له إجابة شرعية موثوقة أو يدخل في الغيبيات أو الأمور غير الموثقة، اجعل hasReliableAnswer: false وصرّح بوضوح بأن النظام لا يخمّن في المسائل الشرعية.`;
+
+      const bayanResponseSchema = {
+        type: Type.OBJECT,
+        properties: {
+          category: {
+            type: Type.STRING,
+            description:
+              'أحد التصنيفات السبعة: العقيدة | الفقه | الحديث | التفسير | السيرة النبوية | الأسرة والتربية | الأخلاق والآداب'
+          },
+          shortAnswer: {
+            type: Type.STRING,
+            description: 'الجواب المختصر الواضح والمباشر'
+          },
+          evidence: {
+            type: Type.STRING,
+            description: 'الدليل من القرآن الكريم أو الحديث الصحيح مع التخريج'
+          },
+          scholarlyDifference: {
+            type: Type.STRING,
+            description: 'بيان الخلاف المعتبر باختصار ووضوح دون مطالبة المستخدم باختيار مذهب (اختياري)'
+          },
+          hasReliableAnswer: {
+            type: Type.BOOLEAN,
+            description: 'هل تتوفر إجابة شرعية موثوقة ومحققة؟'
           }
-        }
+        },
+        required: ['category', 'shortAnswer', 'evidence', 'hasReliableAnswer']
+      };
+
+      const toolRun = await runGeminiWithLocalBooksTool({
+        ai,
+        model: 'gemini-2.5-flash',
+        systemInstruction: bayanSystemInstruction,
+        userPrompt: `السؤال الشرعي: "${cleanQuestion}"
+التصنيف المختار (إن وجد): "${category || 'غير محدد'}"`,
+        responseSchema: bayanResponseSchema,
+        preferScope: 'bayan'
       });
 
-      const parsed = JSON.parse(response.text || '{}');
+      if (!toolRun.foundAnyResults) {
+        res.json({
+          ok: true,
+          provider: 'gemini-2.5-flash',
+          answer: {
+            category: category || 'الفقه',
+            shortAnswer: LOCAL_BOOKS_NOT_FOUND_AR,
+            evidence: LOCAL_BOOKS_NOT_FOUND_AR,
+            sources: defaultTrustedSources,
+            hasReliableAnswer: false
+          }
+        });
+        return;
+      }
+
+      const parsed = JSON.parse(toolRun.responseText || '{}');
       res.json({
         ok: true,
-        provider: 'gemini-4-hydrogen',
+        provider: 'gemini-2.5-flash',
         answer: {
           category: parsed.category || category || 'الفقه',
           shortAnswer:

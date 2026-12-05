@@ -2164,6 +2164,10 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
               );
             })}
           </div>
+
+          <p className="text-xs opacity-70 text-center pt-1">
+            بيانات هذه الكتب من Sanadset 650K — Mendeley Data (CC BY 4.0)
+          </p>
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import { sanitizeIslamicText } from '../utils/arabicTextSanitizer';
+import { sanitizeIslamicText } from '../utils/arabicTextSanitizer.ts';
 
 export type BayanCategory =
   | 'العقيدة'

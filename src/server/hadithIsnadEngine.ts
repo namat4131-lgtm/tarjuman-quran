@@ -1133,7 +1133,10 @@ const FALLBACK_BOOK_TITLES: Record<string, string> = {
   bulugh: 'بلوغ المرام من أدلة الأحكام',
   riyad: 'رياض الصالحين',
   nawawi40: 'الأربعون النووية',
-  qudsi40: 'الأربعون القدسية'
+  qudsi40: 'الأربعون القدسية',
+  'ibn-khuzaymah': 'صحيح ابن خزيمة',
+  'ibn-hibban': 'صحيح ابن حبان',
+  hakim: 'المستدرك على الصحيحين'
 };
 
 const COMPACT_GRADE_KEYWORDS: Record<PrimaryHadithGrade, string> = {
@@ -1173,7 +1176,10 @@ const COMPACT_BOOK_ALIASES: Record<string, string> = {
   bulugh: 'بلوغ المرام ابن حجر',
   riyad: 'رياض الصالحين النووي',
   nawawi40: 'الاربعون النوويه النووي',
-  qudsi40: 'الاربعون القدسيه الحديث القدسي'
+  qudsi40: 'الاربعون القدسيه الحديث القدسي',
+  'ibn-khuzaymah': 'ابن خزيمه صحيح ابن خزيمه',
+  'ibn-hibban': 'ابن حبان صحيح ابن حبان الاحسان',
+  hakim: 'الحاكم المستدرك المستدرك على الصحيحين'
 };
 
 const BOOK_LOAD_ORDER = [
@@ -1191,7 +1197,10 @@ const BOOK_LOAD_ORDER = [
   'bulugh',
   'qudsi40',
   'shamail',
-  'nawawi40'
+  'nawawi40',
+  'ibn-khuzaymah',
+  'ibn-hibban',
+  'hakim'
 ];
 
 function buildCompactEntriesFromPersistedBooks(): CompactEncyclopediaIndexEntry[] {
@@ -1662,7 +1671,10 @@ export function rebuildCoverageSummaryAndNarratorIndex(
           bulugh: 'بلوغ المرام ابن حجر',
           riyad: 'رياض الصالحين النووي',
           nawawi40: 'الاربعون النوويه النووي',
-          qudsi40: 'الاربعون القدسيه الحديث القدسي'
+          qudsi40: 'الاربعون القدسيه الحديث القدسي',
+          'ibn-khuzaymah': 'ابن خزيمه صحيح ابن خزيمه',
+          'ibn-hibban': 'ابن حبان صحيح ابن حبان الاحسان',
+          hakim: 'الحاكم المستدرك المستدرك على الصحيحين'
         };
         const attrWords = recAttrs.map((a) => attrKeywordsMap[a] || a).join(' ');
         const isnadNamesBlob = Array.from(allIsnadNamesSet).join(' ');

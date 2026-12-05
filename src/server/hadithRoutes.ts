@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import express from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
@@ -31,6 +33,10 @@ import {
   getNarratorFull12Stats,
   invalidateNarratorFullStatsCache
 } from './hadithNarratorStatsEngine.ts';
+import {
+  LOCAL_BOOKS_NOT_FOUND_AR,
+  runGeminiWithLocalBooksTool
+} from './localBooksSearchTool.ts';
 
 interface OpenBookSourceConfig {
   bookId: string;
@@ -44,6 +50,7 @@ interface OpenBookSourceConfig {
   sourceName: string;
   sourceLicense: string;
   url: string;
+  localPersistedBook?: boolean;
 }
 
 /**
@@ -246,6 +253,48 @@ const OPEN_BOOK_SOURCES: Record<string, OpenBookSourceConfig> = {
     sourceName: 'AhmedBaset / hadith-json',
     sourceLicense: 'MIT License (مصدر مفتوح الترخيص)',
     url: 'https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@main/db/by_book/forties/qudsi40.json'
+  },
+  'ibn-khuzaymah': {
+    bookId: 'ibn-khuzaymah',
+    bookTitleAr: 'صحيح ابن خزيمة',
+    authorAr: 'الإمام أبو بكر محمد بن إسحاق بن خزيمة النيسابوري',
+    category: 'additional-sources',
+    edition: 'تحقيق د. محمد مصطفى الأعظمي (Sanadset 650K)',
+    approxSizeMb: 7.8,
+    verifiedHadithCount: 2851,
+    verifiedChapterCount: 1,
+    sourceName: 'Sanadset 650K — Mendeley Data',
+    sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
+    url: '',
+    localPersistedBook: true
+  },
+  'ibn-hibban': {
+    bookId: 'ibn-hibban',
+    bookTitleAr: 'صحيح ابن حبان',
+    authorAr: 'الإمام أبو حاتم محمد بن حبان البستي التميمي',
+    category: 'additional-sources',
+    edition: 'صحيح ابن حبان بترتيب ابن بلبان (Sanadset 650K)',
+    approxSizeMb: 21.3,
+    verifiedHadithCount: 7635,
+    verifiedChapterCount: 1,
+    sourceName: 'Sanadset 650K — Mendeley Data',
+    sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
+    url: '',
+    localPersistedBook: true
+  },
+  hakim: {
+    bookId: 'hakim',
+    bookTitleAr: 'المستدرك على الصحيحين',
+    authorAr: 'الإمام أبو عبد الله محمد بن عبد الله الحاكم النيسابوري',
+    category: 'additional-sources',
+    edition: 'المستدرك على الصحيحين للحاكم (Sanadset 650K)',
+    approxSizeMb: 21.9,
+    verifiedHadithCount: 8231,
+    verifiedChapterCount: 1,
+    sourceName: 'Sanadset 650K — Mendeley Data',
+    sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
+    url: '',
+    localPersistedBook: true
   }
 };
 
@@ -502,6 +551,94 @@ async function loadOpenBook(bookId: string, forceRefresh = false): Promise<Cache
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 18000);
     try {
+      if (config.localPersistedBook) {
+        const localFilePath = path.resolve(
+          process.cwd(),
+          'data',
+          'hadith-isnad',
+          `book-${config.bookId}.json`
+        );
+        const rawLocal = JSON.parse(fs.readFileSync(localFilePath, 'utf8')) as {
+          lastUpdatedAt?: string;
+          recordsByIdInBook?: Record<
+            string,
+            {
+              idInBook?: number;
+              chapterId?: number;
+              chapterTitleAr?: string;
+              excerpt?: string;
+              routes?: Array<{ rawSegment?: string }>;
+            }
+          >;
+        };
+        const rawRecords = Object.values(rawLocal.recordsByIdInBook || {}).sort(
+          (a, b) => (Number(a.idInBook) || 0) - (Number(b.idInBook) || 0)
+        );
+        const chapterCounts = new Map<number, { titleAr: string; count: number }>();
+        const parsedHadiths: ParsedHadith[] = [];
+
+        for (let i = 0; i < rawRecords.length; i++) {
+          const rec = rawRecords[i];
+          const idInBook = Number(rec.idInBook) || i + 1;
+          const chId = Number.isFinite(Number(rec.chapterId)) ? Number(rec.chapterId) : 0;
+          const chapterTitleAr = (rec.chapterTitleAr || '').trim() || config.bookTitleAr;
+          const isnadText = String(rec.routes?.[0]?.rawSegment || '').trim();
+          const matnText = String(rec.excerpt || '').trim();
+          const fullText =
+            isnadText && matnText
+              ? `${isnadText}: ${matnText}`
+              : matnText || isnadText;
+          if (!fullText) continue;
+
+          const existingCh = chapterCounts.get(chId);
+          if (existingCh) {
+            existingCh.count += 1;
+          } else {
+            chapterCounts.set(chId, { titleAr: chapterTitleAr, count: 1 });
+          }
+
+          parsedHadiths.push({
+            id: idInBook,
+            idInBook,
+            chapterId: chId,
+            chapterTitleAr,
+            bookId: config.bookId,
+            bookTitleAr: config.bookTitleAr,
+            fullText,
+            isnadText,
+            matnText: matnText || fullText,
+            normalizedSearch: normalizeArabicText(`${chapterTitleAr} ${fullText}`),
+            edition: config.edition,
+            sourceLicense: config.sourceLicense,
+            sourceName: config.sourceName
+          });
+        }
+
+        const chapters: ParsedChapter[] = Array.from(chapterCounts.entries())
+          .sort((a, b) => a[0] - b[0])
+          .map(([id, info]) => ({
+            id,
+            bookId: config.bookId,
+            titleAr: info.titleAr,
+            hadithCount: info.count
+          }));
+
+        config.verifiedHadithCount = parsedHadiths.length;
+        config.verifiedChapterCount = chapters.length;
+
+        evictOldestBookIfNeeded();
+        const cachedData: CachedBookData = {
+          bookId: config.bookId,
+          fetchedAt: rawLocal.lastUpdatedAt || new Date().toISOString(),
+          lastAccessedAt: Date.now(),
+          config,
+          chapters,
+          hadiths: parsedHadiths
+        };
+        bookCache.set(bookId, cachedData);
+        return cachedData;
+      }
+
       const response = await fetch(config.url, {
         signal: controller.signal,
         headers: {
@@ -610,7 +747,10 @@ const COLLECTOR_SHORT_NAMES: Record<string, string> = {
   bulugh: 'الحافظ ابن حجر',
   riyad: 'الإمام النووي',
   nawawi40: 'الإمام النووي',
-  qudsi40: 'الأربعون القدسية'
+  qudsi40: 'الأربعون القدسية',
+  'ibn-khuzaymah': 'الإمام ابن خزيمة',
+  'ibn-hibban': 'الإمام ابن حبان',
+  hakim: 'الإمام الحاكم'
 };
 
 export function getEngineBookSourcesMeta(): EngineBookSourceMeta[] {
@@ -1071,67 +1211,91 @@ ${groundedContext}
 8. هل له روايات بألفاظ مختلفة؟
 9. هل له شواهد أو متابعات؟`;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: prompt,
-        config: {
-          systemInstruction,
-          temperature: 0.15,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              foundInIndexedSources: { type: Type.BOOLEAN },
-              verdictStatus: { type: Type.STRING },
-              presenceSummary: { type: Type.STRING },
-              booksCited: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    bookName: { type: Type.STRING },
-                    hadithNumber: { type: Type.STRING },
-                    chapterOrBab: { type: Type.STRING },
-                    note: { type: Type.STRING }
-                  },
-                  required: ['bookName', 'hadithNumber']
-                }
+      const hadithResponseSchema = {
+        type: Type.OBJECT,
+        properties: {
+          foundInIndexedSources: { type: Type.BOOLEAN },
+          verdictStatus: { type: Type.STRING },
+          presenceSummary: { type: Type.STRING },
+          booksCited: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                bookName: { type: Type.STRING },
+                hadithNumber: { type: Type.STRING },
+                chapterOrBab: { type: Type.STRING },
+                note: { type: Type.STRING }
               },
-              chainsSummary: { type: Type.STRING },
-              gradeExplanation: { type: Type.STRING },
-              scholarsRulings: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    scholar: { type: Type.STRING },
-                    ruling: { type: Type.STRING },
-                    source: { type: Type.STRING }
-                  },
-                  required: ['scholar', 'ruling', 'source']
-                }
+              required: ['bookName', 'hadithNumber']
+            }
+          },
+          chainsSummary: { type: Type.STRING },
+          gradeExplanation: { type: Type.STRING },
+          scholarsRulings: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                scholar: { type: Type.STRING },
+                ruling: { type: Type.STRING },
+                source: { type: Type.STRING }
               },
-              wordingDifferences: { type: Type.STRING },
-              shawahidAndMutabaat: { type: Type.STRING },
-              cautionNote: { type: Type.STRING }
-            },
-            required: [
-              'foundInIndexedSources',
-              'verdictStatus',
-              'presenceSummary',
-              'booksCited',
-              'chainsSummary',
-              'gradeExplanation',
-              'scholarsRulings',
-              'wordingDifferences',
-              'shawahidAndMutabaat',
-              'cautionNote'
-            ]
-          }
-        }
+              required: ['scholar', 'ruling', 'source']
+            }
+          },
+          wordingDifferences: { type: Type.STRING },
+          shawahidAndMutabaat: { type: Type.STRING },
+          cautionNote: { type: Type.STRING }
+        },
+        required: [
+          'foundInIndexedSources',
+          'verdictStatus',
+          'presenceSummary',
+          'booksCited',
+          'chainsSummary',
+          'gradeExplanation',
+          'scholarsRulings',
+          'wordingDifferences',
+          'shawahidAndMutabaat',
+          'cautionNote'
+        ]
+      };
+
+      const toolRun = await runGeminiWithLocalBooksTool({
+        ai,
+        model: 'gemini-2.5-flash',
+        systemInstruction,
+        userPrompt: prompt,
+        responseSchema: hadithResponseSchema,
+        preferScope: 'hadith',
+        temperature: 0.15
       });
 
-      const parsed = JSON.parse(response.text || '{}');
+      if (!toolRun.foundAnyResults) {
+        res.json({
+          ok: true,
+          result: {
+            query: rawQuery,
+            foundInIndexedSources: false,
+            verdictStatus: 'لم يُعثر عليه في المصادر المفهرسة',
+            presenceSummary: LOCAL_BOOKS_NOT_FOUND_AR,
+            booksCited: [],
+            chainsSummary: LOCAL_BOOKS_NOT_FOUND_AR,
+            gradeExplanation: LOCAL_BOOKS_NOT_FOUND_AR,
+            scholarsRulings: [],
+            wordingDifferences: LOCAL_BOOKS_NOT_FOUND_AR,
+            shawahidAndMutabaat: LOCAL_BOOKS_NOT_FOUND_AR,
+            cautionNote: LOCAL_BOOKS_NOT_FOUND_AR,
+            directLibraryMatches,
+            provider: 'gemini-2.5-flash',
+            analyzedAt: new Date().toISOString()
+          }
+        });
+        return;
+      }
+
+      const parsed = JSON.parse(toolRun.responseText || '{}');
       const rawVerdict = String(parsed.verdictStatus || '').trim();
       const safeVerdict = ALLOWED_AI_VERDICTS.has(rawVerdict)
         ? rawVerdict
@@ -1156,7 +1320,7 @@ ${groundedContext}
             String(parsed.cautionNote || '') ||
             'تنبيه علمي: التحليل الذكي أداة بحث مساعدة ولا يُغني عن مراجعة المصادر المحققة وأقوال أئمة النقد، كما أن تكرار الحديث في عدة كتب ليس دليلاً تلقائياً على صحته.',
           directLibraryMatches,
-          provider: 'gemini-4-hydrogen',
+          provider: 'gemini-2.5-flash',
           analyzedAt: new Date().toISOString()
         }
       });
