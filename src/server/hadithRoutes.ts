@@ -296,6 +296,104 @@ const OPEN_BOOK_SOURCES: Record<string, OpenBookSourceConfig> = {
     sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
     url: '',
     localPersistedBook: true
+  },
+  daraqutni: {
+    bookId: 'daraqutni',
+    bookTitleAr: 'سنن الدارقطني',
+    authorAr: 'الإمام أبو الحسن علي بن عمر الدارقطني البغدادي',
+    category: 'additional-sources',
+    edition: 'سنن الدارقطني (Sanadset 650K)',
+    approxSizeMb: 0.9,
+    verifiedHadithCount: 4229,
+    verifiedChapterCount: 1,
+    sourceName: 'Sanadset 650K — Mendeley Data',
+    sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
+    url: '',
+    localPersistedBook: true
+  },
+  'abu-yala': {
+    bookId: 'abu-yala',
+    bookTitleAr: 'مسند أبي يعلى الموصلي',
+    authorAr: 'الحافظ أبو يعلى أحمد بن علي بن المثنى التميمي الموصلي',
+    category: 'additional-sources',
+    edition: 'مسند أبي يعلى الموصلي (Sanadset 650K)',
+    approxSizeMb: 1.3,
+    verifiedHadithCount: 7493,
+    verifiedChapterCount: 1,
+    sourceName: 'Sanadset 650K — Mendeley Data',
+    sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
+    url: '',
+    localPersistedBook: true
+  },
+  bazzar: {
+    bookId: 'bazzar',
+    bookTitleAr: 'مسند البزار (البحر الزخار)',
+    authorAr: 'الحافظ أبو بكر أحمد بن عمرو بن عبد الخالق البزار البصري',
+    category: 'additional-sources',
+    edition: 'مسند البزار — جزئي بالمصدر (Sanadset 650K)',
+    approxSizeMb: 0.6,
+    verifiedHadithCount: 3315,
+    verifiedChapterCount: 1,
+    sourceName: 'Sanadset 650K — Mendeley Data',
+    sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
+    url: '',
+    localPersistedBook: true
+  },
+  'abd-al-razzaq': {
+    bookId: 'abd-al-razzaq',
+    bookTitleAr: 'مصنف عبد الرزاق',
+    authorAr: 'الحافظ أبو بكر عبد الرزاق بن همام الصنعاني',
+    category: 'additional-sources',
+    edition: 'مصنف عبد الرزاق الصنعاني (Sanadset 650K)',
+    approxSizeMb: 2.1,
+    verifiedHadithCount: 18733,
+    verifiedChapterCount: 1,
+    sourceName: 'Sanadset 650K — Mendeley Data',
+    sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
+    url: '',
+    localPersistedBook: true
+  },
+  bayhaqi: {
+    bookId: 'bayhaqi',
+    bookTitleAr: 'السنن الكبرى للبيهقي',
+    authorAr: 'الإمام أبو بكر أحمد بن الحسين البيهقي',
+    category: 'additional-sources',
+    edition: 'السنن الكبرى للبيهقي فقط (Sanadset 650K)',
+    approxSizeMb: 5.1,
+    verifiedHadithCount: 19916,
+    verifiedChapterCount: 1,
+    sourceName: 'Sanadset 650K — Mendeley Data',
+    sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
+    url: '',
+    localPersistedBook: true
+  },
+  tabarani: {
+    bookId: 'tabarani',
+    bookTitleAr: 'المعجم الكبير للطبراني',
+    authorAr: 'الحافظ أبو القاسم سليمان بن أحمد الطبراني',
+    category: 'additional-sources',
+    edition: 'المعجم الكبير للطبراني فقط (Sanadset 650K)',
+    approxSizeMb: 3.9,
+    verifiedHadithCount: 21220,
+    verifiedChapterCount: 1,
+    sourceName: 'Sanadset 650K — Mendeley Data',
+    sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
+    url: '',
+    localPersistedBook: true
+  },
+  'ibn-abi-shaybah': {
+    bookId: 'ibn-abi-shaybah',
+    bookTitleAr: 'مصنف ابن أبي شيبة',
+    authorAr: 'الحافظ أبو بكر عبد الله بن محمد بن أبي شيبة العبسي',
+    category: 'additional-sources',
+    edition: 'مصنف ابن أبي شيبة (Sanadset 650K)',
+    approxSizeMb: 4.1,
+    verifiedHadithCount: 37224,
+    verifiedChapterCount: 1,
+    sourceName: 'Sanadset 650K — Mendeley Data',
+    sourceLicense: 'CC BY 4.0 — Sanadset 650K (Mendeley Data)',
+    url: '',
+    localPersistedBook: true
   }
 };
 
@@ -736,7 +834,14 @@ const COLLECTOR_SHORT_NAMES: Record<string, string> = {
   qudsi40: 'الأربعون القدسية',
   'ibn-khuzaymah': 'الإمام ابن خزيمة',
   'ibn-hibban': 'الإمام ابن حبان',
-  hakim: 'الإمام الحاكم'
+  hakim: 'الإمام الحاكم',
+  daraqutni: 'الإمام الدارقطني',
+  'abu-yala': 'أبو يعلى الموصلي',
+  bazzar: 'الإمام البزار',
+  'abd-al-razzaq': 'عبد الرزاق الصنعاني',
+  bayhaqi: 'الإمام البيهقي',
+  tabarani: 'الإمام الطبراني',
+  'ibn-abi-shaybah': 'ابن أبي شيبة'
 };
 
 export function getEngineBookSourcesMeta(): EngineBookSourceMeta[] {

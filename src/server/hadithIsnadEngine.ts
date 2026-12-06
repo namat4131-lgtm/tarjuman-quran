@@ -1174,7 +1174,14 @@ const FALLBACK_BOOK_TITLES: Record<string, string> = {
   qudsi40: 'الأربعون القدسية',
   'ibn-khuzaymah': 'صحيح ابن خزيمة',
   'ibn-hibban': 'صحيح ابن حبان',
-  hakim: 'المستدرك على الصحيحين'
+  hakim: 'المستدرك على الصحيحين',
+  daraqutni: 'سنن الدارقطني',
+  'abu-yala': 'مسند أبي يعلى الموصلي',
+  bazzar: 'مسند البزار (البحر الزخار)',
+  'abd-al-razzaq': 'مصنف عبد الرزاق',
+  bayhaqi: 'السنن الكبرى للبيهقي',
+  tabarani: 'المعجم الكبير للطبراني',
+  'ibn-abi-shaybah': 'مصنف ابن أبي شيبة'
 };
 
 const COMPACT_GRADE_KEYWORDS: Record<PrimaryHadithGrade, string> = {
@@ -1217,7 +1224,14 @@ const COMPACT_BOOK_ALIASES: Record<string, string> = {
   qudsi40: 'الاربعون القدسيه الحديث القدسي',
   'ibn-khuzaymah': 'ابن خزيمه صحيح ابن خزيمه',
   'ibn-hibban': 'ابن حبان صحيح ابن حبان الاحسان',
-  hakim: 'الحاكم المستدرك المستدرك على الصحيحين'
+  hakim: 'الحاكم المستدرك المستدرك على الصحيحين',
+  daraqutni: 'الدارقطني سنن الدارقطني',
+  'abu-yala': 'ابو يعلي ابي يعلي مسند ابي يعلي الموصلي',
+  bazzar: 'البزار مسند البزار البحر الزخار',
+  'abd-al-razzaq': 'عبد الرزاق مصنف عبد الرزاق الصنعاني',
+  bayhaqi: 'البيهقي السنن الكبري للبيهقي',
+  tabarani: 'الطبراني المعجم الكبير للطبراني',
+  'ibn-abi-shaybah': 'ابن ابي شيبه مصنف ابن ابي شيبه'
 };
 
 const BOOK_LOAD_ORDER = [
@@ -1238,7 +1252,14 @@ const BOOK_LOAD_ORDER = [
   'nawawi40',
   'ibn-khuzaymah',
   'ibn-hibban',
-  'hakim'
+  'hakim',
+  'daraqutni',
+  'abu-yala',
+  'bazzar',
+  'abd-al-razzaq',
+  'bayhaqi',
+  'tabarani',
+  'ibn-abi-shaybah'
 ];
 
 function buildCompactEntriesFromPersistedBooks(): CompactEncyclopediaIndexEntry[] {
@@ -1721,7 +1742,14 @@ export function rebuildCoverageSummaryAndNarratorIndex(
           qudsi40: 'الاربعون القدسيه الحديث القدسي',
           'ibn-khuzaymah': 'ابن خزيمه صحيح ابن خزيمه',
           'ibn-hibban': 'ابن حبان صحيح ابن حبان الاحسان',
-          hakim: 'الحاكم المستدرك المستدرك على الصحيحين'
+          hakim: 'الحاكم المستدرك المستدرك على الصحيحين',
+          daraqutni: 'الدارقطني سنن الدارقطني',
+          'abu-yala': 'ابو يعلي ابي يعلي مسند ابي يعلي الموصلي',
+          bazzar: 'البزار مسند البزار البحر الزخار',
+          'abd-al-razzaq': 'عبد الرزاق مصنف عبد الرزاق الصنعاني',
+          bayhaqi: 'البيهقي السنن الكبري للبيهقي',
+          tabarani: 'الطبراني المعجم الكبير للطبراني',
+          'ibn-abi-shaybah': 'ابن ابي شيبه مصنف ابن ابي شيبه'
         };
         const attrWords = recAttrs.map((a) => attrKeywordsMap[a] || a).join(' ');
         const isnadNamesBlob = Array.from(allIsnadNamesSet).join(' ');

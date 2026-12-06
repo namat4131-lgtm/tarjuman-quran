@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ZoomIn,
   ZoomOut,
@@ -22,7 +22,9 @@ import {
   X,
   Layers,
   ChevronUp,
-  ChevronDown
+  ChevronDown,
+  Plus,
+  Minus
 } from 'lucide-react';
 import {
   classifyNarratorJarhTadil,
@@ -30,6 +32,7 @@ import {
   HadithRecord,
   IsnadChainRecord,
   JARH_TADIL_COLOR_META,
+  JarhTadilGradeKey,
   NarratorRecord,
   TABAQAH_STYLE_META,
   TransmissionAuditionKind
@@ -43,6 +46,12 @@ import {
   NarratorHadithStats
 } from '../data/hadithEncyclopediaThemes';
 import { sanitizeHexColor } from '../data/appThemes';
+import {
+  buildSmoothBranchPath,
+  computeBranchingTreeLayout,
+  drawSmoothBranchEdgeOnCanvas,
+  TreeRouteInput
+} from '../utils/isnadTreeLayout';
 import { Theme } from '../types';
 
 export interface IsnadTreeDiagramProps {
@@ -102,6 +111,15 @@ interface ReferenceCardTheme {
   accentHex: string;
   badge: string;
   isMudallis?: boolean;
+  jarhLabel: string;
+  jarhSolidHex: string;
+  jarhBgLight: string;
+  jarhBgDark: string;
+  jarhBorderLight: string;
+  jarhBorderDark: string;
+  jarhTextLight: string;
+  jarhTextDark: string;
+  jarhFullDesc?: string;
 }
 
 interface UnifiedNode {
@@ -119,6 +137,9 @@ interface UnifiedNode {
   chainIds: string[];
   isConvergence: boolean;
   isBranchPoint: boolean;
+  hasChildren: boolean;
+  isCollapsed: boolean;
+  hiddenDescendantCount: number;
   distinctHadithCount: number;
   totalChainCount: number;
   currentHadithRouteCount: number;
@@ -134,7 +155,6 @@ interface UnifiedEdge {
   fromY: number;
   toX: number;
   toY: number;
-  elbowY: number;
   color: string;
   chainIds: string[];
   isToCollector: boolean;
@@ -153,10 +173,84 @@ const CONTINUITY_LABELS: Record<
   mursal: { label: 'مرسَل', color: '#0F9B8E' }
 };
 
+function getCompactJarhBadgeLabel(
+  key: JarhTadilGradeKey,
+  isFemale?: boolean,
+  hasRecord?: boolean
+): string {
+  switch (key) {
+    case 'prophet':
+      return 'مصدر الوحي ﷺ';
+    case 'sahabi':
+      return isFemale ? 'صحابية' : 'صحابي';
+    case 'thiqah-thabt':
+      return 'ثقة ثبت';
+    case 'thiqah':
+      return 'ثقة';
+    case 'saduq-thabt':
+      return 'صدوق ثبت';
+    case 'saduq':
+      return 'صدوق';
+    case 'maqbul-mastur':
+      return 'مقبول / مستور';
+    case 'layyin':
+      return 'لين الحديث';
+    case 'daif':
+      return 'ضعيف';
+    case 'daif-jiddan':
+      return 'ضعيف جداً';
+    case 'matruk':
+      return 'متروك';
+    case 'muttaham':
+      return 'متهم بالكذب';
+    case 'kadhdhab':
+      return 'كذاب / وضاع';
+    case 'mudallis':
+      return 'مدلس';
+    case 'majhul':
+    default:
+      return hasRecord ? 'مجهول الحال' : 'غير موثق بعد';
+  }
+}
+
+function buildJarhThemeFields(
+  key: JarhTadilGradeKey,
+  isFemale?: boolean,
+  hasRecord?: boolean
+): Pick<
+  ReferenceCardTheme,
+  | 'jarhLabel'
+  | 'jarhSolidHex'
+  | 'jarhBgLight'
+  | 'jarhBgDark'
+  | 'jarhBorderLight'
+  | 'jarhBorderDark'
+  | 'jarhTextLight'
+  | 'jarhTextDark'
+  | 'jarhFullDesc'
+> {
+  const meta = JARH_TADIL_COLOR_META[key] || JARH_TADIL_COLOR_META.majhul;
+  return {
+    jarhLabel: getCompactJarhBadgeLabel(key, isFemale, hasRecord),
+    jarhSolidHex: meta.solidHex,
+    jarhBgLight: meta.bgLight,
+    jarhBgDark: meta.bgDark,
+    jarhBorderLight: meta.borderLight,
+    jarhBorderDark: meta.borderDark,
+    jarhTextLight: meta.textLight,
+    jarhTextDark: meta.textDark,
+    jarhFullDesc: `${meta.label} — ${meta.shortDesc}`
+  };
+}
+
 function getReferenceCardTheme(
   rec: NarratorRecord | undefined,
-  colorMode: ColorSchemeMode
+  colorMode: ColorSchemeMode,
+  isFemaleOverride?: boolean
 ): ReferenceCardTheme {
+  const isFemale = Boolean(rec?.gender === 'female' || isFemaleOverride);
+  const hasRecord = Boolean(rec?.id);
+
   if (!rec) {
     return {
       bgLight: '#F8F7F4',
@@ -168,7 +262,8 @@ function getReferenceCardTheme(
       titleDark: '#F5F5F4',
       subDark: '#A8A29E',
       accentHex: '#78716C',
-      badge: 'راوٍ في السند'
+      badge: 'راوٍ في السند',
+      ...buildJarhThemeFields('majhul', isFemale, false)
     };
   }
 
@@ -183,7 +278,8 @@ function getReferenceCardTheme(
       titleDark: '#FFE8BF',
       subDark: '#E6C68C',
       accentHex: '#D97706',
-      badge: 'مصدر الوحي ﷺ'
+      badge: 'مصدر الوحي ﷺ',
+      ...buildJarhThemeFields('prophet')
     };
   }
 
@@ -198,9 +294,14 @@ function getReferenceCardTheme(
       titleDark: '#FDE8B6',
       subDark: '#D6C39A',
       accentHex: '#C98A00',
-      badge: 'صحابي جليل'
+      badge: isFemale ? 'صحابية جليلة' : 'صحابي جليل',
+      ...buildJarhThemeFields('sahabi', isFemale, true)
     };
   }
+
+  const jt = classifyNarratorJarhTadil(rec);
+  const meta = jt.spec || JARH_TADIL_COLOR_META.majhul;
+  const jarhFields = buildJarhThemeFields(jt.primaryKey, isFemale, hasRecord);
 
   if (colorMode === 'tabaqah') {
     const m = TABAQAH_STYLE_META[rec.tabaqah] || TABAQAH_STYLE_META['atba-tabii'];
@@ -214,12 +315,11 @@ function getReferenceCardTheme(
       titleDark: m.textDark,
       subDark: '#CBD5E1',
       accentHex: m.accentHex,
-      badge: m.label
+      badge: m.label,
+      isMudallis: jt.isMudallis,
+      ...jarhFields
     };
   }
-
-  const jt = classifyNarratorJarhTadil(rec);
-  const meta = jt.spec || JARH_TADIL_COLOR_META.majhul;
 
   return {
     bgLight: meta.bgLight,
@@ -232,7 +332,8 @@ function getReferenceCardTheme(
     subDark: '#CBD5E1',
     accentHex: meta.solidHex,
     badge: meta.label,
-    isMudallis: jt.isMudallis
+    isMudallis: jt.isMudallis,
+    ...jarhFields
   };
 }
 
@@ -248,7 +349,16 @@ function getCollectorCardTheme(book?: HadithBookRecord): ReferenceCardTheme {
     titleDark: '#FFD5E5',
     subDark: '#CCA8B6',
     accentHex: accent,
-    badge: 'المصنّف صاحب الكتاب'
+    badge: 'المصنّف صاحب الكتاب',
+    jarhLabel: 'المصنّف',
+    jarhSolidHex: accent,
+    jarhBgLight: '#FFF1F2',
+    jarhBgDark: '#3B1526',
+    jarhBorderLight: accent,
+    jarhBorderDark: accent,
+    jarhTextLight: '#6F1237',
+    jarhTextDark: '#FFD5E5',
+    jarhFullDesc: 'المصنّف صاحب الكتاب الحديثي'
   };
 }
 
@@ -294,80 +404,6 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Builds an SVG vertical-first orthogonal branching path with smooth rounded corners
- * so lines run vertically from cards, branch cleanly horizontally, and drop straight into children.
- */
-function buildVerticalSteppedPath(
-  fx: number,
-  fy: number,
-  tx: number,
-  ty: number,
-  elbowY: number
-): string {
-  const arrowTipStop = ty - 9;
-  const dx = tx - fx;
-  if (Math.abs(dx) < 2) {
-    return `M ${fx} ${fy} L ${tx} ${arrowTipStop}`;
-  }
-
-  const r = Math.min(14, Math.abs(dx) / 2, Math.max(4, Math.abs(elbowY - fy) - 2), Math.max(4, Math.abs(arrowTipStop - elbowY) - 2));
-  const dir = dx > 0 ? 1 : -1;
-
-  return [
-    `M ${fx} ${fy}`,
-    `L ${fx} ${elbowY - r}`,
-    `Q ${fx} ${elbowY} ${fx + dir * r} ${elbowY}`,
-    `L ${tx - dir * r} ${elbowY}`,
-    `Q ${tx} ${elbowY} ${tx} ${elbowY + r}`,
-    `L ${tx} ${arrowTipStop}`
-  ].join(' ');
-}
-
-function drawVerticalSteppedEdgeOnCanvas(
-  ctx: CanvasRenderingContext2D,
-  fx: number,
-  fy: number,
-  tx: number,
-  ty: number,
-  elbowY: number,
-  color: string,
-  lineWidth: number
-) {
-  const arrowTipStop = ty - 9;
-  const dx = tx - fx;
-
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-
-  if (Math.abs(dx) < 2) {
-    ctx.moveTo(fx, fy);
-    ctx.lineTo(tx, arrowTipStop);
-  } else {
-    const r = Math.min(14, Math.abs(dx) / 2, Math.max(4, Math.abs(elbowY - fy) - 2), Math.max(4, Math.abs(arrowTipStop - elbowY) - 2));
-    const dir = dx > 0 ? 1 : -1;
-    ctx.moveTo(fx, fy);
-    ctx.lineTo(fx, elbowY - r);
-    ctx.quadraticCurveTo(fx, elbowY, fx + dir * r, elbowY);
-    ctx.lineTo(tx - dir * r, elbowY);
-    ctx.quadraticCurveTo(tx, elbowY, tx, elbowY + r);
-    ctx.lineTo(tx, arrowTipStop);
-  }
-  ctx.stroke();
-
-  // Crisp downward arrowhead
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(tx, ty);
-  ctx.lineTo(tx - 5.5, ty - 10);
-  ctx.lineTo(tx + 5.5, ty - 10);
-  ctx.closePath();
-  ctx.fill();
-}
-
 function drawReferenceCardOnCanvas(
   ctx: CanvasRenderingContext2D,
   opts: {
@@ -404,42 +440,70 @@ function drawReferenceCardOnCanvas(
   ctx.stroke();
 
   ctx.direction = 'rtl';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = theme.titleLight;
-  ctx.font = 'bold 15px "Cairo", "Tajawal", sans-serif';
+  const titleY = showDetails ? y + 23 : y + (countBadge ? 22 : h / 2 + 5);
 
-  const titleY = showDetails ? y + 26 : y + (countBadge ? 25 : h / 2 + 5);
-  ctx.fillText(title, x + w / 2, titleY, w - 20);
+  // Measure and draw inline Jarh wa Ta'dil grade pill on the left (directly in front of narrator name in RTL)
+  const jarhText = theme.isMudallis ? `${theme.jarhLabel} · مدلس` : theme.jarhLabel;
+  ctx.font = 'bold 10px "Cairo", "Tajawal", sans-serif';
+  const pillTextW = Math.min(ctx.measureText(jarhText).width, Math.max(64, w * 0.42));
+  const pillW = pillTextW + 20;
+  const pillH = 18;
+  const pillX = x + 9;
+  const pillY = titleY - 13;
+
+  ctx.fillStyle = theme.jarhBgLight;
+  ctx.strokeStyle = theme.jarhBorderLight;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.roundRect(pillX, pillY, pillW, pillH, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Solid Jarh color swatch dot inside pill (right side of pill in RTL)
+  ctx.fillStyle = theme.jarhSolidHex;
+  ctx.beginPath();
+  ctx.arc(pillX + pillW - 7, pillY + pillH / 2, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = theme.jarhTextLight;
+  ctx.font = 'bold 10px "Cairo", "Tajawal", sans-serif';
+  ctx.fillText(jarhText, pillX + pillW - 13, pillY + 12.5, pillW - 16);
+
+  // Narrator name on the right side of the top row (>=13.5px)
+  const nameMaxW = Math.max(72, w - pillW - 24);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = theme.titleLight;
+  ctx.font = 'bold 14px "Cairo", "Tajawal", sans-serif';
+  ctx.fillText(title, x + w - 11, titleY, nameMaxW);
 
   if (showDetails) {
+    ctx.textAlign = 'center';
     ctx.fillStyle = theme.subLight;
-    ctx.font = '600 11.5px "Cairo", "Tajawal", sans-serif';
-    ctx.fillText(subtitle, x + w / 2, titleY + 20, w - 20);
-
-    if (tagLine) {
-      ctx.fillStyle = '#B45309';
-      ctx.font = 'bold 10.5px "Cairo", "Tajawal", sans-serif';
-      ctx.fillText(tagLine, x + w / 2, titleY + 37, w - 20);
-    }
+    ctx.font = '600 11px "Cairo", "Tajawal", sans-serif';
+    const subLine = tagLine ? `${subtitle} · ${tagLine}` : subtitle;
+    ctx.fillText(subLine, x + w / 2, titleY + 18, w - 18);
   }
 
-  if (countBadge) {
-    const badgeW = Math.min(w - 28, 146);
-    const badgeH = 20;
-    const bx = x + (w - badgeW) / 2;
-    const by = y + h - badgeH - 8;
+  ctx.textAlign = 'center';
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  if (countBadge) {
+    const badgeW = Math.min(w - 24, 140);
+    const badgeH = 18;
+    const bx = x + (w - badgeW) / 2;
+    const by = y + h - badgeH - 7;
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
     ctx.strokeStyle = theme.borderLight;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(bx, by, badgeW, badgeH, 7);
+    ctx.roundRect(bx, by, badgeW, badgeH, 6);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = theme.titleLight;
     ctx.font = 'bold 10px "Cairo", "Tajawal", sans-serif';
-    ctx.fillText(countBadge, x + w / 2, by + 13.5, badgeW - 10);
+    ctx.fillText(countBadge, x + w / 2, by + 12.5, badgeW - 10);
   }
 }
 
@@ -493,10 +557,25 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
   const [hideSubRoutes, setHideSubRoutes] = useState<boolean>(false);
   /** Optional route focus highlight — keeps ALL routes visible in the single unified tree while illuminating the chosen route & showing its full Isnad details */
   const [focusedChainId, setFocusedChainId] = useState<string | null>(null);
+  const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(() => new Set());
   const [zoom, setZoom] = useState<number>(1);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCollapsedKeys(new Set());
+    setFocusedChainId(null);
+  }, [hadith.id]);
+
+  const toggleCollapseNode = (nodeKey: string) => {
+    setCollapsedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeKey)) next.delete(nodeKey);
+      else next.add(nodeKey);
+      return next;
+    });
+  };
 
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{
@@ -523,338 +602,200 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
     [focusedChainId, hadith.chains]
   );
 
-  // Build ONE unified hierarchical top-to-bottom DAG across ALL authentic routes (or primary route only when sub-routes hidden)
+  // Build ONE true branching top-to-bottom tree/DAG across ALL authentic routes
   const unifiedLayout = useMemo(() => {
     const allChains =
       hideSubRoutes && hadith.chains.length > 1 ? [hadith.chains[0]] : hadith.chains;
-    const nodeChainIds = new Map<string, Set<string>>();
-    const nodeFirstChainIdx = new Map<string, number>();
-    const edgeMap = new Map<string, { fromKey: string; toKey: string; chainIds: Set<string> }>();
-    const outgoing = new Map<string, Set<string>>();
-    const incoming = new Map<string, Set<string>>();
+
     const bookHadithNumbers = new Map<string, string[]>();
-
-    const registerNode = (key: string, chainId: string, chainIdx: number) => {
-      if (!nodeChainIds.has(key)) nodeChainIds.set(key, new Set());
-      nodeChainIds.get(key)!.add(chainId);
-      if (!nodeFirstChainIdx.has(key)) nodeFirstChainIdx.set(key, chainIdx);
-    };
-
-    const registerEdge = (fromKey: string, toKey: string, chainId: string) => {
-      if (fromKey === toKey) return;
-      const eKey = `${fromKey}->${toKey}`;
-      if (!edgeMap.has(eKey)) {
-        edgeMap.set(eKey, { fromKey, toKey, chainIds: new Set() });
-      }
-      edgeMap.get(eKey)!.chainIds.add(chainId);
-      if (!outgoing.has(fromKey)) outgoing.set(fromKey, new Set());
-      outgoing.get(fromKey)!.add(toKey);
-      if (!incoming.has(toKey)) incoming.set(toKey, new Set());
-      incoming.get(toKey)!.add(fromKey);
-    };
-
-    allChains.forEach((chain, chainIdx) => {
-      const ids = chain.narratorIds.length > 0 ? chain.narratorIds : ['prophet-muhammad'];
-      const normalizedIds = ids[0] === 'prophet-muhammad' ? ids : ['prophet-muhammad', ...ids];
-
-      for (let i = 0; i < normalizedIds.length; i++) {
-        const nid = normalizedIds[i];
-        const key = `n:${nid}`;
-        registerNode(key, chain.id, chainIdx);
-        if (i > 0) {
-          registerEdge(`n:${normalizedIds[i - 1]}`, key, chain.id);
-        }
-      }
-
-      const lastNarratorKey = `n:${normalizedIds[normalizedIds.length - 1]}`;
+    allChains.forEach((chain) => {
       const bookKey = `b:${chain.bookId}`;
-      registerNode(bookKey, chain.id, chainIdx);
-      registerEdge(lastNarratorKey, bookKey, chain.id);
-
       if (!bookHadithNumbers.has(bookKey)) bookHadithNumbers.set(bookKey, []);
       if (chain.hadithNumber && !bookHadithNumbers.get(bookKey)!.includes(chain.hadithNumber)) {
         bookHadithNumbers.get(bookKey)!.push(chain.hadithNumber);
       }
     });
 
-    // Strict scholarly hierarchical level computation (Top-to-Bottom):
-    // Row 0: Prophet Muhammad ﷺ
-    // Row 1: ALL Companions (tabaqah === 'sahabi') side-by-side horizontally!
-    // Row 2+: Topological longest-path depth from teachers -> students
-    // Final Row: ALL Collectors (books) side-by-side at bottom!
-    const rowOf = new Map<string, number>();
-    const allKeys = Array.from(nodeChainIds.keys());
-
-    for (const key of allKeys) {
-      if (key === 'n:prophet-muhammad') {
-        rowOf.set(key, 0);
-      } else if (key.startsWith('n:')) {
-        const nid = key.slice(2);
-        const rec = narrators[nid];
-        if (rec?.tabaqah === 'sahabi') {
-          rowOf.set(key, 1);
-        } else {
-          rowOf.set(key, 2);
-        }
-      } else {
-        rowOf.set(key, 2);
-      }
+    interface CuratedPayload {
+      kind: 'narrator' | 'book';
+      id: string;
     }
 
-    // Relax narrator edges so every student sits strictly below their teacher (DAG longest path)
-    const narratorEdges = Array.from(edgeMap.values()).filter((e) => e.toKey.startsWith('n:'));
-    for (let iter = 0; iter < allKeys.length + 2; iter++) {
-      let changed = false;
-      for (const e of narratorEdges) {
-        const toNid = e.toKey.slice(2);
-        const toRec = narrators[toNid];
-        // Never push a Sahabi below Row 1 (Companions stay together in Level 2!)
-        if (toRec?.tabaqah === 'sahabi') continue;
-        const fromRow = rowOf.get(e.fromKey) ?? 0;
-        const curToRow = rowOf.get(e.toKey) ?? 2;
-        if (fromRow + 1 > curToRow) {
-          rowOf.set(e.toKey, fromRow + 1);
-          changed = true;
-        }
-      }
-      if (!changed) break;
-    }
-
-    let maxNarratorRow = 1;
-    for (const key of allKeys) {
-      if (key.startsWith('n:')) {
-        const r = rowOf.get(key) ?? 1;
-        if (r > maxNarratorRow) maxNarratorRow = r;
-      }
-    }
-
-    const collectorRow = maxNarratorRow + 1;
-    for (const key of allKeys) {
-      if (key.startsWith('b:')) {
-        rowOf.set(key, collectorRow);
-      }
-    }
-
-    // Group keys by row
-    const rowsMap = new Map<number, string[]>();
-    for (const key of allKeys) {
-      const r = rowOf.get(key) ?? 0;
-      if (!rowsMap.has(r)) rowsMap.set(r, []);
-      rowsMap.get(r)!.push(key);
-    }
-
-    const nodeWidth = 222;
-    const nodeHeight = showNarratorDetails ? 108 : 74;
-    const colGap = 28;
-    const rowGap = 56;
-    const padX = 36;
-    const padY = 28;
-
-    let maxCols = 1;
-    rowsMap.forEach((arr) => {
-      if (arr.length > maxCols) maxCols = arr.length;
+    const routes: TreeRouteInput<CuratedPayload>[] = allChains.map((chain, chainIdx) => {
+      const ids = chain.narratorIds.length > 0 ? chain.narratorIds : ['prophet-muhammad'];
+      const normalizedIds = ids[0] === 'prophet-muhammad' ? ids : ['prophet-muhammad', ...ids];
+      return {
+        routeId: chain.id,
+        routeIndex: chainIdx,
+        nodes: [
+          ...normalizedIds.map((nid, i) => ({
+            baseKey: `n:${nid}`,
+            isRoot: i === 0 || nid === 'prophet-muhammad',
+            isCollector: false,
+            data: { kind: 'narrator' as const, id: nid }
+          })),
+          {
+            baseKey: `b:${chain.bookId}`,
+            isRoot: false,
+            isCollector: true,
+            data: { kind: 'book' as const, id: chain.bookId }
+          }
+        ]
+      };
     });
 
-    const totalWidth = Math.max(
-      420,
-      padX * 2 + maxCols * nodeWidth + Math.max(0, maxCols - 1) * colGap
-    );
-    const totalLevels = collectorRow + 1;
-    const totalHeight =
-      padY * 2 + totalLevels * nodeHeight + Math.max(0, totalLevels - 1) * rowGap;
+    const layout = computeBranchingTreeLayout<CuratedPayload>(routes, {
+      multiColNodeWidth: 246,
+      singleColNodeWidth: 304,
+      baseNodeHeight: showNarratorDetails ? 68 : 48,
+      extraRowHeight: 20,
+      colGap: 20,
+      rowGap: 36,
+      padX: 24,
+      padY: 20,
+      minCanvasWidth: 340,
+      collectorMergeMaxDepthDiff: 1,
+      collapsedKeys,
+      needsExtraHeight: (_data, meta) => !meta.isRoot && !meta.isCollector
+    });
 
-    // Order each row right-to-left using parent X barycenter (so routes stay aligned vertically under their Companions!)
-    const nodePosX = new Map<string, number>();
-    const nodes: UnifiedNode[] = [];
-    const nodeByKey = new Map<string, UnifiedNode>();
+    const nodes: UnifiedNode[] = layout.nodes.map((pn) => {
+      if (pn.data.kind === 'narrator') {
+        const nid = pn.data.id;
+        const rec = narrators[nid];
+        const isProphet = nid === 'prophet-muhammad';
+        const baseCardTheme = getReferenceCardTheme(
+          rec || (isProphet ? ({ tabaqah: 'prophet' } as NarratorRecord) : undefined),
+          colorMode
+        );
+        const customKind = isProphet
+          ? 'prophet'
+          : rec?.tabaqah === 'sahabi'
+          ? 'sahabi'
+          : rec?.tabaqah === 'tabii'
+          ? 'tabii'
+          : rec?.tabaqah === 'atba-tabii'
+          ? 'atba'
+          : 'other';
+        const cTheme = applyCustomTreeCardTheme(baseCardTheme, customKind, customThemeConfig);
+        const stats = narratorStatsMap[nid];
 
-    for (let r = 0; r <= collectorRow; r++) {
-      const keys = rowsMap.get(r) || [];
-      if (keys.length === 0) continue;
+        return {
+          key: pn.key,
+          kind: 'narrator',
+          id: nid,
+          label: isProphet ? 'النبي محمد ﷺ' : rec?.shortName || nid,
+          subLabel: isProphet ? 'مصدر الوحي ﷺ' : rec?.tabaqahLabel || cTheme.badge,
+          row: pn.row,
+          x: pn.x,
+          y: pn.y,
+          width: pn.width,
+          height: pn.height,
+          cardTheme: cTheme,
+          chainIds: pn.routeIds,
+          isConvergence: pn.isConvergence,
+          isBranchPoint: pn.isBranchPoint,
+          hasChildren: pn.hasChildren,
+          isCollapsed: pn.isCollapsed,
+          hiddenDescendantCount: pn.hiddenDescendantCount,
+          distinctHadithCount: stats?.distinctHadithCount || 1,
+          totalChainCount: stats?.totalChainCount || pn.routeIds.length,
+          currentHadithRouteCount: pn.routeIds.length,
+          isFemale: rec?.gender === 'female',
+          isMotherOfBelievers: Boolean(rec?.isMotherOfBelievers)
+        };
+      }
 
-      keys.sort((a, b) => {
-        const aParents = Array.from(incoming.get(a) || []);
-        const bParents = Array.from(incoming.get(b) || []);
-        const aAvgX =
-          aParents.length > 0
-            ? aParents.reduce((sum, p) => sum + (nodePosX.get(p) ?? totalWidth / 2), 0) /
-              aParents.length
-            : totalWidth / 2;
-        const bAvgX =
-          bParents.length > 0
-            ? bParents.reduce((sum, p) => sum + (nodePosX.get(p) ?? totalWidth / 2), 0) /
-              bParents.length
-            : totalWidth / 2;
-
-        if (Math.abs(aAvgX - bAvgX) > 4) {
-          return aAvgX - bAvgX;
-        }
-        // RTL natural order: earlier route on the RIGHT (higher X)
-        return (nodeFirstChainIdx.get(b) ?? 0) - (nodeFirstChainIdx.get(a) ?? 0);
-      });
-
-      const rowContentW = keys.length * nodeWidth + Math.max(0, keys.length - 1) * colGap;
-      const startX = (totalWidth - rowContentW) / 2;
-      const y = padY + r * (nodeHeight + rowGap);
-
-      keys.forEach((key, colIdx) => {
-        const x = startX + colIdx * (nodeWidth + colGap);
-        nodePosX.set(key, x + nodeWidth / 2);
-
-        const cIds = Array.from(nodeChainIds.get(key) || []);
-        const inCount = incoming.get(key)?.size || 0;
-        const outCount = outgoing.get(key)?.size || 0;
-
-        if (key.startsWith('n:')) {
-          const nid = key.slice(2);
-          const rec = narrators[nid];
-          const isProphet = nid === 'prophet-muhammad';
-          const baseCardTheme = getReferenceCardTheme(
-            rec || (isProphet ? ({ tabaqah: 'prophet' } as NarratorRecord) : undefined),
-            colorMode
-          );
-          const customKind = isProphet
-            ? 'prophet'
-            : rec?.tabaqah === 'sahabi'
-            ? 'sahabi'
-            : rec?.tabaqah === 'tabii'
-            ? 'tabii'
-            : rec?.tabaqah === 'atba-tabii'
-            ? 'atba'
-            : 'other';
-          const cTheme = applyCustomTreeCardTheme(baseCardTheme, customKind, customThemeConfig);
-          const stats = narratorStatsMap[nid];
-
-          const node: UnifiedNode = {
-            key,
-            kind: 'narrator',
-            id: nid,
-            label: isProphet ? 'النبي محمد ﷺ' : rec?.shortName || nid,
-            subLabel: isProphet ? 'مصدر الوحي ﷺ' : rec?.tabaqahLabel || cTheme.badge,
-            row: r,
-            x,
-            y,
-            width: nodeWidth,
-            height: nodeHeight,
-            cardTheme: cTheme,
-            chainIds: cIds,
-            isConvergence: inCount > 1,
-            isBranchPoint: outCount > 1,
-            distinctHadithCount: stats?.distinctHadithCount || 1,
-            totalChainCount: stats?.totalChainCount || cIds.length,
-            currentHadithRouteCount: cIds.length,
-            isFemale: rec?.gender === 'female',
-            isMotherOfBelievers: Boolean(rec?.isMotherOfBelievers)
-          };
-          nodes.push(node);
-          nodeByKey.set(key, node);
-        } else {
-          const bid = key.slice(2);
-          const book = books[bid];
-          const nums = bookHadithNumbers.get(key) || [];
-          const cTheme = applyCustomTreeCardTheme(
-            getCollectorCardTheme(book),
-            'collector',
-            customThemeConfig
-          );
-
-          const node: UnifiedNode = {
-            key,
-            kind: 'book',
-            id: bid,
-            label: book?.shortCollectorName || bid,
-            subLabel: book
-              ? `${book.bookTitle.split('(')[0].trim()}${nums.length ? ` · ${nums.slice(0, 2).join('، ')}` : ''}`
-              : nums.join('، '),
-            row: r,
-            x,
-            y,
-            width: nodeWidth,
-            height: nodeHeight,
-            cardTheme: cTheme,
-            chainIds: cIds,
-            isConvergence: inCount > 1,
-            isBranchPoint: false,
-            distinctHadithCount: 0,
-            totalChainCount: cIds.length,
-            currentHadithRouteCount: cIds.length
-          };
-          nodes.push(node);
-          nodeByKey.set(key, node);
-        }
-      });
-    }
-
-    // Build vertical-first orthogonal edges with subtle elbow stagger to prevent overlapping horizontal lines
-    const edges: UnifiedEdge[] = [];
-    const edgesList = Array.from(edgeMap.entries());
-
-    edgesList.forEach(([eKey, meta], edgeIdx) => {
-      const fromNode = nodeByKey.get(meta.fromKey);
-      const toNode = nodeByKey.get(meta.toKey);
-      if (!fromNode || !toNode) return;
-
-      const cIds = Array.from(meta.chainIds);
-      const primaryRouteIdx = Math.max(
-        0,
-        allChains.findIndex((c) => c.id === cIds[0])
+      const bid = pn.data.id;
+      const book = books[bid];
+      const nums = bookHadithNumbers.get(`b:${bid}`) || [];
+      const cTheme = applyCustomTreeCardTheme(
+        getCollectorCardTheme(book),
+        'collector',
+        customThemeConfig
       );
-      const isToCollector = toNode.kind === 'book';
+
+      return {
+        key: pn.key,
+        kind: 'book',
+        id: bid,
+        label: book?.shortCollectorName || bid,
+        subLabel: book
+          ? `${book.bookTitle.split('(')[0].trim()}${nums.length ? ` · ${nums.slice(0, 2).join('، ')}` : ''}`
+          : nums.join('، '),
+        row: pn.row,
+        x: pn.x,
+        y: pn.y,
+        width: pn.width,
+        height: pn.height,
+        cardTheme: cTheme,
+        chainIds: pn.routeIds,
+        isConvergence: pn.isConvergence,
+        isBranchPoint: false,
+        hasChildren: false,
+        isCollapsed: false,
+        hiddenDescendantCount: 0,
+        distinctHadithCount: 0,
+        totalChainCount: pn.routeIds.length,
+        currentHadithRouteCount: pn.routeIds.length
+      };
+    });
+
+    const nodeByKey = new Map(nodes.map((n) => [n.key, n]));
+
+    const edges: UnifiedEdge[] = layout.edges.map((pe) => {
+      const toNode = nodeByKey.get(pe.toKey);
+      const primaryRouteIdx = pe.firstRouteIndex;
       const edgeColor = customThemeConfig
         ? sanitizeHexColor(customThemeConfig.colors.edgeLineColor)
-        : isToCollector
+        : pe.isToCollector && toNode
         ? toNode.cardTheme.accentHex
-        : cIds.length > 1
+        : pe.routeIds.length > 1
         ? '#D97706'
         : ROUTE_EDGE_PALETTE[primaryRouteIdx % ROUTE_EDGE_PALETTE.length];
 
-      const fromX = fromNode.x + fromNode.width / 2;
-      const fromY = fromNode.y + fromNode.height;
-      const toX = toNode.x + toNode.width / 2;
-      const toY = toNode.y;
-
-      const baseMidY = fromY + (toY - fromY) * 0.5;
-      const stagger = ((edgeIdx % 3) - 1) * 5;
-      const elbowY = Math.max(fromY + 14, Math.min(toY - 18, baseMidY + stagger));
-
-      edges.push({
-        key: eKey,
-        fromKey: meta.fromKey,
-        toKey: meta.toKey,
-        fromX,
-        fromY,
-        toX,
-        toY,
-        elbowY,
+      return {
+        key: pe.key,
+        fromKey: pe.fromKey,
+        toKey: pe.toKey,
+        fromX: pe.fromX,
+        fromY: pe.fromY,
+        toX: pe.toX,
+        toY: pe.toY,
         color: edgeColor,
-        chainIds: cIds,
-        isToCollector
-      });
+        chainIds: pe.routeIds,
+        isToCollector: pe.isToCollector
+      };
     });
-
-    // Level labels for clean vertical hierarchy legend
-    const rowCaptions: Array<{ row: number; y: number; label: string }> = [];
-    for (let r = 0; r <= collectorRow; r++) {
-      const y = padY + r * (nodeHeight + rowGap);
-      let label = `المستوى ${r + 1}`;
-      if (r === 0) label = 'المستوى ١ · النبي ﷺ';
-      else if (r === 1) label = 'المستوى ٢ · الصحابة';
-      else if (r === 2) label = 'المستوى ٣ · التابعون';
-      else if (r === collectorRow) label = 'المستوى الأخير · المصنّفون';
-      else if (r === 3) label = 'المستوى ٤ · أتباع التابعين / الرواة';
-      else label = `المستوى ${r + 1} · الرواة`;
-      rowCaptions.push({ row: r, y, label });
-    }
 
     return {
       nodes,
       edges,
-      totalWidth,
-      totalHeight,
-      rowCaptions,
-      collectorRow
+      totalWidth: layout.totalWidth,
+      totalHeight: layout.totalHeight,
+      collapsibleKeysAtDepth1: layout.collapsibleKeysAtDepth1,
+      totalLevels: layout.totalLevels
     };
-  }, [hadith.chains, narrators, books, narratorStatsMap, colorMode, showNarratorDetails, hideSubRoutes, customThemeConfig]);
+  }, [
+    hadith.chains,
+    narrators,
+    books,
+    narratorStatsMap,
+    colorMode,
+    showNarratorDetails,
+    hideSubRoutes,
+    customThemeConfig,
+    collapsedKeys
+  ]);
+
+  // Center the root horizontally when the tree is wider than the viewport
+  useEffect(() => {
+    const el = scrollViewportRef.current;
+    if (!el) return;
+    if (el.scrollWidth > el.clientWidth) {
+      el.scrollLeft = Math.max(0, Math.round((el.scrollWidth - el.clientWidth) / 2));
+    }
+  }, [unifiedLayout.totalWidth, hadith.id, zoom]);
 
   // Fit-to-width helper for mobile & tablet screens
   const handleFitToScreen = () => {
@@ -961,15 +902,14 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
     const offsetX = (w - unifiedLayout.totalWidth) / 2;
     const offsetY = headerH;
 
-    // 1. Draw all vertical-first stepped edges (ALL routes together)
+    // 1. Draw all smooth branching edges (ALL routes together)
     for (const edge of unifiedLayout.edges) {
-      drawVerticalSteppedEdgeOnCanvas(
+      drawSmoothBranchEdgeOnCanvas(
         ctx,
         edge.fromX + offsetX,
         edge.fromY + offsetY,
         edge.toX + offsetX,
         edge.toY + offsetY,
-        edge.elbowY + offsetY,
         edge.color,
         edge.chainIds.length > 1 ? 2.8 : 2.2
       );
@@ -1332,6 +1272,37 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
               </button>
             )}
 
+            {unifiedLayout.collapsibleKeysAtDepth1.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (collapsedKeys.size > 0) {
+                    setCollapsedKeys(new Set());
+                  } else {
+                    setCollapsedKeys(new Set(unifiedLayout.collapsibleKeysAtDepth1));
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                  isDark
+                    ? 'bg-white/5 border-white/10 text-neutral-200 hover:bg-white/10'
+                    : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-50'
+                }`}
+                title={collapsedKeys.size > 0 ? 'توسيع جميع الفروع المطوية' : 'طيّ الفروع الفرعية'}
+              >
+                {collapsedKeys.size > 0 ? (
+                  <>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>توسيع الكل</span>
+                  </>
+                ) : (
+                  <>
+                    <Minus className="w-3.5 h-3.5" />
+                    <span>طيّ الكل</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -1364,6 +1335,7 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                 setZoom(1);
                 setFocusedChainId(null);
                 setHideSubRoutes(false);
+                setCollapsedKeys(new Set());
                 if (scrollViewportRef.current) {
                   scrollViewportRef.current.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
                 }
@@ -1376,7 +1348,7 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
               title="إعادة ترتيب الشجرة وضبط التمركز والحجم"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>إعادة ترتيب الشجرة</span>
+              <span>إعادة ضبط</span>
             </button>
 
             <button
@@ -1553,22 +1525,23 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
       {/* ================================================================= */}
       {viewMode === 'unified-tree' && (
         <div className="relative">
-          {/* Interactive Pannable / Zoomable Tree Viewport */}
+          {/* Interactive Pannable / Zoomable Tree Viewport (dir=ltr for reliable cross-browser pan/scroll; cards keep native dir=rtl) */}
           <div
             ref={scrollViewportRef}
+            dir="ltr"
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={stopDragging}
             onMouseLeave={stopDragging}
-            className={`w-full max-h-[78vh] overflow-auto select-none cursor-grab active:cursor-grabbing ${
+            className={`w-full max-h-[78vh] overflow-auto select-none cursor-grab active:cursor-grabbing touch-pan-x touch-pan-y ${
               isDark ? 'bg-[#101312]' : 'bg-[#FDFBF7]'
             }`}
           >
             <div
-              className="mx-auto py-3 px-2"
+              className="mx-auto py-2 px-2"
               style={{
                 width: `${Math.max(scaledW + 16, 320)}px`,
-                minHeight: `${scaledH + 24}px`
+                minHeight: `${scaledH + 20}px`
               }}
             >
               <div
@@ -1586,18 +1559,7 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                     transform: `scale(${zoom})`
                   }}
                 >
-                  {/* Subtle Level Guide Bands */}
-                  {unifiedLayout.rowCaptions.map((cap) => (
-                    <div
-                      key={cap.row}
-                      className="absolute right-2 pointer-events-none text-[10px] font-extrabold opacity-45"
-                      style={{ top: `${cap.y - 16}px` }}
-                    >
-                      {cap.label}
-                    </div>
-                  ))}
-
-                  {/* SVG Vertical-First Stepped Orthogonal Branching Edges (Clickable!) */}
+                  {/* SVG Smooth Curved Branching Edges (Clickable!) */}
                   <svg
                     width={unifiedLayout.totalWidth}
                     height={unifiedLayout.totalHeight}
@@ -1608,20 +1570,19 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                         focusedChainId !== null && !edge.chainIds.includes(focusedChainId);
                       const isHighlighted =
                         focusedChainId !== null && edge.chainIds.includes(focusedChainId);
-                      const pathD = buildVerticalSteppedPath(
+                      const { d: pathD, midX, midY } = buildSmoothBranchPath(
                         edge.fromX,
                         edge.fromY,
                         edge.toX,
-                        edge.toY,
-                        edge.elbowY
+                        edge.toY
                       );
-                      const strokeW = isHighlighted ? 3.5 : edge.chainIds.length > 1 ? 2.8 : 2.3;
+                      const strokeW = isHighlighted ? 3.4 : edge.chainIds.length > 1 ? 2.6 : 2.1;
 
                       return (
                         <g
                           key={edge.key}
                           className="cursor-pointer transition-opacity duration-200"
-                          style={{ opacity: isDimmed ? 0.18 : 1 }}
+                          style={{ opacity: isDimmed ? 0.16 : 0.95 }}
                           onClick={(e) => {
                             e.stopPropagation();
                             if (dragStateRef.current.moved) return;
@@ -1641,31 +1602,31 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                           />
                           {/* Crisp Downward Arrowhead */}
                           <polygon
-                            points={`${edge.toX},${edge.toY} ${edge.toX - 5.5},${edge.toY - 10} ${edge.toX + 5.5},${edge.toY - 10}`}
+                            points={`${edge.toX},${edge.toY} ${edge.toX - 5},${edge.toY - 9.5} ${edge.toX + 5},${edge.toY - 9.5}`}
                             fill={
                               customThemeConfig
                                 ? sanitizeHexColor(customThemeConfig.colors.arrowColor)
                                 : edge.color
                             }
                           />
-                          {/* Transmission Particle («عن») placed cleanly ON the connecting line, never inside narrator cards */}
-                          {edge.toY - edge.elbowY >= 24 && (
+                          {/* Compact Transmission Particle («عن») placed cleanly at the curve midpoint */}
+                          {edge.toY - edge.fromY >= 30 && (
                             <g className="pointer-events-none">
                               <rect
-                                x={edge.toX - 15}
-                                y={Math.round(edge.elbowY + (edge.toY - edge.elbowY) * 0.42) - 9}
-                                width={30}
-                                height={17}
-                                rx={8}
+                                x={midX - 13}
+                                y={midY - 8}
+                                width={26}
+                                height={16}
+                                rx={7}
                                 fill={isDark ? '#141716' : '#FFFFFF'}
                                 stroke={edge.color}
-                                strokeWidth={1.2}
+                                strokeWidth={1.1}
                               />
                               <text
-                                x={edge.toX}
-                                y={Math.round(edge.elbowY + (edge.toY - edge.elbowY) * 0.42) + 3.5}
+                                x={midX}
+                                y={midY + 3.5}
                                 textAnchor="middle"
-                                fontSize="10"
+                                fontSize="9.5"
                                 fontWeight="800"
                                 fill={edge.color}
                               >
@@ -1678,7 +1639,7 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                     })}
                   </svg>
 
-                  {/* Reference-Styled Rectangular Narrator & Collector Cards */}
+                  {/* Compact Content-Fitted Narrator & Collector Cards */}
                   {unifiedLayout.nodes.map((node) => {
                     const isDimmed =
                       focusedChainId !== null && !node.chainIds.includes(focusedChainId);
@@ -1689,19 +1650,20 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                     let convergenceTag: string | null = null;
                     if (node.kind === 'narrator' && !isProphet) {
                       if (node.isConvergence && node.isBranchPoint) {
-                        convergenceTag = 'مدار التقاء وتفرّع';
+                        convergenceTag = 'التقاء وتفرّع';
                       } else if (node.isConvergence) {
                         convergenceTag = 'نقطة التقاء';
                       } else if (node.isBranchPoint) {
-                        convergenceTag = 'موضع تفرّع';
+                        convergenceTag = 'تفرّع';
                       }
                     } else if (node.kind === 'book' && node.isConvergence) {
-                      convergenceTag = 'موضع التقاء';
+                      convergenceTag = 'التقاء الطرق';
                     }
 
                     return (
                       <div
                         key={node.key}
+                        dir="rtl"
                         role="button"
                         tabIndex={0}
                         onClick={() => {
@@ -1719,14 +1681,14 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                             else onSelectBook(node.id);
                           }
                         }}
-                        className="absolute rounded-2xl border-2 px-3 py-2 flex flex-col items-center justify-between text-center transition-all duration-150 hover:scale-[1.02] cursor-pointer focus:outline-none focus-visible:ring-2"
+                        className="absolute rounded-xl border-2 px-2.5 py-1.5 flex flex-col items-center justify-between text-center transition-all duration-150 hover:scale-[1.015] cursor-pointer focus:outline-none focus-visible:ring-2"
                         style={{
                           left: `${node.x}px`,
                           top: `${node.y}px`,
                           width: `${node.width}px`,
                           height: `${node.height}px`,
                           opacity: isDimmed
-                            ? 0.25
+                            ? 0.22
                             : customThemeConfig
                             ? customThemeConfig.cardOpacity / 100
                             : 1,
@@ -1735,63 +1697,75 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                             ? node.cardTheme.borderDark
                             : node.cardTheme.borderLight,
                           boxShadow: isHighlighted
-                            ? `0 0 0 3px ${node.cardTheme.accentHex}44, 0 8px 18px rgba(0,0,0,0.14)`
+                            ? `0 0 0 3px ${node.cardTheme.accentHex}44, 0 6px 14px rgba(0,0,0,0.14)`
                             : isDark
-                            ? '0 4px 14px rgba(0, 0, 0, 0.35)'
-                            : '0 4px 12px rgba(28, 25, 23, 0.06)'
+                            ? '0 3px 10px rgba(0, 0, 0, 0.35)'
+                            : '0 3px 8px rgba(28, 25, 23, 0.06)'
                         }}
                         title={
                           node.kind === 'narrator'
                             ? isProphet
                               ? 'النبي محمد ﷺ — مصدر الوحي'
-                              : `اضغط لفتح ترجمة ${node.label}`
+                              : `اضغط لفتح ترجمة ${node.label} — ${node.cardTheme.jarhFullDesc || node.cardTheme.jarhLabel}`
                             : `فتح مصنّف ${node.label}`
                         }
                       >
-                        {/* Top: Name + Female Tag + Tabaqah + Convergence Tag */}
+                        {/* Top: Narrator Name (>=13.5px) on right + Inline Color-Coded Jarh wa Ta'dil Attribute directly beside it */}
                         <div className="w-full space-y-0.5 overflow-hidden">
-                          <div className="flex items-center justify-center gap-1 max-w-full">
-                            <span
-                              className="font-black text-[14px] leading-snug truncate"
-                              style={{
-                                color: isDark ? node.cardTheme.titleDark : node.cardTheme.titleLight
-                              }}
-                            >
-                              {node.label}
-                            </span>
-                            {node.isFemale && (
+                          <div className="flex items-center justify-between gap-1.5 w-full">
+                            <div className="flex items-center gap-1 min-w-0">
                               <span
-                                className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-md border"
+                                className="font-black text-[13.5px] leading-snug truncate"
                                 style={{
-                                  backgroundColor: isDark ? 'rgba(190, 24, 93, 0.25)' : '#FDF2F8',
-                                  borderColor: isDark ? '#F472B6' : '#DB2777',
-                                  color: isDark ? '#FBCFE8' : '#9D174D'
+                                  color: isDark ? node.cardTheme.titleDark : node.cardTheme.titleLight
                                 }}
                               >
-                                {node.isMotherOfBelievers
-                                  ? 'أم المؤمنين'
-                                  : node.cardTheme.badge.includes('صحابي')
-                                  ? 'صحابية'
-                                  : 'راوية'}
+                                {node.label}
                               </span>
-                            )}
-                          </div>
+                              {node.isFemale && (
+                                <span
+                                  className="shrink-0 text-[9px] font-black px-1 py-0.5 rounded border"
+                                  style={{
+                                    backgroundColor: isDark ? 'rgba(190, 24, 93, 0.25)' : '#FDF2F8',
+                                    borderColor: isDark ? '#F472B6' : '#DB2777',
+                                    color: isDark ? '#FBCFE8' : '#9D174D'
+                                  }}
+                                >
+                                  {node.isMotherOfBelievers
+                                    ? 'أم المؤمنين'
+                                    : node.cardTheme.badge.includes('صحابي')
+                                    ? 'صحابية'
+                                    : 'راوية'}
+                                </span>
+                              )}
+                            </div>
 
-                          {showNarratorDetails && (
-                            <div
-                              className="text-[10.5px] font-bold leading-tight truncate flex items-center justify-center gap-1"
-                              style={{
-                                color: isDark ? node.cardTheme.subDark : node.cardTheme.subLight
-                              }}
-                            >
-                              <span className="truncate">
-                                {node.kind === 'narrator' && !isProphet
-                                  ? `${node.cardTheme.badge} · ${node.subLabel}`
-                                  : node.subLabel}
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9.5px] font-black leading-none whitespace-nowrap"
+                                style={{
+                                  backgroundColor: isDark
+                                    ? node.cardTheme.jarhBgDark
+                                    : node.cardTheme.jarhBgLight,
+                                  borderColor: isDark
+                                    ? node.cardTheme.jarhBorderDark
+                                    : node.cardTheme.jarhBorderLight,
+                                  color: isDark
+                                    ? node.cardTheme.jarhTextDark
+                                    : node.cardTheme.jarhTextLight
+                                }}
+                                title={node.cardTheme.jarhFullDesc || node.cardTheme.jarhLabel}
+                              >
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: node.cardTheme.jarhSolidHex }}
+                                  aria-hidden="true"
+                                />
+                                <span>{node.cardTheme.jarhLabel}</span>
                               </span>
                               {node.cardTheme.isMudallis && (
                                 <span
-                                  className="shrink-0 text-[9px] font-black px-1 py-0.5 rounded border"
+                                  className="inline-flex items-center gap-1 px-1 py-0.5 rounded-md border text-[9px] font-black leading-none whitespace-nowrap"
                                   style={{
                                     backgroundColor: isDark ? '#2E1065' : '#F3E8FF',
                                     borderColor: isDark ? '#C084FC' : '#7E22CE',
@@ -1799,23 +1773,40 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                                   }}
                                   title="وصف عام بالتدليس — لا يُحكم به آلياً على الحديث وتُفحص صيغة الأداء في السند"
                                 >
-                                  تُفحص صيغته
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                                    style={{
+                                      backgroundColor: JARH_TADIL_COLOR_META.mudallis.solidHex
+                                    }}
+                                    aria-hidden="true"
+                                  />
+                                  <span>مدلس</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {showNarratorDetails && (
+                            <div
+                              className="text-[11px] font-semibold leading-tight truncate flex items-center justify-center gap-1"
+                              style={{
+                                color: isDark ? node.cardTheme.subDark : node.cardTheme.subLight
+                              }}
+                            >
+                              <span className="truncate">{node.subLabel}</span>
+                              {convergenceTag && (
+                                <span
+                                  className="shrink-0 text-[9.5px] font-black"
+                                  style={{ color: isDark ? '#F5B94C' : '#B45309' }}
+                                >
+                                  · {convergenceTag}
                                 </span>
                               )}
                             </div>
                           )}
-
-                          {showNarratorDetails && convergenceTag && (
-                            <div
-                              className="text-[10px] font-black leading-tight"
-                              style={{ color: isDark ? '#F5B94C' : '#B45309' }}
-                            >
-                              {convergenceTag}
-                            </div>
-                          )}
                         </div>
 
-                        {/* Neat Compact Real Hadith Counter Badge inside Narrator Card */}
+                        {/* Compact Real Hadith Counter Badge inside Narrator Card */}
                         {node.kind === 'narrator' && !isProphet && (
                           <button
                             type="button"
@@ -1824,7 +1815,7 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                               if (dragStateRef.current.moved) return;
                               onSelectNarratorHadiths(node.id);
                             }}
-                            className="mt-1 px-2.5 py-0.5 rounded-lg border text-[10.5px] font-extrabold leading-tight transition-colors hover:brightness-95 cursor-pointer flex items-center gap-1 max-w-full"
+                            className="px-2 py-0.5 rounded-md border text-[10px] font-extrabold leading-tight transition-colors hover:brightness-95 cursor-pointer flex items-center gap-1 max-w-full"
                             style={{
                               backgroundColor: isDark
                                 ? 'rgba(0, 0, 0, 0.32)'
@@ -1836,14 +1827,57 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                             }}
                             title={`اضغط لعرض جميع الأحاديث المرتبطة بـ ${node.label} (${formatArabicHadithCount(node.distinctHadithCount)} · ${formatArabicRouteCount(node.totalChainCount)})`}
                           >
-                            <BookOpen className="w-3 h-3 shrink-0 opacity-80" />
+                            <BookOpen className="w-2.5 h-2.5 shrink-0 opacity-80" />
                             <span className="truncate">
                               {formatArabicHadithCount(node.distinctHadithCount)}
                             </span>
                             {node.totalChainCount > node.distinctHadithCount && (
-                              <span className="opacity-70 text-[9.5px] shrink-0">
+                              <span className="opacity-70 text-[9px] shrink-0">
                                 · {node.totalChainCount} طرق
                               </span>
+                            )}
+                          </button>
+                        )}
+
+                        {/* Interactive Branch Collapse/Expand Toggle Pill at Bottom Edge */}
+                        {node.hasChildren && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleCollapseNode(node.key);
+                            }}
+                            className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-10 h-5 px-2 rounded-full border text-[9.5px] font-black flex items-center gap-0.5 shadow-sm cursor-pointer transition-transform hover:scale-105 whitespace-nowrap"
+                            style={
+                              node.isCollapsed
+                                ? {
+                                    backgroundColor: encyclopediaTheme.primary,
+                                    borderColor: encyclopediaTheme.gold,
+                                    color: '#FFFFFF'
+                                  }
+                                : {
+                                    backgroundColor: isDark ? '#1A1E1C' : '#FFFFFF',
+                                    borderColor: isDark
+                                      ? node.cardTheme.borderDark
+                                      : node.cardTheme.borderLight,
+                                    color: isDark
+                                      ? node.cardTheme.titleDark
+                                      : node.cardTheme.titleLight
+                                  }
+                            }
+                            title={
+                              node.isCollapsed
+                                ? `فتح الفرع (${node.hiddenDescendantCount} مطوي)`
+                                : 'طيّ هذا الفرع'
+                            }
+                          >
+                            {node.isCollapsed ? (
+                              <>
+                                <Plus className="w-2.5 h-2.5" />
+                                <span>فتح ({node.hiddenDescendantCount})</span>
+                              </>
+                            ) : (
+                              <Minus className="w-2.5 h-2.5" />
                             )}
                           </button>
                         )}
@@ -1970,56 +2004,18 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
             </div>
           )}
 
-          {/* 13-Tier Jarh wa Ta'dil Legend & Scientific Guardrail Note */}
+          {/* Concise Scientific Note — Jarh wa Ta'dil colors & grades are shown directly beside each narrator */}
           <div
-            className="px-4 py-3 border-t space-y-2.5"
+            className="px-4 py-2.5 border-t"
             style={{
               backgroundColor: 'var(--he-surface-alt)',
               borderColor: 'var(--he-border)'
             }}
           >
-            <div className="flex flex-wrap items-center gap-2 text-[10.5px] font-bold">
-              <span className="opacity-80 font-black">دليل ألوان الجرح والتعديل (للرواة):</span>
-              {(
-                [
-                  'sahabi',
-                  'thiqah-thabt',
-                  'thiqah',
-                  'saduq-thabt',
-                  'saduq',
-                  'maqbul-mastur',
-                  'layyin',
-                  'daif',
-                  'daif-jiddan',
-                  'matruk',
-                  'kadhdhab',
-                  'majhul',
-                  'mudallis'
-                ] as const
-              ).map((k) => {
-                const m = JARH_TADIL_COLOR_META[k];
-                return (
-                  <span key={k} className="inline-flex items-center gap-1">
-                    <span
-                      className="w-2.5 h-2.5 rounded-sm border"
-                      style={{
-                        backgroundColor: isDark ? m.bgDark : m.bgLight,
-                        borderColor: isDark ? m.borderDark : m.borderLight
-                      }}
-                    />
-                    <span>{m.label}</span>
-                  </span>
-                );
-              })}
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-sm border border-[#0F9B8E] bg-[#FDEFF3]" />
-                <span>المصنّف</span>
-              </span>
-            </div>
-            <div className="flex items-start gap-1.5 text-[11px] opacity-75 leading-relaxed">
+            <div className="flex items-start gap-1.5 text-[11px] opacity-80 leading-relaxed">
               <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: encyclopediaTheme.gold }} />
               <span>
-                ألوان الرواة مخصصة لأحكام الجرح والتعديل ومصحوبة دائماً بالحكم المكتوب (وصفة «مدلس» باللون البنفسجي تُعرض كملاحظة مستقلة ولا تُساوى بالضعف أو الكذب). والعداد داخل كل بطاقة يعرض العدد الحقيقي للأحاديث المستقلة.
+                صفة كل راوٍ ولون حكمه في الجرح والتعديل معروضة مباشرة أمام اسمه داخل الشجرة (وصفة «مدلس» باللون البنفسجي تُعرض كملاحظة مستقلة تُفحص معها صيغة الأداء ولا تُساوى بالضعف أو الكذب). والعداد داخل كل بطاقة يعرض العدد الحقيقي للأحاديث المستقلة.
               </span>
             </div>
           </div>
@@ -2123,8 +2119,23 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
   const [hideSubRoutes, setHideSubRoutes] = useState(false);
   /** null = show ALL routes highlighted together in one unified branching tree; number = highlight one route while keeping the full tree visible */
   const [focusedPathIdx, setFocusedPathIdx] = useState<number | null>(null);
+  const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(() => new Set());
   const [notice, setNotice] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setCollapsedKeys(new Set());
+    setFocusedPathIdx(null);
+  }, [bookTitleAr, hadithNumber]);
+
+  const toggleCollapseNode = (nodeKey: string) => {
+    setCollapsedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeKey)) next.delete(nodeKey);
+      else next.add(nodeKey);
+      return next;
+    });
+  };
   const dragRef = useRef<{
     active: boolean;
     startX: number;
@@ -2174,7 +2185,7 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
     }
     const tab = item.matchedNarrator?.tabaqah;
     const customKind: 'sahabi' | 'tabii' | 'atba' | 'other' =
-      item.roleKind === 'sahabi' || tab === 'sahabi' || idx === 1
+      (item.roleKind === 'sahabi' || tab === 'sahabi') && idx <= 1
         ? 'sahabi'
         : tab === 'tabii' || idx === 2
         ? 'tabii'
@@ -2182,37 +2193,39 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
         ? 'atba'
         : 'other';
 
+    const isFemale = item.matchedNarrator?.gender === 'female' || item.gender === 'female';
+
     if (item.matchedNarrator) {
       return applyCustomTreeCardTheme(
-        getReferenceCardTheme(item.matchedNarrator, 'reliability'),
+        getReferenceCardTheme(item.matchedNarrator, 'tabaqah', isFemale),
         customKind,
         customThemeConfig
       );
     }
-    if (item.roleKind === 'sahabi' || idx === 1) {
+    if ((item.roleKind === 'sahabi' && idx <= 1) || idx === 1) {
       return applyCustomTreeCardTheme(
-        getReferenceCardTheme({ tabaqah: 'sahabi' } as NarratorRecord, 'reliability'),
+        getReferenceCardTheme({ tabaqah: 'sahabi' } as NarratorRecord, 'tabaqah', isFemale),
         'sahabi',
         customThemeConfig
       );
     }
     if (idx === 2) {
       return applyCustomTreeCardTheme(
-        getReferenceCardTheme({ tabaqah: 'tabii' } as NarratorRecord, 'tabaqah'),
+        getReferenceCardTheme({ tabaqah: 'tabii' } as NarratorRecord, 'tabaqah', isFemale),
         'tabii',
         customThemeConfig
       );
     }
     if (idx === 3) {
       return applyCustomTreeCardTheme(
-        getReferenceCardTheme({ tabaqah: 'atba-tabii' } as NarratorRecord, 'tabaqah'),
+        getReferenceCardTheme({ tabaqah: 'atba-tabii' } as NarratorRecord, 'tabaqah', isFemale),
         'atba',
         customThemeConfig
       );
     }
     if (idx >= total - 2) {
       return applyCustomTreeCardTheme(
-        getReferenceCardTheme({ tabaqah: 'shaykh-musannif' } as NarratorRecord, 'tabaqah'),
+        getReferenceCardTheme({ tabaqah: 'shaykh-musannif' } as NarratorRecord, 'tabaqah', isFemale),
         'other',
         customThemeConfig
       );
@@ -2228,14 +2241,15 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
         titleDark: '#E9D5FF',
         subDark: '#C4B5FD',
         accentHex: '#7C3AED',
-        badge: 'طبقة من رواة السند'
+        badge: 'طبقة من رواة السند',
+        ...buildJarhThemeFields('majhul', isFemale, false)
       },
       'other',
       customThemeConfig
     );
   };
 
-  // Build ONE unified branching top-to-bottom DAG when allPaths.length > 1 (or single vertical chain when === 1)
+  // Build ONE true branching top-to-bottom tree/DAG across ALL routes using Reingold-Tilford subtree columns
   const liveUnifiedLayout = useMemo(() => {
     if (!allPaths.length || !allPaths[0] || allPaths[0].length < 3) return null;
 
@@ -2251,6 +2265,9 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
       pathIndices: number[];
       isConvergence: boolean;
       isBranchPoint: boolean;
+      hasChildren: boolean;
+      isCollapsed: boolean;
+      hiddenDescendantCount: number;
     }
 
     interface LiveGraphEdge {
@@ -2261,7 +2278,6 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
       fromY: number;
       toX: number;
       toY: number;
-      elbowY: number;
       color: string;
       pathIndices: number[];
       transmissionLabel: string;
@@ -2284,238 +2300,111 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
       return `raw:${normKeyPart(item.name)}`;
     };
 
-    const nodeData = new Map<
-      string,
-      {
-        item: ParsedIsnadNodeItem;
-        pathIndices: Set<number>;
-        firstPathIdx: number;
-        minDepth: number;
-        maxPathLen: number;
+    const routes: TreeRouteInput<ParsedIsnadNodeItem>[] = allPaths.map((pathNodes, pIdx) => ({
+      routeId: String(pIdx),
+      routeIndex: pIdx,
+      nodes: pathNodes.map((item, depth) => ({
+        baseKey: makeNodeKey(item),
+        isRoot: item.roleKind === 'prophet' || depth === 0,
+        isCollector: item.roleKind === 'collector',
+        data: item,
+        transmissionLabel: item.transmissionLabel,
+        auditionKind: item.auditionKind
+      }))
+    }));
+
+    const layout = computeBranchingTreeLayout<ParsedIsnadNodeItem>(routes, {
+      multiColNodeWidth: 244,
+      singleColNodeWidth: 304,
+      baseNodeHeight: showDetails ? 68 : 48,
+      extraRowHeight: 18,
+      colGap: 20,
+      rowGap: 36,
+      padX: 24,
+      padY: 20,
+      minCanvasWidth: 340,
+      collectorMergeMaxDepthDiff: 1,
+      collapsedKeys,
+      needsExtraHeight: (data) => {
+        const it = data as ParsedIsnadNodeItem;
+        return Boolean(it.matchedNarrator && narratorStatsMap[it.matchedNarrator.id] && onSelectNarratorHadiths);
       }
-    >();
-    const edgeData = new Map<string, { fromKey: string; toKey: string; pathIndices: Set<number> }>();
-    const outgoing = new Map<string, Set<string>>();
-    const incoming = new Map<string, Set<string>>();
-
-    allPaths.forEach((pathNodes, pIdx) => {
-      pathNodes.forEach((item, depth) => {
-        const key = makeNodeKey(item);
-        if (!nodeData.has(key)) {
-          nodeData.set(key, {
-            item,
-            pathIndices: new Set([pIdx]),
-            firstPathIdx: pIdx,
-            minDepth: depth,
-            maxPathLen: pathNodes.length
-          });
-        } else {
-          const existing = nodeData.get(key)!;
-          existing.pathIndices.add(pIdx);
-          if (item.matchedNarrator && !existing.item.matchedNarrator) {
-            existing.item = item;
-          }
-          if (depth < existing.minDepth) existing.minDepth = depth;
-          if (pathNodes.length > existing.maxPathLen) existing.maxPathLen = pathNodes.length;
-        }
-
-        if (depth > 0) {
-          const prevKey = makeNodeKey(pathNodes[depth - 1]);
-          if (prevKey !== key) {
-            const eKey = `${prevKey}->${key}`;
-            if (!edgeData.has(eKey)) {
-              edgeData.set(eKey, { fromKey: prevKey, toKey: key, pathIndices: new Set() });
-            }
-            edgeData.get(eKey)!.pathIndices.add(pIdx);
-            if (!outgoing.has(prevKey)) outgoing.set(prevKey, new Set());
-            outgoing.get(prevKey)!.add(key);
-            if (!incoming.has(key)) incoming.set(key, new Set());
-            incoming.get(key)!.add(prevKey);
-          }
-        }
-      });
     });
 
-    const rowOf = new Map<string, number>();
-    const keysAll = Array.from(nodeData.keys());
-    for (const key of keysAll) {
-      const nd = nodeData.get(key)!;
-      if (key === 'prophet') rowOf.set(key, 0);
-      else if (nd.item.roleKind === 'sahabi' || nd.item.matchedNarrator?.tabaqah === 'sahabi') {
-        rowOf.set(key, 1);
-      } else if (nd.item.roleKind === 'collector') {
-        rowOf.set(key, 2);
-      } else {
-        rowOf.set(key, Math.max(1, nd.minDepth));
-      }
-    }
-
-    // DAG longest-path relaxation (excluding collector)
-    const nonCollectorEdges = Array.from(edgeData.values()).filter(
-      (e) => nodeData.get(e.toKey)?.item.roleKind !== 'collector'
-    );
-    for (let iter = 0; iter < keysAll.length + 2; iter++) {
-      let changed = false;
-      for (const e of nonCollectorEdges) {
-        const toItem = nodeData.get(e.toKey)?.item;
-        if (toItem?.roleKind === 'sahabi' || toItem?.matchedNarrator?.tabaqah === 'sahabi') {
-          continue;
-        }
-        const fr = rowOf.get(e.fromKey) ?? 0;
-        const tr = rowOf.get(e.toKey) ?? 1;
-        if (fr + 1 > tr) {
-          rowOf.set(e.toKey, fr + 1);
-          changed = true;
-        }
-      }
-      if (!changed) break;
-    }
-
-    let maxNonCollectorRow = 1;
-    for (const key of keysAll) {
-      if (nodeData.get(key)?.item.roleKind !== 'collector') {
-        const r = rowOf.get(key) ?? 1;
-        if (r > maxNonCollectorRow) maxNonCollectorRow = r;
-      }
-    }
-    const collectorRow = maxNonCollectorRow + 1;
-    for (const key of keysAll) {
-      if (nodeData.get(key)?.item.roleKind === 'collector') {
-        rowOf.set(key, collectorRow);
-      }
-    }
-
-    const rowsMap = new Map<number, string[]>();
-    for (const key of keysAll) {
-      const r = rowOf.get(key) ?? 0;
-      if (!rowsMap.has(r)) rowsMap.set(r, []);
-      rowsMap.get(r)!.push(key);
-    }
-
-    let maxCols = 1;
-    rowsMap.forEach((arr) => {
-      if (arr.length > maxCols) maxCols = arr.length;
+    const layoutNodes: LiveGraphNode[] = layout.nodes.map((pn) => {
+      const cTheme = getNodeTheme(pn.data, pn.row, layout.totalLevels);
+      return {
+        key: pn.key,
+        item: pn.data,
+        row: pn.row,
+        x: pn.x,
+        y: pn.y,
+        width: pn.width,
+        height: pn.height,
+        cardTheme: cTheme,
+        pathIndices: pn.routeIndices,
+        isConvergence: pn.isConvergence,
+        isBranchPoint: pn.isBranchPoint,
+        hasChildren: pn.hasChildren,
+        isCollapsed: pn.isCollapsed,
+        hiddenDescendantCount: pn.hiddenDescendantCount
+      };
     });
 
-    const isMultiCol = maxCols > 1;
-    const nodeWidth = isMultiCol ? 228 : 340;
-    const nodeHeight = showDetails ? 104 : 68;
-    const colGap = 26;
-    const rowGap = 52;
-    const padX = 28;
-    const padY = 24;
+    const nodeByKey = new Map(layoutNodes.map((n) => [n.key, n]));
 
-    const totalWidth = Math.max(
-      396,
-      padX * 2 + maxCols * nodeWidth + Math.max(0, maxCols - 1) * colGap
-    );
-    const totalLevels = collectorRow + 1;
-    const totalHeight =
-      padY * 2 + totalLevels * nodeHeight + Math.max(0, totalLevels - 1) * rowGap;
-
-    const nodePosX = new Map<string, number>();
-    const layoutNodes: LiveGraphNode[] = [];
-    const nodeByKey = new Map<string, LiveGraphNode>();
-
-    for (let r = 0; r <= collectorRow; r++) {
-      const rKeys = rowsMap.get(r) || [];
-      if (rKeys.length === 0) continue;
-
-      rKeys.sort((a, b) => {
-        const aP = Array.from(incoming.get(a) || []);
-        const bP = Array.from(incoming.get(b) || []);
-        const aAvg =
-          aP.length > 0
-            ? aP.reduce((s, p) => s + (nodePosX.get(p) ?? totalWidth / 2), 0) / aP.length
-            : totalWidth / 2;
-        const bAvg =
-          bP.length > 0
-            ? bP.reduce((s, p) => s + (nodePosX.get(p) ?? totalWidth / 2), 0) / bP.length
-            : totalWidth / 2;
-        if (Math.abs(aAvg - bAvg) > 4) return aAvg - bAvg;
-        return (nodeData.get(b)?.firstPathIdx ?? 0) - (nodeData.get(a)?.firstPathIdx ?? 0);
-      });
-
-      const rowContentW = rKeys.length * nodeWidth + Math.max(0, rKeys.length - 1) * colGap;
-      const startX = (totalWidth - rowContentW) / 2;
-      const y = padY + r * (nodeHeight + rowGap);
-
-      rKeys.forEach((key, colIdx) => {
-        const x = startX + colIdx * (nodeWidth + colGap);
-        nodePosX.set(key, x + nodeWidth / 2);
-        const nd = nodeData.get(key)!;
-        const cTheme = getNodeTheme(nd.item, r, totalLevels);
-        const gNode: LiveGraphNode = {
-          key,
-          item: nd.item,
-          row: r,
-          x,
-          y,
-          width: nodeWidth,
-          height: nodeHeight,
-          cardTheme: cTheme,
-          pathIndices: Array.from(nd.pathIndices),
-          isConvergence: (incoming.get(key)?.size || 0) > 1,
-          isBranchPoint: (outgoing.get(key)?.size || 0) > 1
-        };
-        layoutNodes.push(gNode);
-        nodeByKey.set(key, gNode);
-      });
-    }
-
-    const layoutEdges: LiveGraphEdge[] = [];
-    Array.from(edgeData.entries()).forEach(([eKey, meta], idx) => {
-      const fromNode = nodeByKey.get(meta.fromKey);
-      const toNode = nodeByKey.get(meta.toKey);
-      if (!fromNode || !toNode) return;
-      const pIndices = Array.from(meta.pathIndices);
-      const isToCollector = toNode.item.roleKind === 'collector';
-      const color = isToCollector
+    const layoutEdges: LiveGraphEdge[] = layout.edges.map((pe) => {
+      const toNode = nodeByKey.get(pe.toKey);
+      const isToCollector = pe.isToCollector;
+      const baseColor = isToCollector
         ? '#0F9B8E'
-        : pIndices.length > 1
+        : pe.routeIndices.length > 1
         ? '#D97706'
-        : ROUTE_EDGE_PALETTE[pIndices[0] % ROUTE_EDGE_PALETTE.length];
+        : ROUTE_EDGE_PALETTE[pe.firstRouteIndex % ROUTE_EDGE_PALETTE.length];
 
-      const fromX = fromNode.x + fromNode.width / 2;
-      const fromY = fromNode.y + fromNode.height;
-      const toX = toNode.x + toNode.width / 2;
-      const toY = toNode.y;
-      const baseMidY = fromY + (toY - fromY) * 0.5;
-      const stagger = ((idx % 3) - 1) * 4;
-      const elbowY = Math.max(fromY + 12, Math.min(toY - 16, baseMidY + stagger));
-
-      const edgeAuditionKind = toNode.item.auditionKind;
+      const edgeAuditionKind = (pe.auditionKind || toNode?.item.auditionKind) as
+        | TransmissionAuditionKind
+        | undefined;
       const edgeTransmissionLabel =
-        toNode.item.transmissionLabel || (isToCollector ? 'عن' : 'عن');
+        pe.transmissionLabel || toNode?.item.transmissionLabel || 'عن';
 
-      layoutEdges.push({
-        key: eKey,
-        fromKey: meta.fromKey,
-        toKey: meta.toKey,
-        fromX,
-        fromY,
-        toX,
-        toY,
-        elbowY,
+      return {
+        key: pe.key,
+        fromKey: pe.fromKey,
+        toKey: pe.toKey,
+        fromX: pe.fromX,
+        fromY: pe.fromY,
+        toX: pe.toX,
+        toY: pe.toY,
         color: customThemeConfig
           ? sanitizeHexColor(customThemeConfig.colors.edgeLineColor)
           : edgeAuditionKind === 'explicit-sima' && !isToCollector
           ? '#059669'
-          : color,
-        pathIndices: pIndices,
+          : baseColor,
+        pathIndices: pe.routeIndices,
         transmissionLabel: edgeTransmissionLabel,
         auditionKind: edgeAuditionKind
-      });
+      };
     });
 
     return {
       nodes: layoutNodes,
       edges: layoutEdges,
-      totalWidth,
-      totalHeight,
-      isMultiCol
+      totalWidth: layout.totalWidth,
+      totalHeight: layout.totalHeight,
+      isMultiCol: layout.maxCols > 1,
+      collapsibleKeysAtDepth1: layout.collapsibleKeysAtDepth1
     };
-  }, [allPaths, showDetails, customThemeConfig]);
+  }, [allPaths, showDetails, customThemeConfig, collapsedKeys, narratorStatsMap, onSelectNarratorHadiths]);
+
+  // Center the root horizontally inside the scroll container when tree is wider than viewport
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !liveUnifiedLayout) return;
+    if (el.scrollWidth > el.clientWidth) {
+      el.scrollLeft = Math.max(0, Math.round((el.scrollWidth - el.clientWidth) / 2));
+    }
+  }, [liveUnifiedLayout?.totalWidth, bookTitleAr, hadithNumber, zoom]);
 
   if (!nodes || nodes.length < 3 || !liveUnifiedLayout) {
     return (
@@ -2571,15 +2460,14 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
     const offsetY = headerH;
 
     for (const edge of liveUnifiedLayout.edges) {
-      drawVerticalSteppedEdgeOnCanvas(
+      drawSmoothBranchEdgeOnCanvas(
         ctx,
         edge.fromX + offsetX,
         edge.fromY + offsetY,
         edge.toX + offsetX,
         edge.toY + offsetY,
-        edge.elbowY + offsetY,
         edge.color,
-        edge.pathIndices.length > 1 ? 2.8 : 2.3
+        edge.pathIndices.length > 1 ? 2.8 : 2.2
       );
     }
 
@@ -2753,6 +2641,34 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
               <span>{hideSubRoutes ? 'إظهار جميع الطرق' : 'إخفاء الطرق الفرعية'}</span>
             </button>
           )}
+          {liveUnifiedLayout.collapsibleKeysAtDepth1.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (collapsedKeys.size > 0) {
+                  setCollapsedKeys(new Set());
+                } else {
+                  setCollapsedKeys(new Set(liveUnifiedLayout.collapsibleKeysAtDepth1));
+                }
+              }}
+              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                isDark ? 'bg-white/5 border-white/10 text-neutral-200' : 'bg-white border-stone-200 text-stone-700'
+              }`}
+              title={collapsedKeys.size > 0 ? 'توسيع جميع الفروع' : 'طيّ جميع الفروع'}
+            >
+              {collapsedKeys.size > 0 ? (
+                <>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>توسيع الكل</span>
+                </>
+              ) : (
+                <>
+                  <Minus className="w-3.5 h-3.5" />
+                  <span>طيّ الكل</span>
+                </>
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -2783,15 +2699,16 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
               setZoom(1);
               setFocusedPathIdx(null);
               setHideSubRoutes(false);
+              setCollapsedKeys(new Set());
               scrollRef.current?.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
             }}
             className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer flex items-center gap-1 whitespace-nowrap ${
               isDark ? 'bg-white/5 border-white/10 text-neutral-200' : 'bg-white border-stone-200 text-stone-700'
             }`}
-            title="إعادة ترتيب الشجرة"
+            title="إعادة ضبط الشجرة"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>إعادة ترتيب الشجرة</span>
+            <span>إعادة ضبط</span>
           </button>
           <button
             type="button"
@@ -2919,6 +2836,7 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
 
       <div
         ref={scrollRef}
+        dir="ltr"
         onMouseDown={(e) => {
           const target = e.target as HTMLElement;
           if (target.closest('button')) return;
@@ -2946,7 +2864,7 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
         onMouseLeave={() => {
           dragRef.current.active = false;
         }}
-        className={`w-full max-h-[75vh] overflow-auto px-3 sm:px-6 py-5 select-none cursor-grab active:cursor-grabbing ${
+        className={`w-full max-h-[76vh] overflow-auto px-2 sm:px-4 py-3 select-none cursor-grab active:cursor-grabbing touch-pan-x touch-pan-y ${
           isDark ? 'bg-[#101312]' : 'bg-[#FDFBF7]'
         }`}
         style={
@@ -2969,44 +2887,43 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
             }}
             dir="ltr"
           >
-            {/* Unified Branching SVG Stepped Connectors */}
+            {/* Unified Branching Smooth Curved SVG Connectors */}
             <svg
               width={liveUnifiedLayout.totalWidth}
               height={liveUnifiedLayout.totalHeight}
-              className="absolute inset-0 pointer-events-none"
+              className="absolute inset-0 pointer-events-none overflow-visible"
             >
               {liveUnifiedLayout.edges.map((edge) => {
                 const isDimmed =
                   focusedPathIdx !== null && !edge.pathIndices.includes(focusedPathIdx);
-                const d = buildVerticalSteppedPath(
+                const { d, midX, midY } = buildSmoothBranchPath(
                   edge.fromX,
                   edge.fromY,
                   edge.toX,
-                  edge.toY,
-                  edge.elbowY
+                  edge.toY
                 );
                 return (
-                  <g key={edge.key} style={{ opacity: isDimmed ? 0.18 : 0.95 }}>
+                  <g key={edge.key} style={{ opacity: isDimmed ? 0.16 : 0.95 }}>
                     <path
                       d={d}
                       fill="none"
                       stroke={edge.color}
-                      strokeWidth={edge.pathIndices.length > 1 ? 2.8 : 2.3}
+                      strokeWidth={edge.pathIndices.length > 1 ? 2.6 : 2.1}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
                     <polygon
-                      points={`${edge.toX},${edge.toY} ${edge.toX - 5.5},${edge.toY - 10} ${edge.toX + 5.5},${edge.toY - 10}`}
+                      points={`${edge.toX},${edge.toY} ${edge.toX - 5},${edge.toY - 9.5} ${edge.toX + 5},${edge.toY - 9.5}`}
                       fill={
                         customThemeConfig
                           ? sanitizeHexColor(customThemeConfig.colors.arrowColor)
                           : edge.color
                       }
                     />
-                    {/* Actual Transmission Formula («حدثني / أخبرنا / سمعت / عن») placed cleanly ON the connecting line */}
-                    {edge.toY - edge.elbowY >= 24 && (() => {
+                    {/* Transmission Formula («حدثني / أخبرنا / سمعت / عن») cleanly placed at curve midpoint */}
+                    {edge.toY - edge.fromY >= 30 && (() => {
                       const lbl = edge.transmissionLabel || 'عن';
-                      const pillW = Math.max(30, Math.min(76, Math.round(lbl.length * 6.8 + 14)));
+                      const pillW = Math.max(26, Math.min(70, Math.round(lbl.length * 6.2 + 12)));
                       const isExplicit = edge.auditionKind === 'explicit-sima';
                       const pillBg = isExplicit
                         ? isDark
@@ -3024,18 +2941,18 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                       return (
                         <g className="pointer-events-none">
                           <rect
-                            x={edge.toX - pillW / 2}
-                            y={Math.round(edge.elbowY + (edge.toY - edge.elbowY) * 0.42) - 9}
+                            x={midX - pillW / 2}
+                            y={midY - 8}
                             width={pillW}
-                            height={18}
-                            rx={8}
+                            height={16}
+                            rx={7}
                             fill={pillBg}
                             stroke={pillStroke}
-                            strokeWidth={isExplicit ? 1.4 : 1.2}
+                            strokeWidth={isExplicit ? 1.3 : 1.1}
                           />
                           <text
-                            x={edge.toX}
-                            y={Math.round(edge.elbowY + (edge.toY - edge.elbowY) * 0.42) + 3.5}
+                            x={midX}
+                            y={midY + 3.5}
                             textAnchor="middle"
                             fontSize="9.5"
                             fontWeight="800"
@@ -3051,7 +2968,7 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
               })}
             </svg>
 
-            {/* Unified Cards */}
+            {/* Compact Content-Fitted Unified Cards */}
             {liveUnifiedLayout.nodes.map((node) => {
               const item = node.item;
               const cTheme = node.cardTheme;
@@ -3072,9 +2989,9 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
 
               let convergenceTag: string | null = null;
               if (item.roleKind !== 'prophet' && item.roleKind !== 'collector') {
-                if (node.isConvergence && node.isBranchPoint) convergenceTag = 'مدار التقاء وتفرّع';
+                if (node.isConvergence && node.isBranchPoint) convergenceTag = 'التقاء وتفرّع';
                 else if (node.isConvergence) convergenceTag = 'نقطة التقاء';
-                else if (node.isBranchPoint) convergenceTag = 'موضع تفرّع';
+                else if (node.isBranchPoint) convergenceTag = 'تفرّع';
               }
 
               return (
@@ -3093,8 +3010,8 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                       onUnmatchedNarratorClick(item.name);
                     }
                   }}
-                  className={`absolute rounded-2xl border-2 px-3 py-2 flex flex-col items-center justify-between text-center transition-all duration-150 ${
-                    isClickable ? 'hover:scale-[1.02] cursor-pointer' : 'cursor-default'
+                  className={`absolute rounded-xl border-2 px-2.5 py-1.5 flex flex-col items-center justify-between text-center transition-all duration-150 ${
+                    isClickable ? 'hover:scale-[1.015] cursor-pointer' : 'cursor-default'
                   }`}
                   style={{
                     left: `${node.x}px`,
@@ -3102,58 +3019,104 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                     width: `${node.width}px`,
                     height: `${node.height}px`,
                     opacity: isDimmed
-                      ? 0.24
+                      ? 0.22
                       : customThemeConfig
                       ? Math.max(0.55, Math.min(1, customThemeConfig.cardOpacity / 100))
                       : 1,
                     backgroundColor: isDark ? cTheme.bgDark : cTheme.bgLight,
                     borderColor: isDark ? cTheme.borderDark : cTheme.borderLight,
                     boxShadow: isHighlighted
-                      ? `0 0 0 3px ${cTheme.accentHex}44, 0 8px 18px rgba(0,0,0,0.14)`
+                      ? `0 0 0 3px ${cTheme.accentHex}44, 0 6px 14px rgba(0,0,0,0.14)`
                       : isDark
-                      ? '0 4px 14px rgba(0, 0, 0, 0.35)'
-                      : '0 4px 12px rgba(28, 25, 23, 0.06)'
+                      ? '0 3px 10px rgba(0, 0, 0, 0.35)'
+                      : '0 3px 8px rgba(28, 25, 23, 0.06)'
                   }}
+                  title={`${item.name} — ${cTheme.jarhFullDesc || cTheme.jarhLabel}${item.subtitle ? ` · ${item.subtitle}` : ''}`}
                 >
                   <div className="w-full space-y-0.5 overflow-hidden">
-                    <div className="flex items-center justify-center gap-1 max-w-full">
-                      <span
-                        className="font-black text-[14px] leading-snug truncate"
-                        style={{ color: isDark ? cTheme.titleDark : cTheme.titleLight }}
-                      >
-                        {item.name}
-                      </span>
-                      {isFemale && (
+                    <div className="flex items-center justify-between gap-1.5 w-full">
+                      <div className="flex items-center gap-1 min-w-0">
                         <span
-                          className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-md border"
-                          style={{
-                            backgroundColor: isDark ? 'rgba(190, 24, 93, 0.25)' : '#FDF2F8',
-                            borderColor: isDark ? '#F472B6' : '#DB2777',
-                            color: isDark ? '#FBCFE8' : '#9D174D'
-                          }}
+                          className="font-black text-[13.5px] leading-snug truncate"
+                          style={{ color: isDark ? cTheme.titleDark : cTheme.titleLight }}
                         >
-                          {isMother
-                            ? 'أم المؤمنين'
-                            : item.roleKind === 'sahabi'
-                            ? 'صحابية'
-                            : 'راوية'}
+                          {item.name}
                         </span>
-                      )}
+                        {isFemale && (
+                          <span
+                            className="shrink-0 text-[9px] font-black px-1 py-0.5 rounded border"
+                            style={{
+                              backgroundColor: isDark ? 'rgba(190, 24, 93, 0.25)' : '#FDF2F8',
+                              borderColor: isDark ? '#F472B6' : '#DB2777',
+                              color: isDark ? '#FBCFE8' : '#9D174D'
+                            }}
+                          >
+                            {isMother
+                              ? 'أم المؤمنين'
+                              : item.roleKind === 'sahabi'
+                              ? 'صحابية'
+                              : 'راوية'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9.5px] font-black leading-none whitespace-nowrap"
+                          style={{
+                            backgroundColor: isDark ? cTheme.jarhBgDark : cTheme.jarhBgLight,
+                            borderColor: isDark ? cTheme.jarhBorderDark : cTheme.jarhBorderLight,
+                            color: isDark ? cTheme.jarhTextDark : cTheme.jarhTextLight
+                          }}
+                          title={cTheme.jarhFullDesc || cTheme.jarhLabel}
+                        >
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: cTheme.jarhSolidHex }}
+                            aria-hidden="true"
+                          />
+                          <span>{cTheme.jarhLabel}</span>
+                        </span>
+                        {cTheme.isMudallis && (
+                          <span
+                            className="inline-flex items-center gap-1 px-1 py-0.5 rounded-md border text-[9px] font-black leading-none whitespace-nowrap"
+                            style={{
+                              backgroundColor: isDark ? '#2E1065' : '#F3E8FF',
+                              borderColor: isDark ? '#C084FC' : '#7E22CE',
+                              color: isDark ? '#E9D5FF' : '#581C87'
+                            }}
+                            title="وصف عام بالتدليس — تُفحص صيغة الأداء في هذا السند ولا يُحكم بالانقطاع آلياً"
+                          >
+                            <span
+                              className="w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{
+                                backgroundColor: JARH_TADIL_COLOR_META.mudallis.solidHex
+                              }}
+                              aria-hidden="true"
+                            />
+                            <span>مدلس</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {showDetails && (
                       <div
-                        className="text-[10.5px] font-bold leading-tight flex items-center justify-center gap-1 truncate"
+                        className="text-[11px] font-semibold leading-tight flex items-center justify-center gap-1 truncate"
                         style={{ color: isDark ? cTheme.subDark : cTheme.subLight }}
                       >
-                        <span className="truncate">
-                          {item.matchedNarrator && item.roleKind !== 'prophet'
-                            ? `${cTheme.badge} · ${item.subtitle}`
-                            : item.subtitle}
-                        </span>
+                        <span className="truncate">{item.subtitle}</span>
+                        {convergenceTag && (
+                          <span
+                            className="shrink-0 text-[9.5px] font-black"
+                            style={{ color: isDark ? '#F5B94C' : '#B45309' }}
+                          >
+                            · {convergenceTag}
+                          </span>
+                        )}
                         {cTheme.isMudallis && (
                           <span
-                            className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded border"
+                            className="shrink-0 text-[9px] font-black px-1 py-0.5 rounded border"
                             style={
                               item.auditionKind === 'explicit-sima'
                                 ? {
@@ -3173,9 +3136,7 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                                 : `وردت العنعنة (${item.transmissionLabel || 'عن'}) — تنبيه لدراسة الاتصال دون الحكم بالانقطاع آلياً`
                             }
                           >
-                            {item.auditionKind === 'explicit-sima'
-                              ? 'صرّح بالسماع'
-                              : 'عنعنة · دراسة اتصال'}
+                            {item.auditionKind === 'explicit-sima' ? 'صرّح' : 'عنعنة'}
                           </span>
                         )}
                         {item.matchedNarrator && item.roleKind !== 'prophet' && (
@@ -3184,15 +3145,6 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                             style={{ color: 'var(--he-accent)' }}
                           />
                         )}
-                      </div>
-                    )}
-
-                    {showDetails && convergenceTag && (
-                      <div
-                        className="text-[10px] font-black leading-tight"
-                        style={{ color: isDark ? '#F5B94C' : '#B45309' }}
-                      >
-                        {convergenceTag}
                       </div>
                     )}
                   </div>
@@ -3204,7 +3156,7 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                         e.stopPropagation();
                         onSelectNarratorHadiths(item.matchedNarrator!.id);
                       }}
-                      className="mt-1 px-2.5 py-0.5 rounded-lg border text-[10px] font-extrabold flex items-center gap-1 cursor-pointer hover:brightness-95 max-w-full"
+                      className="px-2 py-0.5 rounded-md border text-[9.5px] font-extrabold flex items-center gap-1 cursor-pointer hover:brightness-95 max-w-full"
                       style={{
                         backgroundColor: isDark
                           ? 'rgba(0, 0, 0, 0.3)'
@@ -3215,10 +3167,49 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                         color: isDark ? cTheme.titleDark : cTheme.titleLight
                       }}
                     >
-                      <BookOpen className="w-3 h-3 shrink-0 opacity-80" />
+                      <BookOpen className="w-2.5 h-2.5 shrink-0 opacity-80" />
                       <span className="truncate">
                         {formatArabicHadithCount(matchedStats.distinctHadithCount)}
                       </span>
+                    </button>
+                  )}
+
+                  {/* Interactive Branch Collapse/Expand Toggle Pill at Bottom Edge */}
+                  {node.hasChildren && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleCollapseNode(node.key);
+                      }}
+                      className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-10 h-5 px-2 rounded-full border text-[9.5px] font-black flex items-center gap-0.5 shadow-sm cursor-pointer transition-transform hover:scale-105 whitespace-nowrap"
+                      style={
+                        node.isCollapsed
+                          ? {
+                              backgroundColor: encyclopediaTheme.primary,
+                              borderColor: encyclopediaTheme.gold,
+                              color: '#FFFFFF'
+                            }
+                          : {
+                              backgroundColor: isDark ? '#1A1E1C' : '#FFFFFF',
+                              borderColor: isDark ? cTheme.borderDark : cTheme.borderLight,
+                              color: isDark ? cTheme.titleDark : cTheme.titleLight
+                            }
+                      }
+                      title={
+                        node.isCollapsed
+                          ? `فتح الفرع (${node.hiddenDescendantCount} مطوي)`
+                          : 'طيّ هذا الفرع'
+                      }
+                    >
+                      {node.isCollapsed ? (
+                        <>
+                          <Plus className="w-2.5 h-2.5" />
+                          <span>فتح ({node.hiddenDescendantCount})</span>
+                        </>
+                      ) : (
+                        <Minus className="w-2.5 h-2.5" />
+                      )}
                     </button>
                   )}
                 </div>
@@ -3228,46 +3219,18 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
         </div>
       </div>
 
-      {/* Section 6 Documented Color Legend Footer */}
+      {/* Concise Note — Jarh wa Ta'dil color & grade appear directly beside each narrator */}
       <div
         dir="rtl"
-        className="px-4 sm:px-5 py-3 border-t flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]"
+        className="px-4 sm:px-5 py-2.5 border-t flex items-center gap-2 text-[11px] opacity-80"
         style={{
           backgroundColor: 'var(--he-surface-alt)',
           borderColor: 'var(--he-border)'
         }}
       >
-        <span className="font-black text-[var(--he-accent)]">دليل ألوان الجرح والتعديل:</span>
-        {(
-          [
-            'thiqah-thabt',
-            'thiqah',
-            'saduq-thabt',
-            'saduq',
-            'maqbul-mastur',
-            'layyin',
-            'daif',
-            'daif-jiddan',
-            'matruk',
-            'kadhdhab',
-            'mudallis',
-            'majhul'
-          ] as const
-        ).map((k) => {
-          const m = JARH_TADIL_COLOR_META[k];
-          return (
-            <span key={k} className="inline-flex items-center gap-1.5 font-bold opacity-90">
-              <span
-                className="w-2.5 h-2.5 rounded-sm shrink-0"
-                style={{ backgroundColor: m.solidHex }}
-                aria-hidden="true"
-              />
-              <span>{m.label}</span>
-            </span>
-          );
-        })}
-        <span className="text-[10.5px] opacity-75">
-          · اضغط على أي بطاقة راوٍ (رجالاً ونساءً) لعرض ترجمته وحكمه ومروياته.
+        <Info className="w-3.5 h-3.5 shrink-0" style={{ color: encyclopediaTheme.gold }} />
+        <span>
+          صفة الجرح والتعديل ولونها معروضة مباشرة أمام كل راوٍ داخل شجرة الإسناد · اضغط على أي بطاقة راوٍ (رجالاً ونساءً) لعرض ترجمته وحكمه ومروياته.
         </span>
       </div>
     </div>

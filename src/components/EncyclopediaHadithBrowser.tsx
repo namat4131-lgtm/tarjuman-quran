@@ -69,7 +69,7 @@ interface EncyclopediaHadithBrowserProps {
 }
 
 const BOOK_OPTIONS = [
-  { id: 'all', label: 'جميع المصنفات (18 كتاباً)' },
+  { id: 'all', label: 'جميع المصنفات (25 كتاباً)' },
   { id: 'bukhari', label: 'صحيح البخاري' },
   { id: 'muslim', label: 'صحيح مسلم' },
   { id: 'abu-dawud', label: 'سنن أبي داود' },
@@ -87,7 +87,14 @@ const BOOK_OPTIONS = [
   { id: 'qudsi40', label: 'الأربعون القدسية' },
   { id: 'ibn-khuzaymah', label: 'صحيح ابن خزيمة' },
   { id: 'ibn-hibban', label: 'صحيح ابن حبان' },
-  { id: 'hakim', label: 'المستدرك على الصحيحين' }
+  { id: 'hakim', label: 'المستدرك على الصحيحين' },
+  { id: 'daraqutni', label: 'سنن الدارقطني' },
+  { id: 'abu-yala', label: 'مسند أبي يعلى الموصلي' },
+  { id: 'bazzar', label: 'مسند البزار (البحر الزخار)' },
+  { id: 'abd-al-razzaq', label: 'مصنف عبد الرزاق' },
+  { id: 'bayhaqi', label: 'السنن الكبرى للبيهقي' },
+  { id: 'tabarani', label: 'المعجم الكبير للطبراني' },
+  { id: 'ibn-abi-shaybah', label: 'مصنف ابن أبي شيبة' }
 ];
 
 const NARRATOR_GRADE_FILTER_OPTIONS: Array<{ id: JarhTadilGradeKey | 'all'; label: string }> = [

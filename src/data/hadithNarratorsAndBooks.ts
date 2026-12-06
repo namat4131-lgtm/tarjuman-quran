@@ -488,7 +488,7 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
     id: 'daraqutni',
     collectorName: 'الإمام أبو الحسن علي بن عمر الدارقطني البغدادي',
     shortCollectorName: 'الإمام الدارقطني',
-    bookTitle: 'سنن الدارقطني وكتاب العلل',
+    bookTitle: 'سنن الدارقطني',
     deathYear: '385 هـ',
     biography:
       'أمير المؤمنين في علل الحديث ورجاله في عصره، وُلد ببغداد سنة 306 هـ، يُرجع إليه في تتبع الأسانيد الخفية وبيان الوصل والإرسال والوقف والرفع.',
@@ -499,17 +499,19 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
       'يهتم بأحاديث الأحكام المختلف في أسانيدها وعللها، ويورد الطرق المتعارضة ثم يرجّح الصواب منها بنقد حديثي دقيق.',
     accentHex: '#B84A5E',
     category: 'additional-sources',
-    estimatedHadithCount: 4836,
-    standardEdition: 'تحقيق شعيب الأرنؤوط وآخرين (مؤسسة الرسالة)',
-    licenseInfo: 'فهرس علمي وتخريج موثق — لم يتوفر مصدر رقمي مفتوح الترخيص لكامل النص بعد',
-    dataSourceName: 'فهرس المصادر الحديثية المحققة',
-    availability: 'curated-takhrij-only'
+    estimatedHadithCount: 4229,
+    standardEdition: 'سنن الدارقطني — تحقيق شعيب الأرنؤوط وآخرين (Sanadset 650K)',
+    openApiSlug: 'daraqutni',
+    approxSizeMb: 0.9,
+    licenseInfo: 'بيانات من Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    dataSourceName: 'Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    availability: 'live-full-api'
   },
   bayhaqi: {
     id: 'bayhaqi',
     collectorName: 'الإمام أبو بكر أحمد بن الحسين البيهقي',
     shortCollectorName: 'الإمام البيهقي',
-    bookTitle: 'السنن الكبرى وشعب الإيمان',
+    bookTitle: 'السنن الكبرى للبيهقي',
     deathYear: '458 هـ',
     biography:
       'الحافظ الفقيه المحدّث، وُلد بخسروجرد من نواحي بيهق سنة 384 هـ، صنّف دواوين الإسلام الجامعة للأحاديث والآثار المخرّجة بالأسانيد مع بيان عللها ودرجاتها.',
@@ -520,11 +522,13 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
       'يجمع أدلة الأبواب من السنة وآثار الصحابة بأسانيده، ويكثر من بيان حال الرواة وضعف الأسانيد والمتابعات والشواهد في تعقيباته.',
     accentHex: '#35698B',
     category: 'additional-sources',
-    estimatedHadithCount: 21812,
-    standardEdition: 'تحقيق د. عبد الله التركي / طبعة حيدر آباد',
-    licenseInfo: 'فهرس علمي وتخريج موثق — لم يتوفر مصدر رقمي مفتوح الترخيص لكامل النص بعد',
-    dataSourceName: 'فهرس المصادر الحديثية المحققة',
-    availability: 'curated-takhrij-only'
+    estimatedHadithCount: 19916,
+    standardEdition: 'السنن الكبرى للبيهقي فقط (Sanadset 650K)',
+    openApiSlug: 'bayhaqi',
+    approxSizeMb: 5.1,
+    licenseInfo: 'بيانات من Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    dataSourceName: 'Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    availability: 'live-full-api'
   },
   'abd-al-razzaq': {
     id: 'abd-al-razzaq',
@@ -541,11 +545,13 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
       'مصنّف مبكّر مرتّب على الأبواب الفقهية يجمع المرفوع والموقوف والمقطوع، وتُعد روايته من كتبه القديمة قبل تغيّره بأخرةٍ هي المعتمد.',
     accentHex: '#6E7A3B',
     category: 'additional-sources',
-    estimatedHadithCount: 21033,
-    standardEdition: 'تحقيق حبيب الرحمن الأعظمي (المجلس العلمي)',
-    licenseInfo: 'فهرس علمي وتخريج موثق — لم يتوفر مصدر رقمي مفتوح الترخيص لكامل النص بعد',
-    dataSourceName: 'فهرس المصادر الحديثية المحققة',
-    availability: 'curated-takhrij-only'
+    estimatedHadithCount: 18733,
+    standardEdition: 'تحقيق حبيب الرحمن الأعظمي (Sanadset 650K)',
+    openApiSlug: 'abd-al-razzaq',
+    approxSizeMb: 2.1,
+    licenseInfo: 'بيانات من Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    dataSourceName: 'Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    availability: 'live-full-api'
   },
   'ibn-abi-shaybah': {
     id: 'ibn-abi-shaybah',
@@ -562,11 +568,13 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
       'موسوعة ضخمة للأحاديث المرفوعة وآثار الصحابة والتابعين مبوّبة على الفقه والفضائل والفتن والأدب بإسناده المتصل.',
     accentHex: '#8C6239',
     category: 'additional-sources',
-    estimatedHadithCount: 37943,
-    standardEdition: 'تحقيق محمد عوامة / كمال الحوت',
-    licenseInfo: 'فهرس علمي وتخريج موثق — لم يتوفر مصدر رقمي مفتوح الترخيص لكامل النص بعد',
-    dataSourceName: 'فهرس المصادر الحديثية المحققة',
-    availability: 'curated-takhrij-only'
+    estimatedHadithCount: 37224,
+    standardEdition: 'تحقيق محمد عوامة / كمال الحوت (Sanadset 650K)',
+    openApiSlug: 'ibn-abi-shaybah',
+    approxSizeMb: 4.1,
+    licenseInfo: 'بيانات من Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    dataSourceName: 'Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    availability: 'live-full-api'
   },
   'abu-yala': {
     id: 'abu-yala',
@@ -583,11 +591,13 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
       'مسند مرتّب على أسماء الصحابة، يتميز بعلو الأسانيد وبأنه من المصادر الرئيسة لزوائد المسانيد على الكتب الستة.',
     accentHex: '#0F766E',
     category: 'additional-sources',
-    estimatedHadithCount: 7555,
-    standardEdition: 'تحقيق حسين سليم أسد (دار المأمون للتراث)',
-    licenseInfo: 'فهرس علمي وتخريج موثق — لم يتوفر مصدر رقمي مفتوح الترخيص لكامل النص بعد',
-    dataSourceName: 'فهرس المصادر الحديثية المحققة',
-    availability: 'curated-takhrij-only'
+    estimatedHadithCount: 7493,
+    standardEdition: 'تحقيق حسين سليم أسد (Sanadset 650K)',
+    openApiSlug: 'abu-yala',
+    approxSizeMb: 1.3,
+    licenseInfo: 'بيانات من Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    dataSourceName: 'Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    availability: 'live-full-api'
   },
   bazzar: {
     id: 'bazzar',
@@ -604,17 +614,19 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
       'مسند معلّل فريد؛ لا يكتفي بسرد الأحاديث بل يعقّب عليها غالباً ببيان هل تفرد بها الراوي أم توبع، وما فيها من علة أو اختلاف، مع حفظه من حفظه أحياناً فينبّه المحققون على أوهامه اليسيرة.',
     accentHex: '#B45309',
     category: 'additional-sources',
-    estimatedHadithCount: 9936,
-    standardEdition: 'تحقيق محفوظ الرحمن زين الله وعادل بن سعد (مكتبة العلوم والحكم)',
-    licenseInfo: 'فهرس علمي وتخريج موثق — لم يتوفر مصدر رقمي مفتوح الترخيص لكامل النص بعد',
-    dataSourceName: 'فهرس المصادر الحديثية المحققة',
-    availability: 'curated-takhrij-only'
+    estimatedHadithCount: 3315,
+    standardEdition: 'المتوفر جزئياً بالمصدر — 3,315 حديثاً (Sanadset 650K)',
+    openApiSlug: 'bazzar',
+    approxSizeMb: 0.6,
+    licenseInfo: 'بيانات من Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    dataSourceName: 'Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    availability: 'live-full-api'
   },
   tabarani: {
     id: 'tabarani',
     collectorName: 'الحافظ أبو القاسم سليمان بن أحمد الطبراني',
     shortCollectorName: 'الإمام الطبراني',
-    bookTitle: 'المعاجم الثلاثة للطبراني (الكبير والأوسط والصغير)',
+    bookTitle: 'المعجم الكبير للطبراني',
     deathYear: '360 هـ',
     biography:
       'مسند الدنيا والحافظ المكثر، وُلد بعكا سنة 260 هـ وعُمّر مئة عام، رحل إلى الأمصار وجمع أوسع معاجم الحديث والطرق المفردة كجزء «طرق حديث من كذب عليّ متعمداً».',
@@ -625,11 +637,13 @@ export const INITIAL_HADITH_BOOKS: Record<string, HadithBookRecord> = {
       'يرتب المعاجم على أسماء الصحابة (في الكبير) أو شيوخه (في الأوسط والصغير)، ويجمع الطرق والمتابعات والغرائب مع التنبيه أحياناً على التفرد.',
     accentHex: '#F2820A',
     category: 'additional-sources',
-    estimatedHadithCount: 32500,
-    standardEdition: 'المعجم الكبير (تحقيق حمدي السلفي) والأوسط والصغير (دار الحرمين)',
-    licenseInfo: 'فهرس علمي وتخريج موثق — لم يتوفر مصدر رقمي مفتوح الترخيص لكامل النص بعد',
-    dataSourceName: 'فهرس المصادر الحديثية المحققة',
-    availability: 'curated-takhrij-only'
+    estimatedHadithCount: 21220,
+    standardEdition: 'المعجم الكبير للطبراني فقط — تحقيق حمدي السلفي (Sanadset 650K)',
+    openApiSlug: 'tabarani',
+    approxSizeMb: 3.9,
+    licenseInfo: 'بيانات من Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    dataSourceName: 'Sanadset 650K — Mendeley Data (CC BY 4.0)',
+    availability: 'live-full-api'
   }
 };
 
