@@ -47,6 +47,7 @@ interface StandaloneHadithDetailPageProps {
   fontScale: number;
   onFontScaleChange: (scale: number) => void;
   onSelectNarrator: (narratorId: string) => void;
+  onRegisterNarrators?: (recs: Record<string, NarratorRecord>) => void;
   onUnmatchedNarratorClick?: (name: string) => void;
   onOpenOtherHadith: (bookId: string, idInBook: number) => void;
   onBack: () => void;
@@ -63,6 +64,7 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
   fontScale,
   onFontScaleChange,
   onSelectNarrator,
+  onRegisterNarrators,
   onUnmatchedNarratorClick,
   onOpenOtherHadith,
   onBack
@@ -85,7 +87,11 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
       .then((res) => {
         if (cancelled) return;
         if (res && res.ok) {
-          setData(res as StandaloneHadithDetailResponse);
+          const typed = res as StandaloneHadithDetailResponse;
+          setData(typed);
+          if (typed.matchedNarrators && Object.keys(typed.matchedNarrators).length > 0) {
+            onRegisterNarrators?.(typed.matchedNarrators);
+          }
         } else {
           setError(res?.error || 'تعذّر تحميل صفحة الحديث الكاملة.');
         }
@@ -104,6 +110,11 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
     };
   }, [bookId, idInBook]);
 
+  const effectiveNarrators = useMemo<Record<string, NarratorRecord>>(
+    () => ({ ...narrators, ...(data?.matchedNarrators || {}) }),
+    [narrators, data?.matchedNarrators]
+  );
+
   const parsedPaths = useMemo<ParsedIsnadNodeItem[][]>(() => {
     if (!data?.record?.routes || data.record.routes.length === 0) return [];
     return data.record.routes.map((rt) =>
@@ -111,13 +122,13 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
         name: nd.name,
         roleKind: nd.roleKind,
         subtitle: nd.subtitle,
-        matchedNarrator: nd.matchedNarratorId ? narrators[nd.matchedNarratorId] : undefined,
+        matchedNarrator: nd.matchedNarratorId ? effectiveNarrators[nd.matchedNarratorId] : undefined,
         gender: nd.gender,
         transmissionLabel: nd.transmissionLabel,
         auditionKind: nd.auditionKind
       }))
     );
-  }, [data, narrators]);
+  }, [data, effectiveNarrators]);
 
   const tadlisFindings = useMemo<PerNarrationTadlisItem[]>(() => {
     if (!data?.record) return [];
@@ -128,10 +139,10 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
     return analyzePerNarrationTadlis({
       bookId: data.bookId,
       routes: data.record.routes,
-      narrators,
+      narrators: effectiveNarrators,
       rawIsnadFallback: data.isnadText || data.fullText || ''
     });
-  }, [data, narrators]);
+  }, [data, effectiveNarrators]);
 
   const tadlisByNarratorId = useMemo(() => {
     const map: Record<string, PerNarrationTadlisItem> = {};
@@ -146,15 +157,15 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
   const matchedNarratorsList = useMemo(() => {
     if (!data?.record?.matchedNarratorIds) return [];
     return data.record.matchedNarratorIds
-      .map((id) => narrators[id])
+      .map((id) => effectiveNarrators[id])
       .filter((x): x is NarratorRecord => Boolean(x));
-  }, [data, narrators]);
+  }, [data, effectiveNarrators]);
 
   const handleCopyText = async () => {
     if (!data) return;
     const companionLabel =
-      data.record.companionId && narrators[data.record.companionId]
-        ? narrators[data.record.companionId].shortName
+      data.record.companionId && effectiveNarrators[data.record.companionId]
+        ? effectiveNarrators[data.record.companionId].shortName
         : data.record.companionNameAr || undefined;
     const res = await copyHadithFormatted({
       text: data.fullText || data.matnText,
@@ -376,13 +387,13 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
           {data.record.companionNameAr && (
             <div className="pt-2 border-t border-black/10 dark:border-white/10 flex flex-wrap items-center gap-2 text-xs">
               <span className="font-bold opacity-80">الصحابي / الصحابية راوي الحديث:</span>
-              {data.record.companionId && narrators[data.record.companionId] ? (
+              {data.record.companionId && effectiveNarrators[data.record.companionId] ? (
                 <button
                   type="button"
                   onClick={() => onSelectNarrator(data.record.companionId!)}
                   className="font-black underline cursor-pointer text-[var(--he-accent)]"
                 >
-                  {narrators[data.record.companionId].shortName} (عرض الترجمة الكاملة)
+                  {effectiveNarrators[data.record.companionId].shortName} (عرض الترجمة الكاملة)
                 </button>
               ) : (
                 <span className="font-black">{data.record.companionNameAr}</span>
@@ -594,7 +605,7 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
               <div className="space-y-4">
                 {tadlisFindings.map((item, idx) => {
                   const isExplicit = item.auditionKind === 'explicit-sima';
-                  const recInfo = narrators[item.narratorId];
+                  const recInfo = effectiveNarrators[item.narratorId];
                   const generalStatus = recInfo
                     ? `${recInfo.reliabilityGrade} (${recInfo.tabaqahLabel})`
                     : 'راوٍ موثّق في كتب الرجال';

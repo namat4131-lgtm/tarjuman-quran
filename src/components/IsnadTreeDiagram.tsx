@@ -2249,6 +2249,46 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
     );
   };
 
+  const resolveLiveNodeDisplayName = (item: ParsedIsnadNodeItem): string => {
+    if (item.roleKind === 'prophet' || item.roleKind === 'collector') return item.name;
+    const matchedShort = item.matchedNarrator?.shortName?.trim();
+    if (!matchedShort) return item.name;
+    const raw = (item.name || '').trim();
+    const norm = raw
+      .replace(/[\u064B-\u065F\u0670]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const KINSHIP_TOKENS = new Set([
+      'ابي',
+      'ابيه',
+      'ابيها',
+      'امه',
+      'امها',
+      'اخيه',
+      'اخي',
+      'جده',
+      'جدي',
+      'عمه',
+      'عمي',
+      'خاله',
+      'ابنه',
+      'ابنته',
+      'زوجته',
+      'مولاه',
+      'مولاها'
+    ]);
+    if (KINSHIP_TOKENS.has(norm)) {
+      return matchedShort;
+    }
+    if (norm.split(' ').length === 1 && matchedShort.length > raw.length) {
+      return matchedShort;
+    }
+    return item.name;
+  };
+
   // Build ONE true branching top-to-bottom tree/DAG across ALL routes using Reingold-Tilford subtree columns
   const liveUnifiedLayout = useMemo(() => {
     if (!allPaths.length || !allPaths[0] || allPaths[0].length < 3) return null;
@@ -2486,7 +2526,7 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
         y: node.y + offsetY,
         w: node.width,
         h: node.height,
-        title: node.item.name,
+        title: resolveLiveNodeDisplayName(node.item),
         subtitle: node.item.subtitle,
         tagLine,
         countBadge: stats ? formatArabicHadithCount(stats.distinctHadithCount) : undefined,
@@ -2994,6 +3034,10 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                 else if (node.isBranchPoint) convergenceTag = 'تفرّع';
               }
 
+              const displayName = resolveLiveNodeDisplayName(item);
+              const rawWordingNote =
+                displayName !== item.name ? ` (ورد في السند: ${item.name})` : '';
+
               return (
                 <div
                   key={node.key}
@@ -3031,7 +3075,7 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                       ? '0 3px 10px rgba(0, 0, 0, 0.35)'
                       : '0 3px 8px rgba(28, 25, 23, 0.06)'
                   }}
-                  title={`${item.name} — ${cTheme.jarhFullDesc || cTheme.jarhLabel}${item.subtitle ? ` · ${item.subtitle}` : ''}`}
+                  title={`${displayName}${rawWordingNote} — ${cTheme.jarhFullDesc || cTheme.jarhLabel}${item.subtitle ? ` · ${item.subtitle}` : ''}`}
                 >
                   <div className="w-full space-y-0.5 overflow-hidden">
                     <div className="flex items-center justify-between gap-1.5 w-full">
@@ -3040,7 +3084,7 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                           className="font-black text-[13.5px] leading-snug truncate"
                           style={{ color: isDark ? cTheme.titleDark : cTheme.titleLight }}
                         >
-                          {item.name}
+                          {displayName}
                         </span>
                         {isFemale && (
                           <span

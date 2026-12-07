@@ -97,7 +97,7 @@ interface NarratorFull12StatsData {
 }
 
 const BOOK_FILTER_OPTIONS = [
-  { id: 'all', label: 'جميع المصنفات (١٥)' },
+  { id: 'all', label: 'جميع المصنفات (٢٥)' },
   { id: 'bukhari', label: 'البخاري' },
   { id: 'muslim', label: 'مسلم' },
   { id: 'abu-dawud', label: 'أبو داود' },
@@ -107,6 +107,16 @@ const BOOK_FILTER_OPTIONS = [
   { id: 'malik', label: 'الموطأ' },
   { id: 'ahmad', label: 'أحمد' },
   { id: 'darimi', label: 'الدارمي' },
+  { id: 'ibn-hibban', label: 'ابن حبان' },
+  { id: 'ibn-khuzaymah', label: 'ابن خزيمة' },
+  { id: 'hakim', label: 'المستدرك للحاكم' },
+  { id: 'daraqutni', label: 'سنن الدارقطني' },
+  { id: 'abu-yala', label: 'مسند أبي يعلى' },
+  { id: 'bazzar', label: 'مسند البزار' },
+  { id: 'abd-al-razzaq', label: 'مصنف عبد الرزاق' },
+  { id: 'bayhaqi', label: 'السنن الكبرى للبيهقي' },
+  { id: 'tabarani', label: 'المعجم الكبير للطبراني' },
+  { id: 'ibn-abi-shaybah', label: 'مصنف ابن أبي شيبة' },
   { id: 'aladab-almufrad', label: 'الأدب المفرد' },
   { id: 'shamail', label: 'الشمائل' },
   { id: 'bulugh', label: 'بلوغ المرام' },

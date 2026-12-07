@@ -27,12 +27,108 @@ import {
 } from '../utils/hadithTadlisAnalyzer.ts';
 import { computeDocumentedHadithGrading, loadBookGradesMap } from './hadithGradingEngine.ts';
 
+type RawSupplementNarrator = Partial<NarratorRecord> & {
+  id?: string;
+  tabaqah?: string;
+  source?: string;
+};
+
+function normalizeSupplementTabaqah(raw?: string): NarratorRecord['tabaqah'] {
+  switch (raw) {
+    case 'prophet':
+    case 'sahabi':
+    case 'tabii':
+    case 'atba-tabii':
+    case 'shaykh-musannif':
+    case 'musannif':
+      return raw;
+    case 'tabii-wusta':
+    case 'tabii-sughra':
+      return 'tabii';
+    default:
+      return 'atba-tabii';
+  }
+}
+
+function normalizeSupplementNarrator(id: string, raw: RawSupplementNarrator): NarratorRecord {
+  const safeId = (raw.id || id).trim();
+  const shortName = (raw.shortName || raw.fullName || safeId).trim();
+  const fullName = (raw.fullName || shortName).trim();
+  const tabaqah = normalizeSupplementTabaqah(raw.tabaqah);
+  return {
+    id: safeId,
+    fullName,
+    shortName,
+    kunyahAndLaqab: (raw.kunyahAndLaqab || '').trim() || 'لم تتوفر بيانات موثقة',
+    nisbahAndCity: (raw.nisbahAndCity || '').trim() || 'لم تتوفر بيانات موثقة',
+    birthYear: (raw.birthYear || '').trim() || 'لم تتوفر بيانات موثقة',
+    deathYear: (raw.deathYear || '').trim() || 'لم تتوفر بيانات موثقة',
+    tabaqah,
+    tabaqahLabel: (raw.tabaqahLabel || '').trim() || 'راوٍ من رجال الأسانيد',
+    gender: raw.gender === 'female' ? 'female' : 'male',
+    isMotherOfBelievers: Boolean(raw.isMotherOfBelievers),
+    aliases: Array.isArray(raw.aliases) ? raw.aliases : [],
+    teacherIds: Array.isArray(raw.teacherIds) ? raw.teacherIds : [],
+    documentedTeachers: Array.isArray(raw.documentedTeachers) ? raw.documentedTeachers : [],
+    studentIds: Array.isArray(raw.studentIds) ? raw.studentIds : [],
+    documentedStudents: Array.isArray(raw.documentedStudents) ? raw.documentedStudents : [],
+    jarhWaTadil: Array.isArray(raw.jarhWaTadil) ? raw.jarhWaTadil : [],
+    reliabilityGrade: (raw.reliabilityGrade || '').trim() || 'لم تتوفر بيانات موثقة',
+    biographySources: Array.isArray(raw.biographySources) ? raw.biographySources : [],
+    ...(raw.tadlisInfo ? { tadlisInfo: raw.tadlisInfo } : {}),
+    ...(raw.ikhtilatInfo ? { ikhtilatInfo: raw.ikhtilatInfo } : {})
+  };
+}
+
 let enrichedNarratorsCache: Record<string, NarratorRecord> | null = null;
-function getEnrichedNarratorsMap(): Record<string, NarratorRecord> {
+export function getEnrichedNarratorsMap(): Record<string, NarratorRecord> {
   if (!enrichedNarratorsCache) {
-    enrichedNarratorsCache = applyNarratorScholarlyEnrichments(INITIAL_NARRATORS);
+    const merged: Record<string, NarratorRecord> = {};
+    const supplement = readJsonSafe<Record<string, RawSupplementNarrator>>('narrators-supplement.json');
+    if (supplement && typeof supplement === 'object') {
+      for (const [id, raw] of Object.entries(supplement)) {
+        if (!raw || typeof raw !== 'object') continue;
+        merged[id] = normalizeSupplementNarrator(id, raw);
+      }
+    }
+    // Canonical curated entries take precedence over supplement entries on ID overlap
+    for (const [id, rec] of Object.entries(INITIAL_NARRATORS)) {
+      merged[id] = rec;
+    }
+    enrichedNarratorsCache = applyNarratorScholarlyEnrichments(merged);
   }
   return enrichedNarratorsCache;
+}
+
+export function getNarratorRecordById(narratorId: string): NarratorRecord | null {
+  const map = getEnrichedNarratorsMap();
+  return map[narratorId] || null;
+}
+
+export function collectMatchedNarratorRecords(
+  record: IndexedHadithIsnadRecord | null | undefined
+): Record<string, NarratorRecord> {
+  const out: Record<string, NarratorRecord> = {};
+  if (!record) return out;
+  const map = getEnrichedNarratorsMap();
+  const addId = (id?: string) => {
+    if (!id || out[id]) return;
+    const found = map[id];
+    if (found) out[id] = found;
+  };
+  addId(record.companionId);
+  if (Array.isArray(record.matchedNarratorIds)) {
+    for (const id of record.matchedNarratorIds) addId(id);
+  }
+  if (Array.isArray(record.routes)) {
+    for (const rt of record.routes) {
+      if (!Array.isArray(rt.nodes)) continue;
+      for (const nd of rt.nodes) {
+        addId(nd.matchedNarratorId);
+      }
+    }
+  }
+  return out;
 }
 
 export const ISNAD_UNAVAILABLE_MESSAGE =
@@ -112,6 +208,7 @@ function shouldCompressIsnadFile(filename: string): boolean {
   return (
     filename === 'encyclopedia-index.json' ||
     filename === 'narrator-index.json' ||
+    filename === 'narrators-supplement.json' ||
     (filename.startsWith('book-') && filename.endsWith('.json'))
   );
 }
@@ -1370,8 +1467,9 @@ function buildNormalizedSearchForEntry(e: {
   const attrWords = e.a.map((a) => COMPACT_ATTR_KEYWORDS[a] || a).join(' ');
   const narratorNames: string[] = [];
   const seenNames = new Set<string>();
+  const allNarrators = getEnrichedNarratorsMap();
   for (const nid of e.mn) {
-    const nr = INITIAL_NARRATORS[nid];
+    const nr = allNarrators[nid];
     if (nr && !seenNames.has(nr.shortName)) {
       seenNames.add(nr.shortName);
       narratorNames.push(nr.shortName);
@@ -1615,8 +1713,9 @@ export function rebuildCoverageSummaryAndNarratorIndex(
     'agreed-upon': 0
   };
 
+  const allNarratorsMap = getEnrichedNarratorsMap();
   const femaleIdSet = new Set(
-    Object.values(INITIAL_NARRATORS)
+    Object.values(allNarratorsMap)
       .filter((n) => n.gender === 'female')
       .map((n) => n.id)
   );
@@ -1694,8 +1793,8 @@ export function rebuildCoverageSummaryAndNarratorIndex(
           for (const nd of rt.nodes || []) {
             if (nd.roleKind === 'prophet' || nd.roleKind === 'collector') continue;
             if (nd.name) allIsnadNamesSet.add(nd.name);
-            if (nd.matchedNarratorId && INITIAL_NARRATORS[nd.matchedNarratorId]) {
-              const nr = INITIAL_NARRATORS[nd.matchedNarratorId];
+            if (nd.matchedNarratorId && allNarratorsMap[nd.matchedNarratorId]) {
+              const nr = allNarratorsMap[nd.matchedNarratorId];
               allIsnadNamesSet.add(nr.shortName);
               allIsnadNamesSet.add(nr.fullName);
               if (nr.kunyahAndLaqab && !nr.kunyahAndLaqab.includes('لم تتوفر')) {
@@ -1844,7 +1943,7 @@ export function rebuildCoverageSummaryAndNarratorIndex(
     }
   }
 
-  const allCanonical = Object.values(INITIAL_NARRATORS).filter(
+  const allCanonical = Object.values(allNarratorsMap).filter(
     (n) => n.id !== 'prophet-muhammad'
   );
   const femaleAll = allCanonical.filter((n) => n.gender === 'female');
@@ -2259,7 +2358,7 @@ function findCanonicalNarratorsMatchingQuery(normQ: string): NarratorRecord[] {
   if (cleanedQ.includes('ابو ')) qVariants.add(cleanedQ.replace(/ابو /g, 'ابي '));
   if (cleanedQ.includes('ابي ')) qVariants.add(cleanedQ.replace(/ابي /g, 'ابو '));
 
-  const enriched = applyNarratorScholarlyEnrichments(INITIAL_NARRATORS);
+  const enriched = getEnrichedNarratorsMap();
   const scored: Array<{ rec: NarratorRecord; score: number }> = [];
 
   for (const rec of Object.values(enriched)) {
@@ -2336,7 +2435,7 @@ export function browseEncyclopediaHadiths(opts: {
   // Precompute narrator IDs matching a specific Jarh wa Ta'dil grade filter if requested
   let narratorGradeMatchSet: Set<string> | null = null;
   if (opts.narratorGrade && opts.narratorGrade !== 'all') {
-    const enriched = applyNarratorScholarlyEnrichments(INITIAL_NARRATORS);
+    const enriched = getEnrichedNarratorsMap();
     narratorGradeMatchSet = new Set<string>();
     for (const rec of Object.values(enriched)) {
       const cls = classifyNarratorJarhTadil(rec);
@@ -2548,7 +2647,7 @@ export function browseEncyclopediaHadiths(opts: {
       hasFemaleNarrator: Boolean(e.f),
       scholarSummary: e.ss,
       matchedNarratorNames: e.mn
-        .map((nid) => INITIAL_NARRATORS[nid]?.shortName)
+        .map((nid) => getEnrichedNarratorsMap()[nid]?.shortName)
         .filter((x): x is string => Boolean(x))
         .slice(0, 5)
     };
@@ -2733,3 +2832,133 @@ export function getIndexedHadithsByNarrator(opts: {
     items: list.slice(start, start + safeLimit)
   };
 }
+
+export interface NarratorDirectoryItem extends NarratorRecord {
+  indexedHadithCount: number;
+}
+
+interface NarratorDirectoryEntry {
+  record: NarratorRecord;
+  normSearch: string;
+  indexedHadithCount: number;
+}
+
+let narratorDirectoryCache: NarratorDirectoryEntry[] | null = null;
+
+function getNarratorDirectoryCache(): NarratorDirectoryEntry[] {
+  if (narratorDirectoryCache) return narratorDirectoryCache;
+  const allMap = getEnrichedNarratorsMap();
+  const nIndex = getNarratorIndexCached();
+  const list: NarratorDirectoryEntry[] = [];
+
+  for (const rec of Object.values(allMap)) {
+    if (rec.id === 'prophet-muhammad') continue;
+    const refs = nIndex[rec.id];
+    const count = Array.isArray(refs) ? refs.length : 0;
+    const normSearch = normalizeArabicIsnadToken(
+      `${rec.shortName} ${rec.fullName} ${rec.kunyahAndLaqab || ''} ${rec.nisbahAndCity || ''} ${rec.reliabilityGrade || ''} ${(rec.aliases || []).join(' ')}`
+    );
+    list.push({ record: rec, normSearch, indexedHadithCount: count });
+  }
+
+  // Sort by indexed hadith count descending so major companions & imams appear first
+  list.sort((a, b) => b.indexedHadithCount - a.indexedHadithCount);
+  narratorDirectoryCache = list;
+  return list;
+}
+
+export function browseAllNarrators(opts: {
+  q?: string;
+  tabaqah?: string;
+  gender?: 'all' | 'male' | 'female';
+  page?: number;
+  limit?: number;
+}): {
+  ok: true;
+  total: number;
+  totalCatalogNarrators: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  items: NarratorDirectoryItem[];
+} {
+  const directory = getNarratorDirectoryCache();
+  const nIndex = getNarratorIndexCached();
+  const totalCatalogNarrators = Object.keys(nIndex).length || directory.length;
+  const normQ = opts.q ? normalizeArabicIsnadToken(opts.q) : '';
+  const tokens = normQ ? normQ.split(' ').filter((t) => t.length >= 2) : [];
+  const variantGroups = tokens.map(expandArabicSearchTokenVariants);
+  const tabFilter = opts.tabaqah && opts.tabaqah !== 'all' ? opts.tabaqah : null;
+  const genderFilter = opts.gender && opts.gender !== 'all' ? opts.gender : null;
+
+  const matched: Array<{ entry: NarratorDirectoryEntry; score: number }> = [];
+
+  for (let i = 0; i < directory.length; i++) {
+    const entry = directory[i];
+    const rec = entry.record;
+    if (tabFilter && rec.tabaqah !== tabFilter) continue;
+    if (genderFilter === 'female' && rec.gender !== 'female') continue;
+    if (genderFilter === 'male' && rec.gender === 'female') continue;
+
+    if (normQ) {
+      if (variantGroups.length > 0 && !matchesArabicVariantGroups(entry.normSearch, variantGroups)) {
+        continue;
+      }
+      const normShort = normalizeArabicIsnadToken(rec.shortName);
+      const normFull = normalizeArabicIsnadToken(rec.fullName);
+      let score = 0;
+      if (normShort === normQ || normFull === normQ) score += 1000;
+      else if (normShort.startsWith(normQ) || normFull.startsWith(normQ)) score += 400;
+      else if (normShort.includes(normQ)) score += 200;
+      score += Math.min(150, entry.indexedHadithCount);
+      matched.push({ entry, score });
+    } else {
+      matched.push({ entry, score: entry.indexedHadithCount });
+    }
+  }
+
+  if (normQ) {
+    matched.sort((a, b) => b.score - a.score);
+  }
+
+  const safeLimit = Math.max(1, Math.min(60, opts.limit || 36));
+  const safePage = Math.max(1, Math.min(1000, opts.page || 1));
+  const total = matched.length;
+  const totalPages = Math.max(1, Math.ceil(total / safeLimit));
+  const clampedPage = Math.min(safePage, totalPages);
+  const start = (clampedPage - 1) * safeLimit;
+
+  const items: NarratorDirectoryItem[] = matched
+    .slice(start, start + safeLimit)
+    .map(({ entry }) => ({
+      ...entry.record,
+      indexedHadithCount: entry.indexedHadithCount
+    }));
+
+  return {
+    ok: true,
+    total,
+    totalCatalogNarrators,
+    page: clampedPage,
+    limit: safeLimit,
+    totalPages,
+    items
+  };
+}
+
+export function getNarratorIndexCounts(narratorId: string): {
+  hadiths: number;
+  routes: number;
+} {
+  const nIndex = getNarratorIndexCached();
+  const list = nIndex[narratorId];
+  if (!Array.isArray(list) || list.length === 0) {
+    return { hadiths: 0, routes: 0 };
+  }
+  let routes = 0;
+  for (let i = 0; i < list.length; i++) {
+    routes += Math.max(1, Number(list[i].routesCount) || 1);
+  }
+  return { hadiths: list.length, routes };
+}
+

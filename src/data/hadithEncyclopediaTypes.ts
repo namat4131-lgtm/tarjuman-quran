@@ -389,6 +389,7 @@ export interface StandaloneHadithDetailResponse {
   isnadText: string;
   matnText: string;
   record: IndexedHadithIsnadRecord;
+  matchedNarrators?: Record<string, NarratorRecord>;
   parallelNarrations: Array<{
     bookId: string;
     bookTitleAr: string;

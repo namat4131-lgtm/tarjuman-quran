@@ -3,13 +3,17 @@ import path from 'path';
 import express from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
+  browseAllNarrators,
   browseEncyclopediaHadiths,
+  collectMatchedNarratorRecords,
   type EngineBookSourceMeta,
   type EngineParsedHadithInput,
   expandArabicSearchTokenVariants,
   findParallelNarrationsInIndex,
   getIndexedHadithsByNarrator,
   getIsnadCoverageStatus,
+  getNarratorIndexCounts,
+  getNarratorRecordById,
   getSingleHadithIsnadRecord,
   ISNAD_UNAVAILABLE_MESSAGE,
   loadPersistedBookPublic,
@@ -1528,7 +1532,8 @@ ${groundedContext}
       }
       res.json({
         ok: true,
-        record
+        record,
+        matchedNarrators: collectMatchedNarratorRecords(record)
       });
     } catch {
       res.status(502).json({
@@ -1760,6 +1765,7 @@ ${groundedContext}
         isnadText: found.isnadText,
         matnText: found.matnText,
         record,
+        matchedNarrators: collectMatchedNarratorRecords(record),
         parallelNarrations
       });
     } catch {
@@ -1851,6 +1857,72 @@ ${groundedContext}
       res.status(500).json({
         ok: false,
         error: 'تعذّر احتساب الإحصائيات المستقلة للراوي حالياً.'
+      });
+    }
+  });
+
+  // 16. Extended Narrators Directory (Search & Paginate All 10,210 Narrators)
+  router.get('/encyclopedia/narrators', (req, res) => {
+    const q = String(req.query.q || '').trim().slice(0, 120);
+    const rawTabaqah = String(req.query.tabaqah || 'all').trim();
+    const allowedTabaqat = new Set([
+      'all',
+      'sahabi',
+      'tabii',
+      'atba-tabii',
+      'shaykh-musannif',
+      'musannif'
+    ]);
+    const tabaqah = allowedTabaqat.has(rawTabaqah) ? rawTabaqah : 'all';
+    const rawGender = String(req.query.gender || 'all').trim();
+    const gender: 'all' | 'male' | 'female' =
+      rawGender === 'male' || rawGender === 'female' ? rawGender : 'all';
+    const page = Math.max(1, Math.min(1000, Number(req.query.page) || 1));
+    const limit = Math.max(1, Math.min(60, Number(req.query.limit) || 36));
+
+    try {
+      const result = browseAllNarrators({ q, tabaqah, gender, page, limit });
+      res.setHeader('Cache-Control', 'public, max-age=30');
+      res.json(result);
+    } catch {
+      res.status(500).json({
+        ok: false,
+        error: 'تعذّر البحث في سجل رواة الموسوعة حالياً.'
+      });
+    }
+  });
+
+  // 17. Single Narrator Full Biography Lookup (Works for All 10,210 Narrators)
+  router.get('/encyclopedia/narrator/:narratorId', (req, res) => {
+    const narratorId = String(req.params.narratorId || '').trim();
+    if (!VALID_NARRATOR_ID_RE.test(narratorId)) {
+      res.status(400).json({
+        ok: false,
+        error: 'معرّف الراوي غير صالح.'
+      });
+      return;
+    }
+    try {
+      const narrator = getNarratorRecordById(narratorId);
+      if (!narrator) {
+        res.status(404).json({
+          ok: false,
+          error: 'لم يُعثر على ترجمة لهذا الراوي في قاعدة بيانات الموسوعة.'
+        });
+        return;
+      }
+      const counts = getNarratorIndexCounts(narratorId);
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.json({
+        ok: true,
+        narrator,
+        indexedHadithCount: counts.hadiths,
+        indexedRoutesCount: counts.routes
+      });
+    } catch {
+      res.status(500).json({
+        ok: false,
+        error: 'تعذّر جلب ترجمة الراوي حالياً.'
       });
     }
   });

@@ -250,11 +250,40 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
   const [liveSearchError, setLiveSearchError] = useState<string | null>(null);
   const [liveSearchQueried, setLiveSearchQueried] = useState('');
 
-  // Narrators Directory Filter
+  // Narrators Directory Filter + Server Pagination (all 10,210 narrators)
   const [narratorSearch, setNarratorSearch] = useState('');
   const [narratorTabaqahFilter, setNarratorTabaqahFilter] = useState<'all' | NarratorTabaqah>('all');
   const [narratorGenderFilter, setNarratorGenderFilter] = useState<'all' | 'male' | 'female'>('all');
   const [selectedFemaleNarratorId, setSelectedFemaleNarratorId] = useState<string | null>(null);
+  const [dynamicNarrators, setDynamicNarrators] = useState<Record<string, NarratorRecord>>({});
+  const [narratorDirPage, setNarratorDirPage] = useState<number>(1);
+  const [narratorDirItems, setNarratorDirItems] = useState<
+    Array<NarratorRecord & { indexedHadithsCount?: number; indexedRoutesCount?: number }>
+  >([]);
+  const [narratorDirTotal, setNarratorDirTotal] = useState<number | null>(null);
+  const [narratorDirTotalPages, setNarratorDirTotalPages] = useState<number>(1);
+  const [narratorDirLoading, setNarratorDirLoading] = useState<boolean>(false);
+  const [narratorDirServerReady, setNarratorDirServerReady] = useState<boolean>(false);
+
+  const registerDynamicNarrators = React.useCallback((recs: Record<string, NarratorRecord>) => {
+    if (!recs || Object.keys(recs).length === 0) return;
+    setDynamicNarrators((prev) => {
+      let changed = false;
+      for (const id of Object.keys(recs)) {
+        if (!prev[id]) {
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) return prev;
+      return { ...prev, ...recs };
+    });
+  }, []);
+
+  const effectiveNarrators = useMemo<Record<string, NarratorRecord>>(
+    () => ({ ...dynamicNarrators, ...store.narrators }),
+    [dynamicNarrators, store.narrators]
+  );
 
   // Reading Preferences & Status
   const [fontScale, setFontScale] = useState<number>(1);
@@ -314,6 +343,87 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
     [store.hadiths]
   );
 
+  // Reset directory page when filters change
+  useEffect(() => {
+    setNarratorDirPage(1);
+  }, [narratorSearch, narratorTabaqahFilter, narratorGenderFilter]);
+
+  // Fetch paginated narrators across the full 10,210-narrator catalog when on the directory page
+  useEffect(() => {
+    if (page !== 'narrators' || !isOnline) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setNarratorDirLoading(true);
+      const params = new URLSearchParams();
+      if (narratorSearch.trim()) params.set('q', narratorSearch.trim());
+      if (narratorTabaqahFilter !== 'all') params.set('tabaqah', narratorTabaqahFilter);
+      if (narratorGenderFilter !== 'all') params.set('gender', narratorGenderFilter);
+      params.set('page', String(narratorDirPage));
+      params.set('limit', '36');
+
+      fetch(`/api/hadith/encyclopedia/narrators?${params.toString()}`)
+        .then((r) => r.json())
+        .then((res) => {
+          if (cancelled) return;
+          if (res && res.ok && Array.isArray(res.items)) {
+            const list = res.items as Array<
+              NarratorRecord & { indexedHadithsCount?: number; indexedRoutesCount?: number }
+            >;
+            setNarratorDirItems(list);
+            setNarratorDirTotal(typeof res.total === 'number' ? res.total : list.length);
+            setNarratorDirTotalPages(Math.max(1, Number(res.totalPages) || 1));
+            setNarratorDirServerReady(true);
+            const batch: Record<string, NarratorRecord> = {};
+            for (const item of list) {
+              batch[item.id] = item;
+            }
+            registerDynamicNarrators(batch);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setNarratorDirServerReady(false);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setNarratorDirLoading(false);
+        });
+    }, narratorSearch.trim() ? 200 : 0);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    page,
+    isOnline,
+    narratorSearch,
+    narratorTabaqahFilter,
+    narratorGenderFilter,
+    narratorDirPage,
+    registerDynamicNarrators
+  ]);
+
+  // On-demand fetch if selectedNarratorId or fullBioNarratorId is from the 9,967 supplement and not yet cached
+  useEffect(() => {
+    const missingId =
+      (selectedNarratorId && !effectiveNarrators[selectedNarratorId] ? selectedNarratorId : null) ||
+      (fullBioNarratorId && !effectiveNarrators[fullBioNarratorId] ? fullBioNarratorId : null);
+    if (!missingId || !isOnline) return;
+    let cancelled = false;
+    fetch(`/api/hadith/encyclopedia/narrator/${encodeURIComponent(missingId)}`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (!cancelled && res && res.ok && res.narrator) {
+          registerDynamicNarrators({ [res.narrator.id]: res.narrator as NarratorRecord });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedNarratorId, fullBioNarratorId, effectiveNarrators, isOnline, registerDynamicNarrators]);
+
   // Fetch real open-library occurrences whenever user opens a narrator's Hadiths list modal
   useEffect(() => {
     if (!narratorHadithsModalId) {
@@ -322,7 +432,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       setNarratorLiveLoading(false);
       return;
     }
-    const rec = store.narrators[narratorHadithsModalId];
+    const rec = effectiveNarrators[narratorHadithsModalId];
     if (!rec || rec.id === 'prophet-muhammad' || !isOnline) {
       setNarratorLiveItems([]);
       setNarratorLiveTotal(null);
@@ -365,7 +475,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [narratorHadithsModalId, store.narrators, isOnline]);
+  }, [narratorHadithsModalId, effectiveNarrators, isOnline]);
 
   // Admin state (preserved 100%)
   const [adminSubTab, setAdminSubTab] = useState<
@@ -525,7 +635,9 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       : publishedHadiths.filter((h) => h.grade === 'muttafaq' || h.grade === 'sahih').length;
 
     const totalBooks = allBooksList.length;
-    const totalNarrators = Math.max(0, allNarratorsList.length - 1); // excluding Prophet ﷺ root node
+    const totalNarrators =
+      isnadCoverageStatus?.narratorsSummary?.totalCanonicalNarrators ||
+      Math.max(0, allNarratorsList.length - 1); // excluding Prophet ﷺ root node
 
     return {
       totalHadiths,
@@ -575,8 +687,8 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
   );
 
   const selectedNarrator = useMemo(
-    () => (selectedNarratorId ? store.narrators[selectedNarratorId] || null : null),
-    [selectedNarratorId, store.narrators]
+    () => (selectedNarratorId ? effectiveNarrators[selectedNarratorId] || null : null),
+    [selectedNarratorId, effectiveNarrators]
   );
 
   const selectedBook = useMemo(
@@ -825,12 +937,31 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
   };
 
   const openNarratorFullBio = (narratorId: string, fromPage?: EncyclopediaPage) => {
-    if (!store.narrators[narratorId]) {
+    const targetPrev = fromPage || (page === 'narrator-bio' ? previousBioPage : page);
+    if (!effectiveNarrators[narratorId]) {
+      if (isOnline) {
+        fetch(`/api/hadith/encyclopedia/narrator/${encodeURIComponent(narratorId)}`)
+          .then((r) => r.json())
+          .then((res) => {
+            if (res && res.ok && res.narrator) {
+              registerDynamicNarrators({ [res.narrator.id]: res.narrator as NarratorRecord });
+              setSelectedNarratorId(null);
+              setPreviousBioPage(targetPrev);
+              setFullBioNarratorId(res.narrator.id);
+              setPage('narrator-bio');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              setSelectedNarratorId(narratorId);
+            }
+          })
+          .catch(() => setSelectedNarratorId(narratorId));
+        return;
+      }
       setSelectedNarratorId(narratorId);
       return;
     }
     setSelectedNarratorId(null);
-    setPreviousBioPage(fromPage || (page === 'narrator-bio' ? previousBioPage : page));
+    setPreviousBioPage(targetPrev);
     setFullBioNarratorId(narratorId);
     setPage('narrator-bio');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1956,7 +2087,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
         <StandaloneHadithDetailPage
           bookId={standaloneTarget.bookId}
           idInBook={standaloneTarget.idInBook}
-          narrators={store.narrators}
+          narrators={effectiveNarrators}
           narratorStatsMap={narratorStatsMap}
           encyclopediaTheme={activeThemeSpec}
           customThemeConfig={activeCustomTreeConfig}
@@ -1964,6 +2095,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
           fontScale={fontScale}
           onFontScaleChange={setFontScale}
           onSelectNarrator={(nid) => setSelectedNarratorId(nid)}
+          onRegisterNarrators={registerDynamicNarrators}
           onUnmatchedNarratorClick={(name) => setUnmatchedNarratorName(name)}
           onOpenOtherHadith={(bId, num) => openStandaloneHadith(bId, num, previousStandalonePage)}
           onBack={() => {
@@ -1980,10 +2112,10 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       {/* ================================================================= */}
       {/* 1D. COMPLETE 13-POINT NARRATOR BIOGRAPHY PAGE                     */}
       {/* ================================================================= */}
-      {page === 'narrator-bio' && fullBioNarratorId && store.narrators[fullBioNarratorId] && (
+      {page === 'narrator-bio' && fullBioNarratorId && effectiveNarrators[fullBioNarratorId] && (
         <NarratorFullBiographyPage
-          narrator={store.narrators[fullBioNarratorId]}
-          narrators={store.narrators}
+          narrator={effectiveNarrators[fullBioNarratorId]}
+          narrators={effectiveNarrators}
           books={store.books}
           curatedHadiths={publishedHadiths}
           narratorStatsMap={narratorStatsMap}
@@ -2178,7 +2310,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
         <HadithLiveBookReader
           book={selectedBook}
           curatedHadiths={getHadithsByBook(store, selectedBook.id)}
-          narrators={store.narrators}
+          narrators={effectiveNarrators}
           narratorStatsMap={narratorStatsMap}
           encyclopediaTheme={activeThemeSpec}
           theme={theme}
@@ -2196,6 +2328,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
           }
           onSelectNarrator={(nid) => setSelectedNarratorId(nid)}
           onSelectNarratorHadiths={(nid) => setNarratorHadithsModalId(nid)}
+          onRegisterNarrators={registerDynamicNarrators}
         />
       )}
 
@@ -3871,6 +4004,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                   <option value="tabii">التابعون</option>
                   <option value="atba-tabii">أتباع التابعين</option>
                   <option value="shaykh-musannif">شيوخ المصنّفين</option>
+                  <option value="musannif">المصنّفون والحفّاظ</option>
                 </select>
               </div>
             </div>
@@ -3923,83 +4057,156 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                 فتح القسم المستقل للصحابيات والراويات ←
               </button>
             </div>
+
+            {isOnline && narratorDirServerReady && narratorDirTotal !== null && (
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs opacity-75">
+                <span>
+                  المعروض: {narratorDirTotal.toLocaleString('ar-EG')} راوٍ مطابق
+                  {narratorDirTotalPages > 1
+                    ? ` · صفحة ${narratorDirPage.toLocaleString('ar-EG')} من ${narratorDirTotalPages.toLocaleString('ar-EG')}`
+                    : ''}
+                </span>
+                {narratorDirLoading && (
+                  <span className="inline-flex items-center gap-1.5 font-bold text-[var(--he-accent)]">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    جارٍ تحديث القائمة...
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredNarrators.map((n) => {
-              const jt = classifyNarratorJarhTadil(n);
-              const jtMeta = jt.spec;
-              const count = getHadithsByNarrator(store, n.id).length;
-              const indexedCount =
-                isnadCoverageStatus?.narratorsSummary.allNarratorHadithCounts[n.id]?.hadiths || 0;
-              return (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => openNarratorFullBio(n.id, 'narrators')}
-                  className={`rounded-2xl border p-4 sm:p-5 text-right space-y-2.5 cursor-pointer transition-colors ${
-                    isDark
-                      ? 'bg-[var(--he-surface)] border-white/10 hover:border-emerald-700/60'
-                      : 'bg-[var(--he-surface)] border-[var(--he-border)] hover:border-[var(--he-primary)] shadow-xs'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className="px-2 py-0.5 rounded-md border text-[10.5px] font-black"
-                        style={{
-                          backgroundColor: isDark ? jtMeta.bgDark : jtMeta.bgLight,
-                          borderColor: isDark ? jtMeta.borderDark : jtMeta.borderLight,
-                          color: isDark ? jtMeta.textDark : jtMeta.textLight
-                        }}
-                      >
-                        {jtMeta.label}
-                      </span>
-                      {jt.isMudallis && (
-                        <span
-                          className="px-1.5 py-0.5 rounded-md border text-[10px] font-black"
-                          style={{
-                            backgroundColor: isDark ? '#2E1065' : '#F3E8FF',
-                            borderColor: isDark ? '#C084FC' : '#7E22CE',
-                            color: isDark ? '#E9D5FF' : '#581C87'
-                          }}
-                        >
-                          مدلس
+          {narratorDirLoading && narratorDirItems.length === 0 && isOnline ? (
+            <div className="py-12 flex items-center justify-center gap-2 text-sm font-bold opacity-75">
+              <Loader2 className="w-5 h-5 animate-spin text-[var(--he-accent)]" />
+              <span>جارٍ تحميل معجم الرواة الموسّع...</span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {(isOnline && narratorDirServerReady ? narratorDirItems : filteredNarrators).map(
+                (n) => {
+                  const jt = classifyNarratorJarhTadil(n);
+                  const jtMeta = jt.spec;
+                  const count = getHadithsByNarrator(store, n.id).length;
+                  const extraCounts = n as NarratorRecord & {
+                    indexedHadithsCount?: number;
+                  };
+                  const indexedCount =
+                    typeof extraCounts.indexedHadithsCount === 'number'
+                      ? extraCounts.indexedHadithsCount
+                      : isnadCoverageStatus?.narratorsSummary.allNarratorHadithCounts[n.id]
+                          ?.hadiths || 0;
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => openNarratorFullBio(n.id, 'narrators')}
+                      className={`rounded-2xl border p-4 sm:p-5 text-right space-y-2.5 cursor-pointer transition-colors ${
+                        isDark
+                          ? 'bg-[var(--he-surface)] border-white/10 hover:border-emerald-700/60'
+                          : 'bg-[var(--he-surface)] border-[var(--he-border)] hover:border-[var(--he-primary)] shadow-xs'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="px-2 py-0.5 rounded-md border text-[10.5px] font-black"
+                            style={{
+                              backgroundColor: isDark ? jtMeta.bgDark : jtMeta.bgLight,
+                              borderColor: isDark ? jtMeta.borderDark : jtMeta.borderLight,
+                              color: isDark ? jtMeta.textDark : jtMeta.textLight
+                            }}
+                          >
+                            {jtMeta.label}
+                          </span>
+                          {jt.isMudallis && (
+                            <span
+                              className="px-1.5 py-0.5 rounded-md border text-[10px] font-black"
+                              style={{
+                                backgroundColor: isDark ? '#2E1065' : '#F3E8FF',
+                                borderColor: isDark ? '#C084FC' : '#7E22CE',
+                                color: isDark ? '#E9D5FF' : '#581C87'
+                              }}
+                            >
+                              مدلس
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {n.gender === 'female' && (
+                            <span
+                              className="text-[10px] font-black px-1.5 py-0.5 rounded-md border"
+                              style={{
+                                backgroundColor: isDark ? 'rgba(190, 24, 93, 0.18)' : '#FDF2F8',
+                                borderColor: isDark ? '#F472B6' : '#DB2777',
+                                color: isDark ? '#FBCFE8' : '#9D174D'
+                              }}
+                            >
+                              {n.isMotherOfBelievers ? 'أم المؤمنين' : 'راوية'}
+                            </span>
+                          )}
+                          {n.deathYear && <span className="opacity-70">ت {n.deathYear}</span>}
+                        </div>
+                      </div>
+                      <div className="text-base font-black leading-snug">{n.shortName}</div>
+                      <div className="text-xs opacity-75 line-clamp-1">
+                        {n.tabaqahLabel} · {n.reliabilityGrade}
+                      </div>
+                      <div className="pt-1 flex items-center justify-between text-[11px] opacity-75">
+                        <span className="truncate max-w-[55%]">{n.nisbahAndCity || '—'}</span>
+                        <span className="font-bold text-[var(--he-accent)] dark:text-[var(--he-accent)] shrink-0">
+                          {indexedCount > 0
+                            ? `${indexedCount.toLocaleString('ar-EG')} حديث (مفهرس)`
+                            : `${count} ${count === 1 ? 'حديث' : 'أحاديث'}`}
                         </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {n.gender === 'female' && (
-                        <span
-                          className="text-[10px] font-black px-1.5 py-0.5 rounded-md border"
-                          style={{
-                            backgroundColor: isDark ? 'rgba(190, 24, 93, 0.18)' : '#FDF2F8',
-                            borderColor: isDark ? '#F472B6' : '#DB2777',
-                            color: isDark ? '#FBCFE8' : '#9D174D'
-                          }}
-                        >
-                          {n.isMotherOfBelievers ? 'أم المؤمنين' : 'راوية'}
-                        </span>
-                      )}
-                      <span className="opacity-70">ت {n.deathYear}</span>
-                    </div>
-                  </div>
-                  <div className="text-base font-black leading-snug">{n.shortName}</div>
-                  <div className="text-xs opacity-75 line-clamp-1">
-                    {n.tabaqahLabel} · {n.reliabilityGrade}
-                  </div>
-                  <div className="pt-1 flex items-center justify-between text-[11px] opacity-75">
-                    <span>{n.nisbahAndCity}</span>
-                    <span className="font-bold text-[var(--he-accent)] dark:text-[var(--he-accent)]">
-                      {indexedCount > 0
-                        ? `${indexedCount.toLocaleString('ar-EG')} حديث (مفهرس)`
-                        : `${count} ${count === 1 ? 'حديث' : 'أحاديث'}`}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                      </div>
+                    </button>
+                  );
+                }
+              )}
+            </div>
+          )}
+
+          {isOnline && narratorDirServerReady && narratorDirTotalPages > 1 && (
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                disabled={narratorDirPage <= 1 || narratorDirLoading}
+                onClick={() => {
+                  setNarratorDirPage((p) => Math.max(1, p - 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="px-4 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                style={{
+                  backgroundColor: 'var(--he-surface)',
+                  borderColor: 'var(--he-border)'
+                }}
+              >
+                <ChevronRight className="w-4 h-4" />
+                <span>السابق</span>
+              </button>
+              <span className="text-xs font-extrabold opacity-80">
+                صفحة {narratorDirPage.toLocaleString('ar-EG')} من{' '}
+                {narratorDirTotalPages.toLocaleString('ar-EG')}
+              </span>
+              <button
+                type="button"
+                disabled={narratorDirPage >= narratorDirTotalPages || narratorDirLoading}
+                onClick={() => {
+                  setNarratorDirPage((p) => Math.min(narratorDirTotalPages, p + 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="px-4 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                style={{
+                  backgroundColor: 'var(--he-surface)',
+                  borderColor: 'var(--he-border)'
+                }}
+              >
+                <span>التالي</span>
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -5339,7 +5546,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       {/* ================================================================= */}
       {/* NARRATOR HADITHS & ROUTES MODAL (Real DB Counts + 3-Part Clarity) */}
       {/* ================================================================= */}
-      {narratorHadithsModalId && store.narrators[narratorHadithsModalId] && (
+      {narratorHadithsModalId && effectiveNarrators[narratorHadithsModalId] && (
         <div
           className="fixed inset-0 z-[85] bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setNarratorHadithsModalId(null)}
@@ -5353,7 +5560,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
             }}
           >
             {(() => {
-              const nr = store.narrators[narratorHadithsModalId];
+              const nr = effectiveNarrators[narratorHadithsModalId];
               const stats = narratorStatsMap[nr.id] || {
                 distinctHadithCount: 0,
                 totalChainCount: 0,

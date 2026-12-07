@@ -67,6 +67,7 @@ interface HadithLiveBookReaderProps {
   onSelectCuratedHadith: (hadithId: string) => void;
   onSelectNarrator?: (narratorId: string) => void;
   onSelectNarratorHadiths?: (narratorId: string) => void;
+  onRegisterNarrators?: (recs: Record<string, NarratorRecord>) => void;
 }
 
 interface SingleLiveHadithState {
@@ -343,7 +344,8 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
   onBack,
   onSelectCuratedHadith,
   onSelectNarrator,
-  onSelectNarratorHadiths
+  onSelectNarratorHadiths,
+  onRegisterNarrators
 }) => {
   const isDark = theme === 'dark';
   const hasLiveApi = book.availability === 'live-full-api' && Boolean(book.openApiSlug);
@@ -377,8 +379,16 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
   const [loadingSingle, setLoadingSingle] = useState(false);
   const [showParsedIsnadTree, setShowParsedIsnadTree] = useState(true);
   const [serverIsnadRecord, setServerIsnadRecord] = useState<IndexedHadithIsnadRecord | null>(null);
+  const [serverMatchedNarrators, setServerMatchedNarrators] = useState<
+    Record<string, NarratorRecord>
+  >({});
   const [loadingServerIsnad, setLoadingServerIsnad] = useState(false);
   const liveIsnadSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const effectiveNarrators = useMemo<Record<string, NarratorRecord>>(
+    () => ({ ...(narrators || {}), ...serverMatchedNarrators }),
+    [narrators, serverMatchedNarrators]
+  );
 
   const showToast = (msg: string) => {
     setStatusNotice(msg);
@@ -400,6 +410,7 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
     setLoadingSingle(true);
     setShowParsedIsnadTree(true);
     setServerIsnadRecord(null);
+    setServerMatchedNarrators({});
     setErrorMsg(null);
     const scopeChapterId = opts.chapterId !== undefined ? opts.chapterId : selectedChapterId;
 
@@ -574,6 +585,7 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
   useEffect(() => {
     if (!singleHadith || !isOnline || !hasLiveApi) {
       setServerIsnadRecord(null);
+      setServerMatchedNarrators({});
       setLoadingServerIsnad(false);
       return;
     }
@@ -588,10 +600,18 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
       .then((data) => {
         if (!cancelled && data && data.ok && data.record) {
           setServerIsnadRecord(data.record as IndexedHadithIsnadRecord);
+          const matchedMap = (data.matchedNarrators || {}) as Record<string, NarratorRecord>;
+          setServerMatchedNarrators(matchedMap);
+          if (Object.keys(matchedMap).length > 0) {
+            onRegisterNarrators?.(matchedMap);
+          }
         }
       })
       .catch(() => {
-        if (!cancelled) setServerIsnadRecord(null);
+        if (!cancelled) {
+          setServerIsnadRecord(null);
+          setServerMatchedNarrators({});
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingServerIsnad(false);
@@ -1141,7 +1161,7 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-black opacity-80">الراويات من النساء في هذا السند:</span>
                     {serverIsnadRecord.femaleNarratorIds.map((fid) => {
-                      const fRec = narrators?.[fid];
+                      const fRec = effectiveNarrators[fid];
                       if (!fRec) return null;
                       return (
                         <button
@@ -1196,9 +1216,11 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
                             roleKind: nd.roleKind,
                             subtitle: nd.subtitle,
                             matchedNarrator: nd.matchedNarratorId
-                              ? narrators?.[nd.matchedNarratorId]
+                              ? effectiveNarrators[nd.matchedNarratorId]
                               : undefined,
-                            gender: nd.gender
+                            gender: nd.gender,
+                            transmissionLabel: nd.transmissionLabel,
+                            auditionKind: nd.auditionKind
                           }))
                         );
                       }
@@ -1208,7 +1230,7 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
                         book.shortCollectorName,
                         h.bookTitleAr,
                         String(h.idInBook),
-                        narrators
+                        effectiveNarrators
                       );
                     }
 
