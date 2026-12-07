@@ -1,0 +1,300 @@
+{
+  "ok": true,
+  "updatedAt": "2026-12-07T09:00:00+03:00",
+  "verificationRound": 2,
+  "overall": {
+    "totalHadithsInDatabase": 174629,
+    "processedHadiths": 174629,
+    "gradedHadiths": 108525,
+    "ungradedHadiths": 66104,
+    "gradedPercent": 62.15
+  },
+  "gradeBreakdown": {
+    "primaryGrades": {
+      "unverified": 66104,
+      "daif": 20766,
+      "sahih": 56375,
+      "hasan": 24092,
+      "daif-jiddan": 6638,
+      "mawdu": 654
+    }
+  },
+  "books": {
+    "abd-al-razzaq": {
+      "total": 18733,
+      "graded": 4121,
+      "ungraded": 14612,
+      "grades": {
+        "unverified": 14612,
+        "daif": 1807,
+        "sahih": 1502,
+        "hasan": 425,
+        "daif-jiddan": 376,
+        "mawdu": 11
+      }
+    },
+    "abu-yala": {
+      "total": 7493,
+      "graded": 6885,
+      "ungraded": 608,
+      "grades": {
+        "hasan": 2164,
+        "sahih": 2902,
+        "daif": 1328,
+        "daif-jiddan": 442,
+        "unverified": 608,
+        "mawdu": 49
+      }
+    },
+    "bayhaqi": {
+      "total": 19916,
+      "graded": 13528,
+      "ungraded": 6388,
+      "grades": {
+        "hasan": 4962,
+        "sahih": 4990,
+        "daif": 2700,
+        "unverified": 6388,
+        "daif-jiddan": 820,
+        "mawdu": 56
+      }
+    },
+    "bazzar": {
+      "total": 3315,
+      "graded": 2986,
+      "ungraded": 329,
+      "grades": {
+        "daif": 698,
+        "sahih": 773,
+        "hasan": 1046,
+        "unverified": 329,
+        "daif-jiddan": 433,
+        "mawdu": 36
+      }
+    },
+    "daraqutni": {
+      "total": 4229,
+      "graded": 3194,
+      "ungraded": 1035,
+      "grades": {
+        "sahih": 657,
+        "daif": 788,
+        "unverified": 1035,
+        "mawdu": 70,
+        "hasan": 966,
+        "daif-jiddan": 713
+      }
+    },
+    "hakim": {
+      "total": 8231,
+      "graded": 5608,
+      "ungraded": 2623,
+      "grades": {
+        "sahih": 976,
+        "hasan": 2273,
+        "mawdu": 64,
+        "daif": 1594,
+        "daif-jiddan": 701,
+        "unverified": 2623
+      }
+    },
+    "ibn-abi-shaybah": {
+      "total": 37224,
+      "graded": 8127,
+      "ungraded": 29097,
+      "grades": {
+        "sahih": 3224,
+        "daif": 2462,
+        "unverified": 29097,
+        "hasan": 2156,
+        "daif-jiddan": 275,
+        "mawdu": 10
+      }
+    },
+    "ibn-hibban": {
+      "total": 7635,
+      "graded": 7218,
+      "ungraded": 417,
+      "grades": {
+        "hasan": 2689,
+        "sahih": 3797,
+        "daif-jiddan": 47,
+        "daif": 680,
+        "unverified": 417,
+        "mawdu": 5
+      }
+    },
+    "ibn-khuzaymah": {
+      "total": 2851,
+      "graded": 2637,
+      "ungraded": 214,
+      "grades": {
+        "sahih": 1403,
+        "hasan": 954,
+        "daif": 239,
+        "unverified": 214,
+        "daif-jiddan": 39,
+        "mawdu": 2
+      }
+    },
+    "tabarani": {
+      "total": 21220,
+      "graded": 16753,
+      "ungraded": 4467,
+      "grades": {
+        "unverified": 4467,
+        "daif": 5456,
+        "sahih": 3411,
+        "daif-jiddan": 2635,
+        "hasan": 4963,
+        "mawdu": 288
+      }
+    },
+    "abu-dawud": {
+      "total": 5276,
+      "graded": 5274,
+      "ungraded": 2,
+      "grades": {
+        "sahih": 3857,
+        "daif": 925,
+        "hasan": 483,
+        "daif-jiddan": 7,
+        "mawdu": 2,
+        "unverified": 2
+      }
+    },
+    "ahmad": {
+      "total": 1374,
+      "graded": 0,
+      "ungraded": 1374,
+      "grades": {
+        "unverified": 1374
+      }
+    },
+    "aladab-almufrad": {
+      "total": 1326,
+      "graded": 0,
+      "ungraded": 1326,
+      "grades": {
+        "unverified": 1326
+      }
+    },
+    "bukhari": {
+      "total": 7277,
+      "graded": 7277,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 7277
+      }
+    },
+    "bulugh": {
+      "total": 559,
+      "graded": 559,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 554,
+        "hasan": 5
+      }
+    },
+    "darimi": {
+      "total": 3406,
+      "graded": 0,
+      "ungraded": 3406,
+      "grades": {
+        "unverified": 3406
+      }
+    },
+    "ibn-majah": {
+      "total": 4345,
+      "graded": 4341,
+      "ungraded": 4,
+      "grades": {
+        "sahih": 3097,
+        "hasan": 366,
+        "daif": 724,
+        "mawdu": 44,
+        "daif-jiddan": 110,
+        "unverified": 4
+      }
+    },
+    "malik": {
+      "total": 1860,
+      "graded": 1733,
+      "ungraded": 127,
+      "grades": {
+        "sahih": 1374,
+        "daif": 308,
+        "hasan": 50,
+        "mawdu": 1,
+        "unverified": 127
+      }
+    },
+    "muslim": {
+      "total": 7459,
+      "graded": 7459,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 7459
+      }
+    },
+    "nasai": {
+      "total": 5768,
+      "graded": 5756,
+      "ungraded": 12,
+      "grades": {
+        "sahih": 5142,
+        "daif": 408,
+        "hasan": 206,
+        "unverified": 12
+      }
+    },
+    "nawawi40": {
+      "total": 1,
+      "graded": 1,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 1
+      }
+    },
+    "qudsi40": {
+      "total": 20,
+      "graded": 20,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 20
+      }
+    },
+    "riyad": {
+      "total": 1057,
+      "graded": 1057,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 1057
+      }
+    },
+    "shamail": {
+      "total": 1,
+      "graded": 1,
+      "ungraded": 0,
+      "grades": {
+        "hasan": 1
+      }
+    },
+    "tirmidhi": {
+      "total": 4053,
+      "graded": 3990,
+      "ungraded": 63,
+      "grades": {
+        "sahih": 2902,
+        "daif": 649,
+        "hasan": 383,
+        "daif-jiddan": 40,
+        "mawdu": 16,
+        "unverified": 63
+      }
+    }
+  },
+  "narratorsSummary": {
+    "totalCanonicalNarrators": 10210
+  }
+}
