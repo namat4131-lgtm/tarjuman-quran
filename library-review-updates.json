@@ -1,0 +1,3023 @@
+{
+ "summary": {
+  "reviewed": 216,
+  "completed": 200,
+  "remainingNeedsReview": 16,
+  "duplicatesToMerge": 135,
+  "titlesCorrected": 145,
+  "authorsSetOrCorrected": 196,
+  "categoriesCorrected": 64,
+  "newAuthors": 13
+ },
+ "newAuthors": [
+  {
+   "id": "abw-bkr-albghdady",
+   "name": "أبو بكر البغدادي",
+   "shortName": "أبو بكر البغدادي",
+   "deathYear": "",
+   "specialties": [
+    "العقيدة والتوحيد"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "abw-dawd-alsjstany",
+   "name": "أبو داود السجستاني",
+   "shortName": "أبو داود السجستاني",
+   "deathYear": "",
+   "specialties": [
+    "الزهد والرقائق"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "abw-hajr-alsyd-bn-bsywny-zghlwl",
+   "name": "أبو هاجر السعيد بن بسيوني زغلول",
+   "shortName": "أبو هاجر السعيد بن بسيوني زغلول",
+   "deathYear": "",
+   "specialties": [
+    "الحديث وعلومه"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "abw-jfr-mhmd-bn-jryr-altbry",
+   "name": "أبو جعفر محمد بن جرير الطبري",
+   "shortName": "أبو جعفر محمد بن جرير الطبري",
+   "deathYear": "",
+   "specialties": [
+    "التاريخ والتراجم"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "ahmd-bn-mrw-bn-aby-asm",
+   "name": "أحمد بن عمرو بن أبي عاصم",
+   "shortName": "أحمد بن عمرو بن أبي عاصم",
+   "deathYear": "",
+   "specialties": [
+    "الحديث وعلومه"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "bd-alrhmn-bn-nasr-alsdy",
+   "name": "عبد الرحمن بن ناصر السعدي",
+   "shortName": "عبد الرحمن بن ناصر السعدي",
+   "deathYear": "",
+   "specialties": [
+    "التفسير وعلوم القرآن"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "ly-bn-alhsn-bn-hbh-allh-abn-sakr",
+   "name": "علي بن الحسن بن هبة الله ابن عساكر",
+   "shortName": "علي بن الحسن بن هبة الله ابن عساكر",
+   "deathYear": "",
+   "specialties": [
+    "التاريخ والتراجم"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "majd-bn-slyman-alrsy",
+   "name": "ماجد بن سليمان الرسي",
+   "shortName": "ماجد بن سليمان الرسي",
+   "deathYear": "",
+   "specialties": [
+    "العقيدة والتوحيد"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "mhmd-shms-alhq-alzym-abady",
+   "name": "محمد شمس الحق العظيم آبادي",
+   "shortName": "محمد شمس الحق العظيم آبادي",
+   "deathYear": "",
+   "specialties": [
+    "الحديث وعلومه"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "mjmw-ajza-hdythyh-adad-wthqyq-hmzh-ahmd-alzyn",
+   "name": "مجموع أجزاء حديثية — إعداد وتحقيق حمزة أحمد الزين",
+   "shortName": "مجموع أجزاء حديثية — إعداد وتحقيق حمزة أحمد الزين",
+   "deathYear": "",
+   "specialties": [
+    "الحديث وعلومه"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "mr-slyman-alashqr",
+   "name": "عمر سليمان الأشقر",
+   "shortName": "عمر سليمان الأشقر",
+   "deathYear": "",
+   "specialties": [
+    "العقيدة والتوحيد"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "shbh-twyh-aljalyat-balzlfy",
+   "name": "شعبة توعية الجاليات بالزلفي",
+   "shortName": "شعبة توعية الجاليات بالزلفي",
+   "deathYear": "",
+   "specialties": [
+    "الحديث وعلومه"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  },
+  {
+   "id": "tyh-mhmd-salm",
+   "name": "عطية محمد سالم",
+   "shortName": "عطية محمد سالم",
+   "deathYear": "",
+   "specialties": [
+    "التفسير وعلوم القرآن"
+   ],
+   "bio": "",
+   "cardColorHex": "#1C3D7A"
+  }
+ ],
+ "updates": [
+  {
+   "id": "book-abi-abd-allh-abyd-1",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان كتاب الإيمان، المجلد الأول، تأليف أبي عبد الله عبيد الله بن محمد بن بطة العكبري؛ هو «الإبانة الكبرى» ونفس العمل في الفهرس. المحقق رضا بن نعسان معطي ليس المؤلف.",
+   "title": "الإبانة عن شريعة الفرقة الناجية ومجانبة الفرق المذمومة",
+   "authorName": "عبيد الله بن محمد بن بطة العكبري",
+   "authorId": "abi-abd-allh-abyd",
+   "duplicateOf": "book-ibn-battah-1"
+  },
+  {
+   "id": "book-abi-dawd-alsjstany-sahb-1",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: كتاب الزهد لأبي داود السجستاني رواية ابن الأعرابي عنه. نُقل من الحديث وعلومه إلى الزهد والرقائق لموضوعه. لا تكرار: الزهد في الفهرس لأحمد وابن المبارك.",
+   "authorName": "أبو داود السجستاني",
+   "authorId": "abw-dawd-alsjstany",
+   "primaryCategory": "zuhd-raqaiq"
+  },
+  {
+   "id": "book-abu-abyd-alqasm-ibn-1",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "العنوان الكامل من صفحة العنوان؛ التعليق اختصره «كتاب الإيمان». في الفهرس كتاب الإيمان لأبي يعلى ولابن أبي شيبة، لا لأبي عبيد، فليس مكرراً.",
+   "title": "كتاب في الإيمان ومعالمه وسننه واستكماله ودرجاته",
+   "authorName": "أبو عبيد القاسم بن سلام",
+   "authorId": "abu-abyd-alqasm-ibn"
+  },
+  {
+   "id": "book-al-ajurri-9",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الأصل مكرر مع book-al-ajurri-2، لكن هذه الطبعة تضم ملحقاً: «الأربعين من مسانيد المشايخ العشرين عن الأصحاب الأربعين» لعبد الله بن عمر بن أبي نصر القشيري — يُنتبه له عند الدمج حتى لا يضيع الملحق.",
+   "title": "كتاب الأربعين حديثاً ويليه الأربعين من مسانيد المشايخ العشرين عن الأصحاب الأربعين",
+   "authorName": "محمد بن الحسين الآجري",
+   "authorId": null,
+   "duplicateOf": "book-al-ajurri-2"
+  },
+  {
+   "id": "book-al-nasai-2",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف والتعليق متفقان، تحقيق فاروق حمادة. الموجود في الفهرس بنفس العنوان لأحمد بن حنبل والدارقطني، مؤلفان مختلفان فليس تكراراً.",
+   "authorName": "أحمد بن شعيب النسائي",
+   "authorId": null
+  },
+  {
+   "id": "book-al-qushayri-al-harrani-2",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف أبو علي محمد بن سعيد بن عبد الرحمن القشيري الحراني (ت334هـ)، تحقيق إبراهيم صالح. يطابق تعليق تيليغرام والفهرس.",
+   "authorName": "محمد بن سعيد بن عبد الرحمن القشيري الحراني",
+   "duplicateOf": "book-al-qushayri-al-harrani-1"
+  },
+  {
+   "id": "book-al-shawkani-17",
+   "needsReview": false,
+   "evidence": {
+    "title": "known-work",
+    "author": "known-work",
+    "category": "current"
+   },
+   "notes": "لا ملفات ولا أغلفة في المدخلات؛ العنوان والمؤلف الحاليان يطابقان «فتح القدير» لمحمد بن علي الشوكاني الموجود في الفهرس، فهو مكرر.",
+   "authorName": "محمد بن علي الشوكاني",
+   "authorId": null,
+   "duplicateOf": "book-al-shawkani-1"
+  },
+  {
+   "id": "book-al-shawkani-19",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: للإمام محمد بن علي الشوكاني.",
+   "authorName": "محمد بن علي الشوكاني",
+   "authorId": null,
+   "duplicateOf": "book-al-shawkani-7"
+  },
+  {
+   "id": "book-alqasm-ibn-slam-alhrwy-1",
+   "needsReview": true,
+   "evidence": {
+    "title": "caption",
+    "author": "caption",
+    "category": "title"
+   },
+   "notes": "تعليق تيليغرام صريح بالعنوان والمؤلف (ت 242هـ). لا غلاف لعدم كونه PDF. ليس تكراراً لكتاب الزهري ولا النحاس لاختلاف المؤلف والعنوان.",
+   "remainingReason": "العنوان والمؤلف والقسم ثابتة من تعليق تيليغرام، لكن الملف مضغوط ZIP وليس PDF؛ يحتاج فك ضغط حتى يفتحه القارئ."
+  },
+  {
+   "id": "book-asd-ibn-mwsa-1",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: تأليف الإمام الحافظ أسد بن موسى الملقب بأسد السنة، ويوافق تعليق تيليغرام. «الزهد» لأحمد و«الزهد والرقائق» لابن المبارك في الفهرس عملان آخران بمؤلفين مختلفين، فليس مكرراً.",
+   "authorName": "أسد بن موسى",
+   "authorId": "asd-ibn-mwsa"
+  },
+  {
+   "id": "book-hmd-ibn-nasr-ibn-1",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف حمد بن ناصر بن عثمان آل معمر (1160-1225هـ)؛ نفس العمل في الفهرس book-hamad-ibn-muammar-4.",
+   "authorName": "حمد بن ناصر بن عثمان آل معمر",
+   "duplicateOf": "book-hamad-ibn-muammar-4"
+  },
+  {
+   "id": "book-ibn-abi-asm-1",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: كتاب الجهاد تأليف ابن أبي عاصم (ومعه السبيل الهاد إلى تخريج أحاديثه). «كتاب الجهاد» في الفهرس لعبد الله بن المبارك — مؤلف مختلف، ليس تكراراً.",
+   "title": "كتاب الجهاد",
+   "authorName": "أحمد بن عمرو بن أبي عاصم",
+   "authorId": "ahmd-bn-mrw-bn-aby-asm"
+  },
+  {
+   "id": "book-ibn-al-qayyim-36",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: «شرح ابن القيم لأسماء الله الحسنى» للدكتور عمر سليمان الأشقر؛ فالمؤلف/الجامع الأشقر لا ابن القيم. ليس مكرراً من book-ibn-al-qayyim-3 «شرح الأسماء الحسنى» لابن القيم لاختلاف المؤلف والعمل.",
+   "title": "شرح ابن القيم لأسماء الله الحسنى",
+   "authorName": "عمر سليمان الأشقر",
+   "authorId": "mr-slyman-alashqr"
+  },
+  {
+   "id": "book-ibn-al-qayyim-37",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان لابن قيم الجوزية (691-751هـ)؛ تعليق تيليغرام (موسوعة الطب النبوي لأبي نعيم) لا يطابق هذه النسخة. مكرر مع الطب النبوي لابن القيم في الفهرس.",
+   "authorName": "محمد بن أبي بكر بن أيوب الزرعي الدمشقي ابن قيم الجوزية",
+   "duplicateOf": "book-ibn-al-qayyim-4"
+  },
+  {
+   "id": "book-ibn-al-qayyim-38",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف يذكر القضاء والقدر؛ مكرر مع book-ibn-al-qayyim-6 (شفاء العليل لابن القيم)، وليس شفاء العليل في اختصار إبطال التحليل لابن تيمية.",
+   "title": "شفاء العليل في مسائل القضاء والقدر والحكمة والتعليل",
+   "authorName": "محمد بن أبي بكر بن أيوب بن قيم الجوزية",
+   "duplicateOf": "book-ibn-al-qayyim-6"
+  },
+  {
+   "id": "book-ibn-al-qayyim-39",
+   "needsReview": false,
+   "evidence": {
+    "author": "known-work",
+    "category": "current",
+    "title": "known-work"
+   },
+   "notes": "لا ملفات ولا أغلفة في الدفعة؛ العمل معروف بيقين لابن القيم، وهو نفسه book-ibn-al-qayyim-7 في الفهرس.",
+   "title": "أحكام أهل الذمة",
+   "authorName": "ابن قيم الجوزية",
+   "authorId": null,
+   "duplicateOf": "book-ibn-al-qayyim-7"
+  },
+  {
+   "id": "book-ibn-al-qayyim-41",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف يثبت العنوان والمؤلف؛ نفس العمل الموجود في الفهرس (طبعة أخرى).",
+   "authorName": "محمد بن أبي بكر بن قيم الجوزية",
+   "duplicateOf": "book-ibn-al-qayyim-9"
+  },
+  {
+   "id": "book-ibn-al-qayyim-43",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف الإمام أبي عبد الله محمد بن أبي بكر بن أيوب ابن قيم الجوزية، تحقيق عبد الله بن سالم البطاطي؛ مكرر من الفهرس.",
+   "authorName": "محمد بن أبي بكر بن أيوب بن قيم الجوزية",
+   "duplicateOf": "book-ibn-al-qayyim-13"
+  },
+  {
+   "id": "book-ibn-al-qayyim-44",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: الفوائد للإمام أبي عبد الله محمد بن أبي بكر بن أيوب ابن قيم الجوزية (691-751)، تحقيق محمد عزير شمس. مكرر لمدخل الفهرس بنفس العنوان والمؤلف.",
+   "authorName": "محمد بن أبي بكر بن أيوب ابن قيم الجوزية",
+   "duplicateOf": "book-ibn-al-qayyim-18"
+  },
+  {
+   "id": "book-ibn-al-qayyim-45",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: تأليف الإمام أبي عبد الله محمد بن أبي بكر بن أيوب ابن قيم الجوزية. نفس عمل book-ibn-al-qayyim-20 في الفهرس (طبعة دار عالم الفوائد).",
+   "duplicateOf": "book-ibn-al-qayyim-20"
+  },
+  {
+   "id": "book-ibn-taymiyyah-69",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "current",
+    "title": "cover"
+   },
+   "notes": "الغلاف: اللمعة في الأجوبة السبعة لشيخ الإسلام أحمد بن عبد الحليم ابن تيمية، تحقيق محمد بن صالح العثيمين. نفس عمل book-ibn-taymiyyah-55 في الفهرس.",
+   "authorName": "ابن تيمية",
+   "authorId": null,
+   "duplicateOf": "book-ibn-taymiyyah-55"
+  },
+  {
+   "id": "book-ibn-taymiyyah-70",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: مسألة حدوث العالم، تأليف شيخ الإسلام أحمد بن عبد الحليم ابن تيمية؛ نفس العمل الموجود في الفهرس.",
+   "authorName": "أحمد بن عبد الحليم بن تيمية",
+   "duplicateOf": "book-ibn-taymiyyah-56"
+  },
+  {
+   "id": "book-ibn-taymiyyah-71",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف يذكر العنوان الكامل والمؤلف؛ نفس عمل book-ibn-taymiyyah-59 في الفهرس.",
+   "title": "قاعدة حسنة في الباقيات الصالحات وبيان اقتران التهليل بالتكبير والتسبيح بالتحميد",
+   "authorName": "أحمد بن عبد الحليم بن تيمية",
+   "duplicateOf": "book-ibn-taymiyyah-59"
+  },
+  {
+   "id": "book-ibn-taymiyyah-72",
+   "needsReview": false,
+   "evidence": {
+    "title": "known-work",
+    "author": "known-work",
+    "category": "current"
+   },
+   "notes": "لا ملف ولا غلاف لهذا المدخل؛ العنوان والمؤلف الحاليان مطابقان تماماً لمدخل الفهرس book-ibn-taymiyyah-62، فهو مكرر يُدمج فيه.",
+   "authorName": "أحمد بن عبد الحليم بن عبد السلام ابن تيمية",
+   "duplicateOf": "book-ibn-taymiyyah-62"
+  },
+  {
+   "id": "book-ibn-taymiyyah-73",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "صفحة العنوان: تأليف شيخ الإسلام أبي العباس تقي الدين ابن تيمية، ومعه ترجمة الذهبي وقائمة مخطوطات، تحقيق علي بن عبد العزيز الشبل (المحقق ليس المؤلف). نفس عمل book-ibn-taymiyyah-64 في الفهرس.",
+   "authorName": "ابن تيمية",
+   "authorId": null,
+   "duplicateOf": "book-ibn-taymiyyah-64"
+  },
+  {
+   "id": "book-ibn-taymiyyah-74",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: «رسالة في عيد النصارى» لشيخ الإسلام ابن تيمية؛ نفس العمل في الفهرس.",
+   "authorName": "أحمد بن عبد الحليم ابن تيمية",
+   "duplicateOf": "book-ibn-taymiyyah-65"
+  },
+  {
+   "id": "book-ibn-taymiyyah-75",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: رسالة فضل أهل البيت وحقوقهم لشيخ الإسلام ابن تيمية، تعليق أبي تراب الظاهري (المعلّق ليس المؤلف). نفس العمل في الفهرس بعنوان «رسالة في فضل أهل البيت وحقوقهم».",
+   "title": "رسالة فضل أهل البيت وحقوقهم",
+   "authorName": "أحمد بن عبد الحليم بن تيمية",
+   "duplicateOf": "book-ibn-taymiyyah-66"
+  },
+  {
+   "id": "book-ibn-taymiyyah-76",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: تأليف شيخ الإسلام ابن تيمية؛ نفس العمل الموجود في الفهرس (طبعة دار الفضيلة هنا).",
+   "authorName": "أحمد بن عبد الحليم بن عبد السلام بن تيمية",
+   "duplicateOf": "book-ibn-taymiyyah-67"
+  },
+  {
+   "id": "book-ibn-taymiyyah-77",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "صفحة العنوان: تأليف أحمد بن عبد الحليم ابن تيمية (ت728هـ)، تحقيق فواز أحمد زمرلي. نفس العمل في الفهرس.",
+   "authorName": "أحمد بن عبد الحليم بن تيمية",
+   "duplicateOf": "book-ibn-taymiyyah-68"
+  },
+  {
+   "id": "book-ibn-taymiyyah-79",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "الغلاف يثبت أن الملف هو مختصر الصارم المسلول على شاتم الرسول لابن تيمية، اختصره محمد بن علي البعلي الحنبلي، لا جواب الاعتراضات المصرية كما في تعليق تيليغرام. وهو نفسه book-ibn-taymiyyah-9 في الفهرس.",
+   "title": "مختصر الصارم المسلول على شاتم الرسول ﷺ",
+   "primaryCategory": "rudud-munazarat",
+   "duplicateOf": "book-ibn-taymiyyah-9"
+  },
+  {
+   "id": "book-ibrahym-alqrshy-1",
+   "needsReview": true,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "النص: الجمع لمؤسسة صرح الخلافة الإعلامية، والكلمات لأبي بكر البغدادي الحسيني القرشي؛ تعليق تيليغرام سمّاه «إبراهيم القرشي» خلافاً لصفحة العنوان. القسم الحالي مؤقت.",
+   "title": "الجامع لكلمات أمير المؤمنين الشيخ المجاهد أبي بكر البغدادي",
+   "authorName": "أبو بكر البغدادي",
+   "authorId": "abw-bkr-albghdady",
+   "remainingReason": "العنوان وصاحب الكلمات مثبتان من الغلاف والنص، لكن لا قسم واضحاً له من الأقسام الـ15 (مجموع كلمات وخطابات ورسائل)، وقرار تصنيفه وإبقائه في المكتبة للمالك"
+  },
+  {
+   "id": "book-imam-ahmad-10",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "صفحة العنوان: كتاب الإيمان تصنيف الإمام أبي عبد الله أحمد بن محمد بن حنبل، تحقيق عادل آل حمدان. في الفهرس كتابا إيمان لأبي يعلى الفراء ولابن أبي شيبة، وهما مؤلفان مختلفان فليس تكراراً."
+  },
+  {
+   "id": "book-imam-ahmad-13",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان والنص: أصول السنة للإمام أبي عبد الله أحمد بن محمد بن حنبل (ت241هـ). نفس العمل في الفهرس.",
+   "authorName": "أحمد بن محمد بن حنبل",
+   "duplicateOf": "book-imam-ahmad-5"
+  },
+  {
+   "id": "book-mhmd-ibn-aslm-altwsy-1",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "صفحة العنوان: قطعة يسيرة من كتاب الإيمان، تصنيف محمد بن أسلم الطوسي (ت 242هـ)، ويوافقها تعليق تيليغرام. كتابا الإيمان في الفهرس لأبي يعلى الفراء وابن أبي شيبة، فليس مكرراً.",
+   "title": "قطعة يسيرة من كتاب الإيمان"
+  },
+  {
+   "id": "book-sulayman-ibn-abdullah-7",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "cover"
+   },
+   "notes": "الغلاف يعدد محتويات القسم الأول (كتاب التوحيد، كشف الشبهات، ثلاثة الأصول...). في الإضافات قسم الحديث من المؤلفات، وهو قسم آخر لا هذا، فليس مكرراً.",
+   "title": "مؤلفات الشيخ الإمام محمد بن عبد الوهاب - القسم الأول: العقيدة والآداب الإسلامية"
+  },
+  {
+   "id": "book-unknown-1",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان (المجلد الثالث 101-150هـ) تثبت العنوان والمؤلف؛ المحقق بشار عواد معروف ليس المؤلف. نفس العمل في الفهرس.",
+   "title": "تاريخ الإسلام ووفيات المشاهير والأعلام",
+   "authorName": "محمد بن أحمد بن عثمان الذهبي",
+   "authorId": null,
+   "duplicateOf": "book-al-dhahabi-1"
+  },
+  {
+   "id": "book-unknown-10",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف يثبت العنوان والمؤلف (شمس الدين محمد بن أحمد بن عثمان الذهبي) والقسم تاريخ وتراجم لا عقيدة، لكن نطاق الملف مقدمة فقط على ما يظهر. | قرار المنسق: ملف مقدمة التحقيق يُدمج مرفقاً في سير أعلام النبلاء الأصل.",
+   "title": "سير أعلام النبلاء",
+   "authorName": "محمد بن أحمد بن عثمان الذهبي",
+   "authorId": null,
+   "primaryCategory": "history-tarajim",
+   "duplicateOf": "book-al-dhahabi-4"
+  },
+  {
+   "id": "book-unknown-100",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: فوائد مجموعة تشتمل على شيء من تقريرات عبد الرحمن بن حسن بن شيخ الإسلام محمد بن عبد الوهاب؛ بيانات الملف: مجموعة الرسائل والمسائل النجدية ج2. في الفهرس المجموعة كاملة منسوبة لمجموعة من العلماء (book-group-of-scholars-2)، وهذا جزء منها بعنوان ومؤلف تقريرات مختلفين، فلم يثبت تكراراً تاماً.",
+   "title": "كتاب الإيمان والرد على أهل البدع",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "primaryCategory": "rudud-munazarat"
+  },
+  {
+   "id": "book-unknown-101",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "صفحة عنوان الجزء الثالث: مجموعة الرسائل والمسائل النجدية تأليف عبد اللطيف بن عبد الرحمن بن حسن آل الشيخ، جمعها سليمان بن سحمان. الملفات الأجزاء 3-6، والعمل نفسه book-group-of-scholars-2 في الفهرس (منسوب هناك لمجموعة من العلماء). صُحّح القسم من الحديث المؤقت إلى الفتاوى والمسائل.",
+   "title": "مجموعة الرسائل والمسائل النجدية",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "primaryCategory": "fatawa-masail",
+   "duplicateOf": "book-group-of-scholars-2"
+  },
+  {
+   "id": "book-unknown-102",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: النكت والعيون، تفسير الماوردي، تصنيف أبي الحسن علي بن محمد بن حبيب الماوردي البصري، الجزء الأول؛ نفس العمل في الفهرس.",
+   "title": "النكت والعيون (تفسير الماوردي)",
+   "authorName": "علي بن محمد بن حبيب الماوردي",
+   "primaryCategory": "tafsir-quran",
+   "duplicateOf": "book-al-mawardi-2"
+  },
+  {
+   "id": "book-unknown-103",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف يثبت العنوان والمؤلف أبا بكر محمد بن الحسين بن عبد الله الآجري؛ صُحح القسم إلى الزهد والرقائق، ومكرر من كتاب أخلاق العلماء في الفهرس.",
+   "title": "أخلاق العلماء",
+   "authorName": "محمد بن الحسين بن عبد الله الآجري",
+   "primaryCategory": "zuhd-raqaiq",
+   "duplicateOf": "book-al-ajurri-7"
+  },
+  {
+   "id": "book-unknown-104",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: ذم اللواط للإمام أبي بكر محمد بن الحسين الآجري (ت360هـ)، دراسة وتحقيق مجدي السيد إبراهيم. مكرر لمدخل الفهرس كتاب ذم اللواط للآجري. القسم زهد ورقائق لا عقيدة.",
+   "title": "ذم اللواط",
+   "authorName": "محمد بن الحسين الآجري",
+   "authorId": null,
+   "primaryCategory": "zuhd-raqaiq",
+   "duplicateOf": "book-al-ajurri-8"
+  },
+  {
+   "id": "book-unknown-105",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: الناسخ والمنسوخ في القرآن الكريم تأليف الإمام محمد بن مسلم بن عبيد الله بن شهاب الزهري. نفس عمل book-al-zuhri-1 في الفهرس. القسم صحح من العقيدة إلى التفسير وعلوم القرآن.",
+   "title": "الناسخ والمنسوخ في القرآن الكريم",
+   "authorName": "محمد بن مسلم بن شهاب الزهري",
+   "authorId": null,
+   "primaryCategory": "tafsir-quran",
+   "duplicateOf": "book-al-zuhri-1"
+  },
+  {
+   "id": "book-unknown-106",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: كتاب الطبقات الكبير لمحمد بن سعد بن منيع الزهري (ت230هـ)؛ هو «الطبقات الكبرى» لابن سعد في الفهرس. صُحح القسم من الحديث المؤقت إلى التاريخ والتراجم.",
+   "title": "كتاب الطبقات الكبير",
+   "authorName": "محمد بن سعد بن منيع الزهري",
+   "primaryCategory": "history-tarajim",
+   "duplicateOf": "book-ibn-sad-1"
+  },
+  {
+   "id": "book-unknown-107",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف الشيخ سليمان بن سحمان النجدي الحنبلي (1266-1349هـ)، اعتنى به عبد السلام بن برجس آل عبد الكريم. نفس العمل في الفهرس.",
+   "title": "إقامة الحجة والدليل وإيضاح المحجة والسبيل",
+   "authorName": "سليمان بن سحمان",
+   "authorId": null,
+   "duplicateOf": "book-sulayman-ibn-sahman-3"
+  },
+  {
+   "id": "book-unknown-108",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان والنص يثبتان المؤلف؛ يوجد في الفهرس كتاب بنفس العنوان لسليمان بن سحمان — مؤلف مختلف فليس تكراراً.",
+   "title": "التحذير من الوقوع في الشبهات",
+   "authorName": "ماجد بن سليمان الرسي",
+   "authorId": "majd-bn-slyman-alrsy"
+  },
+  {
+   "id": "book-unknown-109",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "known-work",
+    "category": "title"
+   },
+   "notes": "الغلاف وصفحة العنوان صغيران ومبهمان جزئياً لكن العنوان مقروء، والعمل معروف بيقين لسليمان بن سحمان؛ في الفهرس بعنوان «...في كشف الشبه العمرية» لنفس المؤلف. صحح القسم إلى الردود والمناظرات.",
+   "title": "الجيوش الربانية في كشف الشبهة العمرية",
+   "authorName": "سليمان بن سحمان",
+   "authorId": null,
+   "primaryCategory": "rudud-munazarat",
+   "duplicateOf": "book-sulayman-ibn-sahman-6"
+  },
+  {
+   "id": "book-unknown-11",
+   "needsReview": false,
+   "evidence": {
+    "title": "صفحة عنوان كل ملف من الملفات الـ21: «سير أعلام النبلاء»",
+    "author": "صفحة عنوان كل ملف: «تصنيف الإمام شمس الدين محمد بن أحمد بن عثمان الذهبي المتوفى 748هـ»، مؤسسة الرسالة، بإشراف شعيب الأرنؤوط على التحقيق",
+    "category": "تراجم وسير"
+   },
+   "notes": "كل الملفات الـ21 مجلدات من «سير أعلام النبلاء» طبعة مؤسسة الرسالة، ولا ملف غريب بينها. الأجزاء الظاهرة على صفحات العنوان: u11-01=الجزء الأول، 02=الثاني، 03=الثالث، 04=الرابع، 05=الخامس، 06=الثامن، 07=التاسع، 08=العاشر، 09=الحادي عشر، 10=الثاني عشر، 11=الثالث عشر، 12=الرابع عشر، 13=الخامس عشر، 14=السادس عشر، 15=السابع عشر، 16=الثامن عشر، 17=التاسع عشر، 18=العشرون، 19=الحادي والعشرون، 20=الثاني والعشرون، 21=الثالث والعشرون. أي الأجزاء 1-5 و8-23، وينقص الجزءان 6 و7. تُدمج كلها في book-al-dhahabi-4 وتُسجّل أجزاءً منفصلة تحته.",
+   "title": "سير أعلام النبلاء",
+   "authorName": "الإمام شمس الدين محمد بن أحمد بن عثمان الذهبي",
+   "authorId": null,
+   "primaryCategory": "history-tarajim",
+   "duplicateOf": "book-al-dhahabi-4"
+  },
+  {
+   "id": "book-unknown-110",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "known-work",
+    "category": "title"
+   },
+   "notes": "العنوان من صفحة العنوان داخل الكتاب (الصفحة الأولى بيضاء) دون اسم مؤلف؛ وهو عمل سليمان بن سحمان المعروف بيقين. في الفهرس نفس العمل بصيغة «...أهل الجهل والضياع» بدل «والابتداع» الواردة على صفحة العنوان هنا، فعُدّ مكرراً منه مع التنبيه على اختلاف الصيغة.",
+   "title": "منهاج أهل الحق والاتباع في مخالفة أهل الجهل والابتداع",
+   "authorName": "سليمان بن سحمان",
+   "authorId": null,
+   "primaryCategory": "sunnah-itiqad",
+   "duplicateOf": "book-sulayman-ibn-sahman-7"
+  },
+  {
+   "id": "book-unknown-111",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: مجموع يضم عدة رسائل للثلاثة المذكورين، جمع وتحقيق عبد العزيز بن عبد الله الزير آل حمد (الجامع/المحقق ليس مؤلفاً). تنبيه: في الفهرس book-sulayman-ibn-sahman-8 بعنوان اجتماع أهل السنة النبوية على تكفير المعطلة الجهمية منسوب لابن سحمان وحده؛ لم يثبت أنه نفس هذا المجموع (اختلاف العنوان إجماع/اجتماع والنسبة) فلم يُدمج، ويُراجع قبل أي دمج.",
+   "title": "إجماع أهل السنة النبوية على تكفير المعطلة الجهمية",
+   "authorName": "إبراهيم بن عبد اللطيف آل الشيخ، وعبد الله بن عبد اللطيف آل الشيخ، وسليمان بن سحمان النجدي",
+   "authorId": null,
+   "primaryCategory": "sunnah-itiqad"
+  },
+  {
+   "id": "book-unknown-112",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: ديوان عقود الجواهر المنضدة الحسان، شعر سليمان بن سحمان (1266-1349هـ)؛ ديوان شعر فصُنف أدباً وإن كان مضمونه عقدياً، وهو مكرر مع book-sulayman-ibn-sahman-9.",
+   "title": "ديوان عقود الجواهر المنضدة الحسان",
+   "authorName": "سليمان بن سحمان",
+   "authorId": null,
+   "primaryCategory": "arabic-adab",
+   "duplicateOf": "book-sulayman-ibn-sahman-9"
+  },
+  {
+   "id": "book-unknown-113",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "الغلاف: كتاب تنبيه ذوي الألباب السليمة عن الوقوع في الألفاظ المبتدعة الوخيمة تأليف سليمان بن سحمان. وهو نفسه book-sulayman-ibn-sahman-10 في الفهرس.",
+   "title": "تنبيه ذوي الألباب السليمة عن الوقوع في الألفاظ المبتدعة الوخيمة",
+   "authorName": "سليمان بن سحمان",
+   "authorId": null,
+   "duplicateOf": "book-sulayman-ibn-sahman-10"
+  },
+  {
+   "id": "book-unknown-114",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف يثبت العنوان الكامل والمؤلف سليمان بن سحمان النجدي (ت 1349هـ)؛ نفس العمل في الفهرس.",
+   "title": "تبرئة الشيخين الإمامين من تزوير أهل الكذب والمين",
+   "authorName": "سليمان بن سحمان النجدي",
+   "authorId": null,
+   "duplicateOf": "book-sulayman-ibn-sahman-12"
+  },
+  {
+   "id": "book-unknown-115",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: للشيخ سليمان بن سحمان النجدي الحنبلي، اعتنى بنشره عبد السلام بن برجس؛ صُحح القسم إلى الردود، ومكرر من الرد على جريدة القبلة في الفهرس.",
+   "authorName": "سليمان بن سحمان",
+   "authorId": null,
+   "primaryCategory": "rudud-munazarat",
+   "duplicateOf": "book-sulayman-ibn-sahman-13"
+  },
+  {
+   "id": "book-unknown-116",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "صفحة العنوان الأولى: أشعة الأنوار فيما تضمنته (لا إله إلا الله) من بعض الأسرار، سليمان بن سحمان النجدي، نظماً لرسالة عبد الرحمن بن حسن. مكرر لمدخل الفهرس أشعة الأنوار لما تضمنته لا إله إلا الله من أسرار لسليمان بن سحمان (اختلاف صياغة العنوان فقط).",
+   "title": "أشعة الأنوار فيما تضمنته لا إله إلا الله من بعض الأسرار",
+   "authorName": "سليمان بن سحمان النجدي",
+   "authorId": null,
+   "duplicateOf": "book-sulayman-ibn-sahman-14"
+  },
+  {
+   "id": "book-unknown-117",
+   "needsReview": true,
+   "evidence": {
+    "title": "وصفي لا من صفحة عنوان؛ لا عنوان داخل النص",
+    "author": "غير مسمى: النص جواب عن سؤال أورده حسن بن حسين على الشيخ محمد ابن الشيخ عبد اللطيف بن عبد الرحمن، والمجيب يقول «شيخنا وقدوتنا الشيخ عبد اللطيف رحمه الله» فليس عبد اللطيف نفسه، ولا توقيع في الصفحات 1-10 ولا في النص المستخرج",
+    "category": "تكفير الجهمية وحكم من لم يكفرهم"
+   },
+   "notes": "العنوان وصفي من الموضوع. النص مشكّل حديثاً ومرقّم الصفحات كلها برقم 8 (مقتطف من مجموع على الأرجح). يحتاج أول المجموع أو آخر الرسالة لحسم النسبة.",
+   "title": "رسالة في تكفير الجهمية",
+   "remainingReason": "المؤلف غير مسمى صراحة في المتاح؛ نسبة الرسالة لمحمد بن عبد اللطيف آل الشيخ محتملة من سياق السؤال لكنها غير مثبتة بنص."
+  },
+  {
+   "id": "book-unknown-118",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "أول الصفحات يثبت العنوان وتأليف سليمان بن سحمان، وهو رد على بابصيل؛ صُحح القسم إلى الردود والمناظرات. نفس العمل في الفهرس.",
+   "title": "البيان المبدي لشناعة القول المجدي",
+   "authorName": "سليمان بن سحمان",
+   "authorId": null,
+   "primaryCategory": "rudud-munazarat",
+   "duplicateOf": "book-sulayman-ibn-sahman-15"
+  },
+  {
+   "id": "book-unknown-119",
+   "needsReview": false,
+   "evidence": {
+    "title": "text",
+    "author": "known-work",
+    "category": "title"
+   },
+   "notes": "ترويسة الصفحات: البيان المبدي لشناعة القول المجدي – سليمان بن سحمان (2)؛ الملف مقتطع يبدأ من ص101 (16 صفحة)، لكنه مكرر لعمل موجود في الفهرس. القسم صُحّح إلى الردود والمناظرات.",
+   "title": "البيان المبدي لشناعة القول المجدي",
+   "authorName": "سليمان بن سحمان",
+   "authorId": null,
+   "primaryCategory": "rudud-munazarat",
+   "duplicateOf": "book-sulayman-ibn-sahman-15"
+  },
+  {
+   "id": "book-unknown-12",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: سير أعلام النبلاء تصنيف الإمام شمس الدين محمد بن أحمد بن عثمان الذهبي، الجزء الرابع والعشرون (فهارس). الملفان 24in/25in هما مجلدا الفهارس من نفس العمل الموجود book-al-dhahabi-4.",
+   "title": "سير أعلام النبلاء",
+   "authorName": "محمد بن أحمد بن عثمان الذهبي",
+   "authorId": null,
+   "duplicateOf": "book-al-dhahabi-4"
+  },
+  {
+   "id": "book-unknown-120",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "العنوان الحالي كان مقطوعاً؛ صفحة العنوان تثبت العنوان الكامل والمؤلف (1225-1293هـ)؛ نفس العمل في الفهرس.",
+   "title": "منهاج التأسيس والتقديس في كشف شبهات داود بن جرجيس",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-latif-al-al-shaykh-2"
+  },
+  {
+   "id": "book-unknown-121",
+   "needsReview": false,
+   "evidence": {
+    "title": "صفحة العنوان الداخلية (ص3)",
+    "author": "صفحة العنوان الداخلية: «تأليف الشيخ العلامة عبد اللطيف بن عبد الرحمن بن حسن آل الشيخ»، اعتنى بنشرها عبد السلام بن برجس بن ناصر آل عبد الكريم، دار المنار، الطبعة الأولى 1413هـ، سلسلة رسائل وكتب علماء نجد (15)",
+    "category": "موضوع التكفير وضوابطه"
+   },
+   "notes": "إثبات داخلي كامل، وهو نفس العمل الموجود في الفهرس book-abd-al-latif-al-al-shaykh-10 بنفس العنوان والمؤلف؛ يُدمج فيه.",
+   "title": "أصول وضوابط في التكفير",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-latif-al-al-shaykh-10"
+  },
+  {
+   "id": "book-unknown-122",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "صفحة العنوان: «كتاب فيه تبصير أولي النهى ومعالم الهدى أو التبصير في معالم الدين» تأليف أبي جعفر محمد بن جرير الطبري. نفس العمل في الفهرس.",
+   "authorName": "محمد بن جرير الطبري",
+   "authorId": "abw-jfr-mhmd-bn-jryr-altbry",
+   "duplicateOf": "book-al-tabari-3"
+  },
+  {
+   "id": "book-unknown-123",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: اختلاف الفقهاء تأليف أبي جعفر محمد بن جرير الطبري (ت310هـ). صُحح القسم إلى الفقه المقارن والأصول. مكرر مع نسخة الفهرس.",
+   "title": "اختلاف الفقهاء",
+   "authorName": "محمد بن جرير الطبري",
+   "authorId": "abw-jfr-mhmd-bn-jryr-altbry",
+   "primaryCategory": "fiqh-comparative-usul",
+   "duplicateOf": "book-al-tabari-5"
+  },
+  {
+   "id": "book-unknown-124",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان والنص: المنتخب من ذيل المذيل، تصنيف أبي جعفر محمد بن جرير الطبري. في الفهرس «ذيل المذيل» للطبري (book-al-tabari-7) وهو الأصل لا المنتخب منه، فليس نفس العنوان/العمل تماماً.",
+   "title": "المنتخب من كتاب ذيل المذيل من تاريخ الصحابة والتابعين",
+   "authorName": "أبو جعفر محمد بن جرير الطبري",
+   "authorId": "abw-jfr-mhmd-bn-jryr-altbry",
+   "primaryCategory": "history-tarajim"
+  },
+  {
+   "id": "book-unknown-125",
+   "needsReview": true,
+   "evidence": {
+    "title": "من الغلاف السابق؛ لا صفحة عنوان في الصفحات 1-8 (صفحة حقوق 1410هـ/1990م ثم المتن مباشرة من ص3)",
+    "author": "لا نسبة في الصفحات 1-8؛ المتن رد على رسالة في مسألة الإقامة ببلد استولت عليه العساكر وترك الهجرة",
+    "category": "رد على شبهات ورسالة مخالفة"
+   },
+   "notes": "مرشح غير مثبت: book-hamad-ibn-atiq-3 «رسالة الدفاع عن أهل السنة والاتباع» لحمد بن عتيق في الفهرس؛ العنوان متقارب والموضوع نجدّي، لكن لا إثبات داخلي فلا نسبة ولا دمج.",
+   "remainingReason": "لا اسم مؤلف ولا مقدمة ناسبة في الصفحات الثماني الأولى."
+  },
+  {
+   "id": "book-unknown-126",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "cover"
+   },
+   "notes": "الغلاف: هداية الطريق من رسائل وفتاوى الشيخ حمد بن علي بن عتيق (1227-1301هـ)، وتؤكد مقدمة الكتاب أنه صاحب الرسائل والفتاوى؛ نفس العمل في الفهرس. صُحح القسم من العقيدة إلى الفتاوى والمسائل لكونه رسائل وفتاوى.",
+   "authorName": "حمد بن علي بن عتيق",
+   "authorId": null,
+   "primaryCategory": "fatawa-masail",
+   "duplicateOf": "book-hamad-ibn-atiq-5"
+  },
+  {
+   "id": "book-unknown-127",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف ونص الصفحات يثبتان العنوان الكامل والمؤلف؛ صُحح القسم إلى الردود والمناظرات، ومكرر من الفهرس.",
+   "title": "المورد العذب الزلال في نقض شبه أهل الضلال",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "primaryCategory": "rudud-munazarat",
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-1"
+  },
+  {
+   "id": "book-unknown-128",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: المطلب الحميد في بيان مقاصد التوحيد، تأليف عبد الرحمن بن حسن بن محمد بن عبد الوهاب (1193-1285هـ). مكرر لمدخل الفهرس بنفس العنوان والمؤلف.",
+   "title": "المطلب الحميد في بيان مقاصد التوحيد",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-2"
+  },
+  {
+   "id": "book-unknown-129",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: كتاب قرة عيون الموحدين تأليف عبد الرحمن بن حسن آل الشيخ. نفس عمل book-abd-al-rahman-ibn-hasan-4 في الفهرس.",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-4"
+  },
+  {
+   "id": "book-unknown-13",
+   "needsReview": false,
+   "evidence": {
+    "title": "known-work",
+    "author": "known-work",
+    "category": "title"
+   },
+   "notes": "عنوان الغلاف باهت؛ الغلاف يذكر الجزء التاسع عشر والتراجم 638-688 وبهامشه ميزان الاعتدال، وبيانات الملف «سير أعلام النبلاء - الإمام الذهبي»؛ عمل معروف بيقين للذهبي، ونفس العمل في الفهرس. صُحح القسم من العقيدة المؤقت إلى التاريخ والتراجم.",
+   "title": "سير أعلام النبلاء",
+   "authorName": "محمد بن أحمد بن عثمان الذهبي",
+   "authorId": null,
+   "primaryCategory": "history-tarajim",
+   "duplicateOf": "book-al-dhahabi-4"
+  },
+  {
+   "id": "book-unknown-130",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: الرسالة لمحمد بن عبد الوهاب وشرحها لحفيده عبد الرحمن بن حسن بن محمد بن عبد الوهاب؛ نفس عمل «شرح أصل الدين وقاعدته أمران» في الفهرس. المنتقي ماجد بن سليمان الرسي ليس المؤلف.",
+   "title": "رسالة أصل الدين وقاعدته أمران وشرحها",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-5"
+  },
+  {
+   "id": "book-unknown-131",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: تأليف عبد الرحمن بن حسن بن محمد بن عبد الوهاب، مطبوع ضمن الرسائل والمسائل النجدية. نفس العمل في الفهرس بعنوان أقصر. القسم صُحّح إلى الردود والمناظرات.",
+   "title": "بيان كلمة التوحيد والرد على الكشميري عبد المحمود",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "primaryCategory": "rudud-munazarat",
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-7"
+  },
+  {
+   "id": "book-unknown-132",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: ملخص منهاج السنة لأبي العباس ابن تيمية، تلخيص عبد الرحمن بن حسن بن محمد بن عبد الوهاب (1193-1285هـ) ويليه فتاوى له؛ نفس العمل في الفهرس منسوباً للملخِّص.",
+   "title": "ملخص منهاج السنة ويليه فتاوى للشيخ عبد الرحمن بن حسن",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-8"
+  },
+  {
+   "id": "book-unknown-133",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: تأليف الشيخ عبد الرحمن بن حسن بن محمد بن عبد الوهاب (1193-1285هـ)، دراسة وتحقيق عبد الله بن محمد المطوع. نفس «كتاب المقامات» في الفهرس لنفس المؤلف، فليس مقامات الحريري ولا غيره.",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-9"
+  },
+  {
+   "id": "book-unknown-134",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان تنص على تأليف الشيخ عبد الرحمن بن حسن بن الإمام محمد بن عبد الوهاب (1193–1285هـ). نفس العمل في الفهرس.",
+   "title": "القول الفصل النفيس في الرد على المفتري داود بن جرجيس",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-10"
+  },
+  {
+   "id": "book-unknown-135",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف ينسبه صراحة لعبد الرحمن بن حسن آل الشيخ (1193-1285هـ)؛ المحقق عبد العزيز الزير آل حمد ليس المؤلف. صُحح القسم إلى الردود والمناظرات. مكرر مع نسخة الفهرس.",
+   "title": "كشف ما ألقاه إبليس من البهرج والتدليس على قلب داود بن جرجيس",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "primaryCategory": "rudud-munazarat",
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-11"
+  },
+  {
+   "id": "book-unknown-136",
+   "needsReview": false,
+   "evidence": {
+    "title": "صفحة العنوان الداخلية (ص4): «المحجة» ضمن سلسلة عيون الرسائل والمسائل ٢",
+    "author": "صفحة العنوان الداخلية: «تأليف ناصر السنة الشيخ عبد الرحمن بن حسن بن شيخ الإسلام»، نشر مكتبة دار الهداية بالرياض",
+    "category": "رسالة نجدية في التوحيد والمحجة"
+   },
+   "notes": "الغلاف أبيض والصفحة الثانية فيها «المحجة» فقط، لكن صفحة العنوان الداخلية (رابع صورة) حسمت العنوان والمؤلف. النص المستخرج مشوّه الترميز ولا حاجة له. لا يوجد في الفهرس بهذا العنوان لهذا المؤلف (إقامة الحجة لابن سحمان عمل مختلف).",
+   "title": "المحجة",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-137",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "الغلاف: فتح المجيد لشرح كتاب التوحيد تأليف عبد الرحمن بن حسن بن محمد بن عبد الوهاب، تحقيق الوليد بن عبد الرحمن آل فريان. وهو نفسه book-abd-al-rahman-ibn-hasan-12 في الفهرس.",
+   "title": "فتح المجيد لشرح كتاب التوحيد",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-12"
+  },
+  {
+   "id": "book-unknown-138",
+   "needsReview": true,
+   "evidence": {
+    "title": "unverified",
+    "author": "unverified",
+    "category": "current"
+   },
+   "notes": "أُبقي العنوان والقسم الحاليين دون إثبات.",
+   "remainingReason": "لا ملفات ولا صور غلاف ولا تعليقات في الدفعة، والعنوان عام؛ يوجد في الفهرس كتاب بنفس العنوان لعبد الله بن عبد الرحمن أبا بطين لكن لا دليل أن هذه النسخة له، فيلزم فحص الملف أو الغلاف لتحديد المؤلف."
+  },
+  {
+   "id": "book-unknown-139",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف بعد التكبير: تأسيس التقديس في كشف تلبيس داود بن جرجيس للعلامة عبد الله بن عبد الرحمن أبا بطين؛ نفس عمل الفهرس بعنوان قريب (في كشف شبهات داود بن جرجيس).",
+   "title": "تأسيس التقديس في كشف تلبيس داود بن جرجيس",
+   "authorName": "عبد الله بن عبد الرحمن أبا بطين",
+   "authorId": null,
+   "duplicateOf": "book-aba-butayn-2"
+  },
+  {
+   "id": "book-unknown-14",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: هدي الساري مقدمة فتح الباري للحافظ ابن حجر العسقلاني (773-852هـ)، تحقيق عبد الرحمن بن ناصر البراك. ليس مكرراً لـ«فتح الباري» نفسه في الفهرس؛ هذه مقدمته. القسم صُحّح من العقيدة إلى الحديث وعلومه. | قرار المنسق: نفس عمل هدي الساري المكتمل في الإضافات، يُدمج فيه.",
+   "title": "هدي الساري مقدمة فتح الباري",
+   "authorName": "أحمد بن علي بن حجر العسقلاني",
+   "authorId": null,
+   "primaryCategory": "hadith-sciences",
+   "duplicateOf": "book-unknown-15"
+  },
+  {
+   "id": "book-unknown-140",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "صفحة العنوان: الانتصار لحزب الله الموحدين والرد على المجادل عن المشركين للشيخ عبد الله أبا بطين (ت1282هـ)، ويؤكده نص المقدمة. مكرر لمدخل الفهرس بنفس العمل لعبد الله بن عبد الرحمن أبا بطين (اختلاف صياغة: على من جادل/على المجادل).",
+   "title": "الانتصار لحزب الله الموحدين والرد على المجادل عن المشركين",
+   "authorName": "عبد الله أبا بطين",
+   "duplicateOf": "book-aba-butayn-3"
+  },
+  {
+   "id": "book-unknown-141",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: معالم في توحيد الألوهية، رسالتان للشيخ عبد الله بن عبد الرحمن أبابطين، ويليه بيان الشفاعة لشيخه حمد بن ناصر بن معمر، انتقاه ماجد بن سليمان الرسي (المنتقي ليس المؤلف). نفس عمل book-aba-butayn-6 «رسائل معالم في توحيد الألوهية» في الفهرس.",
+   "authorName": "عبد الله بن عبد الرحمن أبا بطين",
+   "authorId": null,
+   "duplicateOf": "book-aba-butayn-6"
+  },
+  {
+   "id": "book-unknown-142",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان (الصورة الثانية) تثبت العنوان وعبد الله بن عبد الرحمن أبا بطين؛ المعتني أحمد بن عبد العزيز الجماز ليس المؤلف. نفس العمل في الفهرس.",
+   "title": "مسألة فيمن يكفر غيره من المسلمين والكفر الذي يعذر صاحبه بالجهل والذي لا يعذر",
+   "authorName": "عبد الله بن عبد الرحمن أبا بطين",
+   "authorId": null,
+   "duplicateOf": "book-aba-butayn-7"
+  },
+  {
+   "id": "book-unknown-143",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف عبد الله بن عبد الرحمن أبا بطين (ت1282هـ)، دراسة وتحقيق عبد السلام بن برجس آل عبد الكريم، تقريظ ابن جبرين. نفس العمل في الفهرس.",
+   "title": "دحض شبهات على التوحيد من سوء الفهم لثلاثة أحاديث",
+   "authorName": "عبد الله بن عبد الرحمن أبا بطين",
+   "authorId": null,
+   "duplicateOf": "book-aba-butayn-9"
+  },
+  {
+   "id": "book-unknown-144",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: السنة لأبي بكر أحمد بن محمد بن هارون بن يزيد الخلال (ت311هـ)، الأجزاء 1-3؛ نفس «كتاب السنة» للخلال في الفهرس. القسم الصحيح السنة والاعتقاد لا الحديث وعلومه.",
+   "title": "السنة",
+   "authorName": "أحمد بن محمد بن هارون بن يزيد الخلال",
+   "primaryCategory": "sunnah-itiqad",
+   "duplicateOf": "book-abu-bakr-al-khallal-1"
+  },
+  {
+   "id": "book-unknown-145",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "صفحة العنوان: تصنيف الحافظ أبي بكر الخلال أحمد بن محمد بن هارون بن يزيد (234-311هـ)، تحقيق عمرو عبد المنعم.",
+   "title": "القراءة عند القبور",
+   "authorName": "أحمد بن محمد بن هارون الخلال",
+   "authorId": null,
+   "duplicateOf": "book-abu-bakr-al-khallal-2"
+  },
+  {
+   "id": "book-unknown-146",
+   "needsReview": true,
+   "evidence": {
+    "title": "الغلاف: العنوان الكبير «الجامع» (مقروء بعد التكبير)، واسم الملف jameea3 يوحي بالجزء الثالث",
+    "author": "غير مقروء على الغلاف بالدقة الحالية (150px)؛ المحقق مسمى في ختام التمهيد: إبراهيم بن حمد بن سلطان",
+    "category": "التمهيد: كتاب يجمع روايات الإمام أحمد ومسائله، عُرض على صالح الفوزان بالمعهد العالي للقضاء"
+   },
+   "notes": "مرشح تكرار قوي: book-abu-bakr-al-khallal-3 «الجامع» لأبي بكر الخلال في الفهرس، والموضوع (روايات أحمد) والمحقق يوافقانه، لكن المؤلف لم يُقرأ من داخل النسخة فلا دمج بلا إثبات. يحتاج صورة أوضح للغلاف أو صفحة من قسم التعريف بالمؤلف في المقدمة.",
+   "title": "الجامع",
+   "primaryCategory": "fiqh-hanbali",
+   "remainingReason": "اسم المؤلف على الغلاف غير مقروء، ولا صفحة عنوان داخلية في الصفحات الثماني الأولى (مخطوط ثم تمهيد المحقق ثم خطة البحث)."
+  },
+  {
+   "id": "book-unknown-147",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: رسالة أوثق عرى الإيمان لسليمان بن عبد الله بن محمد بن عبد الوهاب، من مجموع الرسائل، تحقيق الوليد آل فريان. مكرر مع رسالة أوثق عرى الإيمان في الفهرس.",
+   "authorName": "سليمان بن عبد الله بن محمد بن عبد الوهاب",
+   "authorId": null,
+   "duplicateOf": "book-sulayman-ibn-abdullah-1"
+  },
+  {
+   "id": "book-unknown-148",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "العنوان الكامل والمؤلف من الغلاف؛ مكرر مع book-sulayman-ibn-abdullah-2 بنفس العنوان الكامل والمؤلف.",
+   "title": "التوضيح عن توحيد الخلاق في جواب أهل العراق وتذكرة أولي الألباب في طريقة الشيخ محمد بن عبد الوهاب",
+   "authorName": "سليمان بن عبد الله بن محمد بن عبد الوهاب",
+   "authorId": null,
+   "duplicateOf": "book-sulayman-ibn-abdullah-2"
+  },
+  {
+   "id": "book-unknown-149",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "صفحة العنوان: مجموع ثلاث رسائل لسليمان بن عبد الله بن محمد بن عبد الوهاب. رسالتا أوثق عرى الإيمان (book-sulayman-ibn-abdullah-1) والدلائل (book-sulayman-ibn-abdullah-3) موجودتان منفصلتين في الفهرس، لكن هذا المجموع بفتيا السفر ليس نفس عمل واحد منهما فلم يُعدّ مكرراً.",
+   "title": "أوثق عرى الإيمان والدلائل في حكم موالاة أهل الإشراك وفتيا في حكم السفر إلى بلاد الشرك",
+   "authorName": "سليمان بن عبد الله بن محمد بن عبد الوهاب",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-15",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: هدي الساري مقدمة فتح الباري للحافظ ابن حجر (773-852هـ)، المجلد الأول؛ ليس «فتح الباري» نفسه الموجود في الفهرس بل مقدمته.",
+   "title": "هدي الساري مقدمة فتح الباري",
+   "authorName": "أحمد بن علي بن حجر العسقلاني",
+   "authorId": null,
+   "primaryCategory": "hadith-sciences"
+  },
+  {
+   "id": "book-unknown-150",
+   "needsReview": false,
+   "evidence": {
+    "title": "known-work",
+    "author": "known-work",
+    "category": "current"
+   },
+   "notes": "لا ملف ولا غلاف في الدفعة، لكن العمل معروف بيقين: تيسير العزيز الحميد في شرح كتاب التوحيد لسليمان بن عبد الله بن محمد بن عبد الوهاب، وهو نفسه مدخل الفهرس.",
+   "authorName": "سليمان بن عبد الله بن محمد بن عبد الوهاب",
+   "authorId": null,
+   "duplicateOf": "book-sulayman-ibn-abdullah-4"
+  },
+  {
+   "id": "book-unknown-151",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف يثبت العنوان والمؤلف؛ مكرر من حاشية كتاب التوحيد الذي هو حق الله على العبيد في الفهرس.",
+   "title": "حاشية كتاب التوحيد",
+   "authorName": "سليمان بن عبد الله بن محمد بن عبد الوهاب",
+   "authorId": null,
+   "duplicateOf": "book-sulayman-ibn-abdullah-5"
+  },
+  {
+   "id": "book-unknown-152",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف وصفحة العنوان: المجموع المفيد من رسائل وفتاوى الشيخ سعد بن حمد بن عتيق، جمع وترتيب إسماعيل بن سعد بن إسماعيل بن عتيق (الجامع ليس المؤلف). مكرر لمدخل الفهرس بنفس العنوان والمؤلف. القسم فتاوى ومسائل لا عقيدة.",
+   "title": "المجموع المفيد من رسائل وفتاوى الشيخ سعد بن حمد بن عتيق",
+   "authorName": "سعد بن حمد بن عتيق",
+   "primaryCategory": "fatawa-masail",
+   "duplicateOf": "book-sad-ibn-atiq-1"
+  },
+  {
+   "id": "book-unknown-153",
+   "needsReview": true,
+   "evidence": {
+    "title": "صفحة العنوان الداخلية (ص5) والغلاف: «حجة التحريض على النهي عن الذبح عند ال...» والكلمة الأخيرة غير حاسمة بالدقة الحالية (153px)؛ «المريض» هي القراءة الموافقة لعنوان الفهرس",
+    "author": "سطر «تأليف» على صفحة العنوان غير مقروء حتى بعد التكبير، والمتن يبدأ مباشرة (الطبعة الأولى 1410هـ) بلا مقدمة ناسبة في الصفحات 1-8",
+    "category": "النهي عن الذبح لغير الله/عند القبور ونحوه من مسائل التوحيد"
+   },
+   "notes": "مرشح تكرار قوي: book-sad-ibn-atiq-2 «حجة التحريض على النهي عن الذبح عند المريض» لسعد بن حمد بن عتيق في الفهرس، وسلسلة عيون الرسائل والمسائل؛ لكن المؤلف لم يُقرأ من النسخة فلا دمج إلا بصورة أوضح لصفحة العنوان.",
+   "title": "حجة التحريض على النهي عن الذبح عند المريض",
+   "remainingReason": "اسم المؤلف غير مقروء بالدقة الحالية."
+  },
+  {
+   "id": "book-unknown-154",
+   "needsReview": false,
+   "evidence": {
+    "title": "صفحة العنوان الداخلية (ص4)",
+    "author": "صفحة العنوان الداخلية: «للشيخ العلامة المحدث سعد بن حمد بن عتيق 1267-1349هـ»، تحقيق عبد العزيز بن عبد الله الزير آل حمد، دار العاصمة، النشرة الأولى 1415هـ، السلسلة السلفية للرسائل والكتب النجدية (2)",
+    "category": "عقيدة وتوحيد"
+   },
+   "notes": "إثبات داخلي كامل، وهو نفس عمل الفهرس book-sad-ibn-atiq-3 (فيه «توحيد الألوهية» والغلاف «توحيد الإلهية»)؛ يُدمج فيه.",
+   "title": "عقيدة الطائفة النجدية في توحيد الإلهية",
+   "authorName": "سعد بن حمد بن عتيق",
+   "duplicateOf": "book-sad-ibn-atiq-3"
+  },
+  {
+   "id": "book-unknown-155",
+   "needsReview": true,
+   "evidence": {
+    "title": "unverified",
+    "author": "unverified",
+    "category": "current"
+   },
+   "notes": "أُبقي العنوان والقسم الحاليان كما هما لعدم وجود أي دليل؛ يحتاج الملف نفسه أو إعادة إرساله.",
+   "remainingReason": "لا ملف ولا غلاف ولا نص ولا تعليق في المدخلات (files فارغة) — تعذّر إثبات العنوان والمؤلف والقسم"
+  },
+  {
+   "id": "book-unknown-156",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف الإمام محمد بن علي الشوكاني (محمد صبحي حسن حلاق محقق). نفس العمل في الفهرس. صُحّح القسم من الزهد إلى العقيدة والتوحيد لموضوعه في تحريم رفع القبور.",
+   "title": "شرح الصدور في تحريم رفع القبور",
+   "authorName": "محمد بن علي الشوكاني",
+   "authorId": null,
+   "primaryCategory": "aqeedah-tawheed",
+   "duplicateOf": "book-al-shawkani-8"
+  },
+  {
+   "id": "book-unknown-157",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: رسالة في حكم المولد، جواب سؤال ورد على الإمام محمد بن علي بن محمد الشوكاني (1173-1250هـ). مكرر مع رسالة في حكم المولد للشوكاني في الفهرس (لا مع بحث في حكم المولد).",
+   "authorName": "محمد بن علي بن محمد الشوكاني",
+   "duplicateOf": "book-al-shawkani-9"
+  },
+  {
+   "id": "book-unknown-158",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: بحث في حكم المولد، تأليف محمد بن علي الشوكاني (المحقق محمد صبحي بن حسن حلاق ليس المؤلف)؛ مكرر مع book-al-shawkani-10 بنفس العنوان والمؤلف.",
+   "title": "بحث في حكم المولد",
+   "authorName": "محمد بن علي الشوكاني",
+   "authorId": null,
+   "duplicateOf": "book-al-shawkani-10"
+  },
+  {
+   "id": "book-unknown-159",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "الغلاف: لا عدوى ولا طيرة للإمام محمد بن علي بن محمد بن عبد الله الشوكاني (دار الصحابة للتراث). وهو نفسه إتحاف المهرة بالكلام على حديث لا عدوى ولا طيرة book-al-shawkani-11 في الفهرس بعنوانه الكامل.",
+   "title": "لا عدوى ولا طيرة",
+   "authorName": "محمد بن علي الشوكاني",
+   "authorId": null,
+   "duplicateOf": "book-al-shawkani-11"
+  },
+  {
+   "id": "book-unknown-16",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان (المجلد الأول): للحافظ أحمد بن علي بن حجر العسقلاني (773-852هـ). نفس عمل «فتح الباري بشرح صحيح البخاري» في الفهرس، طبعة أخرى.",
+   "title": "فتح الباري شرح صحيح البخاري",
+   "authorName": "أحمد بن علي بن حجر العسقلاني",
+   "authorId": null,
+   "duplicateOf": "book-ibn-hajar-5"
+  },
+  {
+   "id": "book-unknown-160",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: التحف في مذاهب السلف للإمام محمد بن علي بن محمد الشوكاني؛ نفس العمل في الفهرس. بيانات PDF (إعلام الأريب بحدوث بدعة المحاريب) لا تطابق الغلاف.",
+   "title": "التحف في مذاهب السلف",
+   "authorName": "محمد بن علي بن محمد الشوكاني",
+   "duplicateOf": "book-al-shawkani-12"
+  },
+  {
+   "id": "book-unknown-161",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف يثبت العنوان والمؤلف محمد بن علي الشوكاني، تحقيق حسين بن عبد الله العمري؛ صُحح القسم إلى الصحابة والتابعين، ومكرر من الفهرس.",
+   "title": "در السحابة في مناقب القرابة والصحابة",
+   "authorName": "محمد بن علي الشوكاني",
+   "authorId": null,
+   "primaryCategory": "sahaba-tabiun",
+   "duplicateOf": "book-al-shawkani-13"
+  },
+  {
+   "id": "book-unknown-162",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: الصوارم الحداد القاطعة لعلائق أرباب الاتحاد، محمد بن علي الشوكاني، تحقيق محمد صبحي حسن الحلاق، سلسلة تراث الإمام الشوكاني 6. مكرر لمدخل الفهرس بنفس العنوان والمؤلف. القسم ردود ومناظرات (رد على أهل الاتحاد) لا عقيدة عامة.",
+   "title": "الصوارم الحداد القاطعة لعلائق أرباب الاتحاد",
+   "authorName": "محمد بن علي الشوكاني",
+   "authorId": null,
+   "primaryCategory": "rudud-munazarat",
+   "duplicateOf": "book-al-shawkani-14"
+  },
+  {
+   "id": "book-unknown-163",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: إرشاد الغبي إلى مذهب أهل البيت في صحب النبي تأليف الإمام محمد بن علي الشوكاني، ضمن سلسلة الإصابة في الذب عن الصحابة. نفس عمل book-al-shawkani-15 في الفهرس. القسم صحح من العقيدة إلى الصحابة والتابعين.",
+   "title": "إرشاد الغبي إلى مذهب أهل البيت في صحب النبي",
+   "authorName": "محمد بن علي الشوكاني",
+   "authorId": null,
+   "primaryCategory": "sahaba-tabiun",
+   "duplicateOf": "book-al-shawkani-15"
+  },
+  {
+   "id": "book-unknown-164",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان تثبت العنوان ومحمد بن علي الشوكاني؛ نفس العمل في الفهرس.",
+   "title": "إرشاد الثقات إلى اتفاق الشرائع على التوحيد والمعاد والنبوات",
+   "authorName": "محمد بن علي الشوكاني",
+   "authorId": null,
+   "duplicateOf": "book-al-shawkani-16"
+  },
+  {
+   "id": "book-unknown-165",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف حمد بن ناصر بن عثمان آل معمر، تقديم عبد الله بن عبد المحسن التركي، تحقيق عبد الرحمن بن عبد الله التركي. نفس العمل بعنوانه الكامل في الفهرس (ويوجد أيضاً «الفواكه العذاب في الرد على من لم يحكم السنة والكتاب» للمؤلف نفسه وهو عمل آخر). الملفان المدمجان نسختان من العمل نفسه على الأرجح. القسم صُحّح من الزهد إلى العقيدة والتوحيد.",
+   "title": "الفواكه العذاب في معتقد الشيخ محمد بن عبد الوهاب في الصفات",
+   "authorName": "حمد بن ناصر بن عثمان آل معمر",
+   "primaryCategory": "aqeedah-tawheed",
+   "duplicateOf": "book-hamad-ibn-muammar-3"
+  },
+  {
+   "id": "book-unknown-166",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف يثبت العنوان الكامل والمؤلف (1160-1225هـ)؛ نفس العمل في الفهرس.",
+   "title": "النبذة الشريفة النفيسة في الرد على القبوريين",
+   "authorName": "حمد بن ناصر بن عثمان آل معمر",
+   "duplicateOf": "book-hamad-ibn-muammar-2"
+  },
+  {
+   "id": "book-unknown-167",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الصفحة الثانية هي صفحة العنوان (الأولى بيضاء): تصنيف إسحاق بن عبد الرحمن بن حسن آل الشيخ (1276-1319هـ). صحح القسم من الفتاوى إلى الردود والمناظرات لكونه جواباً عن أسئلة الروافض.",
+   "title": "الأجوبة السمعيات لحل الأسئلة الروافيات",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "primaryCategory": "rudud-munazarat",
+   "duplicateOf": "book-ishaq-ibn-abd-al-rahman-2"
+  },
+  {
+   "id": "book-unknown-168",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان (الصفحة الثانية؛ الأولى بيضاء): نظمها إسحاق بن عبد الرحمن بن حسن آل الشيخ (إسماعيل بن سعد بن عتيق مقدّم ومراجع لا ناظم). نفس العمل في الفهرس.",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-ishaq-ibn-abd-al-rahman-3"
+  },
+  {
+   "id": "book-unknown-169",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "known-work",
+    "category": "current"
+   },
+   "notes": "العنوان من صفحة 2 داخل الكتاب (صفحة 1 بيضاء) ولا مؤلف على الصفحتين؛ العنوان المميز نفسه في الفهرس منسوب لإسحاق بن عبد الرحمن بن حسن آل الشيخ، فهو نفس العمل المعروف ومكرر معه.",
+   "title": "سلوك الطريق الأحمد",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-ishaq-ibn-abd-al-rahman-4"
+  },
+  {
+   "id": "book-unknown-17",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان تنص على تصنيف الإمام محمد بن إسماعيل البخاري (الألباني صاحب التعليقات لا المؤلف). نفس عمل «الأدب المفرد» للبخاري في الفهرس.",
+   "title": "الأدب المفرد الجامع للآداب النبوية",
+   "authorName": "محمد بن إسماعيل البخاري",
+   "authorId": null,
+   "primaryCategory": "hadith-sciences",
+   "duplicateOf": "book-imam-al-bukhari-3"
+  },
+  {
+   "id": "book-unknown-170",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: حاشية ثلاثة الأصول، المتن لمحمد بن عبد الوهاب والحاشية بقلم عبد الرحمن بن محمد بن قاسم الحنبلي النجدي؛ مكرر مع book-abd-al-rahman-ibn-qasim-1 (شرح الأصول الثلاثة المسمى حاشية ثلاثة الأصول).",
+   "title": "حاشية ثلاثة الأصول",
+   "authorName": "عبد الرحمن بن محمد بن قاسم الحنبلي النجدي",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-qasim-1"
+  },
+  {
+   "id": "book-unknown-171",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "الغلاف: حاشية كتاب التوحيد، المتن لمحمد بن عبد الوهاب والحاشية بقلم عبد الرحمن بن محمد بن قاسم العاصمي النجدي الحنبلي. ليست حاشية سليمان بن عبد الله الموجودة في الفهرس (book-sulayman-ibn-abdullah-5) فليست تكراراً.",
+   "authorName": "عبد الرحمن بن محمد بن قاسم",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-172",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: حاشية الروض المربع شرح زاد المستقنع، جمع عبد الرحمن بن محمد بن قاسم العاصمي النجدي الحنبلي، المجلد الأول؛ مدخل الفهرس (الروض المربع في شرح زاد المستقنع) بنفس المؤلف هو عمل الحاشية نفسه.",
+   "title": "حاشية الروض المربع شرح زاد المستقنع",
+   "authorName": "عبد الرحمن بن محمد بن قاسم العاصمي النجدي",
+   "primaryCategory": "fiqh-hanbali",
+   "duplicateOf": "book-abd-al-rahman-ibn-qasim-3"
+  },
+  {
+   "id": "book-unknown-173",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: رد عبد الرحمن بن محمد بن قاسم العاصمي الحنبلي النجدي؛ مكرر من الفهرس.",
+   "title": "السيف المسلول على عابد الرسول",
+   "authorName": "عبد الرحمن بن محمد بن قاسم",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-qasim-4"
+  },
+  {
+   "id": "book-unknown-174",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: حاشية الدرة المضية في عقد الفرقة المرضية؛ المتن للسفاريني، والحاشية بقلم عبد الرحمن بن محمد بن قاسم العاصمي النجدي (1319-1392هـ) فهو مؤلف الحاشية لا السفاريني. مكرر لمدخل الفهرس حاشية الدرة المضية لعبد الرحمن بن محمد بن قاسم.",
+   "title": "حاشية الدرة المضية في عقد الفرقة المرضية",
+   "authorName": "عبد الرحمن بن محمد بن قاسم",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-qasim-5"
+  },
+  {
+   "id": "book-unknown-175",
+   "needsReview": true,
+   "evidence": {
+    "title": "filename",
+    "author": "unverified",
+    "category": "title"
+   },
+   "notes": "في الفهرس «الفصول في الأصول عن الأئمة الفحول» للكرجي، وهو عنوان فرعي مختلف، فلا يثبت أنه نفس العمل ولا ينسب للكرجي دون دليل.",
+   "remainingReason": "لا ملف ولا غلاف ولا تعليق؛ المؤلف غير مثبت."
+  },
+  {
+   "id": "book-unknown-176",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: كتاب الخراج للقاضي أبي يوسف يعقوب بن إبراهيم صاحب أبي حنيفة؛ صُحح القسم من العقيدة المؤقت إلى الفقه المقارن والأصول. نفس العمل في الفهرس (خراج يحيى بن آدم عمل مختلف).",
+   "title": "كتاب الخراج",
+   "authorName": "أبو يوسف يعقوب بن إبراهيم",
+   "primaryCategory": "fiqh-comparative-usul",
+   "duplicateOf": "book-qadi-abu-yusuf-1"
+  },
+  {
+   "id": "book-unknown-177",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: المجموعة العلية من كتب ورسائل وفتاوى شيخ الإسلام ابن تيمية (المجموعة الأولى)، جمع وتحقيق هشام بن إسماعيل الصيني (الجامع ليس المؤلف). نفس العمل في الفهرس. القسم صُحّح إلى الفتاوى والمسائل.",
+   "title": "المجموعة العلية من كتب ورسائل وفتاوى شيخ الإسلام ابن تيمية",
+   "authorName": "أحمد بن عبد الحليم بن تيمية",
+   "primaryCategory": "fatawa-masail",
+   "duplicateOf": "book-ibn-taymiyyah-36"
+  },
+  {
+   "id": "book-unknown-178",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: المجموعة الثانية، جمع وتحقيق هشام بن إسماعيل الصيني (المحقق لا المؤلف)؛ نفس العمل في الفهرس، والملف الموجود هو المجموعة الثانية فقط. صُحّح القسم من الحديث المؤقت إلى الفتاوى والمسائل.",
+   "title": "المجموعة العلية من كتب ورسائل وفتاوى شيخ الإسلام ابن تيمية",
+   "authorName": "أحمد بن عبد الحليم بن عبد السلام بن تيمية",
+   "primaryCategory": "fatawa-masail",
+   "duplicateOf": "book-ibn-taymiyyah-36"
+  },
+  {
+   "id": "book-unknown-179",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: لابن قيم الجوزية، محمد بن أبي بكر الزرعي الدمشقي (691-751هـ). ليس «مختصر زاد المعاد» لمحمد بن عبد الوهاب. صحح القسم من الحديث إلى السيرة والشمائل.",
+   "title": "زاد المعاد في هدي خير العباد",
+   "authorName": "محمد بن أبي بكر الزرعي الدمشقي المعروف بابن قيم الجوزية",
+   "primaryCategory": "seerah-shamail",
+   "duplicateOf": "book-ibn-al-qayyim-23"
+  },
+  {
+   "id": "book-unknown-18",
+   "needsReview": true,
+   "evidence": {
+    "title": "unverified",
+    "author": "unverified",
+    "category": "current"
+   },
+   "notes": "يلزم توفير الملف أو صورة غلافه.",
+   "remainingReason": "لا ملفات ولا صور غلاف ولا تعليقات ولا نص في الدفعة؛ العنوان رمزي (105930.pdf) فتعذر إثبات العنوان والمؤلف والقسم."
+  },
+  {
+   "id": "book-unknown-180",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: للحافظ أبي القاسم سليمان بن أحمد الطبراني، الجزء الأول. نفس «المعجم الأوسط» في الفهرس.",
+   "title": "المعجم الأوسط",
+   "authorName": "سليمان بن أحمد الطبراني",
+   "duplicateOf": "book-al-tabarani-1"
+  },
+  {
+   "id": "book-unknown-181",
+   "needsReview": true,
+   "evidence": {
+    "title": "unverified",
+    "author": "unverified",
+    "category": "current"
+   },
+   "notes": "يلزم توفير الملف أو صورة غلافه لإثبات المؤلف/الجامع.",
+   "remainingReason": "لا ملفات ولا صور غلاف ولا تعليقات ولا نص في الدفعة؛ تعذر إثبات المؤلف (والعنوان والقسم من الاسم الحالي فقط)."
+  },
+  {
+   "id": "book-unknown-19",
+   "needsReview": true,
+   "evidence": {
+    "title": "unverified",
+    "author": "unverified",
+    "category": "current"
+   },
+   "notes": "أبقي العنوان والقسم الحاليين كما هما دون اختراع؛ يلزم توفير الملف أو صورة صفحة العنوان.",
+   "remainingReason": "لا ملفات ولا صور غلاف ولا تعليق ولا نص في المدخلات، فتعذر إثبات العنوان والمؤلف والقسم من داخل الكتاب"
+  },
+  {
+   "id": "book-unknown-2",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف (الجزء الثالث): تفسير الدر المنثور في التفسير بالمأثور للإمام عبد الرحمن بن أبي بكر جلال الدين السيوطي (ت911هـ). الملفات أجزاء 3-8 فقط، لكنه مكرر لعمل موجود في الفهرس.",
+   "title": "الدر المنثور في التفسير بالمأثور",
+   "authorName": "عبد الرحمن بن أبي بكر السيوطي",
+   "authorId": null,
+   "duplicateOf": "book-al-suyuti-1"
+  },
+  {
+   "id": "book-unknown-20",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "صفحة العنوان (الجزء الأول): حلية الأولياء وطبقات الأصفياء للحافظ أبي نعيم أحمد بن عبد الله الأصبهاني. عشرة أجزاء، وهو نفسه book-abu-nuaym-1. صُحّح القسم من الحديث المؤقت إلى التاريخ والتراجم (طبقات).",
+   "title": "حلية الأولياء وطبقات الأصفياء",
+   "authorName": "أبو نعيم أحمد بن عبد الله الأصبهاني",
+   "authorId": null,
+   "primaryCategory": "history-tarajim",
+   "duplicateOf": "book-abu-nuaym-1"
+  },
+  {
+   "id": "book-unknown-21",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: فهارس حلية الأولياء لأبي نعيم الأصبهاني (أحاديث نبوية - آثار - أعلام - بقاع - أشعار)، إعداد أبو هاجر السعيد بن بسيوني زغلول. الفهارس عمل مستقل عن حلية الأولياء نفسها الموجودة في الفهرس، فليست مكررة.",
+   "title": "فهارس حلية الأولياء لأبي نعيم الأصبهاني",
+   "authorName": "أبو هاجر السعيد بن بسيوني زغلول",
+   "authorId": "abw-hajr-alsyd-bn-bsywny-zghlwl"
+  },
+  {
+   "id": "book-unknown-22",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "غلاف الجزء الأول: صحيح مسلم بشرح النووي، والصفحة الثانية تسمي الشارح يحيى بن شرف النووي؛ 18 مجلداً، وهو نفس شرح صحيح مسلم في الفهرس.",
+   "title": "صحيح مسلم بشرح النووي",
+   "authorName": "يحيى بن شرف النووي",
+   "authorId": null,
+   "duplicateOf": "book-al-nawawi-2"
+  },
+  {
+   "id": "book-unknown-23",
+   "needsReview": false,
+   "evidence": {
+    "title": "text",
+    "author": "known-work",
+    "category": "title"
+   },
+   "notes": "لا صفحة عنوان في الصفحتين الأوليين (يبدآن من ص10)؛ نص الكتاب: قال الشيخ الإمام أبو الحسن الماوردي، و«الذي تضمنه هذا الكتاب من الأحكام السلطانية والولايات الدينية عشرون باباً»، وبيانات PDF تسمي المؤلف علي بن محمد بن حبيب الماوردي، وهو عمله المعروف بيقين. مكرر لمدخل الفهرس الأحكام السلطانية للماوردي. القسم فقه مقارن وأصول (سياسة شرعية) لا عقيدة.",
+   "title": "الأحكام السلطانية والولايات الدينية",
+   "authorName": "علي بن محمد بن حبيب الماوردي",
+   "primaryCategory": "fiqh-comparative-usul",
+   "duplicateOf": "book-al-mawardi-3"
+  },
+  {
+   "id": "book-unknown-24",
+   "needsReview": false,
+   "evidence": {
+    "title": "text",
+    "author": "known-work",
+    "category": "title"
+   },
+   "notes": "لا صفحة عنوان؛ أول النص بإسناد إلى أبي عمر يوسف بن عبد الله بن محمد بن عبد البر، وبيانات PDF تؤكد العنوان والمؤلف، وهو عمله المعروف بيقين. نفس عمل book-ibn-abd-al-barr-4. القسم صحح من العقيدة إلى الحديث وعلومه (طلب العلم وآدابه).",
+   "title": "جامع بيان العلم وفضله",
+   "authorName": "يوسف بن عبد الله بن عبد البر",
+   "authorId": null,
+   "primaryCategory": "hadith-sciences",
+   "duplicateOf": "book-ibn-abd-al-barr-4"
+  },
+  {
+   "id": "book-unknown-25",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان تثبت العنوان ومجد الدين أبي السعادات المبارك بن محمد الجزري ابن الأثير؛ نفس العمل في الفهرس.",
+   "title": "النهاية في غريب الحديث والأثر",
+   "authorName": "المبارك بن محمد ابن الأثير الجزري",
+   "duplicateOf": "book-ibn-al-athir-2"
+  },
+  {
+   "id": "book-unknown-26",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: الآداب الشرعية تأليف الإمام شمس الدين محمد بن مفلح المقدسي (ت763هـ)، تحقيق شعيب الأرنؤوط وعمر القيام. نفس العمل في الفهرس.",
+   "title": "الآداب الشرعية",
+   "authorName": "محمد بن مفلح المقدسي",
+   "authorId": null,
+   "primaryCategory": "fiqh-hanbali",
+   "duplicateOf": "book-ibn-muflih-1"
+  },
+  {
+   "id": "book-unknown-27",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف يثبت العنوان والمؤلف (1193-1285هـ)؛ نفس العمل الموجود في الفهرس.",
+   "title": "فتح المجيد شرح كتاب التوحيد",
+   "authorName": "عبد الرحمن بن حسن آل الشيخ",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-rahman-ibn-hasan-12"
+  },
+  {
+   "id": "book-unknown-28",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: أبو بكر أحمد بن علي بن ثابت الخطيب البغدادي (392-463هـ)، تحقيق محمد عجاج الخطيب.",
+   "title": "الجامع لأخلاق الراوي وآداب السامع",
+   "authorName": "أحمد بن علي بن ثابت الخطيب البغدادي",
+   "duplicateOf": "book-al-khatib-al-baghdadi-4"
+  },
+  {
+   "id": "book-unknown-29",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: تأليف أبي عبد الله محمد بن أحمد بن أبي بكر القرطبي، الجزء الأول. نفس تفسير القرطبي في الفهرس (فيه «آيات الفرقان» بدل «آي الفرقان»). صُحّح القسم من الحديث إلى التفسير.",
+   "title": "الجامع لأحكام القرآن والمبين لما تضمنه من السنة وآي الفرقان",
+   "authorName": "محمد بن أحمد بن أبي بكر القرطبي",
+   "primaryCategory": "tafsir-quran",
+   "duplicateOf": "book-al-qurtubi-1"
+  },
+  {
+   "id": "book-unknown-3",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: السفر الرابع، تأليف شهاب الدين أحمد بن علي بن محمد بن حجر العسقلاني؛ يؤيده تعليق تيليغرام (المجلد الرابع). الملف مجلد واحد (الرابع) من العمل، ومكرر لمدخل الإضافات بنفس العنوان والمؤلف. القسم تاريخ وتراجم لا حديث.",
+   "title": "الدرر الكامنة في أعيان المائة الثامنة",
+   "authorName": "أحمد بن علي بن محمد بن حجر العسقلاني",
+   "authorId": "ahmd-ibn-aly-ibn",
+   "primaryCategory": "history-tarajim",
+   "duplicateOf": "book-ahmd-ibn-aly-ibn-1"
+  },
+  {
+   "id": "book-unknown-30",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تفسير القرآن لأبي المظفر السمعاني (426-489هـ)، المجلد الأول من الفاتحة إلى النساء، 6 مجلدات. صُحح القسم إلى التفسير. هو تفسير السمعاني الموجود في الفهرس.",
+   "title": "تفسير القرآن",
+   "authorName": "أبو المظفر منصور بن محمد بن عبد الجبار السمعاني",
+   "primaryCategory": "tafsir-quran",
+   "duplicateOf": "book-al-samani-1"
+  },
+  {
+   "id": "book-unknown-31",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تحرير تقريب التهذيب للحافظ أحمد بن علي بن حجر العسقلاني، تأليف بشار عواد معروف وشعيب الأرنؤوط؛ نفس العمل في الفهرس book-ibn-hajar-2 منسوباً لابن حجر صاحب الأصل.",
+   "title": "تحرير تقريب التهذيب",
+   "authorName": "بشار عواد معروف وشعيب الأرنؤوط",
+   "duplicateOf": "book-ibn-hajar-2"
+  },
+  {
+   "id": "book-unknown-32",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "الغلاف (المجلد الأول): أضواء البيان في إيضاح القرآن بالقرآن تأليف محمد الأمين بن محمد المختار الشنقيطي. سبعة أجزاء، وهو نفسه book-al-shanqiti-1. صُحّح القسم من الحديث المؤقت إلى التفسير.",
+   "title": "أضواء البيان في إيضاح القرآن بالقرآن",
+   "authorName": "محمد الأمين بن محمد المختار الشنقيطي",
+   "authorId": null,
+   "primaryCategory": "tafsir-quran",
+   "duplicateOf": "book-al-shanqiti-1"
+  },
+  {
+   "id": "book-unknown-33",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "known-work",
+    "category": "title"
+   },
+   "notes": "الغلاف: تتمة أضواء البيان، الجزء الثامن والأول من التتمة (والملفان 8 و9)، ويحمل اسم محمد الأمين الشنقيطي صاحب الأصل؛ والتتمة من الحشر إلى الناس أكملها تلميذه عطية محمد سالم يقيناً، وهو ما تثبته بيانات PDF أيضاً. ليست مكررة عن أضواء البيان في الفهرس لأنها التتمة لا الأصل.",
+   "title": "تتمة أضواء البيان في إيضاح القرآن بالقرآن",
+   "authorName": "عطية محمد سالم",
+   "authorId": "tyh-mhmd-salm",
+   "primaryCategory": "tafsir-quran"
+  },
+  {
+   "id": "book-unknown-34",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف يذكر متن النووي والشارح ابن دقيق العيد؛ مكرر من شرح الأربعين النووية لابن دقيق العيد في الفهرس.",
+   "title": "شرح الأربعين حديثا النووية",
+   "authorName": "ابن دقيق العيد",
+   "authorId": null,
+   "duplicateOf": "book-ibn-daqiq-al-id-1"
+  },
+  {
+   "id": "book-unknown-35",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: تاريخ مدينة السلام وأخبار محدثيها وذكر قطانها العلماء من غير أهلها ووارديها، تأليف أبي بكر أحمد بن علي بن ثابت الخطيب البغدادي (392-463هـ)، المجلد الثالث، تحقيق بشار عواد معروف. الملفات مجلدات 3-17. هو تاريخ بغداد نفسه، مكرر لمدخل الفهرس سلسلة تاريخ بغداد للخطيب البغدادي. القسم تاريخ وتراجم.",
+   "title": "تاريخ مدينة السلام",
+   "authorName": "أحمد بن علي بن ثابت الخطيب البغدادي",
+   "primaryCategory": "history-tarajim",
+   "duplicateOf": "book-al-khatib-al-baghdadi-5"
+  },
+  {
+   "id": "book-unknown-36",
+   "needsReview": true,
+   "evidence": {
+    "title": "filename",
+    "author": "unverified",
+    "category": "title"
+   },
+   "notes": "أبقي العنوان الحالي. لا يجوز نسبة الشرح للحكمي أو غيره دون دليل من داخل الكتاب.",
+   "remainingReason": "لا ملف ولا غلاف ولا تعليق؛ المؤلف غير مثبت، وعنوان «شرح سلم الوصول» عام لا يثبت أنه «معارج القبول» للحكمي."
+  },
+  {
+   "id": "book-unknown-37",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: تأليف حمود بن عقلاء الشعيبي؛ اعتنى به عبد الله آل حمدان ليس المؤلف. لا يوجد بنفس العنوان في المرجعين (موسوعة مؤلفات الشعيبي ليست نفس العنوان).",
+   "authorName": "حمود بن عقلاء الشعيبي",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-38",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان والنص: تأليف حمود بن عقلاء الشعيبي. في الفهرس «مؤلفات الشيخ حمود بن عقلاء الشعيبي» كمجموعة، وليس هذا العنوان بعينه، فلا يثبت التكرار.",
+   "title": "البراهين المتظاهرة في حتمية الإيمان بالله واليوم الآخر",
+   "authorName": "حمود بن عقلاء الشعيبي",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-39",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان والنص يثبتان المؤلف؛ «مؤلفات الشيخ حمود بن عقلاء الشعيبي» في الفهرس عمل آخر جامع لا هذا الكتاب بعينه.",
+   "authorName": "حمود بن عقلاء الشعيبي",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-4",
+   "needsReview": false,
+   "evidence": {
+    "title": "الغلاف وصفحة العنوان الداخلية",
+    "author": "لا مؤلف واحد: ستة أجزاء لستة شيوخ (يزيد بن حبيب المصري ت128، ابن جريج المكي ت150، شعبة بن الحجاج ت160، سفيان بن عيينة ت198، الحسن بن موسى الأشيب ت209، عفان بن مسلم ت219)؛ «تحقيق ودراسة د/ حمزة أحمد الزين» وصفحة الحقوق: «إعداد: د. حمزة الزين»، دار الحديث بالقاهرة 1424هـ/2004م، 544 صفحة",
+    "category": "أجزاء حديثية قديمة"
+   },
+   "notes": "verifiedAuthor صيغة وصفية صادقة لا نسبة تأليف: المعدّ/المحقق الوحيد المسمى هو حمزة أحمد الزين، ولا جامع آخر مذكور على الغلاف أو صفحة العنوان أو الحقوق.",
+   "title": "أحاديث الشيوخ الكبار — أقدم المخطوطات الحديثية",
+   "authorName": "مجموع أجزاء حديثية — إعداد وتحقيق حمزة أحمد الزين",
+   "authorId": "mjmw-ajza-hdythyh-adad-wthqyq-hmzh-ahmd-alzyn"
+  },
+  {
+   "id": "book-unknown-40",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان ونص المقدمة: تأليف المؤلفين الثلاثة المذكورين.",
+   "authorName": "حمود بن عقلاء الشعيبي وعطية محمد سالم وعبد المحسن العباد",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-41",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان ونص الصفحات: تأليف الشيخ حمود بن عقلاء الشعيبي. «مؤلفات الشيخ حمود بن عقلاء الشعيبي» في الفهرس عنوان مختلف، فليس مكرراً مثبتاً.",
+   "title": "شرح شروط لا إله إلا الله",
+   "authorName": "حمود بن عقلاء الشعيبي",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-42",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "صفحة العنوان: تأليف حمود بن عقلاء الشعيبي؛ واسم عبدالله الدوسري في بيانات PDF ليس المؤلف. لا تكرار مع مؤلفات الشعيبي الجامعة في الفهرس.",
+   "authorName": "حمود بن عقلاء الشعيبي",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-43",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: المغني لموفق الدين أبي محمد عبد الله بن أحمد بن محمد بن قدامة المقدسي، شرح مختصر الخرقي؛ مكرر مع book-ibn-qudamah-1.",
+   "title": "المغني شرح مختصر الخرقي",
+   "authorName": "عبد الله بن أحمد بن محمد بن قدامة المقدسي",
+   "duplicateOf": "book-ibn-qudamah-1"
+  },
+  {
+   "id": "book-unknown-44",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "صفحة العنوان ونص الصفحات: الدولة العثمانية وموقف دعوة الشيخ محمد بن عبد الوهاب منها تأليف ناصر الفهد. وهو نفسه book-nasir-al-fahd-2 في الفهرس.",
+   "title": "الدولة العثمانية وموقف دعوة الشيخ محمد بن عبد الوهاب منها",
+   "authorName": "ناصر الفهد",
+   "primaryCategory": "history-tarajim",
+   "duplicateOf": "book-nasir-al-fahd-2"
+  },
+  {
+   "id": "book-unknown-45",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "known-work",
+    "category": "title"
+   },
+   "notes": "الغلاف: موسوعة ابن أبي الدنيا، الجزء الأول؛ نفس العمل في الفهرس. تنبيه: تعليق تيليغرام المرتبط (مجموعة الرسائل والمسائل النجدية) لا يطابق محتوى الملفات، والغلاف مقدَّم عليه.",
+   "title": "موسوعة ابن أبي الدنيا",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null,
+   "primaryCategory": "zuhd-raqaiq",
+   "duplicateOf": "book-ibn-abi-al-dunya-1"
+  },
+  {
+   "id": "book-unknown-46",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف أبي بكر عبد الله بن محمد بن عبيد بن سفيان القرشي المعروف بابن أبي الدنيا، تحقيق محمد عبد القادر عطا.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-47",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: كتاب الأمر بالمعروف والنهي عن المنكر لابن أبي الدنيا البغدادي (208-281هـ)، تحقيق صلاح بن عايض الشلاحي (المحقق ليس المؤلف). في الفهرس كتب بنفس العنوان للخلال وأبي يعلى وابن تيمية، وهي أعمال مختلفة بمؤلفين مختلفين، فليس مكرراً.",
+   "title": "كتاب الأمر بالمعروف والنهي عن المنكر",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-48",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: الإخلاص والنية تصنيف ابن أبي الدنيا، تحقيق إياد خالد الطباع (المحقق ليس المؤلف). لا نظير له في مرجعي التكرار.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-49",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف أبي بكر عبد الله بن محمد بن عبيد ابن أبي الدنيا؛ المحقق نجم عبد الرحمن خلف ليس المؤلف.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-5",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "known-work",
+    "category": "title"
+   },
+   "notes": "الغلاف: «تاريخ مدينة دمشق – المجلد الأول» دون اسم مؤلف؛ وهو عمل ابن عساكر المعروف بيقين، ويوافقه عنوان/مؤلف بيانات PDF. تعليق «سبل السلام» في المدخلات لا يخص هذا الكتاب. لا نظير له في مرجعي التكرار.",
+   "title": "تاريخ مدينة دمشق",
+   "authorName": "علي بن الحسن بن هبة الله ابن عساكر",
+   "authorId": "ly-bn-alhsn-bn-hbh-allh-abn-sakr"
+  },
+  {
+   "id": "book-unknown-50",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف الإمام أبي بكر عبد الله بن محمد بن عبيد بن أبي الدنيا (ت281هـ). لا يوجد بهذا العنوان في الفهرسين؛ «موسوعة ابن أبي الدنيا» عنوان مختلف لا يثبت به التكرار.",
+   "title": "كتاب الاعتبار وأعقاب السرور والأحزان",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-51",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: للحافظ المؤدب أبي بكر عبد الله بن محمد بن عبيد بن أبي الدنيا؛ يختلف عن «فضل قيام الليل والتهجد» للآجري في الفهرس.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-52",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: تأليف الحافظ ابن أبي الدنيا (ت281هـ). صححت «بقضاءه» إلى «بقضائه» كما على الغلاف. «موسوعة ابن أبي الدنيا» في الفهرس عمل جامع آخر لا هذا الكتاب المفرد.",
+   "title": "كتاب الرضا عن الله بقضائه",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-53",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: تأليف أبي بكر عبد الله بن محمد ابن أبي الدنيا (محمد خير رمضان يوسف محقق لا مؤلف). لا نظير بنفس العنوان في مرجعي التكرار.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-54",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف من مجموعة رسائل ابن أبي الدنيا، تأليفه صراحة؛ المحقق أبو هاجر محمد السعيد بن بسيوني زغلول ليس المؤلف.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-55",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تصنيف أبي بكر عبد الله بن محمد بن أبي الدنيا؛ لا يوجد بنفس العنوان في الفهرس/الإضافات.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-56",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "current",
+    "title": "cover"
+   },
+   "notes": "صفحة العنوان: كتاب العقل وفضله تصنيف أبي بكر عبد الله بن محمد بن عبيد بن أبي الدنيا. المحقق لطفي محمد الصغير ليس المؤلف. لا يوجد بهذا العنوان في المرجعين.",
+   "title": "كتاب العقل وفضله",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-57",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: كتاب العمر والشيب، تأليف أبي بكر عبد الله بن محمد بن عبيد ابن أبي الدنيا (ت 281هـ). لا يوجد في الفهرس/الإضافات.",
+   "title": "كتاب العمر والشيب",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-58",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان ونص الصفحات يذكران العنوان وابن أبي الدنيا. «القناعة» في الفهرس لابن السني، مؤلف مختلف فليس تكراراً.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-59",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: تصنيف الحافظ أبي بكر عبد الله بن محمد بن عبيد البغدادي الشهير بابن أبي الدنيا (ت281هـ)، ضبطه مشهور بن حسن آل سلمان. لا مقابل في الفهرس.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-6",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف ينسب الأصل لابن كثير (701-774هـ) ويذكر أن الكتاب مختصر منه (اسم المختصِر غير واضح تماماً في الصورة فلم يُثبت). ليس مكرراً مع الفصول في سيرة الرسول الكامل في الإضافات (book-ibn-kathir-3) لأنه مختصر.",
+   "authorName": "إسماعيل بن عمر بن كثير القرشي",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-60",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: ذم الكذب وأهله تصنيف الحافظ عبد الله بن محمد بن عبيد بن سفيان القرشي البغدادي (ابن أبي الدنيا). لا نظير له في مرجعي التكرار.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-61",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: كتاب ذم المسكر تأليف أبي بكر عبد الله بن محمد بن عبيد ابن أبي الدنيا القرشي البغدادي؛ المحقق ياسين محمد السواس ليس المؤلف.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-62",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: «الأولياء» ضمن مجموعة رسائل ابن أبي الدنيا، تأليف أبي بكر عبد الله بن محمد بن عبيد بن سفيان القرشي المعروف بابن أبي الدنيا. تنبيه: يرد أيضاً ضمن المجلد الرابع من موسوعة رسائله في هذه الدفعة (book-unknown-74).",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-63",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان بلا لفظ «كتاب»؛ المؤلف الحافظ أبو بكر عبد الله بن محمد بن عبيد بن أبي الدنيا.",
+   "title": "التواضع والخمول",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-64",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: للحافظ ابن أبي الدنيا، دراسة وتحقيق مجدي السيد إبراهيم.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-65",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "صفحة العنوان: «الإخوان» للحافظ أبي بكر عبد الله بن محمد بن عبيد ابن أبي الدنيا (مصطفى عبد القادر عطا محقق). لا نظير بنفس العنوان والمؤلف في مرجعي التكرار.",
+   "title": "الإخوان",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-66",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: تأليف الحافظ أبي بكر عبد الله بن محمد بن عبيد بن سفيان القرشي البغدادي ابن أبي الدنيا (ت281هـ)، الجزء الأول.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-67",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: موسوعة رسائل ابن أبي الدنيا، المجلد الخامس: الصمت وآداب اللسان؛ لا يوجد بنفس العنوان في الفهرس/الإضافات.",
+   "title": "الصمت وآداب اللسان",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-68",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "current",
+    "title": "cover"
+   },
+   "notes": "صفحة العنوان: العقوبات (العقوبات الإلهية للأفراد والجماعات والأمم) تأليف أبي بكر عبد الله بن محمد ابن أبي الدنيا، تقديم محمد خير رمضان يوسف. لا يوجد بهذا العنوان في المرجعين.",
+   "title": "العقوبات الإلهية للأفراد والجماعات والأمم",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-69",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: كتاب القبور للحافظ ابن أبي الدنيا القرشي (ت 281هـ). لا يوجد في الفهرس/الإضافات.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-7",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: ١٠٠ حديث صحيح للحفظ من قصار الأحاديث؛ صفحة العنوان الداخلية: إعداد شعبة توعية الجاليات بالزلفي (إعداد/جمع لا مؤلف فردي).",
+   "title": "١٠٠ حديث صحيح للحفظ من قصار الأحاديث",
+   "authorName": "شعبة توعية الجاليات بالزلفي",
+   "authorId": "shbh-twyh-aljalyat-balzlfy"
+  },
+  {
+   "id": "book-unknown-70",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: تأليف الحافظ ابن أبي الدنيا، تحقيق عبد الوكيل الندوي.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-71",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: تأليف أبي بكر عبد الله بن محمد ابن أبي الدنيا (ت281هـ)، تحقيق محمد خير رمضان يوسف. لا مقابل في الفهرس.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-72",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: قصر الأمل تأليف أبي بكر عبد الله بن محمد ابن أبي الدنيا، تحقيق محمد خير رمضان يوسف. حذفت «كتاب» من العنوان الحالي لمطابقة الغلاف. لا نظير له في مرجعي التكرار.",
+   "title": "قصر الأمل",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-73",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف يثبت العنوان الكامل والمؤلف أبا بكر عبد الله بن محمد بن عبيد ابن أبي الدنيا القرشي؛ المحقق مصطفى بن علي بن عوض ليس المؤلف.",
+   "title": "محاسبة النفس والإزراء عليها",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-74",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "العنوان الحالي أُخذ من أحد كتب المجلد فقط؛ العنوان المحقق من الغلاف هو الموسوعة – المجلد الرابع. | قرار المنسق: المجلد الرابع يُدمج في موسوعة ابن أبي الدنيا الأصل.",
+   "title": "موسوعة رسائل ابن أبي الدنيا – المجلد الرابع",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null,
+   "duplicateOf": "book-ibn-abi-al-dunya-1"
+  },
+  {
+   "id": "book-unknown-75",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان والنص يثبتان المؤلف؛ صُحّح القسم من العقيدة المؤقت إلى الزهد والرقائق لموضوعه (رسالة ابن أبي الدنيا في مكائد الشيطان والجن).",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null,
+   "primaryCategory": "zuhd-raqaiq"
+  },
+  {
+   "id": "book-unknown-76",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان ضمن «مجموعة رسائل ابن أبي الدنيا»: تأليف أبي بكر عبد الله بن محمد بن عبيد بن سفيان القرشي المعروف بابن أبي الدنيا (ت281هـ).",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-77",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان تبيّن أن الملف هو المجلد الثاني من «موسوعة رسائل ابن أبي الدنيا» ويضم أربع رسائل، لا «كتاب ذم الدنيا» وحده. لم يثبت من المرجعين أنه نفس «موسوعة ابن أبي الدنيا» (book-ibn-abi-al-dunya-1) فلم يُعلَّم مكرراً.",
+   "title": "موسوعة رسائل ابن أبي الدنيا – المجلد الثاني: ذم الدنيا، الغيبة والنميمة، إصلاح المال، قضاء الحوائج",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-78",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف من مجموعة رسائل ابن أبي الدنيا، تأليفه صراحة؛ المحقق عبد القادر أحمد عطا ليس المؤلف.",
+   "authorName": "عبد الله بن محمد بن عبيد بن أبي الدنيا",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-79",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: كتاب السنن، سنن أبي داود، للإمام أبي داود سليمان بن الأشعث الأزدي السجستاني، الجزء الأول؛ نفس سنن أبي داود في الفهرس.",
+   "title": "كتاب السنن (سنن أبي داود)",
+   "authorName": "سليمان بن الأشعث السجستاني",
+   "authorId": null,
+   "duplicateOf": "book-abu-dawud-1"
+  },
+  {
+   "id": "book-unknown-8",
+   "needsReview": false,
+   "evidence": {
+    "author": "known-work",
+    "category": "title",
+    "title": "known-work"
+   },
+   "notes": "لا ملفات ولا أغلفة في الدفعة؛ التفسير معروف بيقين لا لبس فيه للسعدي، ولا يوجد بهذا العنوان في مرجع الفهرس أو الإضافات.",
+   "authorName": "عبد الرحمن بن ناصر السعدي",
+   "authorId": "bd-alrhmn-bn-nasr-alsdy"
+  },
+  {
+   "id": "book-unknown-80",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "غلاف الجزء الأول: عون المعبود شرح سنن أبي داود للعلامة أبي الطيب محمد شمس الحق العظيم آبادي، مع شرح ابن قيم الجوزية، ضبط وتحقيق عبد الرحمن محمد عثمان؛ 13 مجلداً.",
+   "title": "عون المعبود شرح سنن أبي داود",
+   "authorName": "محمد شمس الحق العظيم آبادي",
+   "authorId": "mhmd-shms-alhq-alzym-abady"
+  },
+  {
+   "id": "book-unknown-81",
+   "needsReview": true,
+   "evidence": {
+    "title": "unverified",
+    "author": "unverified",
+    "category": "current"
+   },
+   "notes": "أبقيت العنوان والقسم الحاليين كما هما لتعذر أي دليل.",
+   "remainingReason": "لا ملف مرفق ولا غلاف ولا تعليق ولا نص؛ اسم الملف رقمي (37904.pdf) فلا يمكن إثبات العنوان أو المؤلف أو القسم"
+  },
+  {
+   "id": "book-unknown-82",
+   "needsReview": true,
+   "evidence": {
+    "title": "unverified",
+    "author": "unverified",
+    "category": "current"
+   },
+   "notes": "أبقي العنوان المؤقت والقسم الحالي كما هما لعدم وجود أي دليل.",
+   "remainingReason": "لا ملف ولا غلاف ولا تعليق ولا نص؛ العنوان والمؤلف والقسم كلها غير مثبتة."
+  },
+  {
+   "id": "book-unknown-83",
+   "needsReview": true,
+   "evidence": {
+    "title": "unverified",
+    "author": "unverified",
+    "category": "current"
+   },
+   "notes": "أُبقي العنوان والقسم الحاليين كما هما لتعذر الفحص.",
+   "remainingReason": "لا ملفات ولا صور غلاف ولا نص ولا تعليق؛ اسم الملف رقمي فقط، فلا يمكن إثبات العنوان أو المؤلف أو القسم"
+  },
+  {
+   "id": "book-unknown-84",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: الجامع الكبير للإمام الحافظ أبي عيسى محمد بن عيسى الترمذي (ت279هـ)، المجلد الأول: الطهارة – الصلاة، تحقيق بشار عواد معروف. هو نفسه «جامع الترمذي» الموجود في الفهرس.",
+   "title": "الجامع الكبير",
+   "authorName": "محمد بن عيسى الترمذي",
+   "authorId": null,
+   "duplicateOf": "book-al-tirmidhi-1"
+  },
+  {
+   "id": "book-unknown-85",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان تثبت العنوان والمؤلف (1283-1353هـ)؛ تنبيه ملفات: الجزء 7 مفقود (tasgt07.pdf لم يصل إلى البوت، منشور 866) فالمجلدات الموجودة 1-6 و8-10.",
+   "title": "تحفة الأحوذي بشرح جامع الترمذي",
+   "authorName": "محمد عبد الرحمن بن عبد الرحيم المباركفوري",
+   "authorId": "almbarkfwry"
+  },
+  {
+   "id": "book-unknown-86",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: للإمام أبي عبد الرحمن أحمد بن شعيب النسائي (ت303هـ). نفس «السنن الكبرى للنسائي» في الفهرس.",
+   "title": "كتاب السنن الكبرى",
+   "authorName": "أحمد بن شعيب النسائي",
+   "authorId": null,
+   "duplicateOf": "book-al-nasai-1"
+  },
+  {
+   "id": "book-unknown-87",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: تأليف الحافظ علي بن عمر الدارقطني، الجزء الأول (وبذيله التعليق المغني). نفس «سنن الدارقطني» في الفهرس.",
+   "title": "سنن الدارقطني",
+   "authorName": "علي بن عمر الدارقطني",
+   "authorId": "abi-alhsn-aly-ibn",
+   "duplicateOf": "book-al-daraqutni-1"
+  },
+  {
+   "id": "book-unknown-88",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: المصنف للحافظ أبي بكر عبد الرزاق بن همام الصنعاني، الجزء الأول، 12 مجلداً. مكرر مع مصنف عبد الرزاق في الفهرس.",
+   "title": "المصنف",
+   "authorName": "عبد الرزاق بن همام الصنعاني",
+   "authorId": null,
+   "duplicateOf": "book-abd-al-razzaq-1"
+  },
+  {
+   "id": "book-unknown-89",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: المصنف للإمام الحافظ أبي بكر عبد الله بن محمد بن إبراهيم ابن أبي شيبة؛ مكرر مع book-ibn-abi-shaybah-1 (مصنف ابن أبي شيبة).",
+   "title": "المصنف",
+   "authorName": "أبو بكر عبد الله بن محمد بن إبراهيم بن أبي شيبة",
+   "duplicateOf": "book-ibn-abi-shaybah-1"
+  },
+  {
+   "id": "book-unknown-9",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف (الجزء الثالث): البداية والنهاية للحافظ عماد الدين إسماعيل بن عمر بن كثير؛ 19 مجلداً تبدأ من الجزء 3. نفس العمل في الفهرس.",
+   "title": "البداية والنهاية",
+   "authorName": "إسماعيل بن عمر بن كثير",
+   "authorId": null,
+   "duplicateOf": "book-ibn-kathir-2"
+  },
+  {
+   "id": "book-unknown-90",
+   "needsReview": false,
+   "evidence": {
+    "author": "cover",
+    "category": "title",
+    "title": "cover"
+   },
+   "notes": "صفحة العنوان: شرف أصحاب الحديث ونصيحة أهل الحديث كلاهما للحافظ أحمد بن علي بن ثابت الخطيب البغدادي. الأصل book-al-khatib-al-baghdadi-1 (شرف أصحاب الحديث) في الفهرس، وهذه الطبعة تضم النصيحة معه. صُحّح القسم من العقيدة المؤقت إلى الحديث وعلومه.",
+   "title": "شرف أصحاب الحديث ونصيحة أهل الحديث",
+   "authorName": "أحمد بن علي بن ثابت الخطيب البغدادي",
+   "primaryCategory": "hadith-sciences",
+   "duplicateOf": "book-al-khatib-al-baghdadi-1"
+  },
+  {
+   "id": "book-unknown-91",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "current"
+   },
+   "notes": "الغلاف: حلية طالب العلم، بقلم بكر بن عبد الله أبو زيد. لا يوجد في الفهرس/الإضافات.",
+   "authorName": "بكر بن عبد الله أبو زيد",
+   "authorId": null
+  },
+  {
+   "id": "book-unknown-92",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: كتاب الفقيه والمتفقه للحافظ أبي بكر أحمد بن علي بن ثابت الخطيب البغدادي؛ موضوعه أصول الفقه فصُحح القسم، وهو مكرر من الفهرس.",
+   "title": "الفقيه والمتفقه",
+   "authorName": "أحمد بن علي بن ثابت الخطيب البغدادي",
+   "primaryCategory": "fiqh-comparative-usul",
+   "duplicateOf": "book-al-khatib-al-baghdadi-2"
+  },
+  {
+   "id": "book-unknown-93",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: كتاب الزهد للإمام أحمد بن حنبل، تحقيق محمد جلال شرف. مكرر لمدخل الفهرس الزهد للإمام أحمد بن حنبل. القسم زهد ورقائق لا عقيدة.",
+   "title": "كتاب الزهد",
+   "authorName": "أحمد بن حنبل",
+   "authorId": null,
+   "primaryCategory": "zuhd-raqaiq",
+   "duplicateOf": "book-imam-ahmad-1"
+  },
+  {
+   "id": "book-unknown-94",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: كتاب الورع تأليف الإمام أبي بكر أحمد بن محمد بن الحجاج المروذي (ت 275هـ). نفس عمل book-al-marrudhi-1 «الورع» في الفهرس، وليس ورع ابن أبي الدنيا. القسم صحح من العقيدة إلى الزهد والرقائق.",
+   "title": "كتاب الورع",
+   "authorName": "أحمد بن محمد بن الحجاج المروذي",
+   "primaryCategory": "zuhd-raqaiq",
+   "duplicateOf": "book-al-marrudhi-1"
+  },
+  {
+   "id": "book-unknown-95",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: كتاب فضائل الصحابة للإمام أبي عبد الله أحمد بن محمد بن حنبل، الجزء الأول؛ صُحح القسم إلى الصحابة والتابعين. نفس العمل في الفهرس (فضائل الصحابة للدارقطني عمل مختلف).",
+   "title": "فضائل الصحابة",
+   "authorName": "أحمد بن محمد بن حنبل",
+   "primaryCategory": "sahaba-tabiun",
+   "duplicateOf": "book-imam-ahmad-4"
+  },
+  {
+   "id": "book-unknown-96",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان تثبت العنوان الكامل والمؤلف ابن عبد البر (368-463هـ)؛ نفس العمل في الفهرس بعنوان مختصر. القسم الصحيح الأدب لا الحديث.",
+   "title": "بهجة المجالس وأنس المجالس وشحذ الذهن والهاجس",
+   "authorName": "يوسف بن عبد الله بن محمد بن عبد البر النمري القرطبي",
+   "primaryCategory": "arabic-adab",
+   "duplicateOf": "book-ibn-abd-al-barr-5"
+  },
+  {
+   "id": "book-unknown-97",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: لأبي الفرج عبد الرحمن بن علي بن محمد بن الجوزي (ت597هـ). صحح القسم من الحديث إلى التاريخ والتراجم.",
+   "title": "المنتظم في تاريخ الملوك والأمم",
+   "authorName": "عبد الرحمن بن علي بن محمد بن الجوزي",
+   "primaryCategory": "history-tarajim",
+   "duplicateOf": "book-ibn-al-jawzi-12"
+  },
+  {
+   "id": "book-unknown-98",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "صفحة العنوان: للإمام عبد الرحمن بن شهاب الدين ابن رجب (طاهر الزاوي محقق). نفس العمل في الفهرس. صُحّح القسم من العقيدة المؤقت إلى الحديث وعلومه.",
+   "title": "جامع العلوم والحكم في شرح خمسين حديثاً من جوامع الكلم",
+   "authorName": "عبد الرحمن بن أحمد بن رجب",
+   "authorId": null,
+   "primaryCategory": "hadith-sciences",
+   "duplicateOf": "book-ibn-rajab-2"
+  },
+  {
+   "id": "book-unknown-99",
+   "needsReview": false,
+   "evidence": {
+    "title": "cover",
+    "author": "cover",
+    "category": "title"
+   },
+   "notes": "الغلاف: الملل والنحل لأبي الفتح محمد بن عبد الكريم الشهرستاني (ت548هـ). صُحح القسم إلى السنة والاعتقاد (الفرق والملل). مكرر مع نسخة الفهرس.",
+   "title": "الملل والنحل",
+   "authorName": "محمد بن عبد الكريم الشهرستاني",
+   "authorId": null,
+   "primaryCategory": "sunnah-itiqad",
+   "duplicateOf": "book-al-shahrastani-1"
+  }
+ ]
+}
