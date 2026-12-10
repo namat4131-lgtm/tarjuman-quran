@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -8,6 +9,10 @@ import { createHadithApiRouter } from './src/server/hadithRoutes.ts';
 import { createKidsEncyclopediaRouter } from './src/server/kidsEncyclopediaRoutes.ts';
 import { createIslamicLibraryRouter } from './src/server/islamicLibraryRoutes.ts';
 import {
+  AI_ERROR_USER_MESSAGE_AR,
+  AI_REQUEST_TIMEOUT_MS,
+  AI_TIMEOUT_ERROR_CODE,
+  GEMINI_FLASH_MODEL,
   LOCAL_BOOKS_NOT_FOUND_AR,
   runGeminiWithLocalBooksTool
 } from './src/server/localBooksSearchTool.ts';
@@ -1180,18 +1185,10 @@ export function createApiRouter() {
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      res.json({
-        ok: true,
-        provider: 'verified-scholarly-guard',
-        answer: {
-          category: category || 'الفقه',
-          shortAnswer:
-            'لا تتوفر حالياً إجابة موثقة ومحققة لهذا السؤال بعينه داخل قاعدة البيانات المعتمدة، ويلتزم قسم «البيان» بعدم التخمين أو إيراد أقوال وأحاديث غير موثقة في المسائل الشرعية.',
-          evidence:
-            'قال الله تعالى: ﴿ فَاسْأَلُوا أَهْلَ الذِّكْرِ إِن كُنتُمْ لَا تَعْلَمُونَ ﴾ [النحل: 43]، وقال سبحانه: ﴿ وَلَا تَقْفُ مَا لَيْسَ لَكَ بِهِ عِلْمٌ ﴾ [الإسراء: 36].',
-          sources: defaultTrustedSources,
-          hasReliableAnswer: false
-        }
+      console.error('[Bayan] GEMINI_API_KEY is not configured in environment.');
+      res.status(503).json({
+        ok: false,
+        error: AI_ERROR_USER_MESSAGE_AR
       });
       return;
     }
@@ -1241,18 +1238,20 @@ export function createApiRouter() {
 
       const toolRun = await runGeminiWithLocalBooksTool({
         ai,
-        model: 'gemini-2.5-flash',
+        model: GEMINI_FLASH_MODEL,
         systemInstruction: bayanSystemInstruction,
         userPrompt: `السؤال الشرعي: "${cleanQuestion}"
 التصنيف المختار (إن وجد): "${category || 'غير محدد'}"`,
+        rawQuery: cleanQuestion,
         responseSchema: bayanResponseSchema,
-        preferScope: 'bayan'
+        preferScope: 'bayan',
+        timeoutMs: AI_REQUEST_TIMEOUT_MS
       });
 
       if (!toolRun.foundAnyResults) {
         res.json({
           ok: true,
-          provider: 'gemini-2.5-flash',
+          provider: GEMINI_FLASH_MODEL,
           answer: {
             category: category || 'الفقه',
             shortAnswer: LOCAL_BOOKS_NOT_FOUND_AR,
@@ -1267,7 +1266,7 @@ export function createApiRouter() {
       const parsed = JSON.parse(toolRun.responseText || '{}');
       res.json({
         ok: true,
-        provider: 'gemini-2.5-flash',
+        provider: toolRun.usedModel || GEMINI_FLASH_MODEL,
         answer: {
           category: parsed.category || category || 'الفقه',
           shortAnswer:
@@ -1281,19 +1280,14 @@ export function createApiRouter() {
           hasReliableAnswer: Boolean(parsed.hasReliableAnswer)
         }
       });
-    } catch {
-      res.json({
-        ok: true,
-        provider: 'verified-scholarly-fallback',
-        answer: {
-          category: category || 'الفقه',
-          shortAnswer:
-            'لا تتوفر حالياً إجابة موثقة ومحققة لهذا السؤال بعينه داخل قاعدة البيانات المعتمدة، ويلتزم قسم «البيان» بعدم التخمين أو إيراد أقوال وأحاديث غير موثقة في المسائل الشرعية.',
-          evidence:
-            'قال الله تعالى: ﴿ فَاسْأَلُوا أَهْلَ الذِّكْرِ إِن كُنتُمْ لَا تَعْلَمُونَ ﴾ [النحل: 43].',
-          sources: defaultTrustedSources,
-          hasReliableAnswer: false
-        }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isTimeout = msg === AI_TIMEOUT_ERROR_CODE || msg.includes('abort');
+      console.error(`[AlBayan] Gemini request failed (timeout=${isTimeout}):`, err);
+      res.status(isTimeout ? 504 : 502).json({
+        ok: false,
+        timedOut: isTimeout,
+        error: AI_ERROR_USER_MESSAGE_AR
       });
     }
   });
@@ -2340,36 +2334,63 @@ async function startServer() {
     res.status(200).json({ ok: true });
   });
 
-  // Enable gzip compression for /api JSON responses (>= 1 KB) using Node built-in zlib
-  app.use('/api', (req, res, next) => {
-    const acceptEncoding = String(req.headers['accept-encoding'] || '');
-    if (!/\bgzip\b/i.test(acceptEncoding)) {
-      next();
-      return;
-    }
-    const origJson = res.json.bind(res);
-    res.json = ((body: unknown) => {
-      if (res.headersSent) return res;
-      try {
-        const jsonStr = JSON.stringify(body);
-        if (jsonStr && Buffer.byteLength(jsonStr, 'utf8') >= 1024) {
-          const gz = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'), { level: 6 });
-          res.setHeader('Content-Type', 'application/json; charset=utf-8');
-          res.setHeader('Content-Encoding', 'gzip');
-          res.setHeader('Vary', 'Accept-Encoding');
-          res.setHeader('Content-Length', String(gz.length));
-          return res.send(gz);
+  // Enable gzip/deflate compression across JSON APIs and static JS/CSS/HTML/SVG/WASM assets
+  // (skip PDFs, audio, video, compressed images, and HTTP Range requests)
+  app.use(
+    compression({
+      threshold: 1024,
+      level: 6,
+      filter: (req, res) => {
+        if (req.headers['x-no-compression'] || req.headers.range) {
+          return false;
         }
-      } catch {
-        // fallback to uncompressed JSON on any edge error
+        const urlPath = (req.path || req.url || '').toLowerCase();
+        if (/\.(pdf|mp3|m4a|ogg|wav|mp4|webm|png|jpe?g|webp|gif|zip|gz|br|woff2?)(\?|$)/.test(urlPath)) {
+          return false;
+        }
+        const contentType = String(res.getHeader('Content-Type') || '').toLowerCase();
+        if (
+          contentType.includes('application/pdf') ||
+          contentType.startsWith('audio/') ||
+          contentType.startsWith('video/') ||
+          (contentType.startsWith('image/') && !contentType.includes('svg'))
+        ) {
+          return false;
+        }
+        return compression.filter(req, res);
       }
-      return origJson(body);
-    }) as typeof res.json;
-    next();
-  });
+    })
+  );
 
   // Mount API routes first (Qibla WebView removed — Qibla now uses Chrome Custom Tabs exclusively)
   app.use('/api', createApiRouter());
+
+  // Serve local pdfjs-dist assets (cmaps, standard_fonts, wasm, iccs) directly in both dev & prod
+  const pdfjsStaticOptions: Parameters<typeof express.static>[1] = {
+    maxAge: '7d',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.wasm')) {
+        res.setHeader('Content-Type', 'application/wasm');
+      } else if (filePath.endsWith('.mjs') || filePath.endsWith('.js')) {
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      }
+    }
+  };
+  const pdfjsPublicPath = path.resolve(process.cwd(), 'public', 'pdfjs');
+  if (fs.existsSync(pdfjsPublicPath)) {
+    app.use('/pdfjs', express.static(pdfjsPublicPath, pdfjsStaticOptions));
+  }
+  const pdfjsDistPath = path.resolve(process.cwd(), 'dist', 'pdfjs');
+  if (fs.existsSync(pdfjsDistPath)) {
+    app.use('/pdfjs', express.static(pdfjsDistPath, pdfjsStaticOptions));
+  }
+  const pdfjsModuleRoot = path.resolve(process.cwd(), 'node_modules', 'pdfjs-dist');
+  for (const sub of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
+    const subDir = path.resolve(pdfjsModuleRoot, sub);
+    if (fs.existsSync(subDir)) {
+      app.use(`/pdfjs/${sub}`, express.static(subDir, pdfjsStaticOptions));
+    }
+  }
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -2397,7 +2418,17 @@ async function startServer() {
     const distPath = path.resolve(process.cwd(), 'dist');
     const publicPath = path.resolve(process.cwd(), 'public');
     if (fs.existsSync(distPath)) {
-      app.use(express.static(distPath));
+      app.use(
+        express.static(distPath, {
+          setHeaders(res, filePath) {
+            if (filePath.endsWith('.mjs')) {
+              res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+            } else if (filePath.endsWith('.wasm')) {
+              res.setHeader('Content-Type', 'application/wasm');
+            }
+          }
+        })
+      );
     }
     if (fs.existsSync(publicPath)) {
       app.use(express.static(publicPath));

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
   BookOpen,
@@ -10,7 +10,9 @@ import {
   Scale,
   Send,
   ShieldCheck,
-  Clock
+  Clock,
+  Loader2,
+  X
 } from 'lucide-react';
 import { AlBayanLogo } from '../components/AlBayanLogo';
 import { Theme } from '../types';
@@ -28,6 +30,7 @@ interface AlBayanSectionProps {
 }
 
 const BAYAN_HISTORY_STORAGE_KEY = 'turjuman_albayan_history_v1';
+const BAYAN_CLIENT_TIMEOUT_MS = 32_000;
 
 export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme }) => {
   const isDark = theme === 'dark';
@@ -38,6 +41,8 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme }) => {
   // Direct search & question box state
   const [questionInput, setQuestionInput] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Currently displayed structured answer card
   const [activeAnswer, setActiveAnswer] = useState<BayanAnswerItem>(() => VERIFIED_BAYAN_QA_BANK[0]);
@@ -63,6 +68,12 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme }) => {
       // ignore storage errors
     }
   }, [historyItems]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   const saveToHistory = (item: BayanAnswerItem) => {
     const stamped: BayanAnswerItem = {
@@ -97,8 +108,18 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme }) => {
 
   // Select a verified question card directly
   const handleSelectVerifiedQuestion = (item: BayanAnswerItem) => {
+    setRequestError(null);
     setActiveAnswer(item);
     saveToHistory(item);
+  };
+
+  const handleCancelRequest = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsSubmitting(false);
+    setRequestError(null);
   };
 
   // Submit a direct question in the search/question input
@@ -107,6 +128,13 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme }) => {
     const cleanQ = questionInput.trim();
     if (!cleanQ) return;
 
+    // Abort any previous in-flight request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+
+    setRequestError(null);
     setIsSubmitting(true);
 
     // 1. Check verified curated database first for instant, 100% documented answer
@@ -118,18 +146,27 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme }) => {
       return;
     }
 
-    // 2. Query server-side /api/bayan/ask endpoint
+    // 2. Query server-side /api/bayan/ask endpoint with AbortController & 32s safety timeout
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    let timedOutLocally = false;
+    const timeoutId = setTimeout(() => {
+      timedOutLocally = true;
+      controller.abort();
+    }, BAYAN_CLIENT_TIMEOUT_MS);
+
     try {
       const response = await fetch('/api/bayan/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           question: cleanQ,
           category: selectedCategory === 'all' ? undefined : selectedCategory
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
       if (response.ok && data?.ok && data?.answer) {
         const serverItem: BayanAnswerItem = {
           id: `bayan-ans-${Date.now()}`,
@@ -147,30 +184,24 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme }) => {
         };
         setActiveAnswer(serverItem);
         saveToHistory(serverItem);
-        setIsSubmitting(false);
         return;
       }
-    } catch {
-      // Fallback to strict non-guessing scholarly response below
+
+      setRequestError(data?.error || 'تعذّر الرد الآن، حاول مرة أخرى');
+    } catch (err) {
+      const isAbort = err instanceof DOMException && err.name === 'AbortError';
+      if (isAbort && !timedOutLocally) {
+        // User explicitly cancelled the request
+        return;
+      }
+      setRequestError('تعذّر الرد الآن، حاول مرة أخرى');
+    } finally {
+      clearTimeout(timeoutId);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+      setIsSubmitting(false);
     }
-
-    // 3. Strict non-guessing fallback when no verified answer is available
-    const unverifiedResponse: BayanAnswerItem = {
-      id: `bayan-unverified-${Date.now()}`,
-      category: selectedCategory === 'all' ? 'الفقه' : selectedCategory,
-      question: cleanQ,
-      keywords: [],
-      shortAnswer:
-        'لا تتوفر حالياً إجابة موثقة ومحققة لهذا السؤال بعينه داخل قاعدة البيانات المعتمدة، ويلتزم قسم «البيان» بعدم التخمين أو إيراد أقوال وأحاديث غير موثقة في المسائل الشرعية.',
-      evidence:
-        'قال الله تعالى: ﴿ فَاسْأَلُوا أَهْلَ الذِّكْرِ إِن كُنتُمْ لَا تَعْلَمُونَ ﴾ [النحل: 43]، وقال سبحانه: ﴿ وَلَا تَقْفُ مَا لَيْسَ لَكَ بِهِ عِلْمٌ ﴾ [الإسراء: 36].',
-      sources: buildOfficialSearchSources(cleanQ),
-      hasReliableAnswer: false
-    };
-
-    setActiveAnswer(unverifiedResponse);
-    saveToHistory(unverifiedResponse);
-    setIsSubmitting(false);
   };
 
   const handleRemoveHistoryItem = (id: string) => {
@@ -312,16 +343,84 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme }) => {
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={isSubmitting || !questionInput.trim()}
-              data-testid="bayan-submit-btn"
-              className="px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
-            >
-              <Send className="w-4 h-4" />
-              <span>{isSubmitting ? 'جاري التحقق الشرعي...' : 'عرض البيان'}</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="submit"
+                disabled={isSubmitting || !questionInput.trim()}
+                data-testid="bayan-submit-btn"
+                className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+              >
+                {isSubmitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                <span>{isSubmitting ? 'جاري التحقق الشرعي...' : 'عرض البيان'}</span>
+              </button>
+
+              {isSubmitting && (
+                <button
+                  type="button"
+                  onClick={handleCancelRequest}
+                  data-testid="bayan-cancel-btn"
+                  className={`px-4 py-3 rounded-2xl border text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    isDark
+                      ? 'bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25'
+                      : 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100'
+                  }`}
+                >
+                  <X className="w-4 h-4" />
+                  <span>إلغاء</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          {isSubmitting && (
+            <div
+              className={`rounded-2xl border px-3.5 py-2.5 text-xs flex items-center justify-between gap-3 ${
+                isDark
+                  ? 'bg-amber-950/25 border-amber-500/35 text-amber-200'
+                  : 'bg-amber-50 border-amber-300 text-amber-950'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin shrink-0 text-amber-500" />
+                <span>جاري البحث داخل كتب التطبيق ومسائله الموثّقة (بحد أقصى ٣٠ ثانية)...</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleCancelRequest}
+                className="underline font-bold shrink-0 cursor-pointer"
+              >
+                إلغاء
+              </button>
+            </div>
+          )}
+
+          {requestError && !isSubmitting && (
+            <div
+              data-testid="bayan-error-banner"
+              className={`rounded-2xl border px-4 py-3 text-xs sm:text-sm font-bold flex items-center justify-between gap-3 ${
+                isDark
+                  ? 'bg-rose-950/35 border-rose-500/40 text-rose-200'
+                  : 'bg-rose-50 border-rose-300 text-rose-900'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+                <span>{requestError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRequestError(null)}
+                className="p-1 opacity-75 hover:opacity-100 cursor-pointer"
+                aria-label="إغلاق التنبيه"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </form>
       </div>
 

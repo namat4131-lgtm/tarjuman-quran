@@ -263,7 +263,7 @@ export const Sunnah100Section: React.FC<Sunnah100SectionProps> = ({
     evidenceText: `«${item.hadithText}» — رواه ${item.companion}`,
     sourceLine: `${item.source} · ${item.hadithNumber} · ${item.grade}`,
     gradeLabel: item.grade,
-    footerNote: 'تطبيق روح وريحان — موسوعة ١٠٠ سُنّة نبوية مهجورة'
+    footerNote: 'تطبيق ترجمان القرآن — موسوعة ١٠٠ سُنّة نبوية مهجورة'
   });
 
   const handleOpenShareCard = async (item: SunnahItem, e?: React.MouseEvent) => {
@@ -746,7 +746,7 @@ export const Sunnah100Section: React.FC<Sunnah100SectionProps> = ({
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-extrabold">
-                  مشاركة بطاقة السُنّة — روح وريحان
+                  مشاركة بطاقة السُنّة — ترجمان القرآن
                 </h3>
                 <button
                   type="button"
@@ -759,7 +759,7 @@ export const Sunnah100Section: React.FC<Sunnah100SectionProps> = ({
 
               {isGeneratingCard ? (
                 <div className="py-12 text-center text-xs font-bold opacity-75">
-                  جاري تجهيز بطاقة السُنّة بتصميم روح وريحان...
+                  جاري تجهيز بطاقة السُنّة بتصميم ترجمان القرآن...
                 </div>
               ) : sharePreviewUrl ? (
                 <img
@@ -1573,7 +1573,7 @@ export const Sunnah100Section: React.FC<Sunnah100SectionProps> = ({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">
-                مشاركة بطاقة السُنّة — روح وريحان
+                مشاركة بطاقة السُنّة — ترجمان القرآن
               </h3>
               <button
                 type="button"
@@ -1586,7 +1586,7 @@ export const Sunnah100Section: React.FC<Sunnah100SectionProps> = ({
 
             {isGeneratingCard ? (
               <div className="py-12 text-center text-xs font-bold opacity-75">
-                جاري تجهيز بطاقة السُنّة بتصميم روح وريحان...
+                جاري تجهيز بطاقة السُنّة بتصميم ترجمان القرآن...
               </div>
             ) : sharePreviewUrl ? (
               <img

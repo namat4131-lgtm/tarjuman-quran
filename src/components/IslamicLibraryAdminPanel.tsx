@@ -213,15 +213,25 @@ export const IslamicLibraryAdminPanel: React.FC<IslamicLibraryAdminPanelProps> =
     [activeBooks]
   );
   const reviewBooks = useMemo(
-    () => activeBooks.filter((b) => b.needsReview || b.status === 'needs-review' || b.status === 'upload-failed'),
+    () => activeBooks.filter((b) => Boolean(b.needsReview)),
     [activeBooks]
   );
 
   const displayedManageBooks = useMemo(() => {
     const base = adminTab === 'awaiting-pdf' ? awaitingPdfBooks : activeBooks;
     return base.filter((b) => {
-      if (adminTab === 'manage' && statusFilter !== 'all' && b.status !== statusFilter) {
-        return false;
+      if (adminTab === 'manage' && statusFilter !== 'all') {
+        if (statusFilter === 'needs-review') {
+          if (!b.needsReview) return false;
+        } else {
+          const effStatus =
+            (b.pdfAttachments?.length || 0) > 0 || b.volumes.some((v) => Boolean(v.pdfUrl))
+              ? 'pdf-attached'
+              : b.status === 'upload-failed'
+              ? 'upload-failed'
+              : 'awaiting-pdf';
+          if (effStatus !== statusFilter) return false;
+        }
       }
       if (searchQuery.trim() && !matchesLibrarySearch(b, searchQuery, CATEGORY_MAP)) {
         return false;

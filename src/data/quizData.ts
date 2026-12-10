@@ -9,8 +9,11 @@ import { SMART_200_QUIZ_QUESTIONS_DB } from './smart200QuizQuestions';
 import { KIDS_200_NEW_QUESTIONS_DB } from './kids200Questions';
 import { NEW_250_QUIZ_QUESTIONS_DB } from './new250QuizQuestions';
 import { KIDS_250_NEW_QUESTIONS_DB } from './kids250Questions';
+import { KIDS_1000_NEW_QUESTIONS_DB } from './kids1000Questions';
 import { ANGELS_QUIZ_QUESTIONS_DB } from './angelsQuizBank';
 import { SAHABA_QUIZ_QUESTIONS_DB } from './sahabaQuizBank';
+import { KIDS_EMBEDDED_133_QUESTIONS } from './importedQuestionBank404';
+import { KIDS_QUIZ_QUESTIONS } from './kidsData';
 
 // Pre-existing 8 questions in the application (preserved without deletion)
 export const LEGACY_INITIAL_QUIZ_QUESTIONS: QuizQuestion[] = [
@@ -105,9 +108,22 @@ export const LEGACY_INITIAL_QUIZ_QUESTIONS: QuizQuestion[] = [
 ];
 
 /**
- * Full Combined Database Records (404 Original + 100 Verified + 200 Ahlus-Sunnah + 200 Smart General + 200 Kids = 1104 Database Records)
+ * Runtime text normalizer for duplicate guard:
+ * removes Arabic tashkeel & punctuation and unifies أإآٱ->ا, ة->ه, ى->ي
  */
-export const ALL_DATABASE_QUESTIONS: ImportedQuestionRecord[] = [
+export function normalizeDedupeQuestionText(input: string): string {
+  return String(input || '')
+    .replace(/[\u064B-\u0652\u0640\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[^\u0621-\u064Aa-zA-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+const PRE_EXISTING_DATABASE_QUESTIONS: ImportedQuestionRecord[] = [
   ...ANGELS_QUIZ_QUESTIONS_DB,
   ...SAHABA_QUIZ_QUESTIONS_DB,
   ...NEW_250_QUIZ_QUESTIONS_DB,
@@ -117,6 +133,60 @@ export const ALL_DATABASE_QUESTIONS: ImportedQuestionRecord[] = [
   ...KIDS_200_NEW_QUESTIONS_DB,
   ...NEW_100_QUESTIONS_DB,
   ...IMPORTED_404_QUESTIONS_DB
+];
+
+function filterKids1000WithRuntimeGuard(): {
+  accepted: typeof KIDS_1000_NEW_QUESTIONS_DB;
+  skippedCount: number;
+} {
+  const existingIds = new Set<string>();
+  const existingNormTexts = new Set<string>();
+
+  const registerExisting = (id: string, text: string) => {
+    if (id) existingIds.add(id);
+    const norm = normalizeDedupeQuestionText(text);
+    if (norm) existingNormTexts.add(norm);
+  };
+
+  for (const r of PRE_EXISTING_DATABASE_QUESTIONS) {
+    registerExisting(r.id, r.text);
+  }
+  for (const q of LEGACY_INITIAL_QUIZ_QUESTIONS) {
+    registerExisting(q.id, q.question);
+  }
+  for (const q of KIDS_EMBEDDED_133_QUESTIONS) {
+    registerExisting(q.id, q.q);
+  }
+  KIDS_QUIZ_QUESTIONS.forEach((q, idx) => {
+    registerExisting(`legacy-kid-${idx}`, q.question);
+  });
+
+  const accepted: typeof KIDS_1000_NEW_QUESTIONS_DB = [];
+  let skippedCount = 0;
+
+  for (const rec of KIDS_1000_NEW_QUESTIONS_DB) {
+    const norm = normalizeDedupeQuestionText(rec.text);
+    if (!norm || existingIds.has(rec.id) || existingNormTexts.has(norm)) {
+      skippedCount++;
+      continue;
+    }
+    existingIds.add(rec.id);
+    existingNormTexts.add(norm);
+    accepted.push(rec);
+  }
+
+  return { accepted, skippedCount };
+}
+
+export const KIDS_1000_RUNTIME_GUARD_RESULT = filterKids1000WithRuntimeGuard();
+export const KIDS_1000_GUARDED_QUESTIONS_DB = KIDS_1000_RUNTIME_GUARD_RESULT.accepted;
+
+/**
+ * Full Combined Database Records (Existing banks + Runtime-guarded Kids 1000)
+ */
+export const ALL_DATABASE_QUESTIONS: ImportedQuestionRecord[] = [
+  ...PRE_EXISTING_DATABASE_QUESTIONS,
+  ...KIDS_1000_GUARDED_QUESTIONS_DB
 ];
 
 export function normalizeArabicQuestionText(input: string): string {
@@ -309,7 +379,7 @@ export function mapImportedRecordToQuizQuestion(
   };
 }
 
-const DEDUP_CACHE_STORAGE_KEY = 'nur_quiz_dedup_cache_v6';
+const DEDUP_CACHE_STORAGE_KEY = 'nur_quiz_dedup_cache_v7';
 let cachedBaseDeduplicatedPool: QuizQuestion[] | null = null;
 let cachedLastCustomHash = '';
 let cachedFullPoolWithCustom: QuizQuestion[] | null = null;
@@ -373,7 +443,7 @@ function getBaseDeduplicatedPool(): QuizQuestion[] {
       const rawCache = localStorage.getItem(DEDUP_CACHE_STORAGE_KEY);
       if (rawCache) {
         const parsed = JSON.parse(rawCache);
-        if (Array.isArray(parsed) && parsed.length >= 1200) {
+        if (Array.isArray(parsed) && parsed.length >= 2200) {
           cachedBaseDeduplicatedPool = parsed;
           return parsed;
         }
@@ -402,7 +472,28 @@ function getBaseDeduplicatedPool(): QuizQuestion[] {
     ...LEGACY_INITIAL_QUIZ_QUESTIONS
   ];
 
-  cachedBaseDeduplicatedPool = computeFastPoolDeduplication(baseRaw);
+  const existingPool = computeFastPoolDeduplication(baseRaw);
+
+  // Append runtime-guarded Kids 1000 questions without dropping any existing question
+  const seenIds = new Set<string>(existingPool.map((q) => q.id));
+  const seenNorm = new Set<string>(
+    existingPool.map((q) => normalizeDedupeQuestionText(q.question)).filter(Boolean)
+  );
+  const appendedKids1000: QuizQuestion[] = [];
+  for (const rec of KIDS_1000_GUARDED_QUESTIONS_DB) {
+    const mapped: QuizQuestion = {
+      ...mapImportedRecordToQuizQuestion(rec),
+      category: 'kids',
+      audience: 'kids' as const
+    };
+    const norm = normalizeDedupeQuestionText(mapped.question);
+    if (!norm || seenIds.has(mapped.id) || seenNorm.has(norm)) continue;
+    seenIds.add(mapped.id);
+    seenNorm.add(norm);
+    appendedKids1000.push(mapped);
+  }
+
+  cachedBaseDeduplicatedPool = [...existingPool, ...appendedKids1000];
 
   if (typeof window !== 'undefined') {
     try {

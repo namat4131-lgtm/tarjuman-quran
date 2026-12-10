@@ -246,10 +246,10 @@ export const Bidah100Section: React.FC<Bidah100SectionProps> = ({
     sourceLine: `${item.hadithGrade} · ${
       item.scholarQuotes[0]
         ? `${item.scholarQuotes[0].scholar} (${item.scholarQuotes[0].source})`
-        : 'موسوعة روح وريحان'
+        : 'موسوعة ترجمان القرآن'
     }`,
     gradeLabel: item.classification,
-    footerNote: 'تطبيق روح وريحان — موسوعة ١٠٠ بدعة ومحذور شرعي'
+    footerNote: 'تطبيق ترجمان القرآن — موسوعة ١٠٠ بدعة ومحذور شرعي'
   });
 
   const handleOpenShareCard = async (item: BidahItem, e?: React.MouseEvent) => {
@@ -731,7 +731,7 @@ export const Bidah100Section: React.FC<Bidah100SectionProps> = ({
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-extrabold">
-                  مشاركة بطاقة البيان الشرعي — روح وريحان
+                  مشاركة بطاقة البيان الشرعي — ترجمان القرآن
                 </h3>
                 <button
                   type="button"
@@ -744,7 +744,7 @@ export const Bidah100Section: React.FC<Bidah100SectionProps> = ({
 
               {isGeneratingCard ? (
                 <div className="py-12 text-center text-xs font-bold opacity-75">
-                  جاري تجهيز البطاقة بتصميم روح وريحان...
+                  جاري تجهيز البطاقة بتصميم ترجمان القرآن...
                 </div>
               ) : sharePreviewUrl ? (
                 <img
@@ -1517,7 +1517,7 @@ export const Bidah100Section: React.FC<Bidah100SectionProps> = ({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">
-                مشاركة بطاقة البيان الشرعي — روح وريحان
+                مشاركة بطاقة البيان الشرعي — ترجمان القرآن
               </h3>
               <button
                 type="button"
@@ -1530,7 +1530,7 @@ export const Bidah100Section: React.FC<Bidah100SectionProps> = ({
 
             {isGeneratingCard ? (
               <div className="py-12 text-center text-xs font-bold opacity-75">
-                جاري تجهيز البطاقة بتصميم روح وريحان...
+                جاري تجهيز البطاقة بتصميم ترجمان القرآن...
               </div>
             ) : sharePreviewUrl ? (
               <img

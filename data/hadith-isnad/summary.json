@@ -1,1 +1,314 @@
-{"ok":true,"updatedAt":"2026-12-07T09:00:00+03:00","overall":{"totalHadithsInDatabase":174629,"processedHadiths":174629,"completeIsnadCount":113933,"incompleteIsnadCount":26706,"insufficientDataCount":33990,"totalVerifiedRoutes":146813,"completionPercent":65.24,"auditedPercent":100,"allScanned":true,"gradedHadiths":108525,"ungradedHadiths":66104,"gradedPercent":62.15},"sahihScope":{"totalSahihHadiths":14736,"processedSahihHadiths":14736,"completeSahihCount":14621,"incompleteSahihCount":39,"insufficientSahihCount":76,"totalSahihRoutes":18219,"completionPercent":99.22,"auditedPercent":100,"allSahihScanned":true},"gradeBreakdown":{"primaryGrades":{"sahih":56375,"hasan":24092,"daif":20766,"daif-jiddan":6638,"mawdu":654,"unverified":66104},"attributes":{"munkar":140,"shadh":130,"malul":371,"disputed":2643,"mursal":88,"mauquf":830,"maqtu":462,"muallaq":156,"mutawatir":13,"agreed-upon":3126},"totalUniqueHadiths":174629},"narratorsSummary":{"totalCanonicalNarrators":10210,"maleNarratorsCount":9944,"femaleNarratorsCount":266,"femaleSahabiyatCount":135,"femaleTabiiyatAndLaterCount":131,"femaleNarratorHadithCounts":{"aishah-bint-abi-bakr":{"hadiths":8369,"routes":8807},"abdah-bint-abdalrahman":{"hadiths":302,"routes":346},"asma-bint-abi-bakr":{"hadiths":308,"routes":313},"fatimah-bint-almundhir":{"hadiths":182,"routes":186},"umm-salamah":{"hadiths":1344,"routes":1390},"umm-atiyyah":{"hadiths":241,"routes":253},"hafsah-bint-sirin":{"hadiths":194,"routes":201},"maymunah-bint-alharith":{"hadiths":347,"routes":358},"umm-qays-bint-mihsan":{"hadiths":59,"routes":62},"safiyyah-bint-shaybah":{"hadiths":126,"routes":133},"umm-hani":{"hadiths":193,"routes":197},"zaynab-bint-abi-salamah":{"hadiths":235,"routes":245},"juwayriyah-bint-alharith":{"hadiths":119,"routes":121},"fatimah-bint-abi-hubaysh":{"hadiths":21,"routes":21},"muadhah-al-adawiyyah":{"hadiths":87,"routes":91},"hafsah-bint-umar":{"hadiths":272,"routes":279},"amrah-bint-abdalrahman":{"hadiths":472,"routes":490},"umm-aldarda-alsughra":{"hadiths":47,"routes":54},"umm-alfadl":{"hadiths":90,"routes":92},"hnd-bnt-alharth-alkhthamyh":{"hadiths":30,"routes":31},"aishah-bint-talhah":{"hadiths":38,"routes":41},"al-rubayyi-bint-muawwidh":{"hadiths":71,"routes":72},"umm-haram-bint-milhan":{"hadiths":17,"routes":18},"umm-khalid-bint-khalid":{"hadiths":19,"routes":19},"fatimah-bint-muhammad":{"hadiths":5,"routes":5},"safiyyah-bint-huyayy":{"hadiths":15,"routes":16},"umm-habibah":{"hadiths":272,"routes":280},"zaynab-bint-jahsh":{"hadiths":35,"routes":36},"umm-sharik-alamiriyyah":{"hadiths":21,"routes":23},"aishah-bint-sad":{"hadiths":38,"routes":38},"umm-sulaym":{"hadiths":49,"routes":52},"sawdah-bint-zamah":{"hadiths":24,"routes":24},"umm-kulthum-bint-abi-bakr":{"hadiths":31,"routes":37},"umm-hsham-bnt-harthh-alnjaryh":{"hadiths":9,"routes":9},"umm-alhusayn-alahmasiyyah":{"hadiths":24,"routes":24},"jdhamh-bnt-whb-alasdyh":{"hadiths":12,"routes":13},"fatimah-bint-qays":{"hadiths":153,"routes":156},"safiyyah-bint-abi-ubayd":{"hadiths":50,"routes":55},"umm-mabid-or-umm-bishr":{"hadiths":28,"routes":33},"khawlah-bint-hakim":{"hadiths":33,"routes":36},"khwlh-bnt-qys-alansaryh":{"hadiths":17,"routes":17},"hmydh-bnt-abyd-alansaryh":{"hadiths":16,"routes":16},"umm-sbyh-aljhnyh":{"hadiths":21,"routes":21},"bsrh-bnt-sfwan-alasdyh":{"hadiths":81,"routes":82},"jsrh-bnt-djajh-alaamryh":{"hadiths":13,"routes":13},"umm-dhrh-mwlah-aayshh":{"hadiths":3,"routes":3},"hamnah-bint-jahsh":{"hadiths":14,"routes":14},"asma-bint-umays":{"hadiths":78,"routes":78},"msh-alazdyh":{"hadiths":11,"routes":11},"amyh-bnt-abu-alslt-alghfaryh":{"hadiths":2,"routes":2},"umm-alhasan-albasriyyah":{"hadiths":5,"routes":5},"umm-ywns-bnt-shdad":{"hadiths":2,"routes":2},"umm-frwh-bnt-abu-qhafh-alqrshyh":{"hadiths":17,"routes":17},"umm-waraqah-bint-abdullah":{"hadiths":8,"routes":9},"sfyh-bnt-alharth-alabdryh":{"hadiths":9,"routes":10},"asma-bint-yazid":{"hadiths":94,"routes":96},"hmydh-bnt-yasr":{"hadiths":5,"routes":5},"fatimah-bint-alhusayn":{"hadiths":42,"routes":43},"hwa-alansaryh":{"hadiths":7,"routes":7},"umm-maql-alansaryh":{"hadiths":21,"routes":21},"mymwnh-bnt-krdm-althqfyh":{"hadiths":7,"routes":8},"sarh-bnt-mqsm-althqfyh":{"hadiths":4,"routes":5},"hbybh-bnt-shl-alansaryh":{"hadiths":8,"routes":8},"umm-hkym-bnt-asyd":{"hadiths":3,"routes":3},"alhsna-bnt-maawyh-alsrymyh":{"hadiths":3,"routes":3},"hfsh-bnt-abd-alrhmn-altymyh":{"hadiths":21,"routes":21},"umm-kurz-alkabiyyah":{"hadiths":40,"routes":41},"hbybh-bnt-mysrh-alfhryh":{"hadiths":9,"routes":9},"umm-jnwb-bnt-nmylh-almaafryh":{"hadiths":2,"routes":2},"umm-alala-bnt-alharth-alansaryh":{"hadiths":11,"routes":11},"umm-jndb-alazdyh":{"hadiths":8,"routes":8},"kbshh-bnt-abu-mrym":{"hadiths":5,"routes":5},"sfyh-bnt-atyh":{"hadiths":2,"routes":2},"umm-almndhr-bnt-qys-alansaryh":{"hadiths":10,"routes":12},"alshifa-bint-abdullah":{"hadiths":14,"routes":14},"ghbth-bnt-amrw-almjashayh":{"hadiths":2,"routes":2},"sfyh-bnt-asmh":{"hadiths":3,"routes":3},"sumayyah-albasriyyah":{"hadiths":4,"routes":4},"umm-hmyd-alsaadyh":{"hadiths":5,"routes":5},"fakhth-alkwfyh":{"hadiths":19,"routes":20},"umm-alaswd-alkhzaayh":{"hadiths":4,"routes":4},"amymh-bnt-rqyqh-altymyh":{"hadiths":17,"routes":17},"umm-malk-albhzyh":{"hadiths":4,"routes":4},"umm-salh-bnt-salh":{"hadiths":6,"routes":6},"umm-amarh-alansaryh":{"hadiths":7,"routes":7},"ysyrh-alansaryh":{"hadiths":1,"routes":1},"hfsh-bnt-abu-kthyr-almkhzwmyh":{"hadiths":2,"routes":2},"umm-shrahyl":{"hadiths":2,"routes":2},"hkymh-bnt-amymh":{"hadiths":4,"routes":4},"alrbab-bnt-slya-aldbyh":{"hadiths":2,"routes":2},"zaynab-bint-kab":{"hadiths":31,"routes":31},"karimah-almarwaziyyah":{"hadiths":3,"routes":3},"krymh-bnt-hmam-albsryh":{"hadiths":2,"routes":2},"zynb-alshmyh":{"hadiths":3,"routes":3},"tlhh":{"hadiths":4,"routes":4},"zynb-bnt-nbyt":{"hadiths":8,"routes":8},"asma-bnt-aabs-ibn-rbyah":{"hadiths":4,"routes":4},"dbaah-bnt-alzbyr-alqrshyh":{"hadiths":17,"routes":17},"umm-blal-bnt-hlal-alaslmyh":{"hadiths":3,"routes":3},"umm-aymn-hadnh-alnby":{"hadiths":23,"routes":23},"umm-aywb-bnt-qys-alkhzrjyh":{"hadiths":7,"routes":7},"bnanh-bnt-yzyd-alabshmyh":{"hadiths":1,"routes":2},"umm-hkym-bnt-wdaa-alkhzaayh":{"hadiths":5,"routes":5},"sfyh-bnt-jryr":{"hadiths":5,"routes":5},"adysh-bnt-ahban-alghfaryh":{"hadiths":4,"routes":4},"aayshh-bnt-qdamh-alqrshyh":{"hadiths":8,"routes":8},"asma-bnt-zyd-alqrshyh":{"hadiths":5,"routes":5},"kbshh-bnt-kab-alansaryh":{"hadiths":3,"routes":3},"anysh-bnt-khbyb-alansaryh":{"hadiths":3,"routes":3},"lyly-bnt-malk-alansary":{"hadiths":5,"routes":5},"umm-aldrda-alkbry":{"hadiths":71,"routes":71},"umm-klthwm-bnt-aqbh-alqrshyh":{"hadiths":20,"routes":20},"alsra-bnt-nbhan-alghnwyh":{"hadiths":5,"routes":5},"krymh-bnt-alhshas-almznyh":{"hadiths":3,"routes":3},"alaalyh-bnt-sbya-almdnyh":{"hadiths":5,"routes":5},"hnd-bnt-alharth-alfrasyh":{"hadiths":2,"routes":2},"umm-klthwm-bnt-shyl-alqrshyh":{"hadiths":3,"routes":3},"umm-sharikh-or-subayah":{"hadiths":15,"routes":15},"asma-bnt-abd-alrhmn-altymy":{"hadiths":1,"routes":1},"umm-rwman-alfrasyh":{"hadiths":4,"routes":4},"umm-hbybh-bnt-alarbad-alslmyh":{"hadiths":4,"routes":4},"umm-klthwm-bnt-abu-slmh-almkhzwmyh":{"hadiths":1,"routes":1},"hbybh-bnt-shryq-alansaryh":{"hadiths":1,"routes":1},"fatmh-bnt-atbh-ibn-rbyah":{"hadiths":3,"routes":3},"umm-jafr-bnt-alnaman":{"hadiths":7,"routes":7},"umm-abd-allh-bnt-hmzh-alhdhlyh":{"hadiths":1,"routes":1},"krymh-bnt-almqdad-alkndyh":{"hadiths":6,"routes":6},"sady-bnt-awf-almryh":{"hadiths":2,"routes":2},"umm-aasm-jdh-almaly":{"hadiths":6,"routes":6},"sfyh-bnt-mjzah":{"hadiths":2,"routes":2},"umm-bkr-bnt-almswr-alzhryh":{"hadiths":6,"routes":6},"zynb-bnt-slyman-alhashmyh":{"hadiths":2,"routes":2},"asma-bnt-wathlh-albkryh":{"hadiths":4,"routes":4},"mymwnh-bnt-sad-khadm-alnby":{"hadiths":18,"routes":18},"sfyh-bnt-abd-almtlb-alqrshyh":{"hadiths":4,"routes":4},"amyrh-bnt-abyd-allh":{"hadiths":3,"routes":3},"asma-bnt-sayd-aladwyh":{"hadiths":1,"routes":1},"asma-bnt-almjll-alaamryh":{"hadiths":1,"routes":1},"fatmh-bnt-hmzh-alhashmyh":{"hadiths":1,"routes":1},"hbybh-bnt-abu-tjrah-alazdyh":{"hadiths":6,"routes":6},"mrym-bnt-tarq":{"hadiths":2,"routes":2},"mrym-bnt-ayas-alansaryh":{"hadiths":1,"routes":1},"qtylh-bnt-syfy-alansaryh":{"hadiths":2,"routes":2},"asma-bnt-amys-alkhthamyh":{"hadiths":2,"routes":2},"aayshh-bnt-msawd-alqrshyh":{"hadiths":4,"routes":4},"aayshh-bnt-ajrd":{"hadiths":6,"routes":6},"umm-athman-bnt-sfyan":{"hadiths":7,"routes":7},"skynh-bnt-hnzlh":{"hadiths":3,"routes":3},"khnsa-bnt-khdham-alansaryh":{"hadiths":2,"routes":2},"ryth-bnt-hsham":{"hadiths":1,"routes":1},"umm-sad-bnt-sad-alansaryh":{"hadiths":3,"routes":3},"qrybh-bnt-abd-allh-alqrshyh":{"hadiths":10,"routes":10},"khrynq-bnt-hsyn-alkhzaayh":{"hadiths":2,"routes":2},"umm-arwh-bnt-jafr-alasdyh":{"hadiths":5,"routes":5},"aayshh-bnt-jafr-albahly":{"hadiths":1,"routes":1},"hfsh-bnt-aazb-alansaryh":{"hadiths":1,"routes":1},"ghnyh-bnt-rdy-aljrmyh":{"hadiths":1,"routes":1},"slmy-bnt-jabr-alahmsyh":{"hadiths":1,"routes":1},"zynb-bnt-aly-alqrshyh":{"hadiths":1,"routes":1},"umm-klthwm-bnt-abd-allh":{"hadiths":2,"routes":2},"rmythh-bnt-alharth-alazdyh":{"hadiths":1,"routes":1},"khdyjh-bnt-khwyld-alqrshyh":{"hadiths":1,"routes":1},"shyrh-bnt-jyfr":{"hadiths":2,"routes":2},"amh-allh-abnh-rzynh":{"hadiths":5,"routes":5},"alylh-bnt-alkmyt-alazdyh":{"hadiths":3,"routes":3},"hlymh-alsadyh":{"hadiths":1,"routes":1},"umm-klthwm-bnt-alabas-alhashmyh":{"hadiths":1,"routes":1},"barirah-mawlat-aishah":{"hadiths":3,"routes":3},"mrjanh-almdnyh":{"hadiths":3,"routes":3},"tmymh-bnt-slmh":{"hadiths":2,"routes":2},"dbaah-bnt-almqdad":{"hadiths":2,"routes":2},"umm-jhdr-alaamryh":{"hadiths":1,"routes":1},"maadhh-bnt-hbysh":{"hadiths":1,"routes":1},"slamh-bnt-alhr-alfzaryh":{"hadiths":4,"routes":4},"qylh-bnt-mkhrmh-alanbryh":{"hadiths":5,"routes":5},"lyly-bnt-qanf-althqfyh":{"hadiths":2,"routes":2},"aqylh-bnt-asmr-altayyh":{"hadiths":2,"routes":2},"swydh-bnt-jabr-altayyh":{"hadiths":2,"routes":2},"dlal-bnt-abu-almdl":{"hadiths":1,"routes":1},"sfyh-bnt-hyy-alndyryh":{"hadiths":1,"routes":1},"umm-klthwm-bnt-aly-alhashmyh":{"hadiths":3,"routes":3},"mnyh-bnt-abyd-alaslmyh":{"hadiths":1,"routes":1},"fatmh-bnt-abu-lyth":{"hadiths":1,"routes":1},"slamh-bnt-maql-alansaryh":{"hadiths":3,"routes":3},"umm-nhar-bnt-dfaa-alqysyh":{"hadiths":1,"routes":1},"fatmh-bnt-mslm":{"hadiths":1,"routes":1},"alnwar-bnt-amr":{"hadiths":1,"routes":1},"lyly-amrah-bshyr":{"hadiths":2,"routes":2},"jblh-bnt-msfh-alaamryh":{"hadiths":1,"routes":1},"hfsh-bnt-tlq":{"hadiths":2,"routes":2},"anysh-bnt-zyd-alansaryh":{"hadiths":3,"routes":3},"nbath-bnt-bryr":{"hadiths":1,"routes":1},"umm-mabd-alansaryh":{"hadiths":9,"routes":9},"umm-abd-alrhmn-alkhdryh":{"hadiths":1,"routes":1},"amyrh-bnt-shl-ibn-rafa":{"hadiths":1,"routes":1},"umm-alhryr":{"hadiths":1,"routes":1},"khldh-bnt-tlq-alymamyh":{"hadiths":1,"routes":1},"sarh-bnt-abd-allh-alhdhlyh":{"hadiths":1,"routes":1},"aayshh-bnt-ywns-ibn-abyd":{"hadiths":1,"routes":1},"umm-albnyn-bnt-shrahyl-alabdyh":{"hadiths":2,"routes":2},"aayshh-bnt-alzbyr-alqrshyh":{"hadiths":1,"routes":1},"ibn-bnt-alfjya":{"hadiths":1,"routes":1},"bnt-hsham-ibn-alwlyd":{"hadiths":1,"routes":1},"rayth-bnt-mslm":{"hadiths":1,"routes":1},"myl-bnt-mshrh-alasharyh":{"hadiths":1,"routes":1},"amnh-bnt-abu-alshatha-alfzazyh":{"hadiths":1,"routes":1},"mymwnh-bnt-hjr":{"hadiths":2,"routes":2},"jmylh-bnt-wathlh-allythyh":{"hadiths":4,"routes":4},"umm-hbybh-bnt-kysan":{"hadiths":1,"routes":1},"ryth-bnt-hryth-alkwfyh":{"hadiths":1,"routes":1},"amrh-bnt-afay-alkwfyh":{"hadiths":1,"routes":1},"amh-allh-abnh-mdhawr":{"hadiths":1,"routes":1},"fatmh-bnt-aly-alqrshyh":{"hadiths":3,"routes":3},"asma-bnt-yzyd-alansaryh":{"hadiths":3,"routes":3},"anysh-bnt-ady-alansaryh":{"hadiths":1,"routes":1},"jmrh-bnt-abd-allh-alyrbwayh":{"hadiths":1,"routes":1},"jmrh-bnt-qhafh-alkndyh":{"hadiths":2,"routes":2},"hbybh-bnt-abu-sfyan":{"hadiths":1,"routes":1},"khawlah-bint-thalabah":{"hadiths":1,"routes":1},"khlydh-bnt-qanb-aldby":{"hadiths":1,"routes":1},"tghlb-bnt-alkhwar":{"hadiths":1,"routes":1},"drh-bnt-abu-lhb-alhashmyh":{"hadiths":1,"routes":1},"rayth-bnt-abd-allh-alqrshyh":{"hadiths":1,"routes":1},"slmy-bnt-nsr-almharbyh":{"hadiths":2,"routes":2},"swdh-bnt-msrh":{"hadiths":1,"routes":1},"alshmws-bnt-alnaman-alansaryh":{"hadiths":2,"routes":2},"umm-hkym-bnt-alzbyr-alqrshyh":{"hadiths":5,"routes":5},"amrh-bnt-alharth-alkhzaayh":{"hadiths":2,"routes":2},"amyrh-bnt-msawd-alansaryh":{"hadiths":1,"routes":1},"azh-bnt-khabl-alkhzaayh":{"hadiths":1,"routes":1},"aqybh-bnt-abyd-ibn-alharth":{"hadiths":1,"routes":1},"hjh-bnt-qryz":{"hadiths":1,"routes":1},"fatmh-bnt-alwlyd-almkhzwmyh":{"hadiths":1,"routes":1},"fatmh-bnt-qys-alfhryh":{"hadiths":1,"routes":1},"drh-bnt-maadh":{"hadiths":2,"routes":2},"kbyrh-bnt-sfyan-alkhzaayh":{"hadiths":1,"routes":1},"amnh-bnt-amr-alamwyh":{"hadiths":11,"routes":11},"mlykh-bnt-amrw-alzydyh":{"hadiths":1,"routes":1},"hbybh-bnt-smaan":{"hadiths":1,"routes":1},"umm-aysy-bnt-hashm":{"hadiths":1,"routes":1},"hfsh-bnt-amrw":{"hadiths":1,"routes":1},"umm-ayash-mwlah-rqyh":{"hadiths":5,"routes":5},"umm-bshr-bnt-albra-alansaryh":{"hadiths":1,"routes":1},"umm-slym-bnt-abu-hkym":{"hadiths":1,"routes":1},"umm-hany-alansaryh":{"hadiths":1,"routes":1},"ibn-umm-alhkm-bnt-alzbyr":{"hadiths":2,"routes":2},"umm-lyly-bnt-rwahh-alansaryh":{"hadiths":2,"routes":2},"amnh-bnt-abd-alrhmn":{"hadiths":2,"routes":2},"hmadh-bnt-mhmd-alansaryh":{"hadiths":2,"routes":2},"umm-altfyl-aldwsyh":{"hadiths":2,"routes":2},"umm-tarq-mwlah-sad":{"hadiths":3,"routes":3},"umm-malk-alansaryh":{"hadiths":2,"routes":2},"umm-mslm-alashjayh":{"hadiths":2,"routes":2},"umm-sfyan-bnt-aldhak-alslmyh":{"hadiths":1,"routes":1},"hbabh-bnt-ajlan-albsryh":{"hadiths":2,"routes":2},"umm-athman-bnt-khthym-alkhzaayh":{"hadiths":1,"routes":1},"umm-afyf-alnhdyh":{"hadiths":1,"routes":1},"umm-hkym-bnt-dynar":{"hadiths":1,"routes":1},"nadyh-bnt-abu-majdh":{"hadiths":1,"routes":1},"zynb-bnt-alzbrqan-alaayshyh":{"hadiths":1,"routes":1},"bnt-almnqdh-alaayshyh":{"hadiths":1,"routes":1},"umm-alwlyd-bnt-amr-aladwyh":{"hadiths":1,"routes":1},"umm-alharth-bnt-ayash":{"hadiths":1,"routes":1},"umm-snan-alaslmyh":{"hadiths":1,"routes":1},"umm-kbshh-aladwyh":{"hadiths":1,"routes":1},"umm-hlal-bnt-wkya":{"hadiths":1,"routes":1}},"allNarratorHadithCounts":{"umar-ibn-alkhattab":{"hadiths":281,"routes":308},"ali-ibn-abi-talib":{"hadiths":224,"routes":253},"abu-hurairah":{"hadiths":4433,"routes":5156},"ibn-umar":{"hadiths":2550,"routes":3024},"anas-ibn-malik":{"hadiths":1480,"routes":1690},"abu-malik-alashari":{"hadiths":1,"routes":1},"tamim-aldari":{"hadiths":21,"routes":26},"ibn-abbas":{"hadiths":2470,"routes":2811},"ubadah-ibn-alsamit":{"hadiths":113,"routes":129},"alqamah-ibn-waqqas":{"hadiths":21,"routes":24},"ribi-ibn-hirash":{"hadiths":72,"routes":86},"thalabah-ibn-yazid":{"hadiths":21,"routes":21},"abu-abd-alrahman-alsulami":{"hadiths":1123,"routes":1123},"abu-salih-alsamman":{"hadiths":2,"routes":2},"abu-salamah-ibn-abd-alrahman":{"hadiths":56,"routes":64},"salim-ibn-abdullah":{"hadiths":190,"routes":208},"mujahid-ibn-jabr":{"hadiths":1,"routes":1},"ikrimah-ibn-khalid":{"hadiths":17,"routes":22},"waqid-ibn-muhammad":{"hadiths":11,"routes":11},"qatadah-ibn-diamah":{"hadiths":3,"routes":3},"abd-alaziz-ibn-suhayb":{"hadiths":93,"routes":124},"abu-sallam-alhabashi":{"hadiths":148,"routes":148},"ata-ibn-yazid":{"hadiths":59,"routes":66},"ali-ibn-alhusayn":{"hadiths":302,"routes":302},"yahya-ibn-umarah":{"hadiths":120,"routes":120},"ata-ibn-abi-rabah":{"hadiths":93,"routes":98},"ikrimah-mawla-ibn-abbas":{"hadiths":8,"routes":10},"abu-atikah-tarif":{"hadiths":3,"routes":3},"muhammad-ibn-ibrahim-altaymi":{"hadiths":29,"routes":30},"yahya-ibn-said-alansari":{"hadiths":20,"routes":27},"mansur-ibn-almutamir":{"hadiths":16,"routes":17},"salamah-ibn-kuhayl":{"hadiths":122,"routes":154},"alqamah-ibn-marthad":{"hadiths":84,"routes":96},"abdullah-ibn-dinar":{"hadiths":284,"routes":321},"ibn-shihab-alzuhri":{"hadiths":4142,"routes":4766},"alamash":{"hadiths":1803,"routes":2366},"layth-ibn-abi-sulaym":{"hadiths":11,"routes":12},"hanzalah-ibn-abi-sufyan":{"hadiths":17,"routes":17},"zayd-ibn-sallam":{"hadiths":11,"routes":12},"yahya-ibn-abi-kathir":{"hadiths":409,"routes":467},"suhayl-ibn-abi-salih":{"hadiths":172,"routes":183},"amr-ibn-yahya-almazini":{"hadiths":22,"routes":22},"ishaq-ibn-yahya":{"hadiths":38,"routes":38},"jabir-aljufi":{"hadiths":2,"routes":2},"alawzai":{"hadiths":1362,"routes":1362},"alhasan-ibn-atiyyah":{"hadiths":2,"routes":2},"sufyan-althawri":{"hadiths":122,"routes":153},"sufyan-ibn-uyaynah":{"hadiths":900,"routes":1164},"malik-ibn-anas":{"hadiths":3568,"routes":3785},"shubah-ibn-alhajjaj":{"hadiths":3142,"routes":3994},"hammad-ibn-zayd":{"hadiths":604,"routes":778},"sulayman-ibn-bilal":{"hadiths":181,"routes":201},"husayn-almualim":{"hadiths":69,"routes":77},"ismail-ibn-ulayyah":{"hadiths":26,"routes":75},"aban-ibn-yazid":{"hadiths":9,"routes":12},"qurrah-ibn-abd-alrahman":{"hadiths":7,"routes":8},"abd-alaziz-aldarawardi":{"hadiths":37,"routes":44},"alhumaydi":{"hadiths":86,"routes":91},"alqanabi":{"hadiths":564,"routes":612},"qutaybah-ibn-said":{"hadiths":2279,"routes":3009},"sulayman-ibn-harb":{"hadiths":341,"routes":397},"adam-ibn-abi-iyas":{"hadiths":44,"routes":45},"ghundar":{"hadiths":204,"routes":292},"muhammad-ibn-almuthanna":{"hadiths":1068,"routes":1765},"abu-amir-alaqadi":{"hadiths":57,"routes":78},"abdullah-ibn-muhammad-almusnadi":{"hadiths":1,"routes":1},"muhammad-ibn-abd-alrahman-altufawi":{"hadiths":7,"routes":7},"ali-ibn-almadini":{"hadiths":3,"routes":3},"habban-ibn-hilal":{"hadiths":27,"routes":29},"ishaq-ibn-mansur":{"hadiths":2,"routes":2},"ubaydullah-ibn-musa":{"hadiths":205,"routes":242},"muhammad-ibn-abbad":{"hadiths":1,"routes":1},"musaddad-ibn-musarhad":{"hadiths":1024,"routes":1228},"yahya-ibn-said-alqattan":{"hadiths":59,"routes":76},"zuhayr-ibn-harb":{"hadiths":572,"routes":1081},"waki-ibn-aljarrah":{"hadiths":1310,"routes":1983},"qabisah-ibn-uqbah":{"hadiths":11,"routes":11},"yahya-ibn-yahya-allaythi":{"hadiths":1,"routes":1},"alwalid-ibn-muslim":{"hadiths":246,"routes":278},"abdul-rahman-ibn-ibrahim":{"hadiths":318,"routes":318},"ahmad-ibn-abdullah-aljuybari":{"hadiths":97,"routes":97},"aishah-bint-abi-bakr":{"hadiths":1856,"routes":2190},"hafsah-bint-umar":{"hadiths":53,"routes":57},"umm-salamah":{"hadiths":288,"routes":330},"maymunah-bint-alharith":{"hadiths":52,"routes":58},"umm-habibah":{"hadiths":69,"routes":77},"zaynab-bint-jahsh":{"hadiths":6,"routes":6},"juwayriyah-bint-alharith":{"hadiths":57,"routes":59},"safiyyah-bint-huyayy":{"hadiths":3,"routes":4},"fatimah-bint-muhammad":{"hadiths":1,"routes":1},"asma-bint-abi-bakr":{"hadiths":53,"routes":54},"asma-bint-umays":{"hadiths":8,"routes":8},"umm-atiyyah":{"hadiths":95,"routes":107},"umm-sulaym":{"hadiths":11,"routes":14},"al-rubayyi-bint-muawwidh":{"hadiths":22,"routes":23},"asma-bint-yazid":{"hadiths":19,"routes":21},"umm-hani":{"hadiths":39,"routes":43},"umm-alfadl":{"hadiths":20,"routes":22},"fatimah-bint-qays":{"hadiths":32,"routes":35},"umm-qays-bint-mihsan":{"hadiths":16,"routes":19},"zaynab-bint-abi-salamah":{"hadiths":67,"routes":75},"umm-khalid-bint-khalid":{"hadiths":5,"routes":5},"khawlah-bint-hakim":{"hadiths":9,"routes":12},"umm-mabid-or-umm-bishr":{"hadiths":6,"routes":11},"barirah-mawlat-aishah":{"hadiths":3,"routes":3},"umm-sharikh-or-subayah":{"hadiths":15,"routes":15},"amrah-bint-abdalrahman":{"hadiths":175,"routes":191},"hafsah-bint-sirin":{"hadiths":44,"routes":50},"safiyyah-bint-shaybah":{"hadiths":44,"routes":51},"muadhah-al-adawiyyah":{"hadiths":33,"routes":37},"umm-aldarda-alsughra":{"hadiths":45,"routes":52},"fatimah-bint-almundhir":{"hadiths":33,"routes":33},"aishah-bint-talhah":{"hadiths":31,"routes":34},"aishah-bint-sad":{"hadiths":6,"routes":6},"safiyyah-bint-abi-ubayd":{"hadiths":12,"routes":17},"fatimah-bint-alhusayn":{"hadiths":5,"routes":6},"sumayyah-albasriyyah":{"hadiths":4,"routes":4},"umm-kulthum-bint-abi-bakr":{"hadiths":2,"routes":6},"umm-alhasan-albasriyyah":{"hadiths":3,"routes":3},"abdah-bint-abdalrahman":{"hadiths":302,"routes":302},"zaynab-bint-kab":{"hadiths":3,"routes":3},"karimah-almarwaziyyah":{"hadiths":3,"routes":3},"urwah-ibn-alzubayr":{"hadiths":890,"routes":1000},"hisham-ibn-urwah":{"hadiths":782,"routes":905},"alqasim-ibn-muhammad":{"hadiths":271,"routes":300},"muhammad-ibn-sirin":{"hadiths":317,"routes":357},"ayyub-alsakhtiyani":{"hadiths":35,"routes":37},"saeed-ibn-almusayyib":{"hadiths":703,"routes":835},"al-aswad-ibn-yazid":{"hadiths":39,"routes":47},"masruq-ibn-alajda":{"hadiths":335,"routes":406},"sulayman-ibn-yasar":{"hadiths":183,"routes":208},"kuraib-mawla-ibn-abbas":{"hadiths":126,"routes":138},"ibn-jurayj":{"hadiths":967,"routes":1207},"al-layth-ibn-sad":{"hadiths":1351,"routes":1674},"abu-bakr-ibn-abi-shaybah":{"hadiths":1809,"routes":2949},"ishaq-ibn-rahawayh":{"hadiths":871,"routes":1455},"yahya-ibn-yahya-altamimi":{"hadiths":577,"routes":882},"sad-ibn-ibrahim":{"hadiths":125,"routes":165},"ibrahim-ibn-sad":{"hadiths":242,"routes":289},"yaqub-ibn-ibrahim":{"hadiths":323,"routes":415},"salim-ibn-abi-aljad":{"hadiths":130,"routes":154},"anbasah-ibn-abi-sufyan":{"hadiths":19,"routes":20},"amr-ibn-aws":{"hadiths":31,"routes":35},"al-numan-ibn-salim":{"hadiths":22,"routes":23},"sawdah-bint-zamah":{"hadiths":24,"routes":24},"alshifa-bint-abdullah":{"hadiths":14,"routes":14},"umm-haram-bint-milhan":{"hadiths":17,"routes":17},"umm-waraqah-bint-abdullah":{"hadiths":8,"routes":8},"fatimah-bint-abi-hubaysh":{"hadiths":21,"routes":21},"khawlah-bint-thalabah":{"hadiths":1,"routes":1},"umm-kurz-alkabiyyah":{"hadiths":40,"routes":40},"umm-alhusayn-alahmasiyyah":{"hadiths":24,"routes":24},"hamnah-bint-jahsh":{"hadiths":14,"routes":14},"umm-sharik-alamiriyyah":{"hadiths":21,"routes":21},"abu-bakr-alsiddiq":{"hadiths":1699,"routes":1699},"uthman-ibn-affan":{"hadiths":786,"routes":786},"talhah-ibn-ubaydullah":{"hadiths":118,"routes":118},"alzubayr-ibn-alawwam":{"hadiths":215,"routes":215},"abd-alrahman-ibn-awf":{"hadiths":264,"routes":264},"sad-ibn-abi-waqqas":{"hadiths":627,"routes":627},"said-ibn-zayd":{"hadiths":192,"routes":192},"abu-ubaydah-ibn-aljarrah":{"hadiths":331,"routes":331},"jabir-ibn-abdullah":{"hadiths":5660,"routes":5660},"abu-said-alkhudri":{"hadiths":3725,"routes":3725},"abdullah-ibn-masud":{"hadiths":3999,"routes":3999},"abdullah-ibn-amr":{"hadiths":1907,"routes":1907},"abu-musa-alashari":{"hadiths":1634,"routes":1634},"abu-dharr-alghifari":{"hadiths":893,"routes":893},"abu-aldarda":{"hadiths":462,"routes":462},"albara-ibn-azib":{"hadiths":1004,"routes":1004},"muadh-ibn-jabal":{"hadiths":841,"routes":841},"hudhayfah-ibn-alyaman":{"hadiths":996,"routes":996},"ubayy-ibn-kab":{"hadiths":357,"routes":357},"salman-alfarisi":{"hadiths":107,"routes":107},"bilal-ibn-rabah":{"hadiths":255,"routes":255},"ammar-ibn-yasir":{"hadiths":343,"routes":343},"zayd-ibn-thabit":{"hadiths":741,"routes":741},"abu-ayyub-alansari":{"hadiths":514,"routes":514},"abu-qatadah-alansari":{"hadiths":505,"routes":505},"imran-ibn-husayn":{"hadiths":991,"routes":991},"sahl-ibn-sad":{"hadiths":886,"routes":886},"alnuman-ibn-bashir":{"hadiths":348,"routes":348},"jarir-ibn-abdullah":{"hadiths":236,"routes":236},"almughirah-ibn-shubah":{"hadiths":765,"routes":765},"samurah-ibn-jundub":{"hadiths":717,"routes":717},"muawiyah-ibn-abi-sufyan":{"hadiths":599,"routes":599},"amr-ibn-alas":{"hadiths":154,"routes":154},"khalid-ibn-alwalid":{"hadiths":98,"routes":98},"abdullah-ibn-alzubayr":{"hadiths":653,"routes":653},"salamah-ibn-alakwa":{"hadiths":253,"routes":253},"uqbah-ibn-amir":{"hadiths":724,"routes":724},"kab-ibn-malik":{"hadiths":184,"routes":184},"thawban-mawla":{"hadiths":248,"routes":248},"abu-umamah-albahili":{"hadiths":1159,"routes":1159},"abu-bakrah-althaqafi":{"hadiths":407,"routes":407},"abu-barzah-alaslami":{"hadiths":181,"routes":181},"abu-masud-albadri":{"hadiths":530,"routes":530},"rafi-ibn-khadij":{"hadiths":471,"routes":471},"shaddad-ibn-aws":{"hadiths":204,"routes":204},"wathilah-ibn-alasqa":{"hadiths":221,"routes":221},"hakim-ibn-hizam":{"hadiths":178,"routes":178},"almiqdad-ibn-alaswad":{"hadiths":108,"routes":108},"abu-talhah-alansari":{"hadiths":200,"routes":200},"almiswar-ibn-makhramah":{"hadiths":194,"routes":194},"maqil-ibn-yasar":{"hadiths":219,"routes":219},"iyad-ibn-himar":{"hadiths":90,"routes":90},"wail-ibn-hujr":{"hadiths":278,"routes":278},"abdullah-ibn-abi-awfa":{"hadiths":285,"routes":285},"zayd-ibn-arqam":{"hadiths":347,"routes":347},"jundub-ibn-abdullah":{"hadiths":199,"routes":199},"abu-thalabah-alkhushani":{"hadiths":161,"routes":161},"kab-ibn-ujrah":{"hadiths":256,"routes":256},"alnawwas-ibn-saman":{"hadiths":27,"routes":27},"adi-ibn-hatim":{"hadiths":316,"routes":316},"awf-ibn-malik":{"hadiths":207,"routes":207},"abu-humayd-alsaidi":{"hadiths":157,"routes":157},"alhasan-albasri":{"hadiths":775,"routes":775},"nafi-mawla-ibn-umar":{"hadiths":3590,"routes":3590},"abu-ishaq-alsabii":{"hadiths":2210,"routes":2210},"abu-alzubayr-almakki":{"hadiths":2078,"routes":2078},"hushaym-ibn-bashir":{"hadiths":1400,"routes":1400},"hammad-ibn-salamah":{"hadiths":2902,"routes":2902},"said-ibn-jubayr":{"hadiths":1930,"routes":1930},"tawus-ibn-kaysan":{"hadiths":969,"routes":969},"ibrahim-alnakhaee":{"hadiths":1411,"routes":1411},"amir-alshabi":{"hadiths":2225,"routes":2225},"abu-wail-shaqiq":{"hadiths":1566,"routes":1566},"ubaydullah-ibn-abdullah-ibn-utbah":{"hadiths":840,"routes":840},"amr-ibn-dinar":{"hadiths":1840,"routes":1840},"abu-qilabah-aljarmi":{"hadiths":1289,"routes":1289},"makhul-alshami":{"hadiths":593,"routes":593},"umar-ibn-abd-alaziz":{"hadiths":141,"routes":141},"muhammad-ibn-almunkadir":{"hadiths":664,"routes":664},"abu-alzinad":{"hadiths":1010,"routes":1010},"alaraj-abd-alrahman":{"hadiths":1068,"routes":1068},"hammam-ibn-munabbih":{"hadiths":278,"routes":278},"mamar-ibn-rashid":{"hadiths":4211,"routes":4211},"yunus-ibn-yazid-alayli":{"hadiths":418,"routes":418},"uqayl-ibn-khalid":{"hadiths":775,"routes":775},"shuayb-ibn-abi-hamzah":{"hadiths":621,"routes":621},"abu-muawiyah-aldarir":{"hadiths":1910,"routes":1910},"jarir-ibn-abd-alhamid":{"hadiths":1134,"routes":1134},"yazid-ibn-harun":{"hadiths":2233,"routes":2233},"abd-alrazzaq-alsanani":{"hadiths":12227,"routes":12227},"affan-ibn-muslim":{"hadiths":1040,"routes":1040},"said-ibn-mansur":{"hadiths":574,"routes":574},"hannad-ibn-alsari":{"hadiths":524,"routes":524},"bundar-muhammad-ibn-bashshar":{"hadiths":2440,"routes":2440},"amr-ibn-shuayb":{"hadiths":951,"routes":951}}},"books":[{"bookId":"bukhari","bookTitleAr":"صحيح البخاري","isSahihain":true,"totalHadiths":7277,"processedCount":7277,"completeCount":7193,"incompleteCount":26,"insufficientCount":58,"totalRoutes":7440,"femaleLinkedHadiths":365,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":7277,"hasan":0,"daif":0,"daif-jiddan":0,"mawdu":0,"unverified":0}},{"bookId":"muslim","bookTitleAr":"صحيح مسلم","isSahihain":true,"totalHadiths":7459,"processedCount":7459,"completeCount":7428,"incompleteCount":13,"insufficientCount":18,"totalRoutes":10779,"femaleLinkedHadiths":546,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":7459,"hasan":0,"daif":0,"daif-jiddan":0,"mawdu":0,"unverified":0}},{"bookId":"abu-dawud","bookTitleAr":"سنن أبي داود","isSahihain":false,"totalHadiths":5276,"processedCount":5276,"completeCount":5251,"incompleteCount":20,"insufficientCount":5,"totalRoutes":6044,"femaleLinkedHadiths":377,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":3857,"hasan":483,"daif":925,"daif-jiddan":7,"mawdu":2,"unverified":2}},{"bookId":"tirmidhi","bookTitleAr":"جامع الترمذي","isSahihain":false,"totalHadiths":4053,"processedCount":4053,"completeCount":4021,"incompleteCount":7,"insufficientCount":25,"totalRoutes":4395,"femaleLinkedHadiths":327,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":2902,"hasan":383,"daif":649,"daif-jiddan":40,"mawdu":16,"unverified":63}},{"bookId":"nasai","bookTitleAr":"سنن النسائي (المجتبى)","isSahihain":false,"totalHadiths":5768,"processedCount":5768,"completeCount":5754,"incompleteCount":3,"insufficientCount":11,"totalRoutes":6277,"femaleLinkedHadiths":630,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":5142,"hasan":206,"daif":408,"daif-jiddan":0,"mawdu":0,"unverified":12}},{"bookId":"ibn-majah","bookTitleAr":"سنن ابن ماجه","isSahihain":false,"totalHadiths":4345,"processedCount":4345,"completeCount":4331,"incompleteCount":11,"insufficientCount":3,"totalRoutes":4967,"femaleLinkedHadiths":473,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":3097,"hasan":366,"daif":724,"daif-jiddan":110,"mawdu":44,"unverified":4}},{"bookId":"malik","bookTitleAr":"موطأ الإمام مالك","isSahihain":false,"totalHadiths":1860,"processedCount":1860,"completeCount":1570,"incompleteCount":248,"insufficientCount":42,"totalRoutes":1833,"femaleLinkedHadiths":80,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":1374,"hasan":50,"daif":308,"daif-jiddan":0,"mawdu":1,"unverified":127}},{"bookId":"ahmad","bookTitleAr":"مسند الإمام أحمد","isSahihain":false,"totalHadiths":1374,"processedCount":1374,"completeCount":1369,"incompleteCount":4,"insufficientCount":1,"totalRoutes":1481,"femaleLinkedHadiths":3,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":0,"hasan":0,"daif":0,"daif-jiddan":0,"mawdu":0,"unverified":1374}},{"bookId":"darimi","bookTitleAr":"سنن الدارمي","isSahihain":false,"totalHadiths":3406,"processedCount":3406,"completeCount":3364,"incompleteCount":28,"insufficientCount":14,"totalRoutes":3557,"femaleLinkedHadiths":167,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":0,"hasan":0,"daif":0,"daif-jiddan":0,"mawdu":0,"unverified":3406}},{"bookId":"aladab-almufrad","bookTitleAr":"الأدب المفرد","isSahihain":false,"totalHadiths":1326,"processedCount":1326,"completeCount":936,"incompleteCount":382,"insufficientCount":8,"totalRoutes":1348,"femaleLinkedHadiths":27,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":0,"hasan":0,"daif":0,"daif-jiddan":0,"mawdu":0,"unverified":1326}},{"bookId":"shamail","bookTitleAr":"الشمائل المحمدية","isSahihain":false,"totalHadiths":1,"processedCount":1,"completeCount":1,"incompleteCount":0,"insufficientCount":0,"totalRoutes":1,"femaleLinkedHadiths":0,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":0,"hasan":1,"daif":0,"daif-jiddan":0,"mawdu":0,"unverified":0}},{"bookId":"bulugh","bookTitleAr":"بلوغ المرام من أدلة الأحكام","isSahihain":false,"totalHadiths":559,"processedCount":559,"completeCount":126,"incompleteCount":363,"insufficientCount":70,"totalRoutes":494,"femaleLinkedHadiths":16,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":554,"hasan":5,"daif":0,"daif-jiddan":0,"mawdu":0,"unverified":0}},{"bookId":"riyad","bookTitleAr":"رياض الصالحين","isSahihain":false,"totalHadiths":1057,"processedCount":1057,"completeCount":203,"incompleteCount":756,"insufficientCount":98,"totalRoutes":966,"femaleLinkedHadiths":9,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":1057,"hasan":0,"daif":0,"daif-jiddan":0,"mawdu":0,"unverified":0}},{"bookId":"nawawi40","bookTitleAr":"الأربعون النووية","isSahihain":false,"totalHadiths":1,"processedCount":1,"completeCount":1,"incompleteCount":0,"insufficientCount":0,"totalRoutes":1,"femaleLinkedHadiths":0,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":1,"hasan":0,"daif":0,"daif-jiddan":0,"mawdu":0,"unverified":0}},{"bookId":"qudsi40","bookTitleAr":"الأربعون القدسية","isSahihain":false,"totalHadiths":20,"processedCount":20,"completeCount":2,"incompleteCount":16,"insufficientCount":2,"totalRoutes":18,"femaleLinkedHadiths":0,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":20,"hasan":0,"daif":0,"daif-jiddan":0,"mawdu":0,"unverified":0}},{"bookId":"ibn-khuzaymah","bookTitleAr":"صحيح ابن خزيمة","isSahihain":false,"totalHadiths":2851,"processedCount":2851,"completeCount":2613,"incompleteCount":176,"insufficientCount":62,"totalRoutes":2789,"femaleLinkedHadiths":18,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":1403,"hasan":954,"daif":239,"daif-jiddan":39,"mawdu":2,"unverified":214}},{"bookId":"ibn-hibban","bookTitleAr":"صحيح ابن حبان","isSahihain":false,"totalHadiths":7635,"processedCount":7635,"completeCount":7303,"incompleteCount":206,"insufficientCount":126,"totalRoutes":7509,"femaleLinkedHadiths":70,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":3797,"hasan":2689,"daif":680,"daif-jiddan":47,"mawdu":5,"unverified":417}},{"bookId":"hakim","bookTitleAr":"المستدرك على الصحيحين","isSahihain":false,"totalHadiths":8231,"processedCount":8231,"completeCount":5886,"incompleteCount":1372,"insufficientCount":973,"totalRoutes":7258,"femaleLinkedHadiths":65,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":976,"hasan":2273,"daif":1594,"daif-jiddan":701,"mawdu":64,"unverified":2623}},{"bookId":"daraqutni","bookTitleAr":"سنن الدارقطني","isSahihain":false,"totalHadiths":4229,"processedCount":4229,"completeCount":3261,"incompleteCount":810,"insufficientCount":158,"totalRoutes":4071,"femaleLinkedHadiths":39,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":657,"hasan":966,"daif":788,"daif-jiddan":713,"mawdu":70,"unverified":1035}},{"bookId":"abu-yala","bookTitleAr":"مسند أبي يعلى الموصلي","isSahihain":false,"totalHadiths":7493,"processedCount":7493,"completeCount":6872,"incompleteCount":347,"insufficientCount":274,"totalRoutes":7219,"femaleLinkedHadiths":31,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":2902,"hasan":2164,"daif":1328,"daif-jiddan":442,"mawdu":49,"unverified":608}},{"bookId":"bazzar","bookTitleAr":"مسند البزار (البحر الزخار)","isSahihain":false,"totalHadiths":3315,"processedCount":3315,"completeCount":3057,"incompleteCount":195,"insufficientCount":63,"totalRoutes":3252,"femaleLinkedHadiths":2,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":773,"hasan":1046,"daif":698,"daif-jiddan":433,"mawdu":36,"unverified":329}},{"bookId":"abd-al-razzaq","bookTitleAr":"مصنف عبد الرزاق","isSahihain":false,"totalHadiths":18733,"processedCount":18733,"completeCount":4107,"incompleteCount":4703,"insufficientCount":9923,"totalRoutes":8810,"femaleLinkedHadiths":36,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":1502,"hasan":425,"daif":1807,"daif-jiddan":376,"mawdu":11,"unverified":14612}},{"bookId":"bayhaqi","bookTitleAr":"السنن الكبرى للبيهقي","isSahihain":false,"totalHadiths":19916,"processedCount":19916,"completeCount":13979,"incompleteCount":5220,"insufficientCount":717,"totalRoutes":19199,"femaleLinkedHadiths":218,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":4990,"hasan":4962,"daif":2700,"daif-jiddan":820,"mawdu":56,"unverified":6388}},{"bookId":"tabarani","bookTitleAr":"المعجم الكبير للطبراني","isSahihain":false,"totalHadiths":21220,"processedCount":21220,"completeCount":17192,"incompleteCount":2630,"insufficientCount":1398,"totalRoutes":19822,"femaleLinkedHadiths":448,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":3411,"hasan":4963,"daif":5456,"daif-jiddan":2635,"mawdu":288,"unverified":4467}},{"bookId":"ibn-abi-shaybah","bookTitleAr":"مصنف ابن أبي شيبة","isSahihain":false,"totalHadiths":37224,"processedCount":37224,"completeCount":8113,"incompleteCount":9170,"insufficientCount":19941,"totalRoutes":17283,"femaleLinkedHadiths":43,"completedBook":true,"lastUpdatedAt":"2026-12-07T09:00:00+03:00","gradeCounts":{"sahih":3224,"hasan":2156,"daif":2462,"daif-jiddan":275,"mawdu":10,"unverified":29097}}],"verificationRound":2}
+{
+  "ok": true,
+  "updatedAt": "2026-12-07T13:30:00+03:00",
+  "verificationRound": 2,
+  "overall": {
+    "totalHadithsInDatabase": 200715,
+    "processedHadiths": 200715,
+    "gradedHadiths": 132761,
+    "ungradedHadiths": 67954,
+    "gradedPercent": 66.14
+  },
+  "gradeBreakdown": {
+    "primaryGrades": {
+      "unverified": 67954,
+      "daif": 24346,
+      "sahih": 68608,
+      "hasan": 32049,
+      "daif-jiddan": 7085,
+      "mawdu": 673
+    }
+  },
+  "books": {
+    "abd-al-razzaq": {
+      "total": 18733,
+      "graded": 4121,
+      "ungraded": 14612,
+      "grades": {
+        "unverified": 14612,
+        "daif": 1807,
+        "sahih": 1502,
+        "hasan": 425,
+        "daif-jiddan": 376,
+        "mawdu": 11
+      }
+    },
+    "abu-dawud": {
+      "total": 5276,
+      "graded": 5274,
+      "ungraded": 2,
+      "grades": {
+        "sahih": 3857,
+        "daif": 925,
+        "hasan": 483,
+        "daif-jiddan": 7,
+        "mawdu": 2,
+        "unverified": 2
+      }
+    },
+    "abu-yala": {
+      "total": 7493,
+      "graded": 6885,
+      "ungraded": 608,
+      "grades": {
+        "hasan": 2164,
+        "sahih": 2902,
+        "daif": 1328,
+        "daif-jiddan": 442,
+        "unverified": 608,
+        "mawdu": 49
+      }
+    },
+    "ahmad": {
+      "total": 26997,
+      "graded": 23801,
+      "ungraded": 3196,
+      "grades": {
+        "unverified": 3196,
+        "sahih": 12022,
+        "daif": 3525,
+        "hasan": 7806,
+        "daif-jiddan": 430,
+        "mawdu": 18
+      }
+    },
+    "aladab-almufrad": {
+      "total": 1326,
+      "graded": 0,
+      "ungraded": 1326,
+      "grades": {
+        "unverified": 1326
+      }
+    },
+    "bayhaqi": {
+      "total": 19916,
+      "graded": 13528,
+      "ungraded": 6388,
+      "grades": {
+        "hasan": 4962,
+        "sahih": 4990,
+        "daif": 2700,
+        "unverified": 6388,
+        "daif-jiddan": 820,
+        "mawdu": 56
+      }
+    },
+    "bazzar": {
+      "total": 3315,
+      "graded": 2986,
+      "ungraded": 329,
+      "grades": {
+        "daif": 698,
+        "sahih": 773,
+        "hasan": 1046,
+        "unverified": 329,
+        "daif-jiddan": 433,
+        "mawdu": 36
+      }
+    },
+    "bukhari": {
+      "total": 7277,
+      "graded": 7277,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 7277
+      }
+    },
+    "bulugh": {
+      "total": 559,
+      "graded": 559,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 554,
+        "hasan": 5
+      }
+    },
+    "daraqutni": {
+      "total": 4229,
+      "graded": 3194,
+      "ungraded": 1035,
+      "grades": {
+        "sahih": 657,
+        "daif": 788,
+        "unverified": 1035,
+        "mawdu": 70,
+        "hasan": 966,
+        "daif-jiddan": 713
+      }
+    },
+    "darimi": {
+      "total": 3406,
+      "graded": 0,
+      "ungraded": 3406,
+      "grades": {
+        "unverified": 3406
+      }
+    },
+    "hakim": {
+      "total": 8231,
+      "graded": 5608,
+      "ungraded": 2623,
+      "grades": {
+        "sahih": 976,
+        "hasan": 2273,
+        "mawdu": 64,
+        "daif": 1594,
+        "daif-jiddan": 701,
+        "unverified": 2623
+      }
+    },
+    "ibn-abi-shaybah": {
+      "total": 37224,
+      "graded": 8127,
+      "ungraded": 29097,
+      "grades": {
+        "sahih": 3224,
+        "daif": 2462,
+        "unverified": 29097,
+        "hasan": 2156,
+        "daif-jiddan": 275,
+        "mawdu": 10
+      }
+    },
+    "ibn-hibban": {
+      "total": 7635,
+      "graded": 7218,
+      "ungraded": 417,
+      "grades": {
+        "hasan": 2689,
+        "sahih": 3797,
+        "daif-jiddan": 47,
+        "daif": 680,
+        "unverified": 417,
+        "mawdu": 5
+      }
+    },
+    "ibn-khuzaymah": {
+      "total": 2851,
+      "graded": 2637,
+      "ungraded": 214,
+      "grades": {
+        "sahih": 1403,
+        "hasan": 954,
+        "daif": 239,
+        "unverified": 214,
+        "daif-jiddan": 39,
+        "mawdu": 2
+      }
+    },
+    "ibn-majah": {
+      "total": 4345,
+      "graded": 4341,
+      "ungraded": 4,
+      "grades": {
+        "sahih": 3097,
+        "hasan": 366,
+        "daif": 724,
+        "mawdu": 44,
+        "daif-jiddan": 110,
+        "unverified": 4
+      }
+    },
+    "malik": {
+      "total": 1860,
+      "graded": 1733,
+      "ungraded": 127,
+      "grades": {
+        "sahih": 1374,
+        "daif": 308,
+        "hasan": 50,
+        "mawdu": 1,
+        "unverified": 127
+      }
+    },
+    "muslim": {
+      "total": 7459,
+      "graded": 7459,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 7459
+      }
+    },
+    "nasai": {
+      "total": 5768,
+      "graded": 5756,
+      "ungraded": 12,
+      "grades": {
+        "sahih": 5142,
+        "daif": 408,
+        "hasan": 206,
+        "unverified": 12
+      }
+    },
+    "nawawi40": {
+      "total": 42,
+      "graded": 42,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 29,
+        "hasan": 13
+      }
+    },
+    "qudsi40": {
+      "total": 40,
+      "graded": 39,
+      "ungraded": 1,
+      "grades": {
+        "sahih": 36,
+        "unverified": 1,
+        "hasan": 3
+      }
+    },
+    "riyad": {
+      "total": 1057,
+      "graded": 1057,
+      "ungraded": 0,
+      "grades": {
+        "sahih": 1057
+      }
+    },
+    "shamail": {
+      "total": 403,
+      "graded": 376,
+      "ungraded": 27,
+      "grades": {
+        "hasan": 136,
+        "sahih": 167,
+        "unverified": 27,
+        "daif": 55,
+        "daif-jiddan": 17,
+        "mawdu": 1
+      }
+    },
+    "tabarani": {
+      "total": 21220,
+      "graded": 16753,
+      "ungraded": 4467,
+      "grades": {
+        "unverified": 4467,
+        "daif": 5456,
+        "sahih": 3411,
+        "daif-jiddan": 2635,
+        "hasan": 4963,
+        "mawdu": 288
+      }
+    },
+    "tirmidhi": {
+      "total": 4053,
+      "graded": 3990,
+      "ungraded": 63,
+      "grades": {
+        "sahih": 2902,
+        "daif": 649,
+        "hasan": 383,
+        "daif-jiddan": 40,
+        "mawdu": 16,
+        "unverified": 63
+      }
+    }
+  },
+  "narratorsSummary": {
+    "totalCanonicalNarrators": 10210,
+    "linkedNodes": 1097855
+  }
+}

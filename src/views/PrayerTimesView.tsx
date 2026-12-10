@@ -13,7 +13,7 @@ import {
   Sliders,
   Settings2
 } from 'lucide-react';
-import { IslamicCrescent } from '../components/IslamicIcons';
+import { NightTimesCard } from '../components/NightTimesCard';
 import { CityLocation } from '../data/geoDatabase';
 import { 
   calculatePrecisePrayerTimes, 
@@ -359,37 +359,14 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
           );
         })}
 
-        {/* Sunnah Qiyam Al-Layl Note */}
-        <div
-          className={`mt-3 flex items-center justify-between p-3 rounded-2xl border text-xs ${
-            isLight
-              ? 'bg-emerald-50/90 border-emerald-200 text-stone-800'
-              : 'bg-emerald-950/20 border-emerald-500/20 text-neutral-300'
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`p-1.5 rounded-lg border ${
-                isLight
-                  ? 'bg-emerald-100 border-emerald-300 text-emerald-800'
-                  : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-              }`}
-            >
-              <IslamicCrescent className="w-4 h-4" />
-            </div>
-            <div>
-              <span className={`font-bold ${isLight ? 'text-emerald-900' : 'text-emerald-200'}`}>
-                قيام الليل (الثلث الأخير):{' '}
-              </span>
-              <span className={isLight ? 'text-stone-600' : 'text-neutral-400'}>
-                نافلة مستحبة وساعة استجابة الدعاء
-              </span>
-            </div>
-          </div>
-          <span className={`font-mono font-bold text-sm ${isLight ? 'text-emerald-800' : 'text-emerald-300'}`}>
-            {prayerData.qiyam}
-          </span>
-        </div>
+        {/* Collapsible Night Times Card (أوقات الليل) */}
+        <NightTimesCard
+          selectedCity={selectedCity}
+          prayerSettings={prayerSettings}
+          theme={theme}
+          currentTime={currentTime}
+          className="mt-3"
+        />
       </div>
 
     </div>

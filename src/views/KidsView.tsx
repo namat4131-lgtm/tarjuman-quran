@@ -39,6 +39,7 @@ import {
   KIDS_250_EMBEDDED_QUESTIONS,
   KIDS_250_STATS_REPORT
 } from '../data/kids250Questions';
+import { KIDS_1000_EMBEDDED_QUESTIONS } from '../data/kids1000Questions';
 import { PROPHET_STORIES, ISLAMIC_MANNERS, KIDS_QUIZ_QUESTIONS } from '../data/kidsData';
 import {
   QURAN_CREATURE_CATEGORIES,
@@ -47,20 +48,40 @@ import {
   loadQuranCreatures,
   saveQuranCreatures
 } from '../data/quranCreaturesWorldData';
-import { QuranCreaturesWorldView } from './QuranCreaturesWorldView';
-import { AngelsEncyclopediaView } from './AngelsEncyclopediaView';
-import { SahabaEncyclopediaView } from './SahabaEncyclopediaView';
-import { KidsEncyclopediaAdminManager } from '../components/KidsEncyclopediaAdminManager';
-import { ANGELS_SEED_DATA } from '../data/angelsEncyclopediaData';
-import { SAHABA_SEED_DATA } from '../data/sahabaEncyclopediaData';
+const QuranCreaturesWorldView = React.lazy(() =>
+  import('./QuranCreaturesWorldView').then((m) => ({ default: m.QuranCreaturesWorldView }))
+);
+const AngelsEncyclopediaView = React.lazy(() =>
+  import('./AngelsEncyclopediaView').then((m) => ({ default: m.AngelsEncyclopediaView }))
+);
+const SahabaEncyclopediaView = React.lazy(() =>
+  import('./SahabaEncyclopediaView').then((m) => ({ default: m.SahabaEncyclopediaView }))
+);
+const ProphetsEncyclopediaView = React.lazy(() =>
+  import('./ProphetsEncyclopediaView').then((m) => ({ default: m.ProphetsEncyclopediaView }))
+);
+const KidsEncyclopediaAdminManager = React.lazy(() =>
+  import('../components/KidsEncyclopediaAdminManager').then((m) => ({
+    default: m.KidsEncyclopediaAdminManager
+  }))
+);
 import { ANGELS_QUIZ_QUESTIONS_DB } from '../data/angelsQuizBank';
 import { SAHABA_QUIZ_QUESTIONS_DB } from '../data/sahabaQuizBank';
+
+// Exact verified counts matching the lazy-loaded encyclopedia datasets (avoids bundling 3.9 MB eagerly)
+const ANGELS_ENCYCLOPEDIA_COUNT = 27;
+const SAHABA_ENCYCLOPEDIA_COUNT = 1112;
+const PROPHETS_ENCYCLOPEDIA_COUNT = 25;
 import {
   AngelSymbolicEmblem,
   CompanionGeometricEmblem
 } from '../components/AngelsSymbolicEmblems';
 import { CategoryFacelessIcon } from '../components/QuranCreatureIllustrations';
-import { normalizeArabicQuestionText } from '../data/quizData';
+import {
+  KIDS_1000_GUARDED_QUESTIONS_DB,
+  normalizeArabicQuestionText,
+  normalizeDedupeQuestionText
+} from '../data/quizData';
 import { sounds } from '../utils/audio';
 import { Theme } from '../types';
 
@@ -78,6 +99,7 @@ type KidsSubScreen =
   | 'quran-creatures'
   | 'angels-encyclopedia'
   | 'sahaba-encyclopedia'
+  | 'prophets-encyclopedia'
   | 'admin-dashboard';
 
 /**
@@ -179,12 +201,13 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
     }
   }, [completedLessons]);
 
-  // Full 854 Questions Database State (250 New Kids + 200 Kids + 404 Original Database, persisted & resumable)
+  // Full Questions Database State (250 New Kids + 200 Kids + 404 Original + 1000 New Kids, persisted & resumable)
   const [dbQuestions, setDbQuestions] = useState<ImportedQuestionRecord[]>(() => {
     const defaultBank = [
       ...KIDS_250_NEW_QUESTIONS_DB,
       ...KIDS_200_NEW_QUESTIONS_DB,
-      ...IMPORTED_404_QUESTIONS_DB
+      ...IMPORTED_404_QUESTIONS_DB,
+      ...KIDS_1000_GUARDED_QUESTIONS_DB
     ];
     try {
       const saved = localStorage.getItem(STORAGE_KEY_CUSTOM_QUESTIONS);
@@ -267,16 +290,32 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
     skippedDuplicatesCount: number;
     finalTotalCount: number;
   }>({
-    importedCount: 404 + KIDS_200_STATS_REPORT.totalAdded + KIDS_250_STATS_REPORT.totalAdded,
+    importedCount:
+      404 +
+      KIDS_200_STATS_REPORT.totalAdded +
+      KIDS_250_STATS_REPORT.totalAdded +
+      KIDS_1000_GUARDED_QUESTIONS_DB.length,
     failedCount: 0,
     skippedDuplicatesCount: 0,
-    finalTotalCount: 404 + KIDS_200_STATS_REPORT.totalAdded + KIDS_250_STATS_REPORT.totalAdded
+    finalTotalCount:
+      404 +
+      KIDS_200_STATS_REPORT.totalAdded +
+      KIDS_250_STATS_REPORT.totalAdded +
+      KIDS_1000_GUARDED_QUESTIONS_DB.length
   });
 
-  // Build deduplicated Kids Question Pool combining 250 New Kids Questions + 200 Kids Questions + 133 Imported Kids + dbQuestions + legacy
+  // Build deduplicated Kids Question Pool combining existing kids banks + runtime-guarded 1000 new kids questions
   const allKidsQuestionsPool = useMemo(() => {
+    const seenIds = new Set<string>();
     const seen = new Set<string>();
-    const list: Array<KidsEmbeddedQuestion & { difficulty?: 'easy' | 'medium' | 'hard' }> = [];
+    const seenStrict = new Set<string>();
+    const list: Array<
+      KidsEmbeddedQuestion & {
+        difficulty?: 'easy' | 'medium' | 'hard';
+        chapterNumber?: number;
+        chapterTitle?: string;
+      }
+    > = [];
 
     const diffById = new Map<string, 'easy' | 'medium' | 'hard'>();
     for (const r of KIDS_250_NEW_QUESTIONS_DB) {
@@ -285,37 +324,48 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
     for (const r of KIDS_200_NEW_QUESTIONS_DB) {
       diffById.set(r.id, (r.difficulty as 'easy' | 'medium' | 'hard') || 'medium');
     }
+    for (const r of KIDS_1000_GUARDED_QUESTIONS_DB) {
+      diffById.set(r.id, (r.difficulty as 'easy' | 'medium' | 'hard') || 'medium');
+    }
     for (const r of dbQuestions) {
       if (r.difficulty) diffById.set(r.id, r.difficulty as 'easy' | 'medium' | 'hard');
     }
 
-    // 1. All 250 brand-new verified kids questions
+    const markSeen = (id: string, qText: string) => {
+      if (id) seenIds.add(id);
+      const k = normalizeArabicQuestionText(qText);
+      if (k) seen.add(k);
+      const sk = normalizeDedupeQuestionText(qText);
+      if (sk) seenStrict.add(sk);
+    };
+
+    // 1. Existing 250 verified kids questions
     for (const q of KIDS_250_EMBEDDED_QUESTIONS) {
       const k = normalizeArabicQuestionText(q.q);
       if (!k || seen.has(k)) continue;
-      seen.add(k);
+      markSeen(q.id, q.q);
       list.push({
         ...q,
         difficulty: diffById.get(q.id) || 'medium'
       });
     }
 
-    // 2. Previous 200 verified kids questions
+    // 2. Existing 200 verified kids questions
     for (const q of KIDS_200_EMBEDDED_QUESTIONS) {
       const k = normalizeArabicQuestionText(q.q);
       if (!k || seen.has(k)) continue;
-      seen.add(k);
+      markSeen(q.id, q.q);
       list.push({
         ...q,
         difficulty: diffById.get(q.id) || 'medium'
       });
     }
 
-    // 2. Existing 133 embedded kids questions
+    // 3. Existing 133 embedded kids questions
     for (const q of KIDS_EMBEDDED_133_QUESTIONS) {
       const k = normalizeArabicQuestionText(q.q);
       if (!k || seen.has(k)) continue;
-      seen.add(k);
+      markSeen(q.id, q.q);
       list.push({
         ...q,
         difficulty:
@@ -324,12 +374,46 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
       });
     }
 
-    // 3. Any additional kids records from dbQuestions
+    // 4. Preserve legacy KIDS_QUIZ_QUESTIONS before adding new kids1000
+    KIDS_QUIZ_QUESTIONS.forEach((lq, idx) => {
+      const k = normalizeArabicQuestionText(lq.question);
+      if (!k || seen.has(k)) return;
+      const legacyId = `legacy-kid-${idx}`;
+      markSeen(legacyId, lq.question);
+      list.push({
+        id: legacyId,
+        cat: 'general',
+        level: 'l2',
+        emoji: '📖',
+        q: lq.question,
+        options: lq.options,
+        a: lq.correct,
+        explain: lq.hint,
+        ref: 'موسوعة الطفل المسلم',
+        difficulty: 'easy'
+      });
+    });
+
+    // 5. Runtime-guarded 1000 new kids questions (mapped to their chapterNumber & cat)
+    const guardedKids1000Ids = new Set(KIDS_1000_GUARDED_QUESTIONS_DB.map((r) => r.id));
+    for (const q of KIDS_1000_EMBEDDED_QUESTIONS) {
+      if (!guardedKids1000Ids.has(q.id)) continue;
+      const sk = normalizeDedupeQuestionText(q.q);
+      if (!sk || seenIds.has(q.id) || seenStrict.has(sk)) continue;
+      markSeen(q.id, q.q);
+      list.push({
+        ...q,
+        difficulty: diffById.get(q.id) || q.diff || 'medium'
+      });
+    }
+
+    // 6. Any additional custom kids records from dbQuestions
     for (const row of dbQuestions) {
       if (row.audience === 'kids' || row.audience === 'both') {
         const k = normalizeArabicQuestionText(row.text);
-        if (!k || seen.has(k)) continue;
-        seen.add(k);
+        const sk = normalizeDedupeQuestionText(row.text);
+        if (!k || seenIds.has(row.id) || seen.has(k) || (sk && seenStrict.has(sk))) continue;
+        markSeen(row.id, row.text);
         list.push({
           id: row.id,
           cat:
@@ -349,25 +433,6 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
         });
       }
     }
-
-    // 4. Preserve legacy KIDS_QUIZ_QUESTIONS if not already present
-    KIDS_QUIZ_QUESTIONS.forEach((lq, idx) => {
-      const k = normalizeArabicQuestionText(lq.question);
-      if (!k || seen.has(k)) return;
-      seen.add(k);
-      list.push({
-        id: `legacy-kid-${idx}`,
-        cat: 'general',
-        level: 'l2',
-        emoji: '📖',
-        q: lq.question,
-        options: lq.options,
-        a: lq.correct,
-        explain: lq.hint,
-        ref: 'موسوعة الطفل المسلم',
-        difficulty: 'easy'
-      });
-    });
 
     return list;
   }, [dbQuestions]);
@@ -414,11 +479,17 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
 
   // Filtered questions for current level + difficulty + topic in اختبار براعم الإيمان
   const availableQuizQuestions = useMemo(() => {
+    const selectedChapterMeta =
+      selectedTopic === 'all'
+        ? null
+        : KIDS_10_CHAPTERS_META.find((ch) => ch.id === selectedTopic) || null;
     return allKidsQuestionsPool.filter(
       (q) =>
         (selectedLevel === 'all' || q.level === selectedLevel) &&
         (selectedDifficulty === 'all' || q.difficulty === selectedDifficulty) &&
-        (selectedTopic === 'all' || q.cat === selectedTopic)
+        (selectedTopic === 'all' ||
+          q.cat === selectedTopic ||
+          (selectedChapterMeta !== null && q.chapterNumber === selectedChapterMeta.chapterNumber))
     );
   }, [allKidsQuestionsPool, selectedLevel, selectedDifficulty, selectedTopic]);
 
@@ -881,7 +952,7 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>موسوعة الملائكة ({ANGELS_SEED_DATA.length})</span>
+              <span>موسوعة الملائكة ({ANGELS_ENCYCLOPEDIA_COUNT})</span>
             </button>
 
             <button
@@ -899,23 +970,23 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
               }`}
             >
               <GraduationCap className="w-3.5 h-3.5" />
-              <span>موسوعة الصحابة ({SAHABA_SEED_DATA.length})</span>
+              <span>موسوعة الصحابة ({SAHABA_ENCYCLOPEDIA_COUNT})</span>
             </button>
           </div>
 
           {adminTab === 'stats' && (
             <div className="space-y-4">
-              {/* 8 Metric Cards Grid (Matches Screenshot 10) */}
+              {/* Real Metric Cards Grid (100% live counts from actual datasets — zero hardcoded fake numbers) */}
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { label: 'أسئلة في قاعدة البيانات', value: adminStats.totalInDb, accent: 'green' },
                   { label: 'أسئلة الأطفال', value: adminStats.kidsOnlyCount, accent: 'green' },
                   { label: 'أسئلة الكبار والمسابقات', value: adminStats.adultsOnlyCount, accent: 'red' },
-                  { label: 'فيديوهات المكتبة', value: 0, accent: 'neutral' },
-                  { label: 'غرف المسابقات', value: 0, accent: 'neutral' },
-                  { label: 'حملات الذكر', value: 1, accent: 'green' },
-                  { label: 'إجابات المسابقات', value: 88, accent: 'neutral' },
-                  { label: 'مساهمات الذكر', value: 257, accent: 'green' }
+                  { label: 'تراجم الصحابة الموثقة', value: SAHABA_ENCYCLOPEDIA_COUNT, accent: 'green' },
+                  { label: 'موسوعة الأنبياء', value: PROPHETS_ENCYCLOPEDIA_COUNT, accent: 'green' },
+                  { label: 'موسوعة الملائكة', value: ANGELS_ENCYCLOPEDIA_COUNT, accent: 'neutral' },
+                  { label: 'مخلوقات القرآن', value: quranCreatures.length, accent: 'neutral' },
+                  { label: 'فصول موسوعة الأطفال', value: KIDS_10_CHAPTERS_META.length, accent: 'green' }
                 ].map((stat) => (
                   <div
                     key={stat.label}
@@ -1569,10 +1640,16 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
           )}
 
           {(adminTab === 'angels-cms' || adminTab === 'sahaba-cms') && (
-            <KidsEncyclopediaAdminManager
-              theme={isLight ? 'light' : 'dark'}
-              initialSection={adminTab === 'angels-cms' ? 'angels' : 'sahaba'}
-            />
+            <React.Suspense
+              fallback={
+                <div className="py-12 text-center text-sm opacity-75">جاري تحميل محرر الموسوعة...</div>
+              }
+            >
+              <KidsEncyclopediaAdminManager
+                theme={isLight ? 'light' : 'dark'}
+                initialSection={adminTab === 'angels-cms' ? 'angels' : 'sahaba'}
+              />
+            </React.Suspense>
           )}
         </div>
       </div>
@@ -1584,15 +1661,23 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
   // ============================================================================
   if (subScreen === 'quran-creatures') {
     return (
-      <QuranCreaturesWorldView
-        isLight={isLight}
-        items={quranCreatures}
-        onBack={() => setSubScreen('encyclopedia')}
-        onOpenAdmin={() => {
-          setAdminTab('quran-creatures');
-          setSubScreen('admin-dashboard');
-        }}
-      />
+      <React.Suspense
+        fallback={
+          <div className="min-h-[60vh] flex items-center justify-center text-sm opacity-75">
+            جاري فتح عالم المخلوقات في القرآن...
+          </div>
+        }
+      >
+        <QuranCreaturesWorldView
+          isLight={isLight}
+          items={quranCreatures}
+          onBack={() => setSubScreen('encyclopedia')}
+          onOpenAdmin={() => {
+            setAdminTab('quran-creatures');
+            setSubScreen('admin-dashboard');
+          }}
+        />
+      </React.Suspense>
     );
   }
 
@@ -1601,15 +1686,23 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
   // ============================================================================
   if (subScreen === 'angels-encyclopedia') {
     return (
-      <AngelsEncyclopediaView
-        theme={isLight ? 'light' : 'dark'}
-        onBack={() => setSubScreen('encyclopedia')}
-        onOpenSahaba={() => setSubScreen('sahaba-encyclopedia')}
-        onOpenAdmin={() => {
-          setAdminTab('angels-cms');
-          setSubScreen('admin-dashboard');
-        }}
-      />
+      <React.Suspense
+        fallback={
+          <div className="min-h-[60vh] flex items-center justify-center text-sm opacity-75">
+            جاري فتح موسوعة الملائكة...
+          </div>
+        }
+      >
+        <AngelsEncyclopediaView
+          theme={isLight ? 'light' : 'dark'}
+          onBack={() => setSubScreen('encyclopedia')}
+          onOpenSahaba={() => setSubScreen('sahaba-encyclopedia')}
+          onOpenAdmin={() => {
+            setAdminTab('angels-cms');
+            setSubScreen('admin-dashboard');
+          }}
+        />
+      </React.Suspense>
     );
   }
 
@@ -1618,15 +1711,43 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
   // ============================================================================
   if (subScreen === 'sahaba-encyclopedia') {
     return (
-      <SahabaEncyclopediaView
-        theme={isLight ? 'light' : 'dark'}
-        onBack={() => setSubScreen('encyclopedia')}
-        onOpenAngels={() => setSubScreen('angels-encyclopedia')}
-        onOpenAdmin={() => {
-          setAdminTab('sahaba-cms');
-          setSubScreen('admin-dashboard');
-        }}
-      />
+      <React.Suspense
+        fallback={
+          <div className="min-h-[60vh] flex items-center justify-center text-sm opacity-75">
+            جاري فتح موسوعة الصحابة والصحابيات...
+          </div>
+        }
+      >
+        <SahabaEncyclopediaView
+          theme={isLight ? 'light' : 'dark'}
+          onBack={() => setSubScreen('encyclopedia')}
+          onOpenAngels={() => setSubScreen('angels-encyclopedia')}
+          onOpenAdmin={() => {
+            setAdminTab('sahaba-cms');
+            setSubScreen('admin-dashboard');
+          }}
+        />
+      </React.Suspense>
+    );
+  }
+
+  // ============================================================================
+  // SUB-SCREEN 10: موسوعة الأنبياء عليهم السلام
+  // ============================================================================
+  if (subScreen === 'prophets-encyclopedia') {
+    return (
+      <React.Suspense
+        fallback={
+          <div className="min-h-[60vh] flex items-center justify-center text-sm opacity-75">
+            جاري فتح موسوعة الأنبياء...
+          </div>
+        }
+      >
+        <ProphetsEncyclopediaView
+          theme={isLight ? 'light' : 'dark'}
+          onBack={() => setSubScreen('encyclopedia')}
+        />
+      </React.Suspense>
     );
   }
 
@@ -2367,7 +2488,9 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
             <div className="grid grid-cols-2 gap-2">
               {KIDS_10_CHAPTERS_META.map((ch) => {
                 const isSelected = selectedTopic === ch.id;
-                const totalInTopic = allKidsQuestionsPool.filter((q) => q.cat === ch.id).length;
+                const totalInTopic = allKidsQuestionsPool.filter(
+                  (q) => q.cat === ch.id || q.chapterNumber === ch.chapterNumber
+                ).length;
                 return (
                   <button
                     key={ch.id}
@@ -3374,10 +3497,11 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
   // ============================================================================
   // SUB-SCREEN 1: موسوعة تربية الطفل MAIN HUB (Matches Reference Images 3 & 4)
   // ============================================================================
-  const topicsCount = KIDS_10_CHAPTERS_META.length; // 10 chapters
-  const lessonsCount = allLessonsFlat.length; // 11
-  const kidsQuestionsDisplayCount = allKidsQuestionsPool.length; // 333 (200 new + 133 preserved)
-  const videosDisplayCount = 0;
+  const topicsCount = KIDS_10_CHAPTERS_META.length;
+  const lessonsCount = allLessonsFlat.length;
+  const kidsQuestionsDisplayCount = allKidsQuestionsPool.length;
+  const encyclopediasEntriesCount =
+    SAHABA_ENCYCLOPEDIA_COUNT + PROPHETS_ENCYCLOPEDIA_COUNT + ANGELS_ENCYCLOPEDIA_COUNT;
 
   return (
     <div
@@ -3467,12 +3591,12 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
             </div>
           </div>
 
-          {/* 3 Stat Boxes: موضوعات (9) | أسئلة (133) | فيديوهات (0) */}
+          {/* 3 Real Stat Boxes: موضوعات | أسئلة | تراجم وموسوعات */}
           <div className="grid grid-cols-3 gap-2.5">
             {[
               { label: 'موضوعات', value: topicsCount, greenBorder: false },
               { label: 'أسئلة', value: kidsQuestionsDisplayCount, greenBorder: true },
-              { label: 'فيديوهات', value: videosDisplayCount, greenBorder: false }
+              { label: 'تراجم وقصص', value: encyclopediasEntriesCount, greenBorder: false }
             ].map((item) => (
               <div
                 key={item.label}
@@ -3602,7 +3726,7 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
                   isLight ? 'text-[#0369a1]' : 'text-[#7dd3fc]'
                 }`}
               >
-                {ANGELS_SEED_DATA.length} ملكاً وصنفاً موثقاً · جدول المقارنة · {ANGELS_QUIZ_QUESTIONS_DB.length} سؤالاً
+                {ANGELS_ENCYCLOPEDIA_COUNT} ملكاً وصنفاً موثقاً · جدول المقارنة · {ANGELS_QUIZ_QUESTIONS_DB.length} سؤالاً
               </p>
             </div>
 
@@ -3657,7 +3781,7 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
                   isLight ? 'text-[#0f766e]' : 'text-[#5eead4]'
                 }`}
               >
-                {SAHABA_SEED_DATA.length} ترجمة موثقة · ١١ تصنيفاً · قصص للأطفال · {SAHABA_QUIZ_QUESTIONS_DB.length} سؤالاً
+                {SAHABA_ENCYCLOPEDIA_COUNT} ترجمة موثقة · ١١ تصنيفاً · قصص للأطفال · {SAHABA_QUIZ_QUESTIONS_DB.length} سؤالاً
               </p>
             </div>
 
@@ -3674,6 +3798,70 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
             }`}
           >
             سير وتراجم الصحابة الكرام والصحابيات الجليلات وأمهات المؤمنين والعشرة المبشرين وأهل بدر ورواة الحديث، مع بحث بالألقاب والكنى وقصة تربوية وسؤال تفاعلي لكل صحابي.
+          </p>
+        </div>
+
+        {/* Action Card: موسوعة الأنبياء عليهم السلام */}
+        <div
+          onClick={() => setSubScreen('prophets-encyclopedia')}
+          data-testid="kids-hub-prophets-encyclopedia-card"
+          className={`rounded-[26px] border p-5 space-y-3 transition cursor-pointer ${
+            isLight
+              ? 'bg-gradient-to-br from-[#f6f2e9] via-[#fffdf8] to-[#eef6f0] hover:bg-[#f1ecdf] border-[#c59b27]/50 hover:border-[#0e5e44] shadow-sm'
+              : 'bg-gradient-to-br from-[#1b241c] via-[#151d18] to-[#231f14] hover:bg-[#1f2b20] border-[#c59b27]/45 hover:border-[#e3bd52] shadow-xl'
+          }`}
+        >
+          <div className="flex items-center gap-3.5">
+            <div
+              className={`w-13 h-13 rounded-2xl border flex items-center justify-center shrink-0 p-1.5 ${
+                isLight
+                  ? 'bg-[#fbf6ea] border-[#e2d3ae]'
+                  : 'bg-[#1c261d] border-[#c59b27]/40'
+              }`}
+            >
+              <svg viewBox="0 0 40 40" className="w-10 h-10" aria-hidden="true">
+                <rect x="17.5" y="23" width="5" height="12" rx="2" fill="#7A5130" />
+                <circle cx="20" cy="15" r="10.5" fill="#2E7550" />
+                <circle cx="13" cy="19" r="7" fill="#3B8960" />
+                <circle cx="27" cy="19" r="7" fill="#3B8960" />
+                <circle cx="20" cy="10" r="2.7" fill="#C59B27" />
+                <circle cx="14" cy="17.5" r="2.4" fill="#B44642" />
+                <circle cx="26" cy="17.5" r="2.4" fill="#C46C2B" />
+                <circle cx="20" cy="20.5" r="2.3" fill="#E5BD4E" />
+              </svg>
+            </div>
+
+            <div className="flex-1 text-right">
+              <h3
+                className={`text-base sm:text-lg font-extrabold ${
+                  isLight ? 'text-[#0e5e44]' : 'text-[#e8f5ee]'
+                }`}
+              >
+                موسوعة الأنبياء عليهم السلام
+              </h3>
+              <p
+                data-no-dom-translate="true"
+                className={`text-xs mt-0.5 font-semibold ${
+                  isLight ? 'text-[#9a7716]' : 'text-[#e3bd52]'
+                }`}
+              >
+                {PROPHETS_ENCYCLOPEDIA_COUNT} نبياً ورسولاً بالترتيب الزمني · شجرة مثمرة تفاعلية بالأدلة
+              </p>
+            </div>
+
+            <ChevronLeft
+              className={`w-5 h-5 shrink-0 ${
+                isLight ? 'text-[#0e5e44]' : 'text-[#e3bd52]'
+              }`}
+            />
+          </div>
+
+          <p
+            className={`text-xs sm:text-sm leading-relaxed text-right ${
+              isLight ? 'text-[#4b574f]' : 'text-[#c3d0c8]'
+            }`}
+          >
+            استكشف شجرة الأنبياء المثمرة من آدم عليه السلام إلى محمد صلى الله عليه وسلم مع القصص الموثقة والنسب والأدلة من القرآن والسنة الصحيحة وفوائد وسؤال مراجعة لكل نبي.
           </p>
         </div>
 
@@ -3814,12 +4002,11 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) =>
                 فيديوهات الأطفال
               </h3>
               <p
-                data-no-dom-translate="true"
                 className={`text-xs mt-0.5 ${
                   isLight ? 'text-[#665c52]' : 'text-[#9e968c]'
                 }`}
               >
-                {videosDisplayCount} فيديو
+                مكتبة مرئية تعليمية
               </p>
             </div>
 

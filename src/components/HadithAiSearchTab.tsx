@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -9,7 +9,8 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  WifiOff
+  WifiOff,
+  X
 } from 'lucide-react';
 import { Theme } from '../types';
 import { AiHadithSearchResult, AiHadithVerdictStatus } from '../data/hadithEncyclopediaTypes';
@@ -71,6 +72,21 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
   const [fallbackMatches, setFallbackMatches] = useState<
     AiHadithSearchResult['directLibraryMatches']
   >([]);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  const cancelSearch = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setLoading(false);
+  };
 
   const runSearch = async (targetQuery?: string) => {
     const q = (targetQuery ?? query).trim();
@@ -85,30 +101,52 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
       return;
     }
 
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+
     setQuery(q);
     setLoading(true);
     setErrorMsg(null);
     setFallbackMatches([]);
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    let timedOutLocally = false;
+    const timeoutId = setTimeout(() => {
+      timedOutLocally = true;
+      controller.abort();
+    }, 32_000);
+
     try {
       const res = await fetch('/api/hadith/ai-search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({ query: q })
       });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setErrorMsg(data.error || 'تعذّر إتمام البحث الذكي حالياً.');
-        if (Array.isArray(data.directLibraryMatches)) {
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        setErrorMsg(data?.error || 'تعذّر الرد الآن، حاول مرة أخرى');
+        if (Array.isArray(data?.directLibraryMatches)) {
           setFallbackMatches(data.directLibraryMatches);
         }
         setResult(null);
         return;
       }
       setResult(data.result as AiHadithSearchResult);
-    } catch {
-      setErrorMsg('تعذّر الاتصال بخدمة البحث الذكي. تحقق من اتصالك بالإنترنت وأعد المحاولة.');
+    } catch (err) {
+      const isAbort = err instanceof DOMException && err.name === 'AbortError';
+      if (isAbort && !timedOutLocally) {
+        return;
+      }
+      setErrorMsg('تعذّر الرد الآن، حاول مرة أخرى');
     } finally {
+      clearTimeout(timeoutId);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setLoading(false);
     }
   };
@@ -189,24 +227,62 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
               ))}
             </div>
 
-            <button
-              type="submit"
-              disabled={loading || !isOnline}
-              className="px-6 py-2.5 rounded-xl text-sm font-black bg-[var(--he-primary)] text-white hover:bg-[var(--he-primary-dark)] disabled:opacity-50 transition-colors flex items-center gap-2 cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>جارٍ البحث والتحقيق...</span>
-                </>
-              ) : (
-                <>
-                  <Search className="w-4 h-4" />
-                  <span>تحقق وابحث الآن</span>
-                </>
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                disabled={loading || !isOnline}
+                className="px-6 py-2.5 rounded-xl text-sm font-black bg-[var(--he-primary)] text-white hover:bg-[var(--he-primary-dark)] disabled:opacity-50 transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>جارٍ البحث والتحقيق...</span>
+                  </>
+                ) : (
+                  <>
+                    <Search className="w-4 h-4" />
+                    <span>تحقق وابحث الآن</span>
+                  </>
+                )}
+              </button>
+              {loading && (
+                <button
+                  type="button"
+                  onClick={cancelSearch}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-extrabold border flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    isDark
+                      ? 'bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25'
+                      : 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100'
+                  }`}
+                >
+                  <X className="w-4 h-4" />
+                  <span>إلغاء</span>
+                </button>
               )}
-            </button>
+            </div>
           </div>
+
+          {loading && (
+            <div
+              className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-center justify-between gap-3 ${
+                isDark
+                  ? 'bg-amber-950/25 border-amber-500/35 text-amber-200'
+                  : 'bg-amber-50 border-amber-300 text-amber-950'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin shrink-0 text-amber-500" />
+                <span>جارٍ البحث داخل كتب الحديث في التطبيق والتحقق من النص (بحد أقصى ٣٠ ثانية)...</span>
+              </div>
+              <button
+                type="button"
+                onClick={cancelSearch}
+                className="underline font-bold shrink-0 cursor-pointer"
+              >
+                إلغاء
+              </button>
+            </div>
+          )}
         </form>
 
         {/* Scholarly Rule Banner */}

@@ -978,6 +978,48 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 ))}
               </div>
             </div>
+            {/* Privacy Policy (سياسة الخصوصية — Google Play Store Transparency) */}
+            <div
+              id="privacy-policy-section"
+              data-testid="privacy-policy-section"
+              className={`p-5 rounded-2xl border space-y-3 text-right ${subCardSurface}`}
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                  <Lock className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className={`text-sm font-bold ${headingText}`}>سياسة الخصوصية</h4>
+                  <p className={`text-[11px] ${mutedText}`}>
+                    تطبيق «ترجمان القرآن» — التزام واضح وشفاف بخصوصية المستخدم
+                  </p>
+                </div>
+              </div>
+
+              <div className={`space-y-2 text-xs leading-relaxed ${mutedText}`}>
+                <p>
+                  <strong className={headingText}>1. الاستخدام دون حساب:</strong> جميع الأقسام
+                  الأساسية في التطبيق (المصحف الكريم، مواقيت الصلاة، الأذكار، موسوعة الحديث، المكتبة
+                  الإسلامية، وموسوعة الأطفال) تعمل بالكامل دون الحاجة إلى تسجيل الدخول. إنشاء الحساب
+                  اختياري تماماً ويُستخدم فقط لمزامنة تقدمك وإعداداتك عبر أجهزتك.
+                </p>
+                <p>
+                  <strong className={headingText}>2. الموقع الجغرافي:</strong> يُستخدم اختيار المدينة
+                  أو الموقع الجغرافي حصراً لحساب مواقيت الصلاة الدقيقة واتجاه القبلة، ولا يُستخدم لأي
+                  تتبع إعلاني ولا يُشارك مع أي طرف ثالث.
+                </p>
+                <p>
+                  <strong className={headingText}>3. التخزين المحلي على جهازك:</strong> تُحفظ
+                  تفضيلات القراءة، متابعة الختمة، الأذكار، المفضلة، والكتب المحفوظة للقراءة دون
+                  إنترنت محلياً داخل جهازك لخدمتك مباشرة.
+                </p>
+                <p>
+                  <strong className={headingText}>4. عدم البيع أو الإعلانات:</strong> تطبيق «ترجمان
+                  القرآن» مجاني وخالٍ تماماً من الإعلانات التجارية؛ لا نبيع بيانات المستخدمين أبداً
+                  ولا نشاركها مع أي شبكات إعلانية أو جهات تسويقية.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1544,7 +1586,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
 
           <div className="pt-4 border-t border-black/10 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-            <span className={mutedText}>الإصدار 3.0.0 · جميع الحقوق محفوظة لوجه الله تعالى</span>
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+              <span className={mutedText}>الإصدار 3.0.0 · جميع الحقوق محفوظة لوجه الله تعالى</span>
+              <button
+                type="button"
+                onClick={() => setActiveSection('settings')}
+                className="underline font-bold text-emerald-600 dark:text-emerald-400 cursor-pointer"
+              >
+                سياسة الخصوصية
+              </button>
+            </div>
             <button
               type="button"
               onClick={handleShareApp}

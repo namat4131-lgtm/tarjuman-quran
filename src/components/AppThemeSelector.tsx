@@ -421,7 +421,7 @@ export const AppThemeSelector: React.FC<AppThemeSelectorProps> = ({
                       className="px-2 py-1 rounded-md text-[10px] font-bold text-white shrink-0"
                       style={{ backgroundColor: modeTokens.primaryColor }}
                     >
-                      روح وريحان
+                      ترجمان القرآن
                     </span>
                   </div>
                 </div>

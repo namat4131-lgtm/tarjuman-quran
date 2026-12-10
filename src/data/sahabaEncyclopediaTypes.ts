@@ -57,7 +57,7 @@ export interface SahabaRecord {
   majorStances: string;
   battlesAndParticipation: string;
   verifiedVirtues: string;
-  hadithCountNumber?: number;
+  hadithCountNumber?: number | null;
   hadithCountNote: string;
   teachersAndStudents: string;
   children: string;

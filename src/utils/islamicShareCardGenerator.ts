@@ -95,7 +95,7 @@ export async function generateIslamicShareCardBlob(
   ctx.textAlign = 'right';
   ctx.fillStyle = '#FDE68A';
   ctx.font = '700 32px Cairo, Tajawal, sans-serif';
-  ctx.fillText('روح وريحان · ترجمان القرآن', width - 96, 114);
+  ctx.fillText('ترجمان القرآن', width - 96, 114);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '600 24px Cairo, Tajawal, sans-serif';
@@ -199,7 +199,7 @@ export async function generateIslamicShareCardBlob(
   ctx.font = '700 22px Cairo, Tajawal, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText(
-    payload.footerNote || 'تطبيق روح وريحان — علم شرعي موثق من الكتاب والسنة',
+    payload.footerNote || 'تطبيق ترجمان القرآن — علم شرعي موثق من الكتاب والسنة',
     width - 96,
     height - 82
   );
@@ -207,7 +207,7 @@ export async function generateIslamicShareCardBlob(
   ctx.textAlign = 'left';
   ctx.fillStyle = '#78716C';
   ctx.font = '600 20px Cairo, sans-serif';
-  ctx.fillText('Ruh wa Rayhan', 96, height - 82);
+  ctx.fillText('Tarjuman Al-Quran', 96, height - 82);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png', 0.95);
@@ -217,8 +217,8 @@ export async function generateIslamicShareCardBlob(
 export function buildPlainShareText(payload: ShareCardPayload): string {
   const header =
     payload.kind === 'sunnah'
-      ? `من موسوعة «١٠٠ سُنّة نبوية مهجورة» — تطبيق روح وريحان`
-      : `من موسوعة «١٠٠ بدعة ومحذور شرعي» — تطبيق روح وريحان`;
+      ? `من موسوعة «١٠٠ سُنّة نبوية مهجورة» — تطبيق ترجمان القرآن`
+      : `من موسوعة «١٠٠ بدعة ومحذور شرعي» — تطبيق ترجمان القرآن`;
 
   return [
     header,

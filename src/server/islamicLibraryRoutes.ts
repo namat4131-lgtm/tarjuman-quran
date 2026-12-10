@@ -205,14 +205,64 @@ function extractOwnerToken(req: express.Request): string | undefined {
   return undefined;
 }
 
+function formatArabicVolumesCount(count: number): string {
+  if (count <= 1) return 'مجلد واحد';
+  if (count === 2) return 'مجلدان';
+  if (count <= 10) return `${count} مجلدات`;
+  return `${count} مجلداً`;
+}
+
 function deriveBookStatus(book: LibraryBookRecord): BookFileStatus {
   const hasRealPdf =
     (Array.isArray(book.pdfAttachments) && book.pdfAttachments.length > 0) ||
-    book.volumes.some((v) => Boolean(v.pdfUrl));
+    (Array.isArray(book.volumes) && book.volumes.some((v) => Boolean(v.pdfUrl)));
   if (hasRealPdf) return 'pdf-attached';
-  if (book.lastUploadError) return 'upload-failed';
-  if (book.needsReview) return 'needs-review';
+  if (book.lastUploadError || book.status === 'upload-failed') return 'upload-failed';
   return 'awaiting-pdf';
+}
+
+function normalizeLibraryBookRecord(book: LibraryBookRecord): boolean {
+  let changed = false;
+  const attCount = Array.isArray(book.pdfAttachments) ? book.pdfAttachments.length : 0;
+
+  // Single source of truth for review flag (preserve legacy status === 'needs-review' into needsReview)
+  const unifiedNeedsReview = Boolean(book.needsReview || book.status === 'needs-review');
+  if (Boolean(book.needsReview) !== unifiedNeedsReview) {
+    book.needsReview = unifiedNeedsReview;
+    changed = true;
+  }
+
+  // Attachment status strictly reflects PDF availability (never overwritten by needs-review)
+  const derivedStatus = deriveBookStatus(book);
+  if (book.status !== derivedStatus) {
+    book.status = derivedStatus;
+    changed = true;
+  }
+
+  // Volumes count & label always match actual pdfAttachments.length when PDFs are attached
+  if (attCount > 0) {
+    const expectedLabel = formatArabicVolumesCount(attCount);
+    if (book.volumesCount !== attCount) {
+      book.volumesCount = attCount;
+      changed = true;
+    }
+    if ((book.volumesCountLabel || '').trim() !== expectedLabel) {
+      book.volumesCountLabel = expectedLabel;
+      changed = true;
+    }
+  } else {
+    const safeVolCount = Math.max(1, Number(book.volumesCount) || (Array.isArray(book.volumes) ? book.volumes.length : 1));
+    if (book.volumesCount !== safeVolCount) {
+      book.volumesCount = safeVolCount;
+      changed = true;
+    }
+    if (!book.volumesCountLabel || !book.volumesCountLabel.trim()) {
+      book.volumesCountLabel = formatArabicVolumesCount(safeVolCount);
+      changed = true;
+    }
+  }
+
+  return changed;
 }
 
 function loadOrSeedLibraryDb(): PersistedLibraryDb {
@@ -289,6 +339,11 @@ function loadOrSeedLibraryDb(): PersistedLibraryDb {
       changed = true;
     }
   }
+  for (const book of existing.books) {
+    if (normalizeLibraryBookRecord(book)) {
+      changed = true;
+    }
+  }
   if (changed) {
     existing.updatedAt = new Date().toISOString();
     atomicWriteJson(LIBRARY_DB_FILE, existing);
@@ -336,9 +391,7 @@ function computeRealReport(db: PersistedLibraryDb): LibraryReportSnapshot {
   ).length;
 
   const uploadFailedCount = activeBooks.filter((b) => b.status === 'upload-failed').length;
-  const needsReviewCount = activeBooks.filter(
-    (b) => b.status === 'needs-review' || Boolean(b.needsReview)
-  ).length;
+  const needsReviewCount = activeBooks.filter((b) => Boolean(b.needsReview)).length;
   const booksAwaitingPdfCount = Math.max(0, activeBooks.length - booksWithPdfCount);
 
   const activeAuthorIds = new Set(activeBooks.map((b) => b.authorId));
@@ -468,7 +521,11 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
       books = books.filter((b) => b.authorId === authorId);
     }
     if (status && ALLOWED_STATUSES.has(status as BookFileStatus)) {
-      books = books.filter((b) => b.status === status);
+      if (status === 'needs-review') {
+        books = books.filter((b) => Boolean(b.needsReview));
+      } else {
+        books = books.filter((b) => b.status === status);
+      }
     }
     if (search.trim()) {
       books = books.filter((b) => matchesLibrarySearch(b, search, CATEGORY_MAP));
@@ -577,6 +634,559 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
     res.setHeader('Cache-Control', 'public, max-age=86400');
     return res.sendFile(targetPath);
   });
+
+  // ==================== VALIDATED BOOK STREAMING (RANGE LAZY-LOADING + FORMAT & ANTI-HTML GUARD) ====================
+  type DetectedBookFormat = 'pdf' | 'epub' | 'images' | 'unsupported';
+
+  const ALLOWED_REMOTE_BOOK_HOSTS = new Set(['raw.githubusercontent.com']);
+  const VALID_RANGE_HEADER_RE = /^bytes=(\d+)-(\d*)$/;
+
+  function detectFormatByExtension(nameOrUrl: string): DetectedBookFormat {
+    const clean = (nameOrUrl || '').split('?')[0].split('#')[0].toLowerCase();
+    if (clean.endsWith('.pdf')) return 'pdf';
+    if (clean.endsWith('.epub')) return 'epub';
+    if (/\.(cbz|png|jpe?g|webp|gif)$/.test(clean)) return 'images';
+    return 'unsupported';
+  }
+
+  function detectFormatFromMagicBytes(buf: Buffer, fallbackName: string): {
+    format: DetectedBookFormat;
+    mime: string;
+    isHtml: boolean;
+  } {
+    const headAscii = buf.subarray(0, Math.min(buf.length, 96)).toString('utf8').trimStart().toLowerCase();
+    if (
+      headAscii.startsWith('<!doctype html') ||
+      headAscii.startsWith('<html') ||
+      headAscii.startsWith('<head') ||
+      headAscii.startsWith('<body')
+    ) {
+      return { format: 'unsupported', mime: 'text/html', isHtml: true };
+    }
+    if (buf.length >= 5 && buf.subarray(0, 5).toString('utf8') === '%PDF-') {
+      return { format: 'pdf', mime: 'application/pdf', isHtml: false };
+    }
+    if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
+      const extFmt = detectFormatByExtension(fallbackName);
+      if (extFmt === 'epub') return { format: 'epub', mime: 'application/epub+zip', isHtml: false };
+      if (extFmt === 'images') return { format: 'images', mime: 'application/zip', isHtml: false };
+      return { format: 'unsupported', mime: 'application/zip', isHtml: false };
+    }
+    if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+      return { format: 'images', mime: 'image/jpeg', isHtml: false };
+    }
+    if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+      return { format: 'images', mime: 'image/png', isHtml: false };
+    }
+    if (
+      buf.length >= 12 &&
+      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buf.subarray(8, 12).toString('ascii') === 'WEBP'
+    ) {
+      return { format: 'images', mime: 'image/webp', isHtml: false };
+    }
+    if (buf.length >= 6 && buf.subarray(0, 6).toString('ascii').startsWith('GIF8')) {
+      return { format: 'images', mime: 'image/gif', isHtml: false };
+    }
+    const extFmt = detectFormatByExtension(fallbackName);
+    if (extFmt === 'pdf') return { format: 'pdf', mime: 'application/pdf', isHtml: false };
+    if (extFmt === 'epub') return { format: 'epub', mime: 'application/epub+zip', isHtml: false };
+    if (extFmt === 'images') return { format: 'images', mime: 'image/jpeg', isHtml: false };
+    return { format: 'unsupported', mime: 'application/octet-stream', isHtml: false };
+  }
+
+  function buildSafeDownloadFilename(bookTitle: string, attachment: { originalName?: string; volumeTitle?: string; fileName?: string }, ext = '.pdf'): string {
+    const cleanPart = (s: string) =>
+      (s || '')
+        .replace(/[\r\n\t\x00-\x1f<>:"/\\|?*]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const baseTitle = cleanPart(bookTitle).slice(0, 70);
+    const vol = cleanPart(attachment.volumeTitle || '').slice(0, 40);
+    const origNoExt = cleanPart((attachment.originalName || attachment.fileName || '').replace(/\.[a-z0-9]{2,5}$/i, '')).slice(0, 50);
+    const parts = ['ترجمان القرآن', baseTitle || origNoExt || 'كتاب'];
+    if (vol && vol !== baseTitle && !baseTitle.includes(vol)) {
+      parts.push(vol);
+    }
+    const safeExt = /^\.[a-z0-9]{2,5}$/i.test(ext) ? ext.toLowerCase() : '.pdf';
+    return `${parts.join(' - ')}${safeExt}`;
+  }
+
+  function resolveBookAttachmentSource(
+    db: PersistedLibraryDb,
+    bookId: string,
+    attachmentId: string
+  ): {
+    book: LibraryBookRecord;
+    attachment: {
+      id: string;
+      pdfUrl: string;
+      originalName: string;
+      fileName: string;
+      volumeTitle?: string;
+      fileSizeBytes?: number;
+    };
+  } | null {
+    const book = db.books.find((b) => b.id === bookId && !b.deleted);
+    if (!book) return null;
+    const att = (book.pdfAttachments || []).find((a) => a.id === attachmentId);
+    if (att && att.pdfUrl) {
+      return { book, attachment: att };
+    }
+    const vol = (book.volumes || []).find(
+      (v) => (v.pdfAttachmentId === attachmentId || v.id === attachmentId) && Boolean(v.pdfUrl)
+    );
+    if (vol && vol.pdfUrl) {
+      return {
+        book,
+        attachment: {
+          id: vol.pdfAttachmentId || vol.id,
+          pdfUrl: vol.pdfUrl,
+          originalName: vol.pdfFileName || `${book.title} - ${vol.title}.pdf`,
+          fileName: vol.pdfFileName || `${vol.id}.pdf`,
+          volumeTitle: vol.title,
+          fileSizeBytes: vol.fileSizeBytes
+        }
+      };
+    }
+    return null;
+  }
+
+  function validateAllowedUpstreamUrl(rawUrl: string): { kind: 'local'; filename: string } | { kind: 'remote'; url: URL } | null {
+    const trimmed = (rawUrl || '').trim();
+    if (trimmed.startsWith('/api/library/files/')) {
+      const fn = decodeURIComponent(trimmed.slice('/api/library/files/'.length).split('?')[0]);
+      if (!/^[a-zA-Z0-9._-]+\.(pdf|epub|cbz|png|jpe?g|webp|gif)$/i.test(fn)) return null;
+      return { kind: 'local', filename: fn };
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'https:') return null;
+      const host = parsed.hostname.toLowerCase();
+      if (!ALLOWED_REMOTE_BOOK_HOSTS.has(host)) return null;
+      if (!parsed.pathname.startsWith('/namat4131-lgtm/')) return null;
+      return { kind: 'remote', url: parsed };
+    } catch {
+      return null;
+    }
+  }
+
+  async function fetchUpstreamWithRetry(
+    url: string,
+    init: RequestInit,
+    retries = 2,
+    timeoutMs = 25_000
+  ): Promise<globalThis.Response> {
+    let lastErr: unknown;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const upstream = await fetch(url, {
+          ...init,
+          signal: controller.signal,
+          redirect: 'follow'
+        });
+        clearTimeout(timeout);
+        if (upstream.status >= 500 && attempt < retries) {
+          await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+          continue;
+        }
+        return upstream;
+      } catch (err) {
+        clearTimeout(timeout);
+        lastErr = err;
+        if (attempt < retries) {
+          await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+        }
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('UPSTREAM_FETCH_FAILED');
+  }
+
+  // Lightweight source verification probe (checks link availability, HTML error pages, real format, and Range support)
+  router.get('/books/:bookId/attachments/:attachmentId/verify', async (req, res) => {
+    const bookId = cleanStr(req.params.bookId, 140);
+    const attachmentId = cleanStr(req.params.attachmentId, 160);
+    const db = loadOrSeedLibraryDb();
+    const resolved = resolveBookAttachmentSource(db, bookId, attachmentId);
+    if (!resolved) {
+      return res.status(404).json({
+        ok: false,
+        code: 'ATTACHMENT_NOT_FOUND',
+        error: 'لم يُعثر على ملف الكتاب المطلوب في قاعدة بيانات المكتبة.'
+      });
+    }
+
+    const source = validateAllowedUpstreamUrl(resolved.attachment.pdfUrl);
+    if (!source) {
+      return res.status(400).json({
+        ok: false,
+        code: 'INVALID_SOURCE_URL',
+        error: 'رابط ملف الكتاب غير صالح أو غير معتمد.'
+      });
+    }
+
+    const fallbackName = resolved.attachment.originalName || resolved.attachment.fileName || resolved.attachment.pdfUrl;
+
+    if (source.kind === 'local') {
+      try {
+        const targetPath = assertInsideDir(LIBRARY_PDF_DIR, path.join(LIBRARY_PDF_DIR, source.filename));
+        if (!fs.existsSync(targetPath)) {
+          return res.status(404).json({
+            ok: false,
+            code: 'FILE_MISSING',
+            error: 'ملف الكتاب غير موجود على الخادم حالياً.'
+          });
+        }
+        const stat = fs.statSync(targetPath);
+        const fd = fs.openSync(targetPath, 'r');
+        const headBuf = Buffer.alloc(Math.min(64, stat.size));
+        fs.readSync(fd, headBuf, 0, headBuf.length, 0);
+        fs.closeSync(fd);
+        const detected = detectFormatFromMagicBytes(headBuf, fallbackName);
+        if (detected.isHtml) {
+          return res.status(502).json({
+            ok: false,
+            code: 'UPSTREAM_RETURNED_HTML',
+            error: 'الملف المحفوظ يحتوي صفحة ويب (HTML) بدلاً من ملف الكتاب الفعلي.'
+          });
+        }
+        return res.json({
+          ok: detected.format !== 'unsupported',
+          format: detected.format,
+          mime: detected.mime,
+          sizeBytes: stat.size,
+          supportsRange: true,
+          safeFileName: buildSafeDownloadFilename(resolved.book.title, resolved.attachment, path.extname(fallbackName) || '.pdf')
+        });
+      } catch {
+        return res.status(500).json({ ok: false, code: 'LOCAL_READ_ERROR', error: 'تعذر فحص ملف الكتاب المحلي.' });
+      }
+    }
+
+    try {
+      const probeRes = await fetchUpstreamWithRetry(
+        source.url.toString(),
+        {
+          method: 'GET',
+          headers: {
+            Range: 'bytes=0-63',
+            'User-Agent': 'TarjumanAlQuran-Library/2.0'
+          }
+        },
+        1,
+        9_000
+      );
+
+      if (!probeRes.ok && probeRes.status !== 206) {
+        return res.status(probeRes.status === 404 ? 404 : 502).json({
+          ok: false,
+          code: probeRes.status === 404 ? 'LINK_EXPIRED_OR_NOT_FOUND' : 'UPSTREAM_HTTP_ERROR',
+          upstreamStatus: probeRes.status,
+          error:
+            probeRes.status === 404
+              ? 'رابط ملف الكتاب غير متوفر أو تم حذفه من المصدر (404).'
+              : `تعذر الوصول إلى مصدر ملف الكتاب (رمز الحالة ${probeRes.status}).`
+        });
+      }
+
+      const ct = (probeRes.headers.get('content-type') || '').toLowerCase();
+      const probeBuf = Buffer.from(await probeRes.arrayBuffer());
+      const detected = detectFormatFromMagicBytes(probeBuf, fallbackName);
+      if (ct.includes('text/html') || detected.isHtml) {
+        return res.status(502).json({
+          ok: false,
+          code: 'UPSTREAM_RETURNED_HTML',
+          error: 'أرجع رابط الكتاب صفحة ويب (HTML) بدلاً من ملف الكتاب الفعلي.'
+        });
+      }
+
+      const contentRange = probeRes.headers.get('content-range') || '';
+      const rangeTotalMatch = contentRange.match(/\/(\d+)$/);
+      const totalSize = rangeTotalMatch
+        ? Number(rangeTotalMatch[1])
+        : Number(probeRes.headers.get('content-length')) || resolved.attachment.fileSizeBytes || probeBuf.length;
+      const extMatch = fallbackName.match(/(\.[a-z0-9]{2,5})$/i);
+
+      return res.json({
+        ok: detected.format !== 'unsupported',
+        format: detected.format,
+        mime: detected.mime,
+        sizeBytes: totalSize,
+        supportsRange: probeRes.status === 206 || probeRes.headers.get('accept-ranges') === 'bytes',
+        safeFileName: buildSafeDownloadFilename(resolved.book.title, resolved.attachment, extMatch ? extMatch[1] : '.pdf')
+      });
+    } catch {
+      return res.status(502).json({
+        ok: false,
+        code: 'UPSTREAM_UNREACHABLE',
+        error: 'تعذر الاتصال بخادم ملفات الكتب حالياً. تحقق من الاتصال بالإنترنت وأعد المحاولة.'
+      });
+    }
+  });
+
+  // Streaming HEAD + GET endpoint supporting true HTTP Range lazy-loading and validated full downloads
+  const handleStreamAttachment: express.RequestHandler = async (req, res) => {
+    const bookId = cleanStr(req.params.bookId, 140);
+    const attachmentId = cleanStr(req.params.attachmentId, 160);
+    const mode = req.query.mode === 'download' ? 'download' : 'view';
+    const isHead = req.method === 'HEAD';
+
+    const db = loadOrSeedLibraryDb();
+    const resolved = resolveBookAttachmentSource(db, bookId, attachmentId);
+    if (!resolved) {
+      res.status(404).json({ ok: false, code: 'ATTACHMENT_NOT_FOUND', error: 'ملف الكتاب المطلوب غير موجود.' });
+      return;
+    }
+
+    const source = validateAllowedUpstreamUrl(resolved.attachment.pdfUrl);
+    if (!source) {
+      res.status(400).json({ ok: false, code: 'INVALID_SOURCE_URL', error: 'رابط ملف الكتاب غير صالح.' });
+      return;
+    }
+
+    const fallbackName = resolved.attachment.originalName || resolved.attachment.fileName || resolved.attachment.pdfUrl;
+    const extMatch = fallbackName.match(/(\.[a-z0-9]{2,5})$/i);
+    const safeFileName = buildSafeDownloadFilename(resolved.book.title, resolved.attachment, extMatch ? extMatch[1] : '.pdf');
+    const asciiFallback = `${bookId}-${attachmentId}${extMatch ? extMatch[1].toLowerCase() : '.pdf'}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const dispositionType = mode === 'download' ? 'attachment' : 'inline';
+    const contentDisposition = `${dispositionType}; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(safeFileName)}`;
+
+    const rawRange = typeof req.headers.range === 'string' ? req.headers.range.trim() : '';
+    const validRange = rawRange && VALID_RANGE_HEADER_RE.test(rawRange) ? rawRange : '';
+
+    // 1) Local persisted file on disk
+    if (source.kind === 'local') {
+      let targetPath: string;
+      try {
+        targetPath = assertInsideDir(LIBRARY_PDF_DIR, path.join(LIBRARY_PDF_DIR, source.filename));
+      } catch {
+        res.status(400).json({ ok: false, error: 'مسار الملف غير مسموح.' });
+        return;
+      }
+      if (!fs.existsSync(targetPath)) {
+        res.status(404).json({ ok: false, code: 'FILE_MISSING', error: 'ملف الكتاب غير موجود على الخادم.' });
+        return;
+      }
+      const stat = fs.statSync(targetPath);
+      const fd = fs.openSync(targetPath, 'r');
+      const headBuf = Buffer.alloc(Math.min(64, stat.size));
+      fs.readSync(fd, headBuf, 0, headBuf.length, 0);
+      fs.closeSync(fd);
+      const detected = detectFormatFromMagicBytes(headBuf, fallbackName);
+      if (detected.isHtml) {
+        res.status(502).json({ ok: false, code: 'UPSTREAM_RETURNED_HTML', error: 'الملف غير صالح (صفحة HTML).' });
+        return;
+      }
+      if (detected.format === 'unsupported') {
+        res.status(415).json({ ok: false, code: 'UNSUPPORTED_FORMAT', error: 'صيغة هذا الملف غير مدعومة للعرض.' });
+        return;
+      }
+
+      res.setHeader('Content-Type', detected.mime);
+      res.setHeader('Content-Disposition', contentDisposition);
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Book-Format', detected.format);
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+
+      if (isHead) {
+        res.setHeader('Content-Length', String(stat.size));
+        res.status(200).end();
+        return;
+      }
+
+      if (validRange) {
+        const match = VALID_RANGE_HEADER_RE.exec(validRange)!;
+        const start = Number(match[1]);
+        const end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+        if (start >= stat.size || start > end) {
+          res.setHeader('Content-Range', `bytes */${stat.size}`);
+          res.status(416).end();
+          return;
+        }
+        res.status(206);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`);
+        res.setHeader('Content-Length', String(end - start + 1));
+        fs.createReadStream(targetPath, { start, end }).pipe(res);
+        return;
+      }
+
+      res.status(200);
+      res.setHeader('Content-Length', String(stat.size));
+      fs.createReadStream(targetPath).pipe(res);
+      return;
+    }
+
+    // 2) Allowlisted GitHub remote book file with Range forwarding + anti-HTML magic-byte inspection
+    try {
+      const upstreamHeaders: Record<string, string> = {
+        'User-Agent': 'TarjumanAlQuran-Library/2.0'
+      };
+      if (validRange && !isHead) {
+        upstreamHeaders.Range = validRange;
+      }
+
+      const upstreamRes = await fetchUpstreamWithRetry(source.url.toString(), {
+        method: isHead ? 'HEAD' : 'GET',
+        headers: upstreamHeaders
+      });
+
+      if (!upstreamRes.ok && upstreamRes.status !== 206) {
+        res.status(upstreamRes.status === 404 ? 404 : 502).json({
+          ok: false,
+          code: upstreamRes.status === 404 ? 'LINK_EXPIRED_OR_NOT_FOUND' : 'UPSTREAM_HTTP_ERROR',
+          error:
+            upstreamRes.status === 404
+              ? 'ملف الكتاب غير متوفر على الرابط المسجّل (404).'
+              : `تعذر جلب ملف الكتاب من المصدر (رمز ${upstreamRes.status}).`
+        });
+        return;
+      }
+
+      const upstreamCt = (upstreamRes.headers.get('content-type') || '').toLowerCase();
+      if (upstreamCt.includes('text/html')) {
+        res.status(502).json({
+          ok: false,
+          code: 'UPSTREAM_RETURNED_HTML',
+          error: 'أرجع مصدر الكتاب صفحة ويب (HTML) بدلاً من ملف الكتاب الفعلي.'
+        });
+        return;
+      }
+
+      const extFormat = detectFormatByExtension(fallbackName);
+      const defaultMime =
+        extFormat === 'pdf'
+          ? 'application/pdf'
+          : extFormat === 'epub'
+          ? 'application/epub+zip'
+          : extFormat === 'images'
+          ? 'image/jpeg'
+          : 'application/octet-stream';
+
+      if (isHead) {
+        res.setHeader('Content-Type', defaultMime);
+        res.setHeader('Content-Disposition', contentDisposition);
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader(
+          'Access-Control-Expose-Headers',
+          'Accept-Ranges, Content-Length, Content-Range, Content-Disposition, X-Book-Format'
+        );
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('X-Book-Format', extFormat);
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        const len = upstreamRes.headers.get('content-length');
+        if (len) res.setHeader('Content-Length', len);
+        res.status(200).end();
+        return;
+      }
+
+      if (!upstreamRes.body) {
+        res.status(502).json({ ok: false, code: 'EMPTY_UPSTREAM_BODY', error: 'لم يستجب مصدر الملف ببيانات صالحة.' });
+        return;
+      }
+
+      const reader = upstreamRes.body.getReader();
+      const firstRead = await reader.read();
+      if (firstRead.done || !firstRead.value || firstRead.value.length === 0) {
+        res.status(502).json({ ok: false, code: 'EMPTY_FILE', error: 'ملف الكتاب فارغ أو غير مكتمل.' });
+        return;
+      }
+
+      const firstChunk = Buffer.from(firstRead.value);
+      const startsAtZero = !validRange || validRange.startsWith('bytes=0-');
+      let resolvedMime = defaultMime;
+      let resolvedFormat: DetectedBookFormat = extFormat;
+
+      if (startsAtZero) {
+        const detected = detectFormatFromMagicBytes(firstChunk, fallbackName);
+        if (detected.isHtml) {
+          reader.cancel().catch(() => {});
+          res.status(502).json({
+            ok: false,
+            code: 'UPSTREAM_RETURNED_HTML',
+            error: 'استلم الخادم صفحة HTML بدلاً من ملف الكتاب الفعلي.'
+          });
+          return;
+        }
+        if (detected.format === 'unsupported') {
+          reader.cancel().catch(() => {});
+          res.status(415).json({
+            ok: false,
+            code: 'UNSUPPORTED_FORMAT',
+            error: 'صيغة هذا الملف غير مدعومة للعرض داخل القارئ.'
+          });
+          return;
+        }
+        resolvedMime = detected.mime;
+        resolvedFormat = detected.format;
+      }
+
+      res.status(upstreamRes.status === 206 ? 206 : 200);
+      res.setHeader('Content-Type', resolvedMime);
+      res.setHeader('Content-Disposition', contentDisposition);
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader(
+        'Access-Control-Expose-Headers',
+        'Accept-Ranges, Content-Length, Content-Range, Content-Disposition, X-Book-Format'
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Book-Format', resolvedFormat);
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      const contentLen = upstreamRes.headers.get('content-length');
+      if (contentLen) res.setHeader('Content-Length', contentLen);
+      const contentRange = upstreamRes.headers.get('content-range');
+      if (contentRange) res.setHeader('Content-Range', contentRange);
+
+      let clientClosed = false;
+      const onClose = () => {
+        clientClosed = true;
+        reader.cancel().catch(() => {});
+      };
+      req.on('close', onClose);
+      res.on('close', onClose);
+
+      if (!clientClosed && !res.writableEnded && !res.destroyed) {
+        res.write(firstChunk);
+      }
+      while (!clientClosed && !res.writableEnded && !res.destroyed) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.length > 0 && !clientClosed && !res.writableEnded && !res.destroyed) {
+          if (!res.write(Buffer.from(value))) {
+            await new Promise<void>((resolveDrain) => {
+              const finish = () => {
+                res.off('drain', finish);
+                res.off('close', finish);
+                res.off('error', finish);
+                resolveDrain();
+              };
+              res.once('drain', finish);
+              res.once('close', finish);
+              res.once('error', finish);
+            });
+          }
+        }
+      }
+      if (!res.writableEnded && !res.destroyed) {
+        res.end();
+      }
+    } catch {
+      if (!res.headersSent) {
+        res.status(502).json({
+          ok: false,
+          code: 'STREAM_FAILED',
+          error: 'حدث خطأ أثناء تحميل ملف الكتاب من المصدر. يرجى المحاولة مجدداً.'
+        });
+      } else if (!res.writableEnded && !res.destroyed) {
+        res.end();
+      }
+    }
+  };
+
+  router.head('/books/:bookId/attachments/:attachmentId/stream', handleStreamAttachment);
+  router.get('/books/:bookId/attachments/:attachmentId/stream', handleStreamAttachment);
 
   // ==================== RESUMABLE CHUNKED PDF UPLOAD (ANDROID/MOBILE READY) ====================
   router.post('/uploads/init', requireOwner, (req, res) => {
@@ -815,7 +1425,7 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
     }
 
     book.lastUploadError = undefined;
-    book.status = 'pdf-attached';
+    normalizeLibraryBookRecord(book);
     book.updatedAt = new Date().toISOString();
     db.updatedAt = new Date().toISOString();
     atomicWriteJson(LIBRARY_DB_FILE, db);
@@ -862,11 +1472,11 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
         v.pdfUrl = undefined;
         v.pdfFileName = undefined;
         v.fileSizeBytes = undefined;
-        v.status = book.needsReview ? 'needs-review' : 'awaiting-pdf';
+        v.status = 'awaiting-pdf';
       }
     }
 
-    book.status = deriveBookStatus(book);
+    normalizeLibraryBookRecord(book);
     book.updatedAt = new Date().toISOString();
     db.updatedAt = new Date().toISOString();
     atomicWriteJson(LIBRARY_DB_FILE, db);
@@ -1081,11 +1691,12 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
       updatedAt: new Date().toISOString()
     };
 
-    if (body.status && ALLOWED_STATUSES.has(body.status)) {
+    if (body.status === 'needs-review') {
+      updated.needsReview = true;
+    } else if (body.status && ALLOWED_STATUSES.has(body.status)) {
       updated.status = body.status;
-    } else {
-      updated.status = deriveBookStatus(updated);
     }
+    normalizeLibraryBookRecord(updated);
 
     db.books[idx] = updated;
     db.updatedAt = new Date().toISOString();

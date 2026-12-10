@@ -757,10 +757,8 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
               <span className="text-[11px] opacity-75">
                 حالة الإسناد:{' '}
                 {data.record.status === 'complete'
-                  ? 'إسناد مكتمل وموثّق'
-                  : data.record.status === 'incomplete'
-                  ? 'إسناد مختصر / معلّق'
-                  : 'غير متوفر في المصدر النصي'}
+                  ? 'إسناد مكتمل'
+                  : 'إسناد غير مكتمل بعد'}
               </span>
             </div>
 

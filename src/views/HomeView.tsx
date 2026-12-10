@@ -21,6 +21,7 @@ import {
   Library
 } from 'lucide-react';
 import { IslamicArch } from '../components/IslamicIcons';
+import { NightTimesCard } from '../components/NightTimesCard';
 import { ViewType, Theme, Language } from '../types';
 import { CityLocation } from '../data/geoDatabase';
 import { 
@@ -597,82 +598,90 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
-      {/* Next Prayer Card Widget with Strict 12-Hour Format (ص / م) */}
-      <div 
-        onClick={() => setCurrentView('prayer')}
-        className={`cursor-pointer group relative overflow-hidden rounded-3xl border p-5 transition-all duration-300 shadow-xl ${
-          theme === 'dark'
-            ? 'bg-neutral-900/80 hover:bg-neutral-900 border-amber-500/20'
-            : 'bg-white hover:bg-amber-50/50 border-amber-900/15'
-        }`}
-      >
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className={`p-2 rounded-xl border ${
-              theme === 'dark' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-amber-100 text-amber-900 border-amber-300'
+      {/* Next Prayer Card Widget + Compact Collapsible Night Times Bar */}
+      <div className="space-y-2.5">
+        <div 
+          onClick={() => setCurrentView('prayer')}
+          className={`cursor-pointer group relative overflow-hidden rounded-3xl border p-5 transition-all duration-300 shadow-xl ${
+            theme === 'dark'
+              ? 'bg-neutral-900/80 hover:bg-neutral-900 border-amber-500/20'
+              : 'bg-white hover:bg-amber-50/50 border-amber-900/15'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2.5">
+              <div className={`p-2 rounded-xl border ${
+                theme === 'dark' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-amber-100 text-amber-900 border-amber-300'
+              }`}>
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className={`text-sm font-bold ${theme === 'dark' ? 'text-neutral-200' : 'text-stone-900'}`}>
+                  {t.nextPrayer}: <span className={`${theme === 'dark' ? 'text-amber-300 font-extrabold' : 'text-amber-800 font-black'}`}>{prayerData.nextPrayer}</span>
+                  <span className="font-mono text-xs opacity-75 mr-2">({prayerData.nextPrayerTime})</span>
+                </h3>
+                <p className={`text-xs ${theme === 'dark' ? 'text-neutral-400' : 'text-stone-500'}`}>
+                  {t.timeRemainingPrefix}{prayerData.timeRemaining}
+                </p>
+              </div>
+            </div>
+
+            <span className={`text-xs px-2.5 py-1 rounded-full border transition-colors flex items-center gap-1 ${
+              theme === 'dark'
+                ? 'bg-white/5 text-amber-200 border-white/10 group-hover:border-amber-500/40'
+                : 'bg-stone-100 text-amber-950 border-stone-200 group-hover:border-amber-400'
             }`}>
-              <Clock className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className={`text-sm font-bold ${theme === 'dark' ? 'text-neutral-200' : 'text-stone-900'}`}>
-                {t.nextPrayer}: <span className={`${theme === 'dark' ? 'text-amber-300 font-extrabold' : 'text-amber-800 font-black'}`}>{prayerData.nextPrayer}</span>
-                <span className="font-mono text-xs opacity-75 mr-2">({prayerData.nextPrayerTime})</span>
-              </h3>
-              <p className={`text-xs ${theme === 'dark' ? 'text-neutral-400' : 'text-stone-500'}`}>
-                {t.timeRemainingPrefix}{prayerData.timeRemaining}
-              </p>
-            </div>
+              <span>{t.prayer}</span>
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </span>
           </div>
 
-          <span className={`text-xs px-2.5 py-1 rounded-full border transition-colors flex items-center gap-1 ${
-            theme === 'dark'
-              ? 'bg-white/5 text-amber-200 border-white/10 group-hover:border-amber-500/40'
-              : 'bg-stone-100 text-amber-950 border-stone-200 group-hover:border-amber-400'
-          }`}>
-            <span>{t.prayer}</span>
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </span>
+          {/* Mini Prayer Times Grid in 12-Hour Format (6 Daily Times: الفجر، الشروق، الظهر، العصر، المغرب، العشاء) */}
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2 text-center pt-1">
+            {[
+              { name: t.fajr, arName: 'الفجر', time: prayerData.fajr, isSunrise: false },
+              { name: t.sunrise || 'الشروق', arName: 'الشروق', time: prayerData.sunrise, isSunrise: true },
+              { name: t.dhuhr, arName: 'الظهر', time: prayerData.dhuhr, isSunrise: false },
+              { name: t.asr, arName: 'العصر', time: prayerData.asr, isSunrise: false },
+              { name: t.maghrib, arName: 'المغرب', time: prayerData.maghrib, isSunrise: false },
+              { name: t.isha, arName: 'العشاء', time: prayerData.isha, isSunrise: false },
+            ].map((item) => {
+              const isTarget = prayerData.nextPrayer === item.arName || prayerData.nextPrayer.includes(item.arName);
+              return (
+                <div 
+                  key={item.arName} 
+                  className={`py-2 px-1 rounded-xl border transition-all ${
+                    isTarget 
+                      ? theme === 'dark'
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200 font-bold shadow-md shadow-amber-500/10'
+                        : 'bg-amber-100 border-amber-500 text-amber-950 font-black shadow-sm'
+                      : item.isSunrise
+                        ? theme === 'dark'
+                          ? 'bg-amber-950/25 border-amber-500/25 text-amber-200/90'
+                          : 'bg-amber-50/70 border-amber-300/70 text-amber-900'
+                        : theme === 'dark'
+                          ? 'bg-black/40 border-white/5 text-neutral-400'
+                          : 'bg-stone-50 border-stone-200 text-stone-600'
+                  }`}
+                >
+                  <div className="text-[11px] mb-0.5 flex items-center justify-center gap-1">
+                    <span>{item.name}</span>
+                  </div>
+                  <div className="text-[11px] sm:text-xs font-bold tracking-tight font-mono">{item.time}</div>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Mini Prayer Times Grid in 12-Hour Format (6 Daily Times: الفجر، الشروق، الظهر، العصر، المغرب، العشاء) */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2 text-center pt-1">
-          {[
-            { name: t.fajr, arName: 'الفجر', time: prayerData.fajr, isSunrise: false },
-            { name: t.sunrise || 'الشروق', arName: 'الشروق', time: prayerData.sunrise, isSunrise: true },
-            { name: t.dhuhr, arName: 'الظهر', time: prayerData.dhuhr, isSunrise: false },
-            { name: t.asr, arName: 'العصر', time: prayerData.asr, isSunrise: false },
-            { name: t.maghrib, arName: 'المغرب', time: prayerData.maghrib, isSunrise: false },
-            { name: t.isha, arName: 'العشاء', time: prayerData.isha, isSunrise: false },
-          ].map((item) => {
-            const isTarget = prayerData.nextPrayer === item.arName || prayerData.nextPrayer.includes(item.arName);
-            return (
-              <div 
-                key={item.arName} 
-                className={`py-2 px-1 rounded-xl border transition-all ${
-                  isTarget 
-                    ? theme === 'dark'
-                      ? 'bg-amber-500/20 border-amber-400 text-amber-200 font-bold shadow-md shadow-amber-500/10'
-                      : 'bg-amber-100 border-amber-500 text-amber-950 font-black shadow-sm'
-                    : item.isSunrise
-                      ? theme === 'dark'
-                        ? 'bg-amber-950/25 border-amber-500/25 text-amber-200/90'
-                        : 'bg-amber-50/70 border-amber-300/70 text-amber-900'
-                      : theme === 'dark'
-                        ? 'bg-black/40 border-white/5 text-neutral-400'
-                        : 'bg-stone-50 border-stone-200 text-stone-600'
-                }`}
-              >
-                <div className="text-[11px] mb-0.5 flex items-center justify-center gap-1">
-                  <span>{item.name}</span>
-                  {item.isSunrise && (
-                    <span className="text-[9px] opacity-75 font-normal">(شروق)</span>
-                  )}
-                </div>
-                <div className="text-[11px] sm:text-xs font-bold tracking-tight font-mono">{item.time}</div>
-              </div>
-            );
-          })}
-        </div>
+        {/* Compact Full-Width Collapsible Night Times Bar directly beneath Prayer Times */}
+        <NightTimesCard
+          selectedCity={selectedCity}
+          prayerSettings={prayerSettings}
+          theme={theme}
+          currentTime={currentDate}
+          compact
+        />
       </div>
 
       {/* Hourly Quran Ayah & Reflection («آية وتدبر (تتجدد كل ساعة)» — Pure Reading & Reflection without Audio) */}

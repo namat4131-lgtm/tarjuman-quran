@@ -300,6 +300,7 @@ export interface EncyclopediaGradeBreakdown {
 export interface IsnadCoverageStatusResponse {
   ok: boolean;
   updatedAt: string;
+  verificationRound?: number;
   overall: {
     totalHadithsInDatabase: number;
     processedHadiths: number;
@@ -310,6 +311,9 @@ export interface IsnadCoverageStatusResponse {
     completionPercent: number;
     auditedPercent: number;
     allScanned: boolean;
+    gradedHadiths?: number;
+    ungradedHadiths?: number;
+    gradedPercent?: number;
   };
   sahihScope: {
     totalSahihHadiths: number;
@@ -329,6 +333,7 @@ export interface IsnadCoverageStatusResponse {
     femaleNarratorsCount: number;
     femaleSahabiyatCount: number;
     femaleTabiiyatAndLaterCount: number;
+    linkedNodes?: number;
     femaleNarratorHadithCounts: Record<string, { hadiths: number; routes: number }>;
     allNarratorHadithCounts: Record<string, { hadiths: number; routes: number }>;
   };
@@ -491,6 +496,14 @@ export interface LiveCatalogResponse {
   totalOpenHadiths: number;
   totalSahihainHadiths: number;
   books: LiveCatalogBookStats[];
+  indexedSummary?: {
+    totalUniqueHadiths: number;
+    completeIsnadCount: number;
+    totalVerifiedRoutes: number;
+    totalCanonicalNarrators: number;
+    updatedAt: string;
+    gradeBreakdown: IsnadCoverageStatusResponse['gradeBreakdown'];
+  };
 }
 
 export type AiHadithVerdictStatus =

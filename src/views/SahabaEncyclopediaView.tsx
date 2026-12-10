@@ -708,7 +708,7 @@ export const SahabaEncyclopediaView: React.FC<SahabaEncyclopediaViewProps> = ({
 
                     <div className="pt-3 border-t border-black/10 dark:border-white/10 flex items-center justify-between text-xs font-bold">
                       <span className={`truncate max-w-[65%] ${mutedText}`}>
-                        {c.hadithCountNumber !== undefined && c.hadithCountNumber > 0
+                        {c.hadithCountNumber != null && c.hadithCountNumber > 0
                           ? `مرويات: نحو ${c.hadithCountNumber}`
                           : c.deathPlace}
                       </span>

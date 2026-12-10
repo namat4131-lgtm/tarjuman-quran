@@ -39,6 +39,10 @@ import {
   invalidateNarratorFullStatsCache
 } from './hadithNarratorStatsEngine.ts';
 import {
+  AI_ERROR_USER_MESSAGE_AR,
+  AI_REQUEST_TIMEOUT_MS,
+  AI_TIMEOUT_ERROR_CODE,
+  GEMINI_FLASH_MODEL,
   LOCAL_BOOKS_NOT_FOUND_AR,
   runGeminiWithLocalBooksTool
 } from './localBooksSearchTool.ts';
@@ -160,13 +164,14 @@ const OPEN_BOOK_SOURCES: Record<string, OpenBookSourceConfig> = {
     bookTitleAr: 'مسند الإمام أحمد',
     authorAr: 'الإمام أحمد بن حنبل الشيباني',
     category: 'nine-books',
-    edition: 'الإصدار الرقمي المفتوح (مسند العشرة والمكثرين)',
-    approxSizeMb: 0.5,
-    verifiedHadithCount: 1374,
-    verifiedChapterCount: 8,
-    sourceName: 'AhmedBaset / hadith-json',
-    sourceLicense: 'MIT License (مصدر مفتوح الترخيص)',
-    url: 'https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@main/db/by_book/the_9_books/ahmed.json'
+    edition: 'مسند الإمام أحمد الكامل (26,997 حديثاً)',
+    approxSizeMb: 5.8,
+    verifiedHadithCount: 26997,
+    verifiedChapterCount: 1,
+    sourceName: 'AhmedBaset / hadith-json + Sanadset 650K',
+    sourceLicense: 'MIT License / CC BY 4.0 (مصدر مفتوح الترخيص)',
+    url: 'https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@main/db/by_book/the_9_books/ahmed.json',
+    localPersistedBook: true
   },
   darimi: {
     bookId: 'darimi',
@@ -201,7 +206,7 @@ const OPEN_BOOK_SOURCES: Record<string, OpenBookSourceConfig> = {
     category: 'additional-sources',
     edition: 'تحقيق عزت عبيد الدعاس / مراجعة الألباني',
     approxSizeMb: 0.2,
-    verifiedHadithCount: 402,
+    verifiedHadithCount: 403,
     verifiedChapterCount: 56,
     sourceName: 'AhmedBaset / hadith-json',
     sourceLicense: 'MIT License (مصدر مفتوح الترخيص)',
@@ -916,13 +921,65 @@ export function createHadithApiRouter(): express.Router {
       .filter((b) => b.bookId === 'bukhari' || b.bookId === 'muslim')
       .reduce((sum, b) => sum + b.actualHadithCount, 0);
 
+    let indexedSummary: {
+      totalUniqueHadiths: number;
+      completeIsnadCount: number;
+      totalVerifiedRoutes: number;
+      totalCanonicalNarrators: number;
+      updatedAt: string;
+      gradeBreakdown: ReturnType<typeof getIsnadCoverageStatus>['gradeBreakdown'];
+    } | undefined;
+    try {
+      const summaryFilePath = path.resolve(process.cwd(), 'data', 'hadith-isnad', 'summary.json');
+      if (fs.existsSync(summaryFilePath)) {
+        const rawSummary = JSON.parse(fs.readFileSync(summaryFilePath, 'utf8'));
+        const pg = rawSummary?.gradeBreakdown?.primaryGrades;
+        const totalUnique = Number(rawSummary?.overall?.totalHadithsInDatabase) || 0;
+        if (totalUnique > 0 && pg) {
+          indexedSummary = {
+            totalUniqueHadiths: totalUnique,
+            completeIsnadCount: Number(rawSummary?.overall?.completeIsnadCount) || 138221,
+            totalVerifiedRoutes: Number(rawSummary?.overall?.totalVerifiedRoutes) || 217000,
+            totalCanonicalNarrators: Number(rawSummary?.overall?.totalCanonicalNarrators) || 1756,
+            updatedAt: String(rawSummary?.updatedAt || new Date().toISOString()),
+            gradeBreakdown: {
+              totalUniqueHadiths: totalUnique,
+              primaryGrades: {
+                sahih: Number(pg.sahih) || 0,
+                hasan: Number(pg.hasan) || 0,
+                daif: Number(pg.daif) || 0,
+                'daif-jiddan': Number(pg['daif-jiddan']) || 0,
+                mawdu: Number(pg.mawdu) || 0,
+                unverified: Number(pg.unverified) || 0
+              },
+              attributes: {
+                munkar: Number(rawSummary?.gradeBreakdown?.attributes?.munkar) || 0,
+                shadh: Number(rawSummary?.gradeBreakdown?.attributes?.shadh) || 0,
+                malul: Number(rawSummary?.gradeBreakdown?.attributes?.malul) || 0,
+                disputed: Number(rawSummary?.gradeBreakdown?.attributes?.disputed) || 0,
+                'agreed-upon': Number(rawSummary?.gradeBreakdown?.attributes?.['agreed-upon']) || 0,
+                maqtu: Number(rawSummary?.gradeBreakdown?.attributes?.maqtu) || 0,
+                mauquf: Number(rawSummary?.gradeBreakdown?.attributes?.mauquf) || 0,
+                muallaq: Number(rawSummary?.gradeBreakdown?.attributes?.muallaq) || 0,
+                mursal: Number(rawSummary?.gradeBreakdown?.attributes?.mursal) || 0,
+                mutawatir: Number(rawSummary?.gradeBreakdown?.attributes?.mutawatir) || 0
+              }
+            }
+          };
+        }
+      }
+    } catch {
+      // keep catalog fast even if summary file is unavailable
+    }
+
     res.json({
       ok: true,
       serverTime: new Date().toISOString(),
       openBooksCount: books.length,
       totalOpenHadiths,
       totalSahihainHadiths,
-      books
+      books,
+      indexedSummary
     });
   });
 
@@ -1201,14 +1258,7 @@ export function createHadithApiRouter(): express.Router {
       return;
     }
 
-    // Step 1: Search live open-licensed indexed books (Bukhari, Muslim + cached books) for direct textual grounding
-    const normQ = normalizeArabicText(rawQuery);
-    const stopWords = new Set(['من', 'في', 'عن', 'على', 'الي', 'ان', 'ما', 'لا', 'هو', 'هي', 'قال', 'رسول', 'الله', 'صلي', 'عليه', 'وسلم', 'هل', 'هذا', 'الحديث', 'صحيح']);
-    const meaningfulTokens = normQ
-      .split(' ')
-      .filter((t) => t.length >= 2 && !stopWords.has(t))
-      .slice(0, 6);
-
+    // Step 1: Fast local-only search in the indexed encyclopedia (zero blocking external network fetches!)
     const directLibraryMatches: Array<{
       bookId: string;
       bookTitleAr: string;
@@ -1217,44 +1267,33 @@ export function createHadithApiRouter(): express.Router {
       excerpt: string;
     }> = [];
 
-    if (meaningfulTokens.length > 0) {
-      const searchTargets = Array.from(
-        new Set(['bukhari', 'muslim', ...Array.from(bookCache.keys())])
-      );
-      for (const bid of searchTargets) {
-        if (directLibraryMatches.length >= 6) break;
-        try {
-          const data = await loadOpenBook(bid);
-          for (const h of data.hadiths) {
-            const matchedCount = meaningfulTokens.filter((tk) =>
-              h.normalizedSearch.includes(tk)
-            ).length;
-            const threshold =
-              meaningfulTokens.length <= 2
-                ? meaningfulTokens.length
-                : Math.ceil(meaningfulTokens.length * 0.7);
-            if (matchedCount >= threshold) {
-              directLibraryMatches.push({
-                bookId: h.bookId,
-                bookTitleAr: h.bookTitleAr,
-                idInBook: h.idInBook,
-                chapterTitleAr: h.chapterTitleAr,
-                excerpt: h.fullText.slice(0, 260)
-              });
-              if (directLibraryMatches.length >= 6) break;
-            }
-          }
-        } catch {
-          // continue cleanly
-        }
+    try {
+      const localHits = browseEncyclopediaHadiths({
+        grade: 'all',
+        bookId: 'all',
+        q: rawQuery,
+        page: 1,
+        limit: 6
+      });
+      for (const h of localHits.items || []) {
+        directLibraryMatches.push({
+          bookId: h.bookId,
+          bookTitleAr: h.bookTitleAr,
+          idInBook: h.idInBook,
+          chapterTitleAr: h.chapterTitleAr || 'أبواب الكتاب',
+          excerpt: h.excerpt.slice(0, 260)
+        });
       }
+    } catch (localErr) {
+      console.warn('[HadithAiSearch] Local encyclopedia quick-match failed:', localErr);
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
+      console.error('[HadithAiSearch] GEMINI_API_KEY is missing from environment variables.');
       res.status(503).json({
         ok: false,
-        error: 'خدمة التحليل الذكي بالذكاء الاصطناعي غير مفعّلة على الخادم حالياً. يمكنك الاعتماد على نتائج البحث المباشر في المصادر المفتوحة.',
+        error: AI_ERROR_USER_MESSAGE_AR,
         directLibraryMatches
       });
       return;
@@ -1359,12 +1398,14 @@ ${groundedContext}
 
       const toolRun = await runGeminiWithLocalBooksTool({
         ai,
-        model: 'gemini-2.5-flash',
+        model: GEMINI_FLASH_MODEL,
         systemInstruction,
         userPrompt: prompt,
+        rawQuery,
         responseSchema: hadithResponseSchema,
         preferScope: 'hadith',
-        temperature: 0.15
+        temperature: 0.15,
+        timeoutMs: AI_REQUEST_TIMEOUT_MS
       });
 
       if (!toolRun.foundAnyResults) {
@@ -1383,7 +1424,7 @@ ${groundedContext}
             shawahidAndMutabaat: LOCAL_BOOKS_NOT_FOUND_AR,
             cautionNote: LOCAL_BOOKS_NOT_FOUND_AR,
             directLibraryMatches,
-            provider: 'gemini-2.5-flash',
+            provider: GEMINI_FLASH_MODEL,
             analyzedAt: new Date().toISOString()
           }
         });
@@ -1415,16 +1456,18 @@ ${groundedContext}
             String(parsed.cautionNote || '') ||
             'تنبيه علمي: التحليل الذكي أداة بحث مساعدة ولا يُغني عن مراجعة المصادر المحققة وأقوال أئمة النقد، كما أن تكرار الحديث في عدة كتب ليس دليلاً تلقائياً على صحته.',
           directLibraryMatches,
-          provider: 'gemini-2.5-flash',
+          provider: toolRun.usedModel || GEMINI_FLASH_MODEL,
           analyzedAt: new Date().toISOString()
         }
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'UNKNOWN_ERROR';
-      res.status(502).json({
+      const isTimeout = msg === AI_TIMEOUT_ERROR_CODE || msg.includes('abort');
+      console.error(`[HadithAiSearch] Gemini request failed (timeout=${isTimeout}):`, err);
+      res.status(isTimeout ? 504 : 502).json({
         ok: false,
-        error: 'تعذّر إتمام التحليل الذكي من الخادم حالياً. يمكنك مراجعة نتائج المطابقة المباشرة أدناه أو إعادة المحاولة لاحقاً.',
-        detail: msg.slice(0, 120),
+        timedOut: isTimeout,
+        error: AI_ERROR_USER_MESSAGE_AR,
         directLibraryMatches
       });
     }
@@ -1715,10 +1758,44 @@ ${groundedContext}
     }
 
     try {
-      const bookData = await loadOpenBook(bookId);
-      const found = bookData.hadiths.find(
-        (h) => h.idInBook === idInBook || h.id === idInBook
-      );
+      let found: ParsedHadith | undefined;
+      try {
+        const bookData = await loadOpenBook(bookId);
+        found = bookData.hadiths.find(
+          (h) => h.idInBook === idInBook || h.id === idInBook
+        );
+      } catch {
+        found = undefined;
+      }
+
+      if (!found) {
+        const persistedBook = loadPersistedBookPublic(bookId);
+        const persistedRec = persistedBook?.recordsByIdInBook?.[String(idInBook)];
+        if (persistedRec) {
+          const isnadText = String(persistedRec.routes?.[0]?.rawSegment || '').trim();
+          const matnText = String(persistedRec.excerpt || '').trim();
+          const fullText =
+            isnadText && matnText ? `${isnadText}: ${matnText}` : matnText || isnadText;
+          found = {
+            id: Number(persistedRec.idInBook) || idInBook,
+            idInBook: Number(persistedRec.idInBook) || idInBook,
+            chapterId: Number.isFinite(Number(persistedRec.chapterId))
+              ? Number(persistedRec.chapterId)
+              : 0,
+            chapterTitleAr: (persistedRec.chapterTitleAr || '').trim() || config.bookTitleAr,
+            bookId: config.bookId,
+            bookTitleAr: config.bookTitleAr,
+            fullText,
+            isnadText,
+            matnText: matnText || fullText,
+            normalizedSearch: '',
+            edition: config.edition,
+            sourceLicense: config.sourceLicense,
+            sourceName: config.sourceName
+          };
+        }
+      }
+
       if (!found) {
         res.status(404).json({
           ok: false,

@@ -18,7 +18,10 @@ import {
   CheckCircle2,
   Library,
   Bookmark,
-  ArrowUpDown
+  ArrowUpDown,
+  Download,
+  WifiOff,
+  RotateCw
 } from 'lucide-react';
 import {
   LIBRARY_CATEGORIES,
@@ -41,6 +44,15 @@ import { AddLibraryBookModal } from '../components/AddLibraryBookModal';
 import { IslamicLibraryPdfReader } from '../components/IslamicLibraryPdfReader';
 import { uploadLibraryPdfResumable } from '../utils/libraryPdfUpload';
 import { cachedFetchJson, invalidateFetchCache } from '../utils/fastFetchCache';
+import {
+  BookDownloadProgress,
+  OfflineBookMeta,
+  downloadBookForOfflineAndDevice,
+  getSavedBookPage,
+  listAllOfflineBooksMeta,
+  makeOfflineBookKey
+} from '../utils/libraryOfflineStore';
+import { detectBookFormatByName, formatLabelArabic } from '../utils/libraryBookFormats';
 
 interface IslamicLibraryViewProps {
   theme: 'dark' | 'light';
@@ -63,6 +75,59 @@ interface ReadingProgressEntry {
 }
 
 const CATEGORY_MAP = new Map(LIBRARY_CATEGORIES.map((c) => [c.id, c]));
+const LIBRARY_OFFLINE_CATALOG_KEY = 'tarjuman_library_catalog_cache_v1';
+
+function readCachedCatalogSnapshot(): {
+  books?: LibraryBookRecord[];
+  authors?: AuthorWithCount[];
+  report?: LibraryReportSnapshot;
+} | null {
+  try {
+    const raw = localStorage.getItem(LIBRARY_OFFLINE_CATALOG_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.books) && parsed.books.length > 0) {
+      return parsed;
+    }
+  } catch {
+    // ignore corrupted cache
+  }
+  return null;
+}
+
+function readLocalSavedPage(bookId: string, pdfId: string): number | undefined {
+  const saved = getSavedBookPage(bookId, pdfId);
+  return saved > 1 ? saved : undefined;
+}
+
+function getEffectiveBookStatus(book: LibraryBookRecord): BookFileStatus {
+  const hasRealPdf =
+    (book.pdfAttachments?.length || 0) > 0 ||
+    (Array.isArray(book.volumes) && book.volumes.some((v) => Boolean(v.pdfUrl)));
+  if (hasRealPdf) {
+    return 'pdf-attached';
+  }
+  if (book.status === 'upload-failed') {
+    return 'upload-failed';
+  }
+  return 'awaiting-pdf';
+}
+
+function formatArabicVolumesCount(count: number): string {
+  if (count <= 1) return 'مجلد واحد';
+  if (count === 2) return 'مجلدان';
+  if (count <= 10) return `${count} مجلدات`;
+  return `${count} مجلداً`;
+}
+
+function getEffectiveVolumesLabel(book: LibraryBookRecord): string {
+  const attCount = book.pdfAttachments?.length || 0;
+  if (attCount > 0) {
+    return formatArabicVolumesCount(attCount);
+  }
+  const safeCount = Math.max(1, book.volumesCount || book.volumes?.length || 1);
+  return book.volumesCountLabel || formatArabicVolumesCount(safeCount);
+}
 
 function buildFallbackReport(books: LibraryBookRecord[]): LibraryReportSnapshot {
   const active = books.filter((b) => !b.deleted);
@@ -81,10 +146,17 @@ function buildFallbackReport(books: LibraryBookRecord[]): LibraryReportSnapshot 
     notAddedCount: INITIAL_LIBRARY_AUDIT.notAddedCount,
     booksWithPdfCount: withPdf,
     booksAwaitingPdfCount: Math.max(0, active.length - withPdf),
-    needsReviewCount: active.filter((b) => b.needsReview || b.status === 'needs-review').length,
+    needsReviewCount: active.filter((b) => Boolean(b.needsReview)).length,
     uploadFailedCount: active.filter((b) => b.status === 'upload-failed').length,
     deletedBooksCount: books.filter((b) => b.deleted).length,
-    totalVolumesCount: active.reduce((s, b) => s + Math.max(1, b.volumesCount || b.volumes.length), 0),
+    totalVolumesCount: active.reduce(
+      (s, b) =>
+        s +
+        ((b.pdfAttachments?.length || 0) > 0
+          ? b.pdfAttachments.length
+          : Math.max(1, b.volumesCount || b.volumes.length)),
+      0
+    ),
     totalPdfFilesCount: active.reduce((s, b) => s + (b.pdfAttachments?.length || 0), 0),
     deduplicationNotes: INITIAL_LIBRARY_AUDIT.deduplicationNotes,
     excludedEntries: INITIAL_LIBRARY_AUDIT.excludedEntries
@@ -110,22 +182,37 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
   const [sessionOwnerToken, setSessionOwnerToken] = useState<string | undefined>(propOwnerToken);
 
   const [activeTab, setActiveTab] = useState<LibraryMainTab>('categories');
-  const [books, setBooks] = useState<LibraryBookRecord[]>(() => LIBRARY_BOOKS_SEED);
-  const [authors, setAuthors] = useState<AuthorWithCount[]>(() =>
-    buildFallbackAuthors(LIBRARY_BOOKS_SEED)
-  );
-  const [report, setReport] = useState<LibraryReportSnapshot>(() =>
-    buildFallbackReport(LIBRARY_BOOKS_SEED)
-  );
+  const [books, setBooks] = useState<LibraryBookRecord[]>(() => {
+    const cached = readCachedCatalogSnapshot();
+    return cached?.books || LIBRARY_BOOKS_SEED;
+  });
+  const [authors, setAuthors] = useState<AuthorWithCount[]>(() => {
+    const cached = readCachedCatalogSnapshot();
+    return cached?.authors || buildFallbackAuthors(cached?.books || LIBRARY_BOOKS_SEED);
+  });
+  const [report, setReport] = useState<LibraryReportSnapshot>(() => {
+    const cached = readCachedCatalogSnapshot();
+    return cached?.report || buildFallbackReport(cached?.books || LIBRARY_BOOKS_SEED);
+  });
   const [readingProgress, setReadingProgress] = useState<Record<string, ReadingProgressEntry>>({});
   const [loading, setLoading] = useState(false);
+
+  // Offline saved books & live download manager
+  const [offlineBooksMap, setOfflineBooksMap] = useState<Record<string, OfflineBookMeta>>({});
+  const [activeDownloads, setActiveDownloads] = useState<Record<string, BookDownloadProgress>>({});
+  const [downloadNotice, setDownloadNotice] = useState<{
+    kind: 'success' | 'info' | 'error';
+    text: string;
+    retry?: () => void;
+  } | null>(null);
+  const downloadAbortRefs = useRef<Record<string, AbortController>>({});
 
   // Filters & sorting
   const [searchQuery, setSearchQuery] = useState('');
   const [authorSearchQuery, setAuthorSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<LibraryCategoryId | 'all'>('all');
   const [selectedAuthorId, setSelectedAuthorId] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'all' | BookFileStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | BookFileStatus | 'offline-saved'>('all');
   const [bookSortMode, setBookSortMode] = useState<'alphabetical' | 'category'>('alphabetical');
   const [visibleBooksLimit, setVisibleBooksLimit] = useState<number>(24);
 
@@ -137,6 +224,10 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     bookId: string;
     pdfId: string;
     title: string;
+    bookTitle: string;
+    volumeTitle?: string;
+    originalName?: string;
+    fileSizeBytes?: number;
     url: string;
     initialPage?: number;
   } | null>(null);
@@ -153,6 +244,19 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
   useEffect(() => {
     if (propOwnerToken) setSessionOwnerToken(propOwnerToken);
   }, [propOwnerToken]);
+
+  // Load saved offline books from IndexedDB on mount
+  const refreshOfflineBooks = useCallback(async () => {
+    const meta = await listAllOfflineBooksMeta();
+    setOfflineBooksMap(meta);
+  }, []);
+
+  useEffect(() => {
+    refreshOfflineBooks();
+    return () => {
+      Object.values(downloadAbortRefs.current).forEach((ctrl) => ctrl.abort());
+    };
+  }, [refreshOfflineBooks]);
 
   // Reset pagination when filters change so initial render stays light on mobile devices
   useEffect(() => {
@@ -173,10 +277,24 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
       if (Array.isArray(data.authors)) setAuthors(data.authors);
       if (data.report) setReport(data.report);
       if (data.readingProgress && typeof data.readingProgress === 'object') {
-        setReadingProgress(data.readingProgress);
+        setReadingProgress((prev) => ({ ...prev, ...data.readingProgress }));
+      }
+      if (Array.isArray(data.books) && data.books.length > 0) {
+        try {
+          localStorage.setItem(
+            LIBRARY_OFFLINE_CATALOG_KEY,
+            JSON.stringify({
+              books: data.books,
+              authors: data.authors,
+              report: data.report
+            })
+          );
+        } catch {
+          // ignore quota errors
+        }
       }
     } catch {
-      // keep seed gracefully
+      // keep cached catalog or seed gracefully when offline
     } finally {
       setLoading(false);
     }
@@ -185,6 +303,150 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
   useEffect(() => {
     loadCatalogFromServer();
   }, [loadCatalogFromServer]);
+
+  const openBookInReader = useCallback(
+    (
+      book: LibraryBookRecord,
+      att: {
+        id: string;
+        pdfUrl: string;
+        originalName?: string;
+        volumeTitle?: string;
+        fileSizeBytes?: number;
+      },
+      customTitle?: string
+    ) => {
+      const key = makeOfflineBookKey(book.id, att.id);
+      const localPage = readLocalSavedPage(book.id, att.id);
+      const serverPage = readingProgress[key]?.page;
+      const initialPage = localPage || serverPage;
+      setActiveReader({
+        bookId: book.id,
+        pdfId: att.id,
+        title: customTitle || (att.volumeTitle ? `${book.title} — ${att.volumeTitle}` : book.title),
+        bookTitle: book.title,
+        volumeTitle: att.volumeTitle,
+        originalName: att.originalName || `${book.title}.pdf`,
+        fileSizeBytes: att.fileSizeBytes,
+        url: att.pdfUrl,
+        initialPage
+      });
+    },
+    [readingProgress]
+  );
+
+  const handleDownloadAttachment = useCallback(
+    async (
+      book: LibraryBookRecord,
+      att: {
+        id: string;
+        pdfUrl: string;
+        originalName?: string;
+        volumeTitle?: string;
+        fileSizeBytes?: number;
+      },
+      forceRedownload = false
+    ) => {
+      const key = makeOfflineBookKey(book.id, att.id);
+      if (activeDownloads[key]) return;
+
+      const controller = new AbortController();
+      downloadAbortRefs.current[key] = controller;
+      setDownloadNotice(null);
+      setActiveDownloads((prev) => ({
+        ...prev,
+        [key]: {
+          loadedBytes: 0,
+          totalBytes: att.fileSizeBytes || 0,
+          percent: 2,
+          stage: 'connecting'
+        }
+      }));
+
+      try {
+        const result = await downloadBookForOfflineAndDevice({
+          bookId: book.id,
+          attachmentId: att.id,
+          bookTitle: book.title,
+          volumeTitle: att.volumeTitle,
+          originalName: att.originalName || `${book.title}.pdf`,
+          expectedSizeBytes: att.fileSizeBytes,
+          fallbackDirectUrl: att.pdfUrl,
+          forceRedownload,
+          saveCopyToDevice: true,
+          signal: controller.signal,
+          onProgress: (p) => {
+            setActiveDownloads((prev) => ({ ...prev, [key]: p }));
+          }
+        });
+
+        setOfflineBooksMap((prev) => ({
+          ...prev,
+          [result.record.key]: result.record
+        }));
+        setDownloadNotice({
+          kind: result.alreadyExisted ? 'info' : 'success',
+          text: result.messageAr
+        });
+      } catch (err) {
+        if ((err as { name?: string })?.name === 'AbortError') {
+          setDownloadNotice({
+            kind: 'info',
+            text: `تم إلغاء تحميل «${book.title}».`
+          });
+        } else {
+          setDownloadNotice({
+            kind: 'error',
+            text: err instanceof Error ? err.message : 'تعذر تحميل ملف الكتاب حالياً.',
+            retry: () => handleDownloadAttachment(book, att, forceRedownload)
+          });
+        }
+      } finally {
+        delete downloadAbortRefs.current[key];
+        setActiveDownloads((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      }
+    },
+    [activeDownloads]
+  );
+
+  const handleCancelDownload = useCallback((bookId: string, attId: string) => {
+    const key = makeOfflineBookKey(bookId, attId);
+    downloadAbortRefs.current[key]?.abort();
+  }, []);
+
+  const handleReaderPageSaved = useCallback(
+    (bId: string, pId: string, page: number, totalPages: number) => {
+      setReadingProgress((prev) => ({
+        ...prev,
+        [`${bId}::${pId}`]: {
+          bookId: bId,
+          pdfId: pId,
+          page,
+          totalPages,
+          updatedAt: new Date().toISOString()
+        }
+      }));
+    },
+    []
+  );
+
+  const handleReaderOfflineChanged = useCallback((meta: OfflineBookMeta) => {
+    setOfflineBooksMap((prev) => ({ ...prev, [meta.key]: meta }));
+  }, []);
+
+  const handleCloseReader = useCallback(() => {
+    setActiveReader(null);
+  }, []);
+
+  const offlineBookIds = useMemo(() => {
+    const set = new Set<string>();
+    Object.values(offlineBooksMap).forEach((m) => set.add(m.bookId));
+    return set;
+  }, [offlineBooksMap]);
 
   const activeBooks = useMemo(() => books.filter((b) => !b.deleted), [books]);
   const bookById = useMemo(() => new Map(activeBooks.map((b) => [b.id, b])), [activeBooks]);
@@ -214,7 +476,11 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
       if (selectedAuthorId && book.authorId !== selectedAuthorId) {
         return false;
       }
-      if (statusFilter !== 'all' && book.status !== statusFilter) {
+      if (statusFilter === 'offline-saved') {
+        if (!offlineBookIds.has(book.id)) return false;
+      } else if (statusFilter === 'needs-review') {
+        if (!book.needsReview) return false;
+      } else if (statusFilter !== 'all' && getEffectiveBookStatus(book) !== statusFilter) {
         return false;
       }
       if (searchQuery.trim() && !matchesLibrarySearch(book, searchQuery, CATEGORY_MAP)) {
@@ -231,7 +497,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
       }
       return a.title.localeCompare(b.title, 'ar');
     });
-  }, [activeBooks, selectedCategory, selectedAuthorId, statusFilter, searchQuery, bookSortMode]);
+  }, [activeBooks, selectedCategory, selectedAuthorId, statusFilter, offlineBookIds, searchQuery, bookSortMode]);
 
   const filteredAuthors = useMemo(() => {
     const q = normalizeLibraryArabic(authorSearchQuery);
@@ -385,7 +651,8 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
   // =========================================================================
   if (selectedBook) {
     const primaryCat = CATEGORY_MAP.get(selectedBook.primaryCategory);
-    const badge = statusBadge(selectedBook.status);
+    const badge = statusBadge(getEffectiveBookStatus(selectedBook));
+    const effectiveVolumesLabel = getEffectiveVolumesLabel(selectedBook);
     const filteredVolumes = selectedBook.volumes.filter((v) => {
       if (!volumeSearch.trim()) return true;
       const q = normalizeLibraryArabic(volumeSearch);
@@ -467,7 +734,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
               </button>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/20 text-xs font-bold">
                 <Layers className="w-4 h-4" />
-                {selectedBook.volumesCountLabel}
+                {effectiveVolumesLabel}
               </span>
             </div>
           </div>
@@ -541,13 +808,55 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                 </div>
               )}
 
+              {downloadNotice && (
+                <div
+                  role="status"
+                  data-testid="library-download-notice"
+                  className={`rounded-2xl border p-3.5 text-xs font-bold flex items-center justify-between gap-2 ${
+                    downloadNotice.kind === 'error'
+                      ? 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                      : downloadNotice.kind === 'info'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    {downloadNotice.kind === 'error' ? (
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    )}
+                    {downloadNotice.text}
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {downloadNotice.kind === 'error' && downloadNotice.retry && (
+                      <button
+                        type="button"
+                        onClick={downloadNotice.retry}
+                        className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold"
+                      >
+                        إعادة المحاولة
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setDownloadNotice(null)}
+                      className="p-1 rounded-lg hover:bg-black/10"
+                      aria-label="إغلاق الإشعار"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {(!selectedBook.pdfAttachments || selectedBook.pdfAttachments.length === 0) ? (
                 <div
                   className={`rounded-2xl border p-5 text-center space-y-2 ${
                     isLight ? 'bg-stone-50 border-stone-200' : 'bg-[#101512] border-white/10'
                   }`}
                 >
-                  <div className="text-sm font-bold">بانتظار إرفاق ملف PDF لهذا الكتاب</div>
+                  <div className="text-sm font-bold">بانتظار إرفاق ملف الكتاب</div>
                   <p className="text-xs opacity-70">
                     يمكنك اختيار ملف PDF واحد أو عدة ملفات مباشرة من التنزيلات أو المستندات على هاتفك وحفظها في التخزين الدائم.
                   </p>
@@ -555,67 +864,141 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
               ) : (
                 <div className="space-y-2.5">
                   {selectedBook.pdfAttachments.map((att) => {
-                    const prog = readingProgress[`${selectedBook.id}::${att.id}`];
+                    const attKey = makeOfflineBookKey(selectedBook.id, att.id);
+                    const prog = readingProgress[attKey];
+                    const localSavedPage = readLocalSavedPage(selectedBook.id, att.id);
+                    const lastPage = localSavedPage || prog?.page;
+                    const offlineMeta = offlineBooksMap[attKey];
+                    const dlProgress = activeDownloads[attKey];
+                    const fmt = detectBookFormatByName(att.originalName || att.pdfUrl);
+
                     return (
                       <div
                         key={att.id}
-                        className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+                        className={`rounded-2xl border p-4 space-y-2.5 ${
                           isLight ? 'bg-emerald-50/40 border-emerald-200' : 'bg-emerald-950/15 border-emerald-500/25'
                         }`}
                       >
-                        <div className="space-y-1 min-w-0">
-                          <div className="font-extrabold text-sm truncate">{att.originalName}</div>
-                          <div className="text-xs opacity-75 flex flex-wrap items-center gap-2">
-                            <span>الحجم: {formatFileSizeArabic(att.fileSizeBytes)}</span>
-                            {att.volumeTitle && <span>• {att.volumeTitle}</span>}
-                            {prog && (
-                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold">
-                                <Bookmark className="w-3.5 h-3.5" />
-                                آخر صفحة: {prog.page} / {prog.totalPages}
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="space-y-1 min-w-0">
+                            <div className="font-extrabold text-sm truncate flex items-center gap-2">
+                              <span className="truncate">{att.volumeTitle || att.originalName}</span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+                                {formatLabelArabic(fmt.format)}
                               </span>
+                            </div>
+                            <div className="text-xs opacity-75 flex flex-wrap items-center gap-2">
+                              <span>الحجم: {formatFileSizeArabic(att.fileSizeBytes)}</span>
+                              {att.volumeTitle && <span className="truncate max-w-[240px]">• {att.originalName}</span>}
+                              {lastPage && lastPage > 1 && (
+                                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold tabular-nums">
+                                  <Bookmark className="w-3.5 h-3.5" />
+                                  آخر صفحة: {lastPage}{prog?.totalPages ? ` / ${prog.totalPages}` : ''}
+                                </span>
+                              )}
+                              {offlineMeta && (
+                                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold">
+                                  <WifiOff className="w-3.5 h-3.5" />
+                                  محفوظ دون إنترنت
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              data-testid={`detail-view-btn-${att.id}`}
+                              onClick={() => openBookInReader(selectedBook, att)}
+                              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                            >
+                              <BookOpen className="w-4 h-4" />
+                              {lastPage && lastPage > 1 ? `عرض (ص ${lastPage})` : 'عرض'}
+                            </button>
+
+                            {dlProgress ? (
+                              <button
+                                type="button"
+                                onClick={() => handleCancelDownload(selectedBook.id, att.id)}
+                                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-extrabold inline-flex items-center gap-1.5 tabular-nums"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                جاري التحميل {dlProgress.percent}%
+                              </button>
+                            ) : offlineMeta ? (
+                              <button
+                                type="button"
+                                data-testid={`detail-redownload-btn-${att.id}`}
+                                onClick={() => handleDownloadAttachment(selectedBook, att, true)}
+                                className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 ${
+                                  isLight
+                                    ? 'bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-50'
+                                    : 'bg-emerald-950/30 border-emerald-500/35 text-emerald-300 hover:bg-emerald-900/35'
+                                }`}
+                                title="محفوظ مسبقاً — اضغط لإعادة التحميل"
+                              >
+                                <RotateCw className="w-3.5 h-3.5" />
+                                إعادة التحميل
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                data-testid={`detail-download-btn-${att.id}`}
+                                onClick={() => handleDownloadAttachment(selectedBook, att, false)}
+                                className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 ${
+                                  isLight
+                                    ? 'bg-white border-stone-300 text-stone-800 hover:bg-stone-50'
+                                    : 'bg-[#101512] border-white/15 text-neutral-100 hover:bg-white/10'
+                                }`}
+                              >
+                                <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                تحميل
+                              </button>
+                            )}
+
+                            {sessionOwnerToken && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => triggerDetailPdfPicker(undefined, att.id)}
+                                  className="min-h-[40px] px-3 py-2 rounded-xl bg-blue-600/15 text-blue-500 text-xs font-bold inline-flex items-center gap-1"
+                                >
+                                  <RefreshCw className="w-3.5 h-3.5" />
+                                  استبدال
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteDetailPdf(selectedBook.id, att.id)}
+                                  className="min-h-[40px] px-3 py-2 rounded-xl bg-rose-600/15 text-rose-500 text-xs font-bold inline-flex items-center gap-1"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  حذف
+                                </button>
+                              </>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setActiveReader({
-                                bookId: selectedBook.id,
-                                pdfId: att.id,
-                                title: att.volumeTitle || `${selectedBook.title} — ${att.originalName}`,
-                                url: att.pdfUrl,
-                                initialPage: prog?.page
-                              })
-                            }
-                            className="px-4 py-2 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
-                          >
-                            <BookOpen className="w-4 h-4" />
-                            {prog && prog.page > 1 ? `متابعة القراءة (ص ${prog.page})` : 'قراءة الكتاب'}
-                          </button>
-
-                          {sessionOwnerToken && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => triggerDetailPdfPicker(undefined, att.id)}
-                                className="px-3 py-2 rounded-xl bg-blue-600/15 text-blue-500 text-xs font-bold inline-flex items-center gap-1"
-                              >
-                                <RefreshCw className="w-3.5 h-3.5" />
-                                استبدال
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteDetailPdf(selectedBook.id, att.id)}
-                                className="px-3 py-2 rounded-xl bg-rose-600/15 text-rose-500 text-xs font-bold inline-flex items-center gap-1"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                حذف
-                              </button>
-                            </>
-                          )}
-                        </div>
+                        {dlProgress && (
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[11px] font-bold opacity-80 tabular-nums">
+                              <span>
+                                {dlProgress.stage === 'verifying'
+                                  ? 'التحقق من سلامة الملف...'
+                                  : dlProgress.stage === 'saving'
+                                  ? 'الحفظ في مجلد «ترجمان القرآن» والتخزين المحلي...'
+                                  : 'جاري تحميل ملف الكتاب...'}
+                              </span>
+                              <span>{dlProgress.percent}%</span>
+                            </div>
+                            <div className="w-full h-2 rounded-full bg-current/10 overflow-hidden">
+                              <div
+                                className="h-full bg-[#06684E] transition-all"
+                                style={{ width: `${dlProgress.percent}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -646,9 +1029,19 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {filteredVolumes.map((vol) => {
-                  const volProg = vol.pdfAttachmentId
-                    ? readingProgress[`${selectedBook.id}::${vol.pdfAttachmentId}`]
-                    : undefined;
+                  const matchedAtt =
+                    selectedBook.pdfAttachments?.find(
+                      (a) =>
+                        (vol.pdfAttachmentId && a.id === vol.pdfAttachmentId) ||
+                        (vol.pdfUrl && a.pdfUrl === vol.pdfUrl)
+                    ) || undefined;
+                  const effectiveAttId = matchedAtt?.id || vol.pdfAttachmentId || vol.id;
+                  const volKey = makeOfflineBookKey(selectedBook.id, effectiveAttId);
+                  const volProg = readingProgress[volKey];
+                  const volLastPage = readLocalSavedPage(selectedBook.id, effectiveAttId) || volProg?.page;
+                  const volOffline = offlineBooksMap[volKey];
+                  const volDl = activeDownloads[volKey];
+
                   return (
                     <div
                       key={vol.id}
@@ -662,7 +1055,11 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                             الجزء {vol.number}
                           </span>
                           <span className="text-[11px] font-bold opacity-75">
-                            {vol.pdfUrl ? 'PDF مرفق' : 'بانتظار إرفاق PDF'}
+                            {volOffline
+                              ? 'محفوظ دون إنترنت'
+                              : vol.pdfUrl
+                              ? 'متاح للعرض والتحميل'
+                              : 'بانتظار إرفاق PDF'}
                           </span>
                         </div>
                         <h3 className="font-bold text-sm">{vol.title}</h3>
@@ -678,27 +1075,78 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
 
                       <div className="flex flex-wrap gap-2">
                         {vol.pdfUrl && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setActiveReader({
-                                bookId: selectedBook.id,
-                                pdfId: vol.pdfAttachmentId || vol.id,
-                                title: `${selectedBook.title} — ${vol.title}`,
-                                url: vol.pdfUrl!,
-                                initialPage: volProg?.page
-                              })
-                            }
-                            className="px-3.5 py-1.5 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1"
-                          >
-                            <BookOpen className="w-3.5 h-3.5" />
-                            قراءة الجزء
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openBookInReader(
+                                  selectedBook,
+                                  {
+                                    id: effectiveAttId,
+                                    pdfUrl: vol.pdfUrl!,
+                                    originalName: matchedAtt?.originalName || vol.pdfFileName || `${vol.title}.pdf`,
+                                    volumeTitle: vol.title,
+                                    fileSizeBytes: matchedAtt?.fileSizeBytes || vol.fileSizeBytes
+                                  },
+                                  `${selectedBook.title} — ${vol.title}`
+                                )
+                              }
+                              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1"
+                            >
+                              <BookOpen className="w-3.5 h-3.5" />
+                              {volLastPage && volLastPage > 1 ? `عرض (ص ${volLastPage})` : 'عرض الجزء'}
+                            </button>
+
+                            {volDl ? (
+                              <button
+                                type="button"
+                                onClick={() => handleCancelDownload(selectedBook.id, effectiveAttId)}
+                                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1 tabular-nums"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                {volDl.percent}%
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDownloadAttachment(
+                                    selectedBook,
+                                    {
+                                      id: effectiveAttId,
+                                      pdfUrl: vol.pdfUrl!,
+                                      originalName: matchedAtt?.originalName || vol.pdfFileName || `${vol.title}.pdf`,
+                                      volumeTitle: vol.title,
+                                      fileSizeBytes: matchedAtt?.fileSizeBytes || vol.fileSizeBytes
+                                    },
+                                    Boolean(volOffline)
+                                  )
+                                }
+                                className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 ${
+                                  isLight
+                                    ? 'bg-white border-stone-300 text-stone-800 hover:bg-stone-100'
+                                    : 'bg-white/5 border-white/15 text-neutral-100 hover:bg-white/10'
+                                }`}
+                              >
+                                {volOffline ? (
+                                  <>
+                                    <RotateCw className="w-3.5 h-3.5 text-emerald-500" />
+                                    إعادة التحميل
+                                  </>
+                                ) : (
+                                  <>
+                                    <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                    تحميل
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </>
                         )}
                         <button
                           type="button"
                           onClick={() => triggerDetailPdfPicker(vol.id, vol.pdfAttachmentId)}
-                          className="px-3 py-1.5 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 text-xs font-bold inline-flex items-center gap-1"
+                          className="min-h-[38px] px-3 py-1.5 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 text-xs font-bold inline-flex items-center gap-1"
                         >
                           <Upload className="w-3.5 h-3.5" />
                           {vol.pdfUrl ? 'استبدال PDF الجزء' : 'إرفاق PDF لهذا الجزء'}
@@ -717,22 +1165,16 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
             bookId={activeReader.bookId}
             pdfId={activeReader.pdfId}
             title={activeReader.title}
+            bookTitle={activeReader.bookTitle}
+            volumeTitle={activeReader.volumeTitle}
+            originalName={activeReader.originalName}
+            fileSizeBytes={activeReader.fileSizeBytes}
             pdfUrl={activeReader.url}
             initialPage={activeReader.initialPage}
             theme={theme}
-            onClose={() => setActiveReader(null)}
-            onPageSaved={(bId, pId, page, totalPages) => {
-              setReadingProgress((prev) => ({
-                ...prev,
-                [`${bId}::${pId}`]: {
-                  bookId: bId,
-                  pdfId: pId,
-                  page,
-                  totalPages,
-                  updatedAt: new Date().toISOString()
-                }
-              }));
-            }}
+            onClose={handleCloseReader}
+            onOfflineStatusChanged={handleReaderOfflineChanged}
+            onPageSaved={handleReaderPageSaved}
           />
         )}
       </div>
@@ -986,11 +1428,14 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
 
                 <select
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as 'all' | BookFileStatus)}
+                  onChange={(e) =>
+                    setStatusFilter(e.target.value as 'all' | BookFileStatus | 'offline-saved')
+                  }
                   className={`rounded-xl border px-3 py-2 text-xs font-bold outline-none ${inputStyle}`}
                 >
                   <option value="all">كل الحالات</option>
                   <option value="pdf-attached">PDF مرفق</option>
+                  <option value="offline-saved">محفوظة دون إنترنت ({offlineBookIds.size})</option>
                   <option value="awaiting-pdf">بانتظار إرفاق PDF</option>
                   <option value="needs-review">يحتاج مراجعة</option>
                   <option value="upload-failed">فشل الرفع</option>
@@ -1010,9 +1455,52 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
 
               <div className="text-xs font-bold opacity-75">
                 عرض {filteredBooks.length} من {activeBooks.length} كتاب
+                {offlineBookIds.size > 0 ? ` · ${offlineBookIds.size} دون إنترنت` : ''}
                 {loading ? ' · جاري التحديث...' : ''}
               </div>
             </div>
+
+            {downloadNotice && (
+              <div
+                role="status"
+                data-testid="library-download-notice"
+                className={`rounded-2xl border p-3.5 text-xs font-bold flex items-center justify-between gap-2 ${
+                  downloadNotice.kind === 'error'
+                    ? 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                    : downloadNotice.kind === 'info'
+                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                    : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  {downloadNotice.kind === 'error' ? (
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  )}
+                  {downloadNotice.text}
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {downloadNotice.kind === 'error' && downloadNotice.retry && (
+                    <button
+                      type="button"
+                      onClick={downloadNotice.retry}
+                      className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold"
+                    >
+                      إعادة المحاولة
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDownloadNotice(null)}
+                    className="p-1 rounded-lg hover:bg-black/10"
+                    aria-label="إغلاق الإشعار"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
 
             {selectedAuthorObj && (
               <div
@@ -1060,13 +1548,20 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredBooks.slice(0, visibleBooksLimit).map((book) => {
                   const primaryCat = CATEGORY_MAP.get(book.primaryCategory);
-                  const badge = statusBadge(book.status);
+                  const badge = statusBadge(getEffectiveBookStatus(book));
+                  const effectiveVolumesLabel = getEffectiveVolumesLabel(book);
                   const firstPdf = book.pdfAttachments?.[0];
-                  const prog = firstPdf ? readingProgress[`${book.id}::${firstPdf.id}`] : undefined;
+                  const firstKey = firstPdf ? makeOfflineBookKey(book.id, firstPdf.id) : '';
+                  const prog = firstKey ? readingProgress[firstKey] : undefined;
+                  const localLastPage = firstPdf ? readLocalSavedPage(book.id, firstPdf.id) : undefined;
+                  const lastPage = localLastPage || prog?.page;
+                  const offlineMeta = firstKey ? offlineBooksMap[firstKey] : undefined;
+                  const dlProgress = firstKey ? activeDownloads[firstKey] : undefined;
 
                   return (
                     <div
                       key={book.id}
+                      data-testid={`library-book-card-${book.id}`}
                       className={`rounded-3xl border p-5 flex flex-col justify-between gap-4 transition hover:shadow-md ${surfaceCard}`}
                     >
                       <div className="space-y-2">
@@ -1077,9 +1572,17 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                           >
                             {primaryCat?.shortLabel}
                           </span>
-                          <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${badge.cls}`}>
-                            {badge.label}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {offlineMeta && (
+                              <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1">
+                                <WifiOff className="w-3 h-3" />
+                                دون إنترنت
+                              </span>
+                            )}
+                            <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${badge.cls}`}>
+                              {badge.label}
+                            </span>
+                          </div>
                         </div>
 
                         <button
@@ -1101,7 +1604,13 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                             {book.authorName}
                           </button>
                           <span>•</span>
-                          <span>{book.volumesCountLabel}</span>
+                          <span>{effectiveVolumesLabel}</span>
+                          {firstPdf?.fileSizeBytes ? (
+                            <>
+                              <span>•</span>
+                              <span>{formatFileSizeArabic(firstPdf.fileSizeBytes)}</span>
+                            </>
+                          ) : null}
                         </div>
 
                         {book.bundledFilesNote && (
@@ -1111,32 +1620,97 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-current/10">
-                        <button
-                          type="button"
-                          onClick={() => openBookDetail(book.id)}
-                          className="px-4 py-2 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-extrabold"
-                        >
-                          فتح البطاقة والأجزاء ({book.volumes.length})
-                        </button>
+                      <div className="space-y-2 pt-3 border-t border-current/10">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {firstPdf && (
+                            <>
+                              <button
+                                type="button"
+                                data-testid={`library-view-btn-${book.id}`}
+                                onClick={() => openBookInReader(book, firstPdf, book.title)}
+                                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                              >
+                                <BookOpen className="w-3.5 h-3.5" />
+                                {lastPage && lastPage > 1 ? `عرض (ص ${lastPage})` : 'عرض'}
+                              </button>
 
-                        {firstPdf && (
+                              {dlProgress ? (
+                                <button
+                                  type="button"
+                                  data-testid={`library-cancel-download-btn-${book.id}`}
+                                  onClick={() => handleCancelDownload(book.id, firstPdf.id)}
+                                  className="min-h-[40px] px-3.5 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-extrabold inline-flex items-center gap-1.5 tabular-nums"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                  {dlProgress.percent}%
+                                </button>
+                              ) : offlineMeta ? (
+                                <button
+                                  type="button"
+                                  data-testid={`library-redownload-btn-${book.id}`}
+                                  onClick={() => handleDownloadAttachment(book, firstPdf, true)}
+                                  className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 ${
+                                    isLight
+                                      ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                                      : 'bg-emerald-950/35 border-emerald-500/35 text-emerald-300 hover:bg-emerald-900/40'
+                                  }`}
+                                  title="الكتاب محفوظ على جهازك — اضغط لإعادة التحميل"
+                                >
+                                  <RotateCw className="w-3.5 h-3.5" />
+                                  إعادة التحميل
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  data-testid={`library-download-btn-${book.id}`}
+                                  onClick={() => handleDownloadAttachment(book, firstPdf, false)}
+                                  className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 ${
+                                    isLight
+                                      ? 'bg-stone-50 border-stone-300 text-stone-800 hover:bg-stone-100'
+                                      : 'bg-white/5 border-white/15 text-neutral-100 hover:bg-white/10'
+                                  }`}
+                                >
+                                  <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                  تحميل
+                                </button>
+                              )}
+                            </>
+                          )}
+
                           <button
                             type="button"
-                            onClick={() =>
-                              setActiveReader({
-                                bookId: book.id,
-                                pdfId: firstPdf.id,
-                                title: book.title,
-                                url: firstPdf.pdfUrl,
-                                initialPage: prog?.page
-                              })
-                            }
-                            className="px-3.5 py-2 rounded-xl bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 text-xs font-bold inline-flex items-center gap-1"
+                            onClick={() => openBookDetail(book.id)}
+                            className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 ${
+                              firstPdf
+                                ? isLight
+                                  ? 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                                  : 'bg-white/8 hover:bg-white/12 text-neutral-200'
+                                : 'bg-[#06684E] hover:bg-emerald-700 text-white font-extrabold'
+                            }`}
                           >
-                            <BookOpen className="w-3.5 h-3.5" />
-                            {prog && prog.page > 1 ? `متابعة (ص ${prog.page})` : 'قراءة PDF'}
+                            التفاصيل والأجزاء ({book.volumes.length})
                           </button>
+                        </div>
+
+                        {dlProgress && (
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[11px] font-bold opacity-80 tabular-nums">
+                              <span>
+                                {dlProgress.stage === 'verifying'
+                                  ? 'التحقق من الملف...'
+                                  : dlProgress.stage === 'saving'
+                                  ? 'الحفظ دون إنترنت...'
+                                  : 'جاري التحميل...'}
+                              </span>
+                              <span>{dlProgress.percent}%</span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-current/10 overflow-hidden">
+                              <div
+                                className="h-full bg-[#06684E] transition-all"
+                                style={{ width: `${dlProgress.percent}%` }}
+                              />
+                            </div>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -1236,28 +1810,22 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
         />
       )}
 
-      {/* IN-APP PDF READER */}
+      {/* IN-APP BOOK READER */}
       {activeReader && (
         <IslamicLibraryPdfReader
           bookId={activeReader.bookId}
           pdfId={activeReader.pdfId}
           title={activeReader.title}
+          bookTitle={activeReader.bookTitle}
+          volumeTitle={activeReader.volumeTitle}
+          originalName={activeReader.originalName}
+          fileSizeBytes={activeReader.fileSizeBytes}
           pdfUrl={activeReader.url}
           initialPage={activeReader.initialPage}
           theme={theme}
-          onClose={() => setActiveReader(null)}
-          onPageSaved={(bId, pId, page, totalPages) => {
-            setReadingProgress((prev) => ({
-              ...prev,
-              [`${bId}::${pId}`]: {
-                bookId: bId,
-                pdfId: pId,
-                page,
-                totalPages,
-                updatedAt: new Date().toISOString()
-              }
-            }));
-          }}
+          onClose={handleCloseReader}
+          onOfflineStatusChanged={handleReaderOfflineChanged}
+          onPageSaved={handleReaderPageSaved}
         />
       )}
     </div>

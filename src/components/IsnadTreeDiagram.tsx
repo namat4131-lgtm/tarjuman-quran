@@ -1060,7 +1060,7 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
       })
       .join('\n\n');
 
-    return `شجرة إسناد حديث: ${hadith.title}\n«${hadith.matn}»\nالمصدر: ${primaryBook?.bookTitle || ''} (${hadith.primaryHadithNumber})\nالدرجة: ${hadith.gradeLabel}\n\nالطرق والأسانيد (من النبي ﷺ إلى المصنّفين):\n${chainLines}\n\nمن موسوعة الحديث النبوي — روح وريحان`;
+    return `شجرة إسناد حديث: ${hadith.title}\n«${hadith.matn}»\nالمصدر: ${primaryBook?.bookTitle || ''} (${hadith.primaryHadithNumber})\nالدرجة: ${hadith.gradeLabel}\n\nالطرق والأسانيد (من النبي ﷺ إلى المصنّفين):\n${chainLines}\n\nمن موسوعة الحديث النبوي — ترجمان القرآن`;
   };
 
   const handleNativeShare = async () => {
@@ -2202,46 +2202,26 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
         customThemeConfig
       );
     }
-    if ((item.roleKind === 'sahabi' && idx <= 1) || idx === 1) {
+    // Only style as Sahabi when explicitly identified as Sahabi — never fabricate tabaqah/identity for unmatched narrators
+    if (item.roleKind === 'sahabi' && idx <= 1) {
       return applyCustomTreeCardTheme(
         getReferenceCardTheme({ tabaqah: 'sahabi' } as NarratorRecord, 'tabaqah', isFemale),
         'sahabi',
         customThemeConfig
       );
     }
-    if (idx === 2) {
-      return applyCustomTreeCardTheme(
-        getReferenceCardTheme({ tabaqah: 'tabii' } as NarratorRecord, 'tabaqah', isFemale),
-        'tabii',
-        customThemeConfig
-      );
-    }
-    if (idx === 3) {
-      return applyCustomTreeCardTheme(
-        getReferenceCardTheme({ tabaqah: 'atba-tabii' } as NarratorRecord, 'tabaqah', isFemale),
-        'atba',
-        customThemeConfig
-      );
-    }
-    if (idx >= total - 2) {
-      return applyCustomTreeCardTheme(
-        getReferenceCardTheme({ tabaqah: 'shaykh-musannif' } as NarratorRecord, 'tabaqah', isFemale),
-        'other',
-        customThemeConfig
-      );
-    }
     return applyCustomTreeCardTheme(
       {
-        bgLight: '#F4EFFA',
-        borderLight: '#7C3AED',
-        titleLight: '#4C1D95',
-        subLight: '#5B4B75',
-        bgDark: '#231636',
-        borderDark: '#A78BFA',
-        titleDark: '#E9D5FF',
-        subDark: '#C4B5FD',
-        accentHex: '#7C3AED',
-        badge: 'طبقة من رواة السند',
+        bgLight: '#F6F4EF',
+        borderLight: '#8B7E6A',
+        titleLight: '#2E261E',
+        subLight: '#5F5548',
+        bgDark: '#1F1C18',
+        borderDark: '#8B7E6A',
+        titleDark: '#F3EDE2',
+        subDark: '#C2B7A6',
+        accentHex: '#8B7E6A',
+        badge: 'راوٍ في السند',
         ...buildJarhThemeFields('majhul', isFemale, false)
       },
       'other',
@@ -2353,17 +2333,18 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
       }))
     }));
 
+    const isLongChain = allPaths.some((p) => p.length >= 14);
     const layout = computeBranchingTreeLayout<ParsedIsnadNodeItem>(routes, {
-      multiColNodeWidth: 244,
-      singleColNodeWidth: 304,
-      baseNodeHeight: showDetails ? 68 : 48,
-      extraRowHeight: 18,
-      colGap: 20,
-      rowGap: 36,
-      padX: 24,
-      padY: 20,
-      minCanvasWidth: 340,
-      collectorMergeMaxDepthDiff: 1,
+      multiColNodeWidth: isLongChain ? 216 : 244,
+      singleColNodeWidth: isLongChain ? 276 : 304,
+      baseNodeHeight: isLongChain ? (showDetails ? 60 : 44) : showDetails ? 68 : 48,
+      extraRowHeight: isLongChain ? 14 : 18,
+      colGap: isLongChain ? 16 : 20,
+      rowGap: isLongChain ? 24 : 36,
+      padX: isLongChain ? 16 : 24,
+      padY: isLongChain ? 14 : 20,
+      minCanvasWidth: 320,
+      collectorMergeMaxDepthDiff: 2,
       collapsedKeys,
       needsExtraHeight: (data) => {
         const it = data as ParsedIsnadNodeItem;
@@ -2606,7 +2587,8 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
     const el = scrollRef.current;
     if (!el) return;
     const availW = Math.max(280, el.clientWidth - 24);
-    const fit = Math.min(1.05, Math.max(0.55, Number((availW / liveUnifiedLayout.totalWidth).toFixed(2))));
+    // Keep zoom >= 0.78 on long chains so Arabic narrator names stay legible on mobile screens
+    const fit = Math.min(1.05, Math.max(0.78, Number((availW / liveUnifiedLayout.totalWidth).toFixed(2))));
     setZoom(fit);
   };
 

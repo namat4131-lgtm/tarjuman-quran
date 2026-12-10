@@ -22,16 +22,16 @@ export interface KidsChapterMeta {
 }
 
 export const KIDS_10_CHAPTERS_META: KidsChapterMeta[] = [
-  { chapterNumber: 1, id: 'tawhid', group: 'aqeedah', title: 'العقيدة والتوحيد', emoji: '🕋', questionsCount: 45 },
-  { chapterNumber: 2, id: 'pillars', group: 'pillars', title: 'أركان الإسلام والإيمان', emoji: '🏛️', questionsCount: 45 },
-  { chapterNumber: 3, id: 'quran', group: 'quran', title: 'القرآن الكريم وعلومه', emoji: '📖', questionsCount: 45 },
-  { chapterNumber: 4, id: 'prophets', group: 'prophets', title: 'قصص الأنبياء', emoji: '🌙', questionsCount: 45 },
-  { chapterNumber: 5, id: 'sirah', group: 'sirah', title: 'السيرة النبوية', emoji: '🌙', questionsCount: 45 },
-  { chapterNumber: 6, id: 'akhlaq', group: 'akhlaq', title: 'الأخلاق والآداب الإسلامية', emoji: '🌿', questionsCount: 45 },
-  { chapterNumber: 7, id: 'salah', group: 'ibadat', title: 'العبادات والطهارة والصلاة', emoji: '💧', questionsCount: 45 },
-  { chapterNumber: 8, id: 'sahaba', group: 'sahaba', title: 'الصحابة والصحابيات', emoji: '🛡️', questionsCount: 45 },
-  { chapterNumber: 9, id: 'birr', group: 'birr', title: 'بر الوالدين وصلة الرحم', emoji: '❤️', questionsCount: 45 },
-  { chapterNumber: 10, id: 'adhkar', group: 'adhkar', title: 'الآداب اليومية والأذكار', emoji: '🤲', questionsCount: 45 }
+  { chapterNumber: 1, id: 'tawhid', group: 'aqeedah', title: 'العقيدة والتوحيد', emoji: '🕋', questionsCount: 145 },
+  { chapterNumber: 2, id: 'pillars', group: 'pillars', title: 'أركان الإسلام والإيمان', emoji: '🏛️', questionsCount: 145 },
+  { chapterNumber: 3, id: 'quran', group: 'quran', title: 'القرآن الكريم وعلومه', emoji: '📖', questionsCount: 145 },
+  { chapterNumber: 4, id: 'prophets', group: 'prophets', title: 'قصص الأنبياء', emoji: '🌙', questionsCount: 145 },
+  { chapterNumber: 5, id: 'sirah', group: 'sirah', title: 'السيرة النبوية', emoji: '🌙', questionsCount: 145 },
+  { chapterNumber: 6, id: 'akhlaq', group: 'akhlaq', title: 'الأخلاق والآداب الإسلامية', emoji: '🌿', questionsCount: 145 },
+  { chapterNumber: 7, id: 'salah', group: 'ibadat', title: 'العبادات والطهارة والصلاة', emoji: '💧', questionsCount: 145 },
+  { chapterNumber: 8, id: 'sahaba', group: 'sahaba', title: 'الصحابة والصحابيات', emoji: '🛡️', questionsCount: 145 },
+  { chapterNumber: 9, id: 'birr', group: 'birr', title: 'بر الوالدين وصلة الرحم', emoji: '❤️', questionsCount: 145 },
+  { chapterNumber: 10, id: 'adhkar', group: 'adhkar', title: 'الآداب اليومية والأذكار', emoji: '🤲', questionsCount: 145 }
 ];
 
 export interface KidsVerifiedQuestionRecord extends ImportedQuestionRecord {
