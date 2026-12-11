@@ -33,11 +33,19 @@ import { getCurrentHourlyVerse, HourlyVerseItem } from '../data/hourlyVersesData
 import { 
   getHijriDate, 
   getGregorianDate, 
-  convertHijriToGregorian, 
-  HIJRI_MONTHS_AR, 
-  GREGORIAN_MONTHS_SHORT_AR 
+  convertHijriToGregorian
 } from '../data/prayerData';
 import { TRANSLATIONS, OFFICIAL_APP_LOGO_URL, getLanguageDir, isRtlLanguage } from '../utils/i18n';
+import {
+  formatLocalizedGregorianDate,
+  formatLocalizedHijriDate,
+  formatLocalizedSurahLabel,
+  localizeTimeString,
+  localizeDurationString,
+  WEEKDAYS_BY_LANG,
+  GREGORIAN_MONTHS_BY_LANG,
+  HIJRI_MONTHS_BY_LANG
+} from '../utils/surahNamesI18n';
 
 interface HomeViewProps {
   setCurrentView: (view: ViewType) => void;
@@ -80,6 +88,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   // Computed conversion result
   const convertedResult = React.useMemo(() => {
+    const localizedHijriMonths = HIJRI_MONTHS_BY_LANG[language] || HIJRI_MONTHS_BY_LANG.ar;
+    const localizedGregMonths = GREGORIAN_MONTHS_BY_LANG[language] || GREGORIAN_MONTHS_BY_LANG.ar;
+    const localizedWeekdays = WEEKDAYS_BY_LANG[language] || WEEKDAYS_BY_LANG.ar;
+
+    const formatH = (d: number, m: number, y: number) => {
+      const mName = localizedHijriMonths[m - 1] || '';
+      if (language === 'en') return `${d} ${mName} ${y} AH`;
+      if (language === 'tr') return `${d} ${mName} ${y}`;
+      if (language === 'ku') return `${d}ی ${mName}ی ${y} کۆچی`;
+      return `${d} ${mName} ${y} هـ`;
+    };
+    const formatG = (d: number, m: number, y: number) => {
+      const mName = localizedGregMonths[m - 1] || '';
+      if (language === 'en') return `${mName} ${d}, ${y}`;
+      if (language === 'tr') return `${d} ${mName} ${y}`;
+      if (language === 'ku') return `${d}ی ${mName}ی ${y}`;
+      return `${d} ${mName} ${y} م`;
+    };
+
     if (convertDirection === 'g2h') {
       const safeYear = Math.max(1900, Math.min(2100, gYear || 2026));
       const safeMonth = Math.max(1, Math.min(12, gMonth || 1));
@@ -87,26 +114,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
       const safeDay = Math.max(1, Math.min(maxDaysInMonth, gDay || 1));
       const targetGDate = new Date(safeYear, safeMonth - 1, safeDay, 12, 0, 0);
       const resH = getHijriDate(targetGDate);
-      const resG = getGregorianDate(targetGDate);
       return {
-        weekday: resG.weekdayName,
-        hijriFormatted: `${resH.day} ${resH.monthName} ${resH.year} هـ`,
-        gregorianFormatted: `${resG.day} ${resG.monthShortName} ${resG.year} م`
+        weekday: localizedWeekdays[targetGDate.getDay()] || todayGregorian.weekdayName,
+        hijriFormatted: formatH(resH.day, resH.month, resH.year),
+        gregorianFormatted: formatG(safeDay, safeMonth, safeYear)
       };
     } else {
       const safeHYear = Math.max(1350, Math.min(1500, hYear || 1448));
       const safeHMonth = Math.max(1, Math.min(12, hMonth || 1));
       const safeHDay = Math.max(1, Math.min(30, hDay || 1));
       const targetGDate = convertHijriToGregorian(safeHDay, safeHMonth, safeHYear);
-      const resG = getGregorianDate(targetGDate);
-      const hMonthLabel = HIJRI_MONTHS_AR[safeHMonth - 1] || '';
       return {
-        weekday: resG.weekdayName,
-        hijriFormatted: `${safeHDay} ${hMonthLabel} ${safeHYear} هـ`,
-        gregorianFormatted: `${resG.day} ${resG.monthShortName} ${resG.year} م`
+        weekday: localizedWeekdays[targetGDate.getDay()] || todayGregorian.weekdayName,
+        hijriFormatted: formatH(safeHDay, safeHMonth, safeHYear),
+        gregorianFormatted: formatG(targetGDate.getDate(), targetGDate.getMonth() + 1, targetGDate.getFullYear())
       };
     }
-  }, [convertDirection, gDay, gMonth, gYear, hDay, hMonth, hYear]);
+  }, [convertDirection, gDay, gMonth, gYear, hDay, hMonth, hYear, language, todayGregorian.weekdayName]);
 
   const handleResetConverterToToday = () => {
     const now = new Date();
@@ -269,36 +293,46 @@ export const HomeView: React.FC<HomeViewProps> = ({
     }
   ];
 
-  const hijriDisplayStr = `${todayHijri.day} ${todayHijri.monthName} ${todayHijri.year} هـ`;
-  const gregorianDisplayStr = `${todayGregorian.day} ${todayGregorian.monthShortName} ${todayGregorian.year} م`;
+  const hijriDisplayStr = formatLocalizedHijriDate(currentDate, language);
+  const gregorianDisplayStr = formatLocalizedGregorianDate(currentDate, language, { includeWeekday: false });
+  const localizedWeekday = (WEEKDAYS_BY_LANG[language] || WEEKDAYS_BY_LANG.ar)[currentDate.getDay()];
 
+  const localizePrayerName = (arName: string): string => {
+    if (arName.includes('الفجر')) return t.fajr;
+    if (arName.includes('الشروق')) return t.sunrise;
+    if (arName.includes('الظهر')) return t.dhuhr;
+    if (arName.includes('العصر')) return t.asr;
+    if (arName.includes('المغرب')) return t.maghrib;
+    if (arName.includes('العشاء')) return t.isha;
+    return arName;
+  };
+
+  const localizedSurahLabel = formatLocalizedSurahLabel(hourlyVerse.surahName, language);
   const localizedSurahRef =
     language === 'en'
-      ? `Surah ${hourlyVerse.surahNameEn} — Verse ${hourlyVerse.verseNumber}`
+      ? `${localizedSurahLabel} — Verse ${hourlyVerse.verseNumber}`
       : language === 'tr'
-      ? `${hourlyVerse.surahNameEn} Suresi — ${hourlyVerse.verseNumber}. Ayet`
-      : language === 'kmr'
-      ? `Sûreya ${hourlyVerse.surahNameEn} — Ayeta ${hourlyVerse.verseNumber}`
+      ? `${localizedSurahLabel} — ${hourlyVerse.verseNumber}. Ayet`
       : language === 'ku'
-      ? `سوورەتی ${hourlyVerse.surahNameKu} — ئایەتی ${hourlyVerse.verseNumber}`
-      : `سورة ${hourlyVerse.surahName} — الآية ${hourlyVerse.verseNumber}`;
+      ? `${localizedSurahLabel} — ئایەتی ${hourlyVerse.verseNumber}`
+      : `${localizedSurahLabel} — الآية ${hourlyVerse.verseNumber}`;
 
   const localizedThemeBadge =
-    language === 'en' || language === 'tr' || language === 'kmr'
+    language === 'en' || language === 'tr'
       ? hourlyVerse.themeEn
       : language === 'ku'
       ? hourlyVerse.themeKu
       : hourlyVerse.theme;
 
   const localizedExplanation =
-    language === 'en' || language === 'tr' || language === 'kmr'
+    language === 'en' || language === 'tr'
       ? hourlyVerse.explanationEn
       : language === 'ku'
       ? hourlyVerse.explanationKu
       : hourlyVerse.explanation;
 
   const localizedTafsirSource =
-    language === 'en' || language === 'tr' || language === 'kmr'
+    language === 'en' || language === 'tr'
       ? hourlyVerse.tafsirSourceEn
       : language === 'ku'
       ? hourlyVerse.tafsirSourceKu
@@ -342,7 +376,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               >
                 <Calendar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                 <span className="font-bold text-amber-400 dark:text-amber-300">
-                  {todayGregorian.weekdayName}
+                  {localizedWeekday}
                 </span>
                 <span className="opacity-40">|</span>
                 {/* Primary Date */}
@@ -471,7 +505,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           : 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600'
                       }`}
                     >
-                      {GREGORIAN_MONTHS_SHORT_AR.map((mName, idx) => (
+                      {(GREGORIAN_MONTHS_BY_LANG[language] || GREGORIAN_MONTHS_BY_LANG.ar).map((mName, idx) => (
                         <option key={mName} value={idx + 1}>
                           {idx + 1} - {mName}
                         </option>
@@ -522,7 +556,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           : 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600'
                       }`}
                     >
-                      {HIJRI_MONTHS_AR.map((mName, idx) => (
+                      {(HIJRI_MONTHS_BY_LANG[language] || HIJRI_MONTHS_BY_LANG.ar).map((mName, idx) => (
                         <option key={mName} value={idx + 1}>
                           {idx + 1} - {mName}
                         </option>
@@ -575,13 +609,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <ShieldCheck className="w-4 h-4 text-emerald-500" />
               <span className={`text-xs ${theme === 'dark' ? 'text-neutral-200' : 'text-stone-800'}`}>
                 {language === 'en'
-                  ? (isMorning ? 'Time for Morning Prayers' : isEvening ? 'Time for Evening Prayers' : 'Keep your tongue moist with Adhkar')
+                  ? (isMorning ? 'Time for Morning Adhkar' : isEvening ? 'Time for Evening Adhkar' : 'Keep your tongue moist with the remembrance of Allah')
                   : language === 'tr'
                   ? (isMorning ? 'Sabah Zikirleri Vakti' : isEvening ? 'Akşam Zikirleri Vakti' : 'Dilinizi Allah’ın Zikriyle Meşgul Edin')
-                  : language === 'kmr'
-                  ? (isMorning ? 'Dema Zikrên Sibehê ye' : isEvening ? 'Dema Zikrên Êvarê ye' : 'Zimanê xwe bi zikrê Xwedê şil bihêle')
                   : language === 'ku'
-                  ? (isMorning ? 'کاتی زیکرەکانی بەیانیانە' : isEvening ? 'کاتی زیکرەکانی ئێوارانە' : 'دەم و زمانت ئاوەدانی یاد بکە')
+                  ? (isMorning ? 'کاتی زیکرەکانی بەیانیانە' : isEvening ? 'کاتی زیکرەکانی ئێوارانە' : 'دەم و زمانت بە یادی خوا ئاوەدان بکەرەوە')
                   : (isMorning ? 'حان وقت أذكار الصباح المباركة' : isEvening ? 'حان وقت أذكار المساء وحفظ الليل' : 'حافظ على أذكار اليوم والليلة')}
               </span>
             </div>
@@ -592,7 +624,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               }`}
             >
               <span>{t.adhkar}</span>
-              <ArrowLeft className="w-3 h-3" />
+              <ArrowLeft className={`w-3 h-3 ${!isRtl ? 'rotate-180' : ''}`} />
             </button>
           </div>
         </div>
@@ -617,11 +649,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
               <div>
                 <h3 className={`text-sm font-bold ${theme === 'dark' ? 'text-neutral-200' : 'text-stone-900'}`}>
-                  {t.nextPrayer}: <span className={`${theme === 'dark' ? 'text-amber-300 font-extrabold' : 'text-amber-800 font-black'}`}>{prayerData.nextPrayer}</span>
-                  <span className="font-mono text-xs opacity-75 mr-2">({prayerData.nextPrayerTime})</span>
+                  {t.nextPrayer}: <span className={`${theme === 'dark' ? 'text-amber-300 font-extrabold' : 'text-amber-800 font-black'}`}>{localizePrayerName(prayerData.nextPrayer)}</span>
+                  <span className="font-mono text-xs opacity-75 ms-2">({localizeTimeString(prayerData.nextPrayerTime, language)})</span>
                 </h3>
                 <p className={`text-xs ${theme === 'dark' ? 'text-neutral-400' : 'text-stone-500'}`}>
-                  {t.timeRemainingPrefix}{prayerData.timeRemaining}
+                  {t.timeRemainingPrefix}{localizeDurationString(prayerData.timeRemaining, language)}
                 </p>
               </div>
             </div>
@@ -632,7 +664,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 : 'bg-stone-100 text-amber-950 border-stone-200 group-hover:border-amber-400'
             }`}>
               <span>{t.prayer}</span>
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft className={`w-3.5 h-3.5 ${!isRtl ? 'rotate-180' : ''}`} />
             </span>
           </div>
 
@@ -667,7 +699,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <div className="text-[11px] mb-0.5 flex items-center justify-center gap-1">
                     <span>{item.name}</span>
                   </div>
-                  <div className="text-[11px] sm:text-xs font-bold tracking-tight font-mono">{item.time}</div>
+                  <div className="text-[11px] sm:text-xs font-bold tracking-tight font-mono">{localizeTimeString(item.time, language)}</div>
                 </div>
               );
             })}
@@ -679,6 +711,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           selectedCity={selectedCity}
           prayerSettings={prayerSettings}
           theme={theme}
+          language={language}
           currentTime={currentDate}
           compact
         />
@@ -698,8 +731,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 ? 'Verse & Reflection (Updated Hourly)'
                 : language === 'tr'
                 ? 'Ayet ve Tefekkür (Saatlik Yenilenir)'
-                : language === 'kmr'
-                ? 'Ayet û Raman (Her Saet Nû Dibe)'
                 : language === 'ku'
                 ? 'ئایەت و تێڕامان (هەموو کاتژمێرێک نوێ دەبێتەوە)'
                 : 'آية وتدبر (تتجدد كل ساعة)'}

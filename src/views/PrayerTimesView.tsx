@@ -22,8 +22,13 @@ import {
   DEFAULT_PRAYER_SETTINGS,
   CALCULATION_METHODS
 } from '../data/prayerCalculation';
-import { getHijriDate } from '../data/prayerData';
-import { ViewType, Theme } from '../types';
+import { ViewType, Theme, Language } from '../types';
+import { getLanguageDir, isRtlLanguage } from '../utils/i18n';
+import {
+  formatLocalizedHijriDate,
+  localizeTimeString,
+  localizeDurationString
+} from '../utils/surahNamesI18n';
 
 interface PrayerTimesViewProps {
   selectedCity: CityLocation;
@@ -32,6 +37,7 @@ interface PrayerTimesViewProps {
   onOpenCitySelector?: () => void;
   prayerSettings?: PrayerCalculationSettings;
   theme?: Theme;
+  language?: Language;
 }
 
 export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
@@ -39,9 +45,12 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
   setCurrentView,
   onOpenCitySelector,
   prayerSettings = DEFAULT_PRAYER_SETTINGS,
-  theme = 'dark'
+  theme = 'dark',
+  language = 'ar'
 }) => {
   const isLight = theme === 'light';
+  const dir = getLanguageDir(language);
+  const isRtl = isRtlLanguage(language);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isAdhanEnabled, setIsAdhanEnabled] = useState(true);
 
@@ -52,7 +61,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
   }, []);
 
   const prayerData = calculatePrecisePrayerTimes(selectedCity, currentTime, prayerSettings);
-  const hijri = getHijriDate();
+  const hijriFormatted = formatLocalizedHijriDate(currentTime, language);
   const currentMethodConfig = CALCULATION_METHODS[prayerSettings.method] || CALCULATION_METHODS.Egypt;
 
   const isNextSunrise = prayerData.nextPrayer === 'الشروق';
@@ -115,7 +124,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
   ];
 
   return (
-    <div className="space-y-4 pb-28 pt-1" dir="rtl">
+    <div className="space-y-4 pb-28 pt-1" dir={dir}>
       
       {/* Top Banner Card */}
       <div
@@ -183,7 +192,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
         <div className="py-2 relative z-10">
           <p className={`text-xs font-bold mb-1 ${isLight ? 'text-amber-800' : 'text-amber-300/80'}`}>
             {isNextSunrise ? 'الموعد القادم:' : 'الصلاة القادمة:'}{' '}
-            <span className={`font-mono ${isLight ? 'text-stone-900' : 'text-white'}`}>({prayerData.nextPrayerTime})</span>
+            <span className={`font-mono ${isLight ? 'text-stone-900' : 'text-white'}`}>({localizeTimeString(prayerData.nextPrayerTime, language)})</span>
           </p>
           <h2
             className={`text-3xl sm:text-4xl font-extrabold ${
@@ -201,11 +210,13 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
                 : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
             }`}
           >
-            {isNextSunrise ? `متبقي على الشروق: ${prayerData.timeRemaining}` : `متبقي على الأذان: ${prayerData.timeRemaining}`}
+            {isNextSunrise
+              ? `متبقي على الشروق: ${localizeDurationString(prayerData.timeRemaining, language)}`
+              : `متبقي على الأذان: ${localizeDurationString(prayerData.timeRemaining, language)}`}
           </div>
         </div>
 
-        {/* Current Time and Hijri in Strict 12-Hour Format */}
+        {/* Current Time and Hijri */}
         <div
           className={`mt-5 pt-3.5 border-t flex items-center justify-between text-xs relative z-10 ${
             isLight ? 'border-amber-200/80 text-stone-600' : 'border-white/10 text-neutral-400'
@@ -213,11 +224,11 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
         >
           <div className="flex items-center gap-1.5 font-mono">
             <Clock className={`w-3.5 h-3.5 ${isLight ? 'text-amber-700' : 'text-amber-400'}`} />
-            <span>الوقت الآن: {formatDateTo12HourArabic(currentTime)}</span>
+            <span>الوقت الآن: {localizeTimeString(formatDateTo12HourArabic(currentTime), language)}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Calendar className={`w-3.5 h-3.5 ${isLight ? 'text-amber-700' : 'text-amber-400'}`} />
-            <span>{hijri.day} {hijri.monthName} {hijri.year} هـ</span>
+            <span>{hijriFormatted}</span>
           </div>
         </div>
       </div>
@@ -243,7 +254,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
       <button
         type="button"
         onClick={() => setCurrentView('qibla')}
-        className={`w-full text-right relative z-10 pointer-events-auto cursor-pointer flex items-center justify-between p-4 rounded-2xl border transition-all shadow-sm active:scale-[0.99] ${
+        className={`w-full ${isRtl ? 'text-right' : 'text-left'} relative z-10 pointer-events-auto cursor-pointer flex items-center justify-between p-4 rounded-2xl border transition-all shadow-sm active:scale-[0.99] ${
           isLight
             ? 'bg-white hover:bg-amber-50/40 border-stone-200 hover:border-amber-400'
             : 'bg-neutral-900/70 hover:bg-neutral-900 border-white/5 hover:border-amber-500/30'
@@ -347,13 +358,13 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
                 </div>
               </div>
 
-              {/* 12-Hour format (e.g. 04:35 ص, 12:15 م) */}
+              {/* Localized Prayer Time */}
               <div
-                className={`text-left font-mono font-bold text-base sm:text-lg tracking-tight ${
+                className={`${isRtl ? 'text-left' : 'text-right'} font-mono font-bold text-base sm:text-lg tracking-tight ${
                   isLight ? 'text-amber-900' : 'text-amber-200'
                 }`}
               >
-                {p.time}
+                {localizeTimeString(p.time, language)}
               </div>
             </div>
           );
@@ -364,6 +375,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
           selectedCity={selectedCity}
           prayerSettings={prayerSettings}
           theme={theme}
+          language={language}
           currentTime={currentTime}
           className="mt-3"
         />

@@ -256,8 +256,6 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             ? 'Network connection interrupted. Please check your internet and retry.'
             : language === 'tr'
             ? 'Ağ bağlantısı kesildi. Lütfen internetinizi kontrol edip tekrar deneyin.'
-            : language === 'kmr'
-            ? 'Girêdana înternetê qut bû. Ji kerema xwe înterneta xwe kontrol bike û dîsa biceribîne.'
             : language === 'ku'
             ? 'پەیوەندی ئینتەرنێت پچڕا. تکایە هێڵەکەت بپشکنە و دووبارە هەوڵ بدەرەوە.'
             : 'انقطع الاتصال بالشبكة أثناء البث. يرجى التحقق من الإنترنت والضغط على «إعادة المحاولة».'
@@ -296,6 +294,10 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
         setStreamError(
           language === 'en'
             ? 'Audio-only mode is not available for this channel because its source is video-only.'
+            : language === 'tr'
+            ? 'Bu kanalın kaynağı yalnızca görüntülü olduğu için sadece ses modu şu anda kullanılamıyor.'
+            : language === 'ku'
+            ? 'دۆخی تەنها دەنگ بۆ ئەم کەناڵە بەردەست نییە چونکە سەرچاوەکەی تەنها ڤیدیۆیە.'
             : 'وضع الصوت المستقل غير متاح حالياً لهذه القناة لأن المصدر المعتمد مرئي (فيديو) فقط.'
         );
         return;
@@ -345,30 +347,31 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
         ? 'Mekke Kanalı — Mescid-i Haram Canlı Yayın'
         : 'Medine Kanalı — Mescid-i Nebevî Canlı Yayın';
     }
-    if (language === 'kmr') {
-      return ch.id === 'makkah-quran'
-        ? 'Kanala Mekkeyê — Weşana Zindî ya Mescîda Heram'
-        : 'Kanala Medîneyê — Weşana Zindî ya Mescîda Nebewî';
-    }
     if (language === 'ku') return ch.titleKu;
     return ch.id === 'makkah-quran'
       ? 'قناة مكة — بث مباشر صوت وصورة للمسجد الحرام'
       : 'قناة المدينة — بث مباشر صوت وصورة للمسجد النبوي';
   };
 
-  const getChannelSubtitle = (ch: LiveChannelConfig) =>
-    language === 'en' || language === 'tr' || language === 'kmr'
-      ? ch.subtitleEn
-      : language === 'ku'
-      ? ch.subtitleKu
-      : ch.subtitleAr;
+  const getChannelSubtitle = (ch: LiveChannelConfig) => {
+    if (language === 'en') return ch.subtitleEn;
+    if (language === 'tr') {
+      return ch.id === 'makkah-quran'
+        ? 'Kâbe-i Muazzama’dan 24 saat kesintisiz Kur’an-ı Kerim canlı yayını'
+        : 'Mescid-i Nebevî’den 24 saat kesintisiz Sünnet-i Nebeviyye canlı yayını';
+    }
+    if (language === 'ku') return ch.subtitleKu;
+    return ch.subtitleAr;
+  };
 
-  const getChannelBadge = (ch: LiveChannelConfig) =>
-    language === 'en' || language === 'tr' || language === 'kmr'
-      ? ch.locationBadgeEn
-      : language === 'ku'
-      ? ch.locationBadgeKu
-      : ch.locationBadgeAr;
+  const getChannelBadge = (ch: LiveChannelConfig) => {
+    if (language === 'en') return ch.locationBadgeEn;
+    if (language === 'tr') {
+      return ch.id === 'makkah-quran' ? 'Mekke-i Mükerreme' : 'Medine-i Münevvere';
+    }
+    if (language === 'ku') return ch.locationBadgeKu;
+    return ch.locationBadgeAr;
+  };
 
   const withJsApiEnabled = (embedUrl: string) => {
     if (!embedUrl) return '';
@@ -418,8 +421,6 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                     ? 'Islamic Varieties (Channels, Zakat, Al-Bayan, Sunnah, Bidah & Asma wa Sifat)'
                     : language === 'tr'
                     ? 'Çeşitli Bölümler (Kanallar, Zekât, El-Beyan, 100 Sünnet, 100 Bid’at ve Esmâ-i Hüsnâ)'
-                    : language === 'kmr'
-                    ? 'Beşa Curbecur (Kanal, Zekat, El-Beyan, 100 Sunnet, 100 Bid’et û Navên Xwedê)'
                     : language === 'ku'
                     ? 'جۆراوجۆرەکان (کەناڵەکان، زەکات، بەیان، ١٠٠ سوننەت، ١٠٠ بیدعە و ناو و سیفەتەکانی خودا)'
                     : 'قسم منوعات — القنوات والزكاة والبيان والسُّنن والبدع والأسماء والصفات'}
@@ -434,8 +435,6 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                   ? 'Live Haramain channels, 4-Madhhab Zakat calculator, Al-Bayan Q&A, 100 Sunnahs, 100 Bidahs & Encyclopedia of Allah’s Names and Attributes.'
                   : language === 'tr'
                   ? 'Haremeyn canlı yayınları, 4 mezhep Zekât hesaplayıcı, El-Beyan soru-cevap, 100 Sünnet, 100 Bid’at ve Esmâ-i Hüsnâ Ansiklopedisi.'
-                  : language === 'kmr'
-                  ? 'Weşana zindî ya Heremeynan, jimêrka Zekatê, El-Beyan, 100 Sunnet, 100 Bid’et û Ansîklopediya Nav û Sîfetên Xwedê.'
                   : language === 'ku'
                   ? 'پەخشی ڕاستەوخۆی حەرەمەین، حاسیبەی زەکات، بەیان، ١٠٠ سوننەت، ١٠٠ بیدعە و ئینسکلۆپیدیای ناوە جوانەکان و سیفەتەکانی خوا.'
                   : 'يضم بث الحرمين المباشر، وحاسبة الزكاة، وقسم البيان، وموسوعتَي ١٠٠ سُنّة و١٠٠ بدعة، وموسوعة أسماء الله الحسنى وصفاته العُلى.'}

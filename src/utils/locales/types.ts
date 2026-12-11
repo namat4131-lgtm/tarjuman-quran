@@ -17,7 +17,6 @@ export interface TranslationAdminOverride {
   en?: string;
   tr?: string;
   ku?: string;
-  kmr?: string;
   status: Record<NonArabicLanguage, TranslationStatus>;
   sourceNote?: string;
   translator?: string;

@@ -36,8 +36,7 @@ interface TranslationAdminPanelProps {
 const TARGET_LANGS: Array<{ code: NonArabicLanguage; label: string; dir: 'rtl' | 'ltr' }> = [
   { code: 'en', label: 'English (LTR)', dir: 'ltr' },
   { code: 'tr', label: 'Türkçe (LTR)', dir: 'ltr' },
-  { code: 'ku', label: 'کوردی سۆرانی (RTL)', dir: 'rtl' },
-  { code: 'kmr', label: 'Kurdî Kurmancî (LTR)', dir: 'ltr' }
+  { code: 'ku', label: 'کوردی سۆرانی (RTL)', dir: 'rtl' }
 ];
 
 const STATUS_LABELS: Record<TranslationStatus, string> = {
@@ -66,14 +65,12 @@ export const TranslationAdminPanel: React.FC<TranslationAdminPanelProps> = ({
   const [draftValues, setDraftValues] = useState<Record<NonArabicLanguage, string>>({
     en: '',
     tr: '',
-    ku: '',
-    kmr: ''
+    ku: ''
   });
   const [draftStatus, setDraftStatus] = useState<Record<NonArabicLanguage, TranslationStatus>>({
     en: 'complete',
     tr: 'complete',
-    ku: 'complete',
-    kmr: 'complete'
+    ku: 'complete'
   });
   const [draftSourceNote, setDraftSourceNote] = useState('');
   const [draftTranslator, setDraftTranslator] = useState('');
@@ -102,7 +99,7 @@ export const TranslationAdminPanel: React.FC<TranslationAdminPanelProps> = ({
     return allKeys.filter((k) => {
       if (k.toLowerCase().includes(q)) return true;
       const ov = overrides[k];
-      for (const lang of ['en', 'tr', 'ku', 'kmr'] as NonArabicLanguage[]) {
+      for (const lang of ['en', 'tr', 'ku'] as NonArabicLanguage[]) {
         const val = (ov && ov[lang]) || packs?.[lang]?.exact[k] || '';
         if (val.toLowerCase().includes(q)) return true;
       }
@@ -116,14 +113,12 @@ export const TranslationAdminPanel: React.FC<TranslationAdminPanelProps> = ({
     setDraftValues({
       en: ov?.en ?? packs?.en.exact[key] ?? '',
       tr: ov?.tr ?? packs?.tr.exact[key] ?? '',
-      ku: ov?.ku ?? packs?.ku.exact[key] ?? '',
-      kmr: ov?.kmr ?? packs?.kmr.exact[key] ?? ''
+      ku: ov?.ku ?? packs?.ku.exact[key] ?? ''
     });
     setDraftStatus({
       en: ov?.status?.en ?? (packs?.en.exact[key] ? 'complete' : 'unavailable'),
       tr: ov?.status?.tr ?? (packs?.tr.exact[key] ? 'complete' : 'unavailable'),
-      ku: ov?.status?.ku ?? (packs?.ku.exact[key] ? 'complete' : 'unavailable'),
-      kmr: ov?.status?.kmr ?? (packs?.kmr.exact[key] ? 'complete' : 'unavailable')
+      ku: ov?.status?.ku ?? (packs?.ku.exact[key] ? 'complete' : 'unavailable')
     });
     setDraftSourceNote(ov?.sourceNote || '');
     setDraftTranslator(ov?.translator || '');
@@ -143,7 +138,6 @@ export const TranslationAdminPanel: React.FC<TranslationAdminPanelProps> = ({
       en: draftValues.en.trim(),
       tr: draftValues.tr.trim(),
       ku: draftValues.ku.trim(),
-      kmr: draftValues.kmr.trim(),
       status: draftStatus,
       sourceNote: draftSourceNote.trim(),
       translator: draftTranslator.trim(),
@@ -189,10 +183,10 @@ export const TranslationAdminPanel: React.FC<TranslationAdminPanelProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-extrabold">
-                نظام إدارة الترجمات وتقرير التدقيق الشامل (٤ لغات / ٥ أنماط)
+                نظام إدارة الترجمات وتقرير التدقيق الشامل (٤ لغات)
               </h2>
               <p className="text-xs opacity-75 mt-0.5">
-                إدارة النصوص باللغات: العربية (RTL)، الإنجليزية (LTR)، التركية (LTR)، الكردية السورانية (RTL)، والكردية الكرمانجية (LTR).
+                إدارة النصوص باللغات الأربع: العربية (RTL)، الإنجليزية (LTR)، التركية (LTR)، والكردية السورانية (RTL).
               </p>
             </div>
           </div>
@@ -227,7 +221,7 @@ export const TranslationAdminPanel: React.FC<TranslationAdminPanelProps> = ({
               <FileCheck2 className="w-4 h-4 text-emerald-500" />
               <span>تقرير الفحص الآلي لتغطية اللغات والاتجاهات (RTL / LTR)</span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {LANGUAGE_OPTIONS.map((opt) => {
                 const count = stats.counts[opt.code] ?? 0;
                 const pct = stats.totalKeys > 0 ? Math.round((count / stats.totalKeys) * 100) : 100;
@@ -406,7 +400,6 @@ export const TranslationAdminPanel: React.FC<TranslationAdminPanelProps> = ({
             const enVal = ov?.en || packs?.en.exact[key] || '—';
             const trVal = ov?.tr || packs?.tr.exact[key] || '—';
             const kuVal = ov?.ku || packs?.ku.exact[key] || '—';
-            const kmrVal = ov?.kmr || packs?.kmr.exact[key] || '—';
             const isCustomized = Boolean(ov);
 
             return (
@@ -446,7 +439,7 @@ export const TranslationAdminPanel: React.FC<TranslationAdminPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
                   <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5" dir="ltr">
                     <span className="font-bold opacity-60 mr-1">EN:</span>
                     <span>{enVal}</span>
@@ -458,10 +451,6 @@ export const TranslationAdminPanel: React.FC<TranslationAdminPanelProps> = ({
                   <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5" dir="rtl">
                     <span className="font-bold opacity-60 ml-1">سۆرانی:</span>
                     <span>{kuVal}</span>
-                  </div>
-                  <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5" dir="ltr">
-                    <span className="font-bold opacity-60 mr-1">KMR:</span>
-                    <span>{kmrVal}</span>
                   </div>
                 </div>
 

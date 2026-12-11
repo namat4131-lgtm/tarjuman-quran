@@ -204,7 +204,7 @@ export default function App() {
     setPreviewColorTheme(null);
   }, [authUser?.id]);
 
-  // Language state: ar (العربية RTL) | en (English LTR) | tr (Türkçe LTR) | ku (کوردی سۆرانی RTL) | kmr (Kurdî Kurmancî LTR)
+  // Language state: ar (العربية RTL) | en (English LTR) | tr (Türkçe LTR) | ku (کوردی سۆرانی RTL)
   const [language, setLanguage] = useState<Language>(() => {
     try {
       return normalizeStoredLanguage(localStorage.getItem('nur_language'));
@@ -563,6 +563,7 @@ export default function App() {
             onOpenCitySelector={() => setIsCitySelectorOpen(true)}
             prayerSettings={prayerSettings}
             theme={theme}
+            language={language}
           />
         )}
 

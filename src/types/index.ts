@@ -24,7 +24,7 @@ export type ViewType =
   | 'owner';
 
 export type Theme = 'dark' | 'light';
-export type Language = 'ar' | 'en' | 'tr' | 'ku' | 'kmr';
+export type Language = 'ar' | 'en' | 'tr' | 'ku';
 
 export interface SurahMeta {
   number: number;

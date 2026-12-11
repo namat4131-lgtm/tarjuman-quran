@@ -82,10 +82,102 @@ function toArabicDigitsLocal(num: number): string {
   return String(num).replace(/\d/g, (d) => digits[Number(d)]);
 }
 
+const TarteelAyahEndMarker: React.FC<{
+  ayahNumber: number;
+  isDark: boolean;
+  isActive?: boolean;
+  isRevealed?: boolean;
+}> = ({ ayahNumber, isDark, isActive = false, isRevealed = false }) => {
+  const label = toArabicDigitsLocal(ayahNumber);
+  const numFontSize =
+    ayahNumber >= 100
+      ? 'text-[9.5px] sm:text-[10px]'
+      : ayahNumber >= 10
+      ? 'text-[10.5px] sm:text-[11px]'
+      : 'text-[11.5px] sm:text-[12px]';
+
+  const outerFill = isActive
+    ? isDark
+      ? '#064e3b'
+      : '#ecfdf5'
+    : isDark
+    ? '#231f18'
+    : '#f2ead7';
+  const outerStroke = isActive
+    ? isDark
+      ? '#34d399'
+      : '#047857'
+    : isDark
+    ? '#b99b66'
+    : '#9e8252';
+  const innerFill = isActive
+    ? isDark
+      ? '#0a2e24'
+      : '#ffffff'
+    : isDark
+    ? '#181510'
+    : '#fbf8ef';
+  const innerStroke = isActive
+    ? isDark
+      ? '#6ee7b7'
+      : '#10b981'
+    : isDark
+    ? '#9e8252'
+    : '#b59a6a';
+  const dotFill = isActive
+    ? isDark
+      ? '#34d399'
+      : '#047857'
+    : isDark
+    ? '#c9ad78'
+    : '#8b6f3e';
+  const textColorClass = isActive
+    ? isDark
+      ? 'text-emerald-200'
+      : 'text-emerald-900'
+    : isDark
+    ? isRevealed
+      ? 'text-[#f3deb0]'
+      : 'text-[#d8bf8c]'
+    : isRevealed
+    ? 'text-[#2b2216]'
+    : 'text-[#5c4520]';
+
+  return (
+    <span
+      data-testid="tarteel-ayah-end-marker"
+      className="inline-flex items-center justify-center relative align-middle mx-[4px] w-[24px] h-[24px] sm:w-[26px] sm:h-[26px] select-none shrink-0"
+      style={{ verticalAlign: 'middle' }}
+      aria-label={`آية ${label}`}
+    >
+      <svg viewBox="0 0 36 36" className="w-full h-full overflow-visible" fill="none">
+        <path
+          d="M18 1.8 L22.2 4.6 L27.2 4.2 L29.6 8.6 L33.8 11.4 L32.8 16.3 L34.8 20.9 L31.4 24.7 L30.6 29.6 L25.7 30.8 L22.2 34.4 L18 32.2 L13.8 34.4 L10.3 30.8 L5.4 29.6 L4.6 24.7 L1.2 20.9 L3.2 16.3 L2.2 11.4 L6.4 8.6 L8.8 4.2 L13.8 4.6 Z"
+          fill={outerFill}
+          stroke={outerStroke}
+          strokeWidth="1.35"
+        />
+        <circle cx="18" cy="18" r="11.6" fill={innerFill} stroke={innerStroke} strokeWidth="1.05" />
+        <circle cx="18" cy="18" r="9.8" stroke={innerStroke} strokeWidth="0.55" strokeDasharray="1.5 1.5" opacity="0.7" />
+        <circle cx="18" cy="4.8" r="1.1" fill={dotFill} />
+        <circle cx="18" cy="31.2" r="1.1" fill={dotFill} />
+        <circle cx="4.8" cy="18" r="1.1" fill={dotFill} />
+        <circle cx="31.2" cy="18" r="1.1" fill={dotFill} />
+      </svg>
+      <span
+        className={`absolute inset-0 flex items-center justify-center font-extrabold leading-none pt-[1px] ${numFontSize} ${textColorClass}`}
+        style={{ fontFamily: "'Cairo', system-ui, sans-serif" }}
+      >
+        {label}
+      </span>
+    </span>
+  );
+};
+
 /**
  * 100% Free Tarteel-style Voice Recitation Training Overlay
- * - Starts with a completely blank Mushaf page (zero verses visible)
- * - Listens to user voice via microphone and reveals verses sequentially (آية آية)
+ * - Displays all page ayahs in their exact positions and lengths as blank dashes with end-of-ayah markers & numbers (no verse text visible)
+ * - Listens to user voice via microphone and reveals each ayah in place when recited correctly
  * - Alerts immediately with visual highlighting when a recitation mismatch occurs and lets user retry the ayah
  * - Includes an explicit Exit button restoring the full normal Mushaf page
  */
@@ -121,6 +213,7 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
   const shouldKeepListeningRef = useRef<boolean>(true);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const activeAyahRef = useRef<HTMLSpanElement | null>(null);
 
   // Refs synced with latest state so SpeechRecognition callbacks never read stale closures
   const revealedCountRef = useRef<number>(revealedCount);
@@ -143,24 +236,32 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
     saveLastTarteelPage(currentPage);
   }, [currentPage]);
 
-  // Reset blank page state when changing Mushaf page
+  // Reset training state and scroll to top when changing Mushaf page
   useEffect(() => {
     setRevealedCount(0);
     setMatchedWordIdx(0);
     setErrorState(null);
     setShowNextWordHint(false);
     setLastHeardText('');
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, [currentPage]);
 
-  // Auto-scroll gently as ayahs are revealed
+  // Gently keep the currently active ayah in view as the user progresses through the page
   useEffect(() => {
-    if (scrollContainerRef.current && revealedCount > 0) {
+    if (revealedCount > 0 && activeAyahRef.current) {
+      activeAyahRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    } else if (isPageCompleted && scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({
         top: scrollContainerRef.current.scrollHeight,
         behavior: 'smooth'
       });
     }
-  }, [revealedCount, matchedWordIdx]);
+  }, [revealedCount, isPageCompleted]);
 
   // Pause any background Quran audio when entering Tarteel voice training mode
   useEffect(() => {
@@ -527,7 +628,7 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
         </div>
       )}
 
-      {/* Main Blank Mushaf Training Canvas — Starts Empty and Reveals Ayahs Sequentially */}
+      {/* Main Mushaf Training Canvas — Displays Exact-Length Blank Dashes & Ayah End Markers, Revealing Ayahs In Place */}
       <div
         ref={scrollContainerRef}
         className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 flex flex-col"
@@ -537,104 +638,144 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
             <div className="w-7 h-7 rounded-full border-2 border-current border-t-transparent animate-spin" />
             <p className="text-xs font-bold">جاري تجهيز آيات الصفحة للتدريب...</p>
           </div>
-        ) : revealedCount === 0 && matchedWordIdx === 0 && !errorState ? (
-          /* Blank Mushaf page before the user starts reciting */
-          <div
-            data-testid="tarteel-blank-state"
-            className="flex-1 flex flex-col items-center justify-center text-center px-3 select-none"
-          >
-            <div
-              className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 border ${
-                isListening
-                  ? isDark
-                    ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
-                    : 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                  : isDark
-                  ? 'bg-white/5 border-white/15 text-amber-300'
-                  : 'bg-[#f4ede0] border-[#d5c49e] text-[#6b5023]'
-              }`}
-            >
-              <Mic className={`w-6 h-6 ${isListening ? 'animate-pulse' : ''}`} />
-            </div>
-            <p className="text-sm sm:text-base font-extrabold mb-1">
-              الصفحة مخفية للتسميع — ابدأ التلاوة بصوتك
-            </p>
-            <p
-              className={`text-xs max-w-xs leading-relaxed ${
-                isDark ? 'text-neutral-400' : 'text-[#6c5b3e]'
-              }`}
-            >
-              ستظهر الآيات آيةً آية مع قراءتك الصحيحة، وسينبّهك التطبيق فوراً عند أي خطأ مع إمكانية إعادة الآية.
-            </p>
-            {lastHeardText && (
-              <p
-                className={`mt-3 text-[11.5px] px-3 py-1 rounded-xl border max-w-xs truncate ${
-                  isDark
-                    ? 'bg-white/5 border-white/10 text-neutral-300'
-                    : 'bg-[#f4ede0] border-[#dfd1b2] text-[#4a381d]'
-                }`}
-              >
-                المسموع: {lastHeardText}
-              </p>
-            )}
-          </div>
         ) : (
-          /* Revealed Ayahs + Active Ayah Progressive Reveal */
           <div
             data-quran-preserve="true"
-            className={`text-[24px] sm:text-[27px] leading-[2.15] text-justify ${
+            data-testid="tarteel-page-lines"
+            className={`text-[24px] sm:text-[27px] leading-[2.2] text-justify ${
               isUthmaniReady ? 'font-mushaf-uthmani' : ''
             }`}
             style={{
               fontFamily: isUthmaniReady ? undefined : MUSHAF_FAST_FALLBACK_FONT
             }}
           >
-            {/* 1. Fully revealed ayahs */}
-            {pageAyahs.slice(0, revealedCount).map((ayah) => (
-              <span
-                key={`${ayah.surah.number}:${ayah.numberInSurah}`}
-                data-testid="tarteel-revealed-ayah"
-                className="inline"
-              >
-                <span>{ayah.text}</span>{' '}
-                <span
-                  className={`inline-flex items-center justify-center mx-1 px-1.5 py-0.5 rounded-full text-[13px] font-bold align-middle border ${
-                    isDark
-                      ? 'bg-[#201c15] border-[#b99b66]/60 text-[#e8cf99]'
-                      : 'bg-[#f4ede0] border-[#c2a76f] text-[#5c4520]'
-                  }`}
-                  style={{ fontFamily: "'Cairo', system-ui, sans-serif" }}
-                >
-                  {toArabicDigitsLocal(ayah.numberInSurah)}
-                </span>{' '}
-              </span>
-            ))}
+            {pageAyahs.map((ayah, ayahIdx) => {
+              const isRevealed = ayahIdx < revealedCount;
+              const isActive = ayahIdx === revealedCount && !isPageCompleted;
+              const tokens = tokenizedAyahs[ayahIdx] || [];
+              const displayWords =
+                tokens.length > 0
+                  ? tokens.map((t) => t.display)
+                  : ayah.text.trim().split(/\s+/).filter(Boolean);
+              const startsNewSurahMidPage =
+                ayahIdx > 0 && ayah.surah.number !== pageAyahs[ayahIdx - 1].surah.number;
 
-            {/* 2. Currently recited ayah (revealing matched words + red error spot when mismatched) */}
-            {currentAyah && (matchedWordIdx > 0 || errorState) && (
-              <span
-                data-testid="tarteel-active-ayah"
-                className={`inline rounded-lg px-1 py-0.5 ${
-                  isDark ? 'bg-emerald-500/10' : 'bg-emerald-50/90'
-                }`}
-              >
-                {currentAyahTokens.slice(0, matchedWordIdx).map((tok, idx) => (
-                  <span key={`m-${idx}`}>{tok.display} </span>
-                ))}
-                {errorState && (
-                  <span
-                    data-testid="tarteel-error-highlight"
-                    className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-lg border-2 font-bold ${
-                      isDark
-                        ? 'bg-rose-500/25 border-rose-400 text-rose-200'
-                        : 'bg-rose-100 border-rose-500 text-rose-900'
-                    }`}
-                  >
-                    {currentAyahTokens[errorState.wordIndex]?.display || errorState.expectedWord}
-                  </span>
-                )}
-              </span>
-            )}
+              return (
+                <React.Fragment key={`${ayah.surah.number}:${ayah.numberInSurah}`}>
+                  {startsNewSurahMidPage && (
+                    <span
+                      aria-hidden="true"
+                      className={`block my-3 border-t border-dashed ${
+                        isDark ? 'border-[#b99b66]/30' : 'border-[#c9b382]/60'
+                      }`}
+                    />
+                  )}
+
+                  {isRevealed ? (
+                    <span
+                      data-testid="tarteel-revealed-ayah"
+                      className="inline"
+                    >
+                      <span>{ayah.text}</span>{' '}
+                      <TarteelAyahEndMarker
+                        ayahNumber={ayah.numberInSurah}
+                        isDark={isDark}
+                        isRevealed
+                      />{' '}
+                    </span>
+                  ) : isActive ? (
+                    <span
+                      ref={activeAyahRef}
+                      data-testid="tarteel-active-ayah"
+                      className="inline"
+                    >
+                      {displayWords.map((wordText, wIdx) => {
+                        if (wIdx < matchedWordIdx) {
+                          return (
+                            <React.Fragment key={`aw-${wIdx}`}>
+                              <span
+                                className={`rounded px-0.5 ${
+                                  isDark ? 'bg-emerald-500/15' : 'bg-emerald-50/90'
+                                }`}
+                              >
+                                {wordText}
+                              </span>{' '}
+                            </React.Fragment>
+                          );
+                        }
+                        if (errorState && wIdx === errorState.wordIndex) {
+                          return (
+                            <React.Fragment key={`aw-err-${wIdx}`}>
+                              <span
+                                data-testid="tarteel-error-highlight"
+                                className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-lg border-2 font-bold ${
+                                  isDark
+                                    ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                                    : 'bg-rose-100 border-rose-500 text-rose-900'
+                                }`}
+                              >
+                                {wordText}
+                              </span>{' '}
+                            </React.Fragment>
+                          );
+                        }
+                        return (
+                          <React.Fragment key={`aw-dash-${wIdx}`}>
+                            <span
+                              data-testid="tarteel-word-dash"
+                              aria-hidden="true"
+                              className="relative inline-block align-baseline select-none"
+                            >
+                              <span className="invisible pointer-events-none select-none">
+                                {wordText}
+                              </span>
+                              <span
+                                className={`pointer-events-none absolute inset-x-[1px] top-[58%] h-[2.5px] rounded-full ${
+                                  isDark ? 'bg-emerald-400/60' : 'bg-emerald-700/55'
+                                }`}
+                              />
+                            </span>{' '}
+                          </React.Fragment>
+                        );
+                      })}
+                      <TarteelAyahEndMarker
+                        ayahNumber={ayah.numberInSurah}
+                        isDark={isDark}
+                        isActive
+                      />{' '}
+                    </span>
+                  ) : (
+                    <span
+                      data-testid="tarteel-hidden-ayah"
+                      className="inline"
+                    >
+                      {displayWords.map((wordText, wIdx) => (
+                        <React.Fragment key={`hw-dash-${wIdx}`}>
+                          <span
+                            data-testid="tarteel-word-dash"
+                            aria-hidden="true"
+                            className="relative inline-block align-baseline select-none"
+                          >
+                            <span className="invisible pointer-events-none select-none">
+                              {wordText}
+                            </span>
+                            <span
+                              className={`pointer-events-none absolute inset-x-[1px] top-[58%] h-[2.5px] rounded-full ${
+                                isDark ? 'bg-[#b99b66]/40' : 'bg-[#9e8252]/55'
+                              }`}
+                            />
+                          </span>{' '}
+                        </React.Fragment>
+                      ))}
+                      <TarteelAyahEndMarker
+                        ayahNumber={ayah.numberInSurah}
+                        isDark={isDark}
+                      />{' '}
+                    </span>
+                  )}
+                </React.Fragment>
+              );
+            })}
           </div>
         )}
 

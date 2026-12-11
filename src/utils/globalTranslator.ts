@@ -2,6 +2,12 @@ import { useEffect } from 'react';
 import { Language, TRANSLATIONS, getLanguageDir, LANGUAGE_OPTIONS } from './i18n';
 import { sanitizeQuranText } from './arabicTextSanitizer';
 import {
+  findSurahEntry,
+  formatLocalizedSurahLabel,
+  getLocalizedSurahName,
+  toLatinDigits
+} from './surahNamesI18n';
+import {
   LocalePack,
   NonArabicLanguage,
   TranslationAdminOverride,
@@ -51,11 +57,6 @@ export async function loadLocalePack(language: NonArabicLanguage): Promise<Local
         pack = mod.KU_LOCALE_PACK;
         break;
       }
-      case 'kmr': {
-        const mod = await import('./locales/kmr');
-        pack = mod.KMR_LOCALE_PACK;
-        break;
-      }
     }
     loadedLocalePacks.set(language, pack);
     return pack;
@@ -68,18 +69,17 @@ export async function loadLocalePack(language: NonArabicLanguage): Promise<Local
 }
 
 /**
- * Runs a real multi-language audit across all 5 language variants (on-demand for Owner Admin Panel).
+ * Runs a real multi-language audit across all 4 supported languages (on-demand for Owner Admin Panel).
  */
 export async function runTranslationCoverageAudit(): Promise<{
   stats: TranslationCoverageStats;
   allKeys: string[];
   packs: Record<NonArabicLanguage, LocalePack>;
 }> {
-  const [en, tr, ku, kmr] = await Promise.all([
+  const [en, tr, ku] = await Promise.all([
     loadLocalePack('en'),
     loadLocalePack('tr'),
-    loadLocalePack('ku'),
-    loadLocalePack('kmr')
+    loadLocalePack('ku')
   ]);
   const overrides = getAdminOverrides();
 
@@ -87,29 +87,26 @@ export async function runTranslationCoverageAudit(): Promise<{
     ...Object.keys(en.exact),
     ...Object.keys(tr.exact),
     ...Object.keys(ku.exact),
-    ...Object.keys(kmr.exact),
     ...Object.keys(overrides)
   ]);
   const allKeys = Array.from(keySet).sort((a, b) => a.localeCompare(b, 'ar'));
 
-  const packs: Record<NonArabicLanguage, LocalePack> = { en, tr, ku, kmr };
+  const packs: Record<NonArabicLanguage, LocalePack> = { en, tr, ku };
   const counts: Record<Language, number> = {
     ar: allKeys.length,
     en: 0,
     tr: 0,
-    ku: 0,
-    kmr: 0
+    ku: 0
   };
   const missingKeys: Record<NonArabicLanguage, string[]> = {
     en: [],
     tr: [],
-    ku: [],
-    kmr: []
+    ku: []
   };
 
   for (const key of allKeys) {
     const ov = overrides[key];
-    (['en', 'tr', 'ku', 'kmr'] as NonArabicLanguage[]).forEach((lang) => {
+    (['en', 'tr', 'ku'] as NonArabicLanguage[]).forEach((lang) => {
       const value = (ov && ov[lang]?.trim()) || packs[lang].exact[key];
       if (value && value.trim().length > 0) {
         counts[lang] += 1;
@@ -135,10 +132,18 @@ export async function runTranslationCoverageAudit(): Promise<{
 }
 
 /**
- * Pure numbers, countdown timers, timestamps, and punctuation never need translation.
+ * Pure numbers, countdown timers, timestamps, and punctuation.
  */
 function isPureNumericOrSymbolText(text: string): boolean {
-  return /^[\s\d٠-٩.,:%°+\-–—/\\|()[\]{}•·!?@#&*=<>«»"'`~]+$/.test(text);
+  return /^[\s\d٠-٩۰-۹.,:%°+\-–—/\\|()[\]{}•·!?@#&*=<>«»"'`~]+$/.test(text);
+}
+
+function hasArabicIndicDigits(text: string): boolean {
+  return /[٠-٩۰-۹]/.test(text);
+}
+
+function formatNumForLang(raw: string, lang: NonArabicLanguage): string {
+  return lang === 'en' || lang === 'tr' ? toLatinDigits(raw) : raw;
 }
 
 /**
@@ -168,178 +173,291 @@ interface PatternRule {
 }
 
 const PATTERN_TRANSLATORS: PatternRule[] = [
-  // 1. "X ساعة و Y دقيقة" / "Y دقيقة"
+  // 1. Night Times Countdown (upcoming night vs tonight)
   {
-    regex: /^(?:(\d+)\s*ساعة\s*و\s*)?(\d+)\s*دقيقة$/,
+    regex: /^بقي على الثلث الأخير \(الليلة القادمة\):\s*([٠-٩\d]+)\s*ساعة\s*و\s*([٠-٩\d]+)\s*دقيقة$/,
     translate: (m, lang) => {
-      const h = m[1];
-      const min = m[2];
+      const h = formatNumForLang(m[1], lang);
+      const min = formatNumForLang(m[2], lang);
+      if (lang === 'tr') return `Son üçte bire (yarın gece): ${h} sa ${min} dk`;
+      if (lang === 'ku') return `ماوە بۆ سێیەکی کۆتایی (شەوی داهاتوو): ${h} کاتژمێر و ${min} خولەک`;
+      return `Until Last Third (tonight): ${h} hr ${min} min`;
+    }
+  },
+  {
+    regex: /^بقي على الثلث الأخير:\s*([٠-٩\d]+)\s*ساعة\s*و\s*([٠-٩\d]+)\s*دقيقة$/,
+    translate: (m, lang) => {
+      const h = formatNumForLang(m[1], lang);
+      const min = formatNumForLang(m[2], lang);
+      if (lang === 'tr') return `Son üçte bire kalan: ${h} sa ${min} dk`;
+      if (lang === 'ku') return `ماوە بۆ سێیەکی کۆتایی: ${h} کاتژمێر و ${min} خولەک`;
+      return `Until Last Third: ${h} hr ${min} min`;
+    }
+  },
+  // 2. "الثلث الأخير: HH:MM ص/م"
+  {
+    regex: /^الثلث الأخير:\s*([٠-٩\d]{1,2}:[٠-٩\d]{2})(?:\s*(ص|م))?$/,
+    translate: (m, lang) => {
+      const time = formatNumForLang(m[1], lang);
+      const suffix = m[2]
+        ? m[2] === 'ص'
+          ? lang === 'tr' ? ' ÖÖ' : lang === 'ku' ? ' ب.ن' : ' AM'
+          : lang === 'tr' ? ' ÖS' : lang === 'ku' ? ' د.ن' : ' PM'
+        : '';
+      if (lang === 'tr') return `Son Üçte Bir: ${time}${suffix}`;
+      if (lang === 'ku') return `سێیەکی کۆتایی: ${time}${suffix}`;
+      return `Last Third: ${time}${suffix}`;
+    }
+  },
+  // 3. "X ساعة و Y دقيقة" / "Y دقيقة"
+  {
+    regex: /^(?:([٠-٩\d]+)\s*ساعة\s*و\s*)?([٠-٩\d]+)\s*دقيقة$/,
+    translate: (m, lang) => {
+      const h = m[1] ? formatNumForLang(m[1], lang) : '';
+      const min = formatNumForLang(m[2], lang);
       if (lang === 'tr') return h ? `${h} sa ${min} dk` : `${min} dk`;
       if (lang === 'ku') return h ? `${h} کاتژمێر و ${min} خولەک` : `${min} خولەک`;
-      if (lang === 'kmr') return h ? `${h} saet û ${min} xulek` : `${min} xulek`;
       return h ? `${h} hr ${min} min` : `${min} min`;
     }
   },
-  // 2. "متبقي X ساعة و Y دقيقة"
+  // 4. "متبقي X ساعة و Y دقيقة"
   {
-    regex: /^متبقي\s+(?:(\d+)\s*ساعة\s*و\s*)?(\d+)\s*دقيقة$/,
+    regex: /^متبقي\s+(?:([٠-٩\d]+)\s*ساعة\s*و\s*)?([٠-٩\d]+)\s*دقيقة$/,
     translate: (m, lang) => {
-      const h = m[1];
-      const min = m[2];
+      const h = m[1] ? formatNumForLang(m[1], lang) : '';
+      const min = formatNumForLang(m[2], lang);
       if (lang === 'tr') return h ? `Kalan: ${h} sa ${min} dk` : `Kalan: ${min} dk`;
       if (lang === 'ku') return h ? `ماوە: ${h} کاتژمێر و ${min} خولەک` : `ماوە: ${min} خولەک`;
-      if (lang === 'kmr') return h ? `Mayî: ${h} saet û ${min} xulek` : `Mayî: ${min} xulek`;
       return h ? `Remaining: ${h} hr ${min} min` : `Remaining: ${min} min`;
     }
   },
-  // 3. "سورة X — الآية Y"
+  // 5. "سورة X — الآية Y" (with full 114-surah localization)
   {
-    regex: /^سورة\s+(.+?)\s*([—|-])\s*الآية\s+(.+)$/,
+    regex: /^سورة\s+(.+?)\s*([—–:\-|])\s*الآية\s+(.+)$/,
     translate: (m, lang) => {
-      if (lang === 'tr') return `${m[1]} Suresi ${m[2]} ${m[3]}. Ayet`;
-      if (lang === 'ku') return `سوورەتی ${m[1]} ${m[2]} ئایەتی ${m[3]}`;
-      if (lang === 'kmr') return `Sûreya ${m[1]} ${m[2]} Ayeta ${m[3]}`;
-      return `Surah ${m[1]} ${m[2]} Verse ${m[3]}`;
+      const surahLabel = formatLocalizedSurahLabel(m[1], lang);
+      const ayahNum = formatNumForLang(m[3].trim(), lang);
+      const sep = m[2] === ':' ? '—' : m[2];
+      if (lang === 'tr') return `${surahLabel} ${sep} ${ayahNum}. Ayet`;
+      if (lang === 'ku') return `${surahLabel} ${sep} ئایەتی ${ayahNum}`;
+      return `${surahLabel} ${sep} Verse ${ayahNum}`;
     }
   },
-  // 4. "سورة X"
+  // 6. "سورة X" (with full 114-surah localization)
   {
     regex: /^سورة\s+(.+)$/,
+    translate: (m, lang) => formatLocalizedSurahLabel(m[1], lang)
+  },
+  // 7. "الآية X" / "آية X"
+  {
+    regex: /^(?:الآية|آية)\s+([٠-٩\d\-–]+)$/,
     translate: (m, lang) => {
-      if (lang === 'tr') return `${m[1]} Suresi`;
-      if (lang === 'ku') return `سوورەتی ${m[1]}`;
-      if (lang === 'kmr') return `Sûreya ${m[1]}`;
-      return `Surah ${m[1]}`;
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n}. Ayet`;
+      if (lang === 'ku') return `ئایەتی ${n}`;
+      return `Verse ${n}`;
     }
   },
-  // 5. "الآية X"
+  // 8. Tarteel completion banner: "بارك الله فيك! أتممت تدريب الصفحة X بالكامل."
   {
-    regex: /^الآية\s+(.+)$/,
+    regex: /^بارك الله فيك!\s*أتممت تدريب الصفحة\s+([٠-٩\d]+)\s+بالكامل\.?$/,
     translate: (m, lang) => {
-      if (lang === 'tr') return `${m[1]}. Ayet`;
-      if (lang === 'ku') return `ئایەتی ${m[1]}`;
-      if (lang === 'kmr') return `Ayeta ${m[1]}`;
-      return `Verse ${m[1]}`;
+      const p = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Tebrikler! ${p}. sayfanın çalışmasını tamamen bitirdiniz.`;
+      if (lang === 'ku') return `خوا بەرەکەتت تێ بخات! ڕاهێنانی لاپەڕە ${p}ت بە تەواوی تەواو کرد.`;
+      return `Well done! You completed training for Page ${p}.`;
     }
   },
-  // 6. "صفحة X من Y" / "صفحة X"
+  // 9. "صفحة X من Y" / "صفحة X" / "ص X"
   {
-    regex: /^صفحة\s+([٠-٩\d]+)(?:\s*من\s*([٠-٩\d]+))?$/,
+    regex: /^(?:صفحة|ص)\s+([٠-٩\d]+)(?:\s*(?:من|\/)\s*([٠-٩\d]+))?$/,
     translate: (m, lang) => {
-      if (m[2]) {
-        if (lang === 'tr') return `Sayfa ${m[1]} / ${m[2]}`;
-        if (lang === 'ku') return `لاپەڕە ${m[1]} لە ${m[2]}`;
-        if (lang === 'kmr') return `Rûpel ${m[1]} ji ${m[2]}`;
-        return `Page ${m[1]} of ${m[2]}`;
+      const p1 = formatNumForLang(m[1], lang);
+      const p2 = m[2] ? formatNumForLang(m[2], lang) : '';
+      if (p2) {
+        if (lang === 'tr') return `Sayfa ${p1} / ${p2}`;
+        if (lang === 'ku') return `لاپەڕە ${p1} لە ${p2}`;
+        return `Page ${p1} of ${p2}`;
       }
-      if (lang === 'tr') return `Sayfa ${m[1]}`;
-      if (lang === 'ku') return `لاپەڕە ${m[1]}`;
-      if (lang === 'kmr') return `Rûpel ${m[1]}`;
-      return `Page ${m[1]}`;
+      if (lang === 'tr') return `Sayfa ${p1}`;
+      if (lang === 'ku') return `لاپەڕە ${p1}`;
+      return `Page ${p1}`;
     }
   },
-  // 7. "الجزء X"
+  // 10. "الجزء X" / "الحزب X"
   {
     regex: /^الجزء\s+([٠-٩\d]+)$/,
     translate: (m, lang) => {
-      if (lang === 'tr') return `${m[1]}. Cüz`;
-      if (lang === 'ku') return `جوزئی ${m[1]}`;
-      if (lang === 'kmr') return `Cizûya ${m[1]}`;
-      return `Juz ${m[1]}`;
-    }
-  },
-  // 8. "سؤال X من Y"
-  {
-    regex: /^(?:سؤال|السؤال)\s+(\d+)\s+من\s+(\d+)$/,
-    translate: (m, lang) => {
-      if (lang === 'tr') return `Soru ${m[1]} / ${m[2]}`;
-      if (lang === 'ku') return `پرسیاری ${m[1]} لە ${m[2]}`;
-      if (lang === 'kmr') return `Pirs ${m[1]} ji ${m[2]}`;
-      return `Question ${m[1]} of ${m[2]}`;
-    }
-  },
-  // 9. "المؤلفون (X)" / "فهرس الكتب (X)"
-  {
-    regex: /^المؤلفون\s*\((\d+)\)$/,
-    translate: (m, lang) => {
-      if (lang === 'tr') return `Müellifler (${m[1]})`;
-      if (lang === 'ku') return `نووسەران (${m[1]})`;
-      if (lang === 'kmr') return `Nivîskar (${m[1]})`;
-      return `Authors (${m[1]})`;
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n}. Cüz`;
+      if (lang === 'ku') return `جوزئی ${n}`;
+      return `Juz ${n}`;
     }
   },
   {
-    regex: /^فهرس الكتب\s*\((\d+)\)$/,
+    regex: /^الحزب\s+([٠-٩\d]+)$/,
     translate: (m, lang) => {
-      if (lang === 'tr') return `Kitap Fihristi (${m[1]})`;
-      if (lang === 'ku') return `پێرستی کتێبەکان (${m[1]})`;
-      if (lang === 'kmr') return `Fîhrista Pirtûkan (${m[1]})`;
-      return `Books Catalog (${m[1]})`;
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n}. Hizip`;
+      if (lang === 'ku') return `حیزبی ${n}`;
+      return `Hizb ${n}`;
     }
   },
-  // 10. "عرض X من Y كتاب"
+  // 11. "سؤال X من Y"
   {
-    regex: /^عرض\s+(\d+)\s+من\s+(\d+)\s+كتاب$/,
+    regex: /^(?:سؤال|السؤال)\s+([٠-٩\d]+)\s+من\s+([٠-٩\d]+)$/,
     translate: (m, lang) => {
-      if (lang === 'tr') return `${m[2]} kitaptan ${m[1]} tanesi gösteriliyor`;
-      if (lang === 'ku') return `پیشاندانی ${m[1]} لە ${m[2]} کتێب`;
-      if (lang === 'kmr') return `${m[1]} ji ${m[2]} pirtûkan tê nîşandan`;
-      return `Showing ${m[1]} of ${m[2]} books`;
+      const a = formatNumForLang(m[1], lang);
+      const b = formatNumForLang(m[2], lang);
+      if (lang === 'tr') return `Soru ${a} / ${b}`;
+      if (lang === 'ku') return `پرسیاری ${a} لە ${b}`;
+      return `Question ${a} of ${b}`;
     }
   },
-  // 11. "فتح البطاقة والأجزاء (X)"
+  // 12. "المؤلفون (X)" / "فهرس الكتب (X)" / "عرض X من Y كتاب" / "فتح البطاقة والأجزاء (X)"
   {
-    regex: /^فتح البطاقة والأجزاء\s*\((\d+)\)$/,
+    regex: /^المؤلفون\s*\(([٠-٩\d]+)\)$/,
     translate: (m, lang) => {
-      if (lang === 'tr') return `Kartı ve Ciltleri Aç (${m[1]})`;
-      if (lang === 'ku') return `کردنەوەی کارت و بەرگەکان (${m[1]})`;
-      if (lang === 'kmr') return `Kart û Bergan Veke (${m[1]})`;
-      return `Open Card & Volumes (${m[1]})`;
-    }
-  },
-  // 12. Counts: X سورة / X آية / X حديث / X كتاب / X مرة
-  {
-    regex: /^(\d+)\s*(?:سورة|سور)$/,
-    translate: (m, lang) => {
-      if (lang === 'tr') return `${m[1]} Sure`;
-      if (lang === 'ku') return `${m[1]} سوورەت`;
-      if (lang === 'kmr') return `${m[1]} Sûre`;
-      return `${m[1]} Surahs`;
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Müellifler (${n})`;
+      if (lang === 'ku') return `نووسەران (${n})`;
+      return `Authors (${n})`;
     }
   },
   {
-    regex: /^(\d+)\s*(?:آية|آيات)$/,
+    regex: /^فهرس الكتب\s*\(([٠-٩\d]+)\)$/,
     translate: (m, lang) => {
-      if (lang === 'tr') return `${m[1]} Ayet`;
-      if (lang === 'ku') return `${m[1]} ئایەت`;
-      if (lang === 'kmr') return `${m[1]} Ayet`;
-      return `${m[1]} Verses`;
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Kitap Fihristi (${n})`;
+      if (lang === 'ku') return `پێرستی کتێبەکان (${n})`;
+      return `Books Catalog (${n})`;
     }
   },
   {
-    regex: /^(\d+)\s*(?:مرة|مرات)$/,
+    regex: /^عرض\s+([٠-٩\d]+)\s+من\s+([٠-٩\d]+)\s+كتاب$/,
     translate: (m, lang) => {
-      if (lang === 'tr') return `${m[1]} kez`;
-      if (lang === 'ku') return `${m[1]} جار`;
-      if (lang === 'kmr') return `${m[1]} car`;
-      return `${m[1]} times`;
+      const a = formatNumForLang(m[1], lang);
+      const b = formatNumForLang(m[2], lang);
+      if (lang === 'tr') return `${b} kitaptan ${a} tanesi gösteriliyor`;
+      if (lang === 'ku') return `پیشاندانی ${a} لە ${b} کتێب`;
+      return `Showing ${a} of ${b} books`;
     }
   },
-  // 13. Time 12-hour period suffixes (ص / م)
   {
-    regex: /^(\d{1,2}:\d{2})\s*(ص|م)$/,
+    regex: /^فتح البطاقة والأجزاء\s*\(([٠-٩\d]+)\)$/,
     translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Kartı ve Ciltleri Aç (${n})`;
+      if (lang === 'ku') return `کردنەوەی کارت و بەرگەکان (${n})`;
+      return `Open Card & Volumes (${n})`;
+    }
+  },
+  // 13. Counts: سورة / آية / مرة / مجلد / جزء / كتاب / حديث / يوم / صفحة / سؤال
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:سورة|سور)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n} Sure`;
+      if (lang === 'ku') return `${n} سوورەت`;
+      return `${n} Surahs`;
+    }
+  },
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:آية|آيات)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n} Ayet`;
+      if (lang === 'ku') return `${n} ئایەت`;
+      return `${n} Verses`;
+    }
+  },
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:مرة|مرات)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n} kez`;
+      if (lang === 'ku') return `${n} جار`;
+      return `${n} times`;
+    }
+  },
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:مجلد|مجلدات|مجلداً)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n} Cilt`;
+      if (lang === 'ku') return `${n} بەرگ`;
+      return `${n} ${n === '1' ? 'Volume' : 'Volumes'}`;
+    }
+  },
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:جزء|أجزاء|جزءاً)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n} Bölüm`;
+      if (lang === 'ku') return `${n} بەش`;
+      return `${n} ${n === '1' ? 'Part' : 'Parts'}`;
+    }
+  },
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:كتاب|كتاباً|كتب)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n} Kitap`;
+      if (lang === 'ku') return `${n} کتێب`;
+      return `${n} ${n === '1' ? 'Book' : 'Books'}`;
+    }
+  },
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:حديث|حديثاً|أحاديث)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n} Hadis`;
+      if (lang === 'ku') return `${n} فەرموودە`;
+      return `${n} ${n === '1' ? 'Hadith' : 'Hadiths'}`;
+    }
+  },
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:يوم|يوماً|أيام)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n} Gün`;
+      if (lang === 'ku') return `${n} ڕۆژ`;
+      return `${n} ${n === '1' ? 'Day' : 'Days'}`;
+    }
+  },
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:صفحة|صفحات)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n} Sayfa`;
+      if (lang === 'ku') return `${n} لاپەڕە`;
+      return `${n} ${n === '1' ? 'Page' : 'Pages'}`;
+    }
+  },
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:سؤال|سؤالاً|أسئلة)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `${n} Soru`;
+      if (lang === 'ku') return `${n} پرسیار`;
+      return `${n} ${n === '1' ? 'Question' : 'Questions'}`;
+    }
+  },
+  // 14. Time 12-hour period suffixes (ص / م)
+  {
+    regex: /^([٠-٩\d]{1,2}:[٠-٩\d]{2})\s*(ص|م)$/,
+    translate: (m, lang) => {
+      const t = formatNumForLang(m[1], lang);
       const isAm = m[2] === 'ص';
-      if (lang === 'tr') return `${m[1]} ${isAm ? 'ÖÖ' : 'ÖS'}`;
-      if (lang === 'ku') return `${m[1]} ${isAm ? 'ب.ن' : 'د.ن'}`;
-      if (lang === 'kmr') return `${m[1]} ${isAm ? 'BN' : 'PN'}`;
-      return `${m[1]} ${isAm ? 'AM' : 'PM'}`;
+      if (lang === 'tr') return `${t} ${isAm ? 'ÖÖ' : 'ÖS'}`;
+      if (lang === 'ku') return `${t} ${isAm ? 'ب.ن' : 'د.ن'}`;
+      return `${t} ${isAm ? 'AM' : 'PM'}`;
     }
   }
 ];
 
 /**
- * Translates any single string into the target language ('ar' | 'en' | 'tr' | 'ku' | 'kmr')
+ * Translates any single string into the target language ('ar' | 'en' | 'tr' | 'ku')
  * while strictly preserving Quranic verses and authentic Arabic script.
  */
 export function translateText(originalArabicText: string, language: Language): string {
@@ -348,7 +466,13 @@ export function translateText(originalArabicText: string, language: Language): s
   const leadingSpaces = originalArabicText.match(/^\s*/)?.[0] || '';
   const trailingSpaces = originalArabicText.match(/\s*$/)?.[0] || '';
   const trimmed = originalArabicText.trim();
-  if (!trimmed || isPureNumericOrSymbolText(trimmed)) {
+  if (!trimmed) return originalArabicText;
+
+  // Normalize Arabic-Indic digits to Latin digits for EN & TR on pure numeric/time strings
+  if (isPureNumericOrSymbolText(trimmed)) {
+    if ((language === 'en' || language === 'tr') && hasArabicIndicDigits(trimmed)) {
+      return `${leadingSpaces}${toLatinDigits(trimmed)}${trailingSpaces}`;
+    }
     return originalArabicText;
   }
 
@@ -376,7 +500,7 @@ export function translateText(originalArabicText: string, language: Language): s
     return originalArabicText;
   }
 
-  // 4. Dynamic regex patterns
+  // 4. Dynamic regex patterns (including Surah + Ayah patterns)
   for (const pattern of PATTERN_TRANSLATORS) {
     const match = pattern.regex.exec(trimmed);
     if (match) {
@@ -384,7 +508,15 @@ export function translateText(originalArabicText: string, language: Language): s
     }
   }
 
-  // 5. Sub-phrase replacements from loaded locale pack
+  // 5. Standalone Surah name match (all 114 Surahs) — only for short non-vocalized UI labels
+  if (trimmed.length <= 22 && !trimmed.includes('،') && !trimmed.includes('.')) {
+    const surahMatch = findSurahEntry(trimmed);
+    if (surahMatch) {
+      return `${leadingSpaces}${getLocalizedSurahName(surahMatch.number, language)}${trailingSpaces}`;
+    }
+  }
+
+  // 6. Sub-phrase replacements from loaded locale pack
   if (pack) {
     let result = trimmed;
     let replacedAny = false;
@@ -395,7 +527,9 @@ export function translateText(originalArabicText: string, language: Language): s
       }
     }
     if (replacedAny) {
-      return `${leadingSpaces}${result}${trailingSpaces}`;
+      const normalized =
+        language === 'en' || language === 'tr' ? toLatinDigits(result) : result;
+      return `${leadingSpaces}${normalized}${trailingSpaces}`;
     }
   }
 
@@ -420,7 +554,7 @@ function shouldSkipDomNode(node: Node): boolean {
 
   if (
     el.closest(
-      '[data-quran-preserve="true"], [data-no-dom-translate="true"], [data-i18n-fallback-badge="true"], .font-uthmani'
+      '[data-quran-preserve="true"], [data-no-dom-translate="true"], [data-i18n-fallback-badge="true"], .font-uthmani, .font-mushaf-uthmani'
     )
   ) {
     return true;
@@ -450,7 +584,7 @@ function hasLongUntranslatedArabicProse(text: string): boolean {
 
 /**
  * Synchronizes direction, font class, attributes, and text nodes inside #root
- * for the selected language ('ar' | 'en' | 'tr' | 'ku' | 'kmr').
+ * for the selected language ('ar' | 'en' | 'tr' | 'ku').
  */
 export function applyDomTranslations(language: Language): void {
   if (typeof document === 'undefined') return;
@@ -468,7 +602,7 @@ export function applyDomTranslations(language: Language): void {
     document.documentElement.dir = targetDir;
   }
 
-  // Apply Latin-Extended friendly font stack for LTR languages (EN, TR, KMR)
+  // Apply Latin-Extended friendly font stack for LTR languages (EN, TR)
   if (targetDir === 'ltr') {
     document.body.style.fontFamily = "'Noto Sans', 'Cairo', system-ui, -apple-system, sans-serif";
   } else {
@@ -485,11 +619,20 @@ export function applyDomTranslations(language: Language): void {
   }
   lastGlobalTranslatedLanguage = language;
 
-  // 1. Update inner containers with explicit dir attributes (except sacred Quran viewers)
+  // 1. Update inner containers with explicit dir attributes (preserving Quran viewers, language selector, & LTR inputs/timers)
   const dirElements = root.querySelectorAll('[dir]');
   dirElements.forEach((el) => {
     if (el.getAttribute('data-quran-preserve') === 'true') return;
     if (el.getAttribute('data-preserve-dir') === 'true') return;
+    if (el.closest('[data-quran-preserve="true"], [data-no-dom-translate="true"]')) return;
+    if (el.classList.contains('tabular-nums')) return;
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'input') {
+      const inputType = (el.getAttribute('type') || '').toLowerCase();
+      if (inputType === 'email' || inputType === 'password' || inputType === 'url' || inputType === 'tel') {
+        return;
+      }
+    }
     if (el.getAttribute('dir') !== targetDir) {
       el.setAttribute('dir', targetDir);
     }
@@ -498,7 +641,7 @@ export function applyDomTranslations(language: Language): void {
   // 2. Translate interactive attributes
   const attrElements = root.querySelectorAll('[placeholder], [title], [aria-label]');
   attrElements.forEach((el) => {
-    if (el.closest('[data-no-dom-translate="true"]')) return;
+    if (el.closest('[data-no-dom-translate="true"], [data-quran-preserve="true"]')) return;
     for (const [attr, map] of [
       ['placeholder', originalPlaceholderMap],
       ['title', originalTitleMap],
@@ -526,37 +669,44 @@ export function applyDomTranslations(language: Language): void {
       const currentVal = currentNode.nodeValue || '';
       const trimmed = currentVal.trim();
 
-      if (trimmed.length > 0 && !isPureNumericOrSymbolText(trimmed)) {
-        const lastApplied = lastAppliedTextNodeMap.get(currentNode);
-        if (lastApplied === undefined || currentVal !== lastApplied) {
-          originalTextNodeMap.set(currentNode, currentVal);
-        }
+      if (trimmed.length > 0) {
+        const shouldTranslateNode =
+          !isPureNumericOrSymbolText(trimmed) ||
+          ((language === 'en' || language === 'tr') && hasArabicIndicDigits(trimmed)) ||
+          (language === 'ar' && originalTextNodeMap.has(currentNode));
 
-        const baseArabic = originalTextNodeMap.get(currentNode) ?? currentVal;
-        let translated = translateText(baseArabic, language);
-        if (/[◉◎●○◌◍◯⚪⚫⦁⦿⦾\uFFFD]/.test(translated)) {
-          translated = sanitizeQuranText(translated);
-        }
-        if (currentNode.nodeValue !== translated) {
-          currentNode.nodeValue = translated;
-        }
-        lastAppliedTextNodeMap.set(currentNode, translated);
+        if (shouldTranslateNode) {
+          const lastApplied = lastAppliedTextNodeMap.get(currentNode);
+          if (lastApplied === undefined || currentVal !== lastApplied) {
+            originalTextNodeMap.set(currentNode, currentVal);
+          }
 
-        // Mark long untranslated dynamic prose blocks in Latin languages (EN/TR/KMR) so user sees
-        // an explicit localized notice + "Show original Arabic text" toggle instead of silent leakage
-        if (
-          (language === 'en' || language === 'tr' || language === 'kmr') &&
-          translated === baseArabic &&
-          hasLongUntranslatedArabicProse(trimmed)
-        ) {
-          const parentEl = currentNode.parentElement;
+          const baseArabic = originalTextNodeMap.get(currentNode) ?? currentVal;
+          let translated = translateText(baseArabic, language);
+          if (/[◉◎●○◌◍◯⚪⚫⦁⦿⦾\uFFFD]/.test(translated)) {
+            translated = sanitizeQuranText(translated);
+          }
+          if (currentNode.nodeValue !== translated) {
+            currentNode.nodeValue = translated;
+          }
+          lastAppliedTextNodeMap.set(currentNode, translated);
+
+          // Mark long untranslated dynamic prose blocks in Latin languages (EN/TR) so user sees
+          // an explicit localized notice + "Show original Arabic text" toggle instead of silent leakage
           if (
-            parentEl &&
-            parentEl.tagName.toLowerCase() === 'p' &&
-            !parentEl.previousElementSibling?.hasAttribute('data-i18n-fallback-badge') &&
-            parentEl.parentElement
+            (language === 'en' || language === 'tr') &&
+            translated === baseArabic &&
+            hasLongUntranslatedArabicProse(trimmed)
           ) {
-            untranslatedDynamicElements.add(parentEl);
+            const parentEl = currentNode.parentElement;
+            if (
+              parentEl &&
+              parentEl.tagName.toLowerCase() === 'p' &&
+              !parentEl.previousElementSibling?.hasAttribute('data-i18n-fallback-badge') &&
+              parentEl.parentElement
+            ) {
+              untranslatedDynamicElements.add(parentEl);
+            }
           }
         }
       }
@@ -565,7 +715,7 @@ export function applyDomTranslations(language: Language): void {
   }
 
   // 4. Attach lightweight localized fallback notice + toggle for untranslated scholarly prose
-  if (language === 'en' || language === 'tr' || language === 'kmr') {
+  if (language === 'en' || language === 'tr') {
     const t = TRANSLATIONS[language];
     untranslatedDynamicElements.forEach((el) => {
       if (!el.parentElement) return;

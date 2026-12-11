@@ -1,4 +1,4 @@
-export type Language = 'ar' | 'en' | 'tr' | 'ku' | 'kmr';
+export type Language = 'ar' | 'en' | 'tr' | 'ku';
 
 export interface LanguageOptionMeta {
   code: Language;
@@ -13,8 +13,7 @@ export const LANGUAGE_OPTIONS: LanguageOptionMeta[] = [
   { code: 'ar', nativeLabel: 'العربية', arabicLabel: 'العربية', shortLabel: 'العربية', dir: 'rtl', bcp47: 'ar' },
   { code: 'en', nativeLabel: 'English', arabicLabel: 'الإنجليزية', shortLabel: 'EN', dir: 'ltr', bcp47: 'en' },
   { code: 'tr', nativeLabel: 'Türkçe', arabicLabel: 'التركية', shortLabel: 'TR', dir: 'ltr', bcp47: 'tr' },
-  { code: 'ku', nativeLabel: 'کوردی (سۆرانی)', arabicLabel: 'الكردية (السورانية)', shortLabel: 'سۆرانی', dir: 'rtl', bcp47: 'ckb' },
-  { code: 'kmr', nativeLabel: 'Kurdî (Kurmancî)', arabicLabel: 'الكردية (الكرمانجية)', shortLabel: 'Kurmancî', dir: 'ltr', bcp47: 'kmr' }
+  { code: 'ku', nativeLabel: 'کوردی (سۆرانی)', arabicLabel: 'الكردية (السورانية)', shortLabel: 'سۆرانی', dir: 'rtl', bcp47: 'ckb' }
 ];
 
 export function isRtlLanguage(language: Language): boolean {
@@ -26,7 +25,7 @@ export function getLanguageDir(language: Language): 'rtl' | 'ltr' {
 }
 
 export function normalizeStoredLanguage(raw: string | null | undefined): Language {
-  if (raw === 'ar' || raw === 'en' || raw === 'tr' || raw === 'ku' || raw === 'kmr') {
+  if (raw === 'ar' || raw === 'en' || raw === 'tr' || raw === 'ku') {
     return raw;
   }
   return 'ar';
@@ -380,74 +379,5 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     translationUnavailableNotice: 'وەرگێڕانی ئەم دەقە زانستییە هێشتا بەردەست نییە',
     showOriginalArabic: 'پیشاندانی دەقی عەرەبی ڕەسەن',
     hideOriginalArabic: 'شاردنەوەی دەقی ڕەسەن'
-  },
-  kmr: {
-    appName: 'Tercumanê Quranê',
-    appSubtitle: 'Quran · Zikr · Demên Nimêjê',
-    tagline: 'Tercumanê Quranê — Hevalê te yê rojane ji bo Quran, Sunnet û Zikran',
-    home: 'Destpêk',
-    quran: 'Quran',
-    prayer: 'Demên Nimêjê',
-    adhkar: 'Zikr',
-    tasbih: 'Tesbîh',
-    more: 'Zêdetir',
-    servicesTitle: 'Beş û Xizmetên Îslamî',
-    qibla: 'Hêla Qîbleyê',
-    qiblaDesc: 'Dîtina Qîbleyê ya fermî bi Google Qibla Finder',
-    feelings: 'Tu niha çawa hîs dikî?',
-    feelingsDesc: '40 rewşên dil û dermanên wan ji Quran û Sunnetê',
-    ruqyah: 'Ruqyeya Şerî',
-    ruqyahDesc: 'Ayet û duayên pêxemberî yên sahîh ji bo şîfa û aramiyê',
-    khitma: 'Şopandina Xetmê',
-    khitmaDesc: 'Plana xetma Quranê û pêşveçûna te ya rojane',
-    reciters: 'Pirtûkxaneya Xwendevanan',
-    recitersDesc: 'Tîlawetên tevahî yên xwendevanên navdar ên cîhana Îslamî',
-    kids: 'Ansîklopediya Zarokan',
-    kidsDesc: 'Çîrokên pêxemberan, Milyaket, Sehabe, edeb û pêşbazî',
-    quiz: 'Pêşbaziyên Olî',
-    quizDesc: 'Pirsên zanîna Îslamî û odeyên pêşbaziyê yên çalak',
-    dhikrGroup: 'Zikrê Bi Kom',
-    dhikrGroupDesc: 'Kampanyayên hevpar ji bo selewat û îstîxfarê',
-    profile: 'Hesab û Mîheng',
-    profileDesc: 'Nîşan, bijare, tîp û mîhengên zimanî',
-    myAccount: 'Hesabê Min',
-    hadithEncyclopedia: 'Ansîklopediya Hedîsan',
-    hadithEncyclopediaDesc: 'Dara senedan, rawî, texrîc û pirtûkên hedîsan',
-    islamicLibrary: 'Pirtûkxaneya Îslamî',
-    islamicLibraryDesc: '15 beşên zanistî, kartên zanyaran, berg û xwendevanê PDF',
-    varieties: 'Curbecur',
-    varietiesDesc: 'Kanal, Zekat, El-Beyan, 100 Sunnet, 100 Bid’et û Navên Xwedê',
-    appOwner: 'Xwediyê Sepanê',
-    appOwnerDesc: 'Deriyê têketinê ji bo panela rêveberiyê ya xwediyê sepanê',
-    appOwnerActiveDesc: 'Navenda Kontrol û Rêveberiya Giştî — Rûniştina xwedî çalak e',
-    quranDesc: 'Xwendin bi xêza Osmanî, tefsîr û tîlawetên dengî',
-    adhkarDesc: 'Zikrên sibehê, êvarê û razanê bi çavkaniyên sahîh',
-    tasbihDesc: 'Jimêrka tesbîhê ya jîr bi deng û lerzînê',
-    nextPrayer: 'Nimêja Bê',
-    timeRemainingPrefix: 'Dema mayî ji bo bangê: ',
-    fajr: 'Fecr / Sibeh',
-    sunrise: 'Hilatina Rojê',
-    dhuhr: 'Nîvro',
-    asr: 'Esr / Berêvar',
-    maghrib: 'Mexrib / Êvar',
-    isha: 'Eşa / Şev',
-    qiyam: 'Nimêja Şevê',
-    ayahOfTheDay: 'Ayeta Rojê û Raman',
-    reflectionPrefix: 'Raman li ser ayetê: ',
-    allFeaturesTitle: 'Hemû Beş û Taybetmendî',
-    morningGreeting: 'Sibeha we bi xêr û bereket be',
-    eveningGreeting: 'Êvara we bi aramî û hêminî be',
-    generalGreeting: 'Demên we bi zikrê Xwedê xweş bin',
-    listen: 'Guhdarî bike',
-    selectCity: 'Bajar Biguherîne',
-    searchPlaceholder: 'Li navê sûreyê, ayetê an duayê bigere...',
-    lightMode: 'Moda Rojê',
-    darkMode: 'Moda Şevê',
-    loadingSection: 'Beş tê barkirin...',
-    dailyVerse: '﴿ رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً ۚ إِنَّكَ أَنتَ الْوَهَّابُ ﴾',
-    dailyVerseSource: 'Sûreya Al-î Îmran — Ayeta 8',
-    translationUnavailableNotice: 'Wergera vê nivîsa zanistî hê ne berdest e',
-    showOriginalArabic: 'Nivîsa Erebî ya resen nîşan bide',
-    hideOriginalArabic: 'Nivîsa resen veşêre'
   }
 };

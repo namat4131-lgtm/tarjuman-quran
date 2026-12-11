@@ -8,12 +8,15 @@ import {
   PrayerCalculationSettings,
   DEFAULT_PRAYER_SETTINGS
 } from '../data/prayerCalculation';
-import { Theme } from '../types';
+import { Theme, Language } from '../types';
+import { getLanguageDir, isRtlLanguage } from '../utils/i18n';
+import { localizeTimeString } from '../utils/surahNamesI18n';
 
 interface NightTimesCardProps {
   selectedCity: CityLocation;
   prayerSettings?: PrayerCalculationSettings;
   theme?: Theme;
+  language?: Language;
   currentTime?: Date;
   compact?: boolean;
   className?: string;
@@ -23,11 +26,14 @@ export const NightTimesCard: React.FC<NightTimesCardProps> = ({
   selectedCity,
   prayerSettings = DEFAULT_PRAYER_SETTINGS,
   theme = 'dark',
+  language = 'ar',
   currentTime,
   compact = false,
   className = ''
 }) => {
   const isLight = theme === 'light';
+  const dir = getLanguageDir(language);
+  const isRtl = isRtlLanguage(language);
   const [isOpen, setIsOpen] = useState(false);
   const [internalMinuteKey, setInternalMinuteKey] = useState(() =>
     Math.floor(Date.now() / 60000)
@@ -98,30 +104,104 @@ export const NightTimesCard: React.FC<NightTimesCardProps> = ({
 
     let countdownText: string;
     if (isInsideLastThird) {
-      countdownText = 'أنت الآن في الثلث الأخير من الليل';
+      countdownText =
+        language === 'en'
+          ? 'You are now in the Last Third of the Night'
+          : language === 'tr'
+          ? 'Şu an gecenin son üçte birindesiniz'
+          : language === 'ku'
+          ? 'ئێستا لە سێیەکی کۆتایی شەودایت'
+          : 'أنت الآن في الثلث الأخير من الليل';
     } else {
       const diffMins = Math.max(0, Math.ceil((lastThirdStartMs - nowMs) / 60000));
       const remHours = Math.floor(diffMins / 60);
       const remMins = diffMins % 60;
-      countdownText = isDaytimeUpcomingNight
-        ? `بقي على الثلث الأخير (الليلة القادمة): ${remHours} ساعة و${remMins} دقيقة`
-        : `بقي على الثلث الأخير: ${remHours} ساعة و${remMins} دقيقة`;
+      if (language === 'en') {
+        countdownText = isDaytimeUpcomingNight
+          ? `Until Last Third (tonight): ${remHours}h ${remMins}m`
+          : `Until Last Third: ${remHours}h ${remMins}m`;
+      } else if (language === 'tr') {
+        countdownText = isDaytimeUpcomingNight
+          ? `Son Üçte Bire (bu gece): ${remHours} sa ${remMins} dk`
+          : `Son Üçte Bire kalan: ${remHours} sa ${remMins} dk`;
+      } else if (language === 'ku') {
+        countdownText = isDaytimeUpcomingNight
+          ? `ماوە بۆ سێیەکی کۆتایی (ئەمشەو): ${remHours} کاتژمێر و ${remMins} خولەک`
+          : `ماوە بۆ سێیەکی کۆتایی: ${remHours} کاتژمێر و ${remMins} خولەک`;
+      } else {
+        countdownText = isDaytimeUpcomingNight
+          ? `بقي على الثلث الأخير (الليلة القادمة): ${remHours} ساعة و${remMins} دقيقة`
+          : `بقي على الثلث الأخير: ${remHours} ساعة و${remMins} دقيقة`;
+      }
     }
 
     return {
-      nightStart: formatDateTo12HourArabic(nightStartDate),
-      firstThirdEnd: formatDateTo12HourArabic(firstThirdEndDate),
-      midnight: formatDateTo12HourArabic(midnightDate),
-      lastThirdStart: formatDateTo12HourArabic(lastThirdStartDate),
-      nightEnd: formatDateTo12HourArabic(nightEndDate),
+      nightStart: localizeTimeString(formatDateTo12HourArabic(nightStartDate), language),
+      firstThirdEnd: localizeTimeString(formatDateTo12HourArabic(firstThirdEndDate), language),
+      midnight: localizeTimeString(formatDateTo12HourArabic(midnightDate), language),
+      lastThirdStart: localizeTimeString(formatDateTo12HourArabic(lastThirdStartDate), language),
+      nightEnd: localizeTimeString(formatDateTo12HourArabic(nightEndDate), language),
       isInsideLastThird,
       countdownText
     };
-  }, [currentMinuteKey, selectedCity, prayerSettings]);
+  }, [currentMinuteKey, selectedCity, prayerSettings, language]);
+
+  const labels = useMemo(() => {
+    if (language === 'en') {
+      return {
+        title: 'Night Times',
+        lastThirdBadge: 'Last Third',
+        nightStart: 'Beginning of Night (Maghrib)',
+        firstThirdEnd: 'End of First Third',
+        midnight: 'Islamic Midnight',
+        lastThirdStart: 'Start of Last Third',
+        nightEnd: 'End of Night (Fajr)',
+        hadith:
+          'The Messenger of Allah ﷺ said: “Our Lord, Blessed and Exalted, descends every night to the lowest heaven when the last third of the night remains, saying: Who calls upon Me that I may answer him? Who asks of Me that I may give him? Who seeks My forgiveness that I may forgive him?” — Agreed Upon (Bukhari & Muslim).'
+      };
+    }
+    if (language === 'tr') {
+      return {
+        title: 'Gece Vakitleri',
+        lastThirdBadge: 'Son Üçte Bir',
+        nightStart: 'Gecenin Başlangıcı (Akşam)',
+        firstThirdEnd: 'İlk Üçte Birin Sonu',
+        midnight: 'Şer’i Gece Yarısı',
+        lastThirdStart: 'Son Üçte Birin Başlangıcı',
+        nightEnd: 'Gecenin Sonu (İmsak)',
+        hadith:
+          'Resûlullah ﷺ şöyle buyurdu: “Rabbimiz Tebâreke ve Teâlâ her gece, gecenin son üçte biri kaldığında dünya semasına iner ve: Bana dua eden yok mu ki duasına icabet edeyim? Benden isteyen yok mu ki ona vereyim? Benden bağışlanma dileyen yok mu ki onu bağışlayayım? buyurur.” — Müttefekun Aleyh (Buhârî ve Müslim).'
+      };
+    }
+    if (language === 'ku') {
+      return {
+        title: 'کاتەکانی شەو',
+        lastThirdBadge: 'سێیەکی کۆتایی',
+        nightStart: 'سەرەتای شەو (مەغریب)',
+        firstThirdEnd: 'کۆتایی سێیەکی یەکەم',
+        midnight: 'نیوەشەوی شەرعی',
+        lastThirdStart: 'سەرەتای سێیەکی کۆتایی',
+        nightEnd: 'کۆتایی شەو (بەیانی)',
+        hadith:
+          'پێغەمبەری خودا ﷺ فەرموویەتی: «پەروەردگارمان هەموو شەوێک کاتێک سێیەکی کۆتایی شەو دەمێنێتەوە دادەبەزێتە ئاسمانی دنیا و دەفەرموێت: کێ نزای لێ دەکات تا وەڵامی بدەمەوە؟ کێ داوام لێ دەکات تا پێی ببەخشم؟ کێ داوای لێخۆشبوونم لێ دەکات تا لێی خۆش ببم؟» — موتتەفەقون عەلەیه.'
+      };
+    }
+    return {
+      title: 'أوقات الليل',
+      lastThirdBadge: 'الثلث الأخير',
+      nightStart: 'بداية الليل (المغرب)',
+      firstThirdEnd: 'نهاية الثلث الأول',
+      midnight: 'منتصف الليل الشرعي',
+      lastThirdStart: 'بداية الثلث الأخير',
+      nightEnd: 'نهاية الليل (الفجر)',
+      hadith:
+        'قال رسول الله ﷺ: «ينزل ربنا تبارك وتعالى كل ليلة إلى السماء الدنيا حين يبقى ثلث الليل الآخر، يقول: من يدعوني فأستجيب له، من يسألني فأعطيه، من يستغفرني فأغفر له» — متفق عليه.'
+    };
+  }, [language]);
 
   return (
     <div
-      dir="rtl"
+      dir={dir}
       data-testid="night-times-card"
       className={`w-full rounded-2xl border overflow-hidden transition-all ${
         isLight
@@ -134,7 +214,7 @@ export const NightTimesCard: React.FC<NightTimesCardProps> = ({
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
         data-testid="night-times-toggle"
-        className={`w-full flex items-center justify-between gap-2 text-right cursor-pointer transition-colors ${
+        className={`w-full flex items-center justify-between gap-2 ${isRtl ? 'text-right' : 'text-left'} cursor-pointer transition-colors ${
           compact ? 'px-4 py-2.5' : 'p-3.5'
         } ${isLight ? 'hover:bg-amber-50/50' : 'hover:bg-white/5'}`}
       >
@@ -153,7 +233,7 @@ export const NightTimesCard: React.FC<NightTimesCardProps> = ({
               isLight ? 'text-stone-900' : 'text-neutral-100'
             }`}
           >
-            أوقات الليل
+            {labels.title}
           </span>
         </div>
 
@@ -165,7 +245,7 @@ export const NightTimesCard: React.FC<NightTimesCardProps> = ({
                 : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
             }`}
           >
-            الثلث الأخير: {nightTimesData.lastThirdStart}
+            {labels.lastThirdBadge}: {nightTimesData.lastThirdStart}
           </span>
           <ChevronDown
             className={`w-4 h-4 transition-transform duration-300 ${
@@ -187,11 +267,11 @@ export const NightTimesCard: React.FC<NightTimesCardProps> = ({
             }`}
           >
             {[
-              { label: 'بداية الليل (المغرب)', time: nightTimesData.nightStart, highlight: false },
-              { label: 'نهاية الثلث الأول', time: nightTimesData.firstThirdEnd, highlight: false },
-              { label: 'منتصف الليل الشرعي', time: nightTimesData.midnight, highlight: false },
-              { label: 'بداية الثلث الأخير', time: nightTimesData.lastThirdStart, highlight: true },
-              { label: 'نهاية الليل (الفجر)', time: nightTimesData.nightEnd, highlight: false }
+              { label: labels.nightStart, time: nightTimesData.nightStart, highlight: false },
+              { label: labels.firstThirdEnd, time: nightTimesData.firstThirdEnd, highlight: false },
+              { label: labels.midnight, time: nightTimesData.midnight, highlight: false },
+              { label: labels.lastThirdStart, time: nightTimesData.lastThirdStart, highlight: true },
+              { label: labels.nightEnd, time: nightTimesData.nightEnd, highlight: false }
             ].map((row) => (
               <div
                 key={row.label}
@@ -242,11 +322,11 @@ export const NightTimesCard: React.FC<NightTimesCardProps> = ({
 
             {/* Hadith of Descent */}
             <p
-              className={`pt-1.5 text-[11px] leading-relaxed text-right ${
+              className={`pt-1.5 text-[11px] leading-relaxed ${isRtl ? 'text-right' : 'text-left'} ${
                 isLight ? 'text-stone-600' : 'text-neutral-400'
               }`}
             >
-              قال رسول الله ﷺ: «ينزل ربنا تبارك وتعالى كل ليلة إلى السماء الدنيا حين يبقى ثلث الليل الآخر، يقول: من يدعوني فأستجيب له، من يسألني فأعطيه، من يستغفرني فأغفر له» — متفق عليه.
+              {labels.hadith}
             </p>
           </div>
         </div>
