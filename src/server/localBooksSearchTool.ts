@@ -10,10 +10,13 @@ import {
 } from '@google/genai';
 import {
   browseEncyclopediaHadiths,
+  ensureEncyclopediaIndexLoaded,
   expandArabicSearchTokenVariants,
   matchesArabicVariantGroups,
   normalizeArabicIsnadToken
 } from './hadithIsnadEngine.ts';
+import { ensureLibraryDbLoaded } from './islamicLibraryRoutes.ts';
+import { getRemoteCacheFilePath, resolveExistingDataFileSync } from './remoteDataStore.ts';
 import { VERIFIED_BAYAN_QA_BANK } from '../data/alBayanData.ts';
 
 export const LOCAL_BOOKS_NOT_FOUND_AR = 'لم يُعثر عليه في كتب التطبيق الموجودة';
@@ -101,18 +104,20 @@ const ARABIC_QUERY_FILLERS = new Set([
 ]);
 
 function getIslamicLibraryIndex(): CachedLibraryEntry[] {
-  if (islamicLibraryCache) return islamicLibraryCache;
+  if (islamicLibraryCache && islamicLibraryCache.length > 0) return islamicLibraryCache;
   try {
-    const filePath = path.resolve(process.cwd(), 'data', 'islamicLibrary.json');
-    if (!fs.existsSync(filePath)) {
-      islamicLibraryCache = [];
-      return islamicLibraryCache;
+    const resolvedRemoteCache = getRemoteCacheFilePath('data/islamicLibrary.resolved.json');
+    const filePath =
+      resolveExistingDataFileSync('data/islamicLibrary.json') ||
+      (fs.existsSync(resolvedRemoteCache) ? resolvedRemoteCache : null);
+    if (!filePath || !fs.existsSync(filePath)) {
+      return [];
     }
     const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
       books?: IslamicLibraryBookRecord[];
     };
     const books = Array.isArray(raw?.books) ? raw.books : [];
-    islamicLibraryCache = books.map((book) => {
+    const entries = books.map((book) => {
       const volTitles = Array.isArray(book.volumes)
         ? book.volumes.map((v) => v.title || '').join(' ')
         : '';
@@ -126,10 +131,12 @@ function getIslamicLibraryIndex(): CachedLibraryEntry[] {
         )
       };
     });
-    return islamicLibraryCache;
+    if (entries.length > 0) {
+      islamicLibraryCache = entries;
+    }
+    return entries;
   } catch {
-    islamicLibraryCache = [];
-    return islamicLibraryCache;
+    return [];
   }
 }
 
@@ -529,6 +536,12 @@ export async function runGeminiWithLocalBooksTool(opts: {
   const combinedSystemInstruction = `${opts.systemInstruction}${toolGroundingAddendum}`;
   const timeoutMs = typeof opts.timeoutMs === 'number' ? opts.timeoutMs : AI_REQUEST_TIMEOUT_MS;
   const deadline = Date.now() + Math.max(5_000, timeoutMs);
+
+  // Ensure external data indexes are available on demand before local search (production deploys exclude data/)
+  await Promise.all([
+    ensureEncyclopediaIndexLoaded().catch(() => {}),
+    ensureLibraryDbLoaded().catch(() => {})
+  ]);
 
   // Fast upfront local-books search once across all candidate models (strictly local data, zero web search)
   const initialSearchText = (opts.rawQuery || opts.userPrompt || '').trim();

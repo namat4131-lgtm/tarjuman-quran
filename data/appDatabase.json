@@ -1,0 +1,150 @@
+{
+  "version": 3,
+  "lastUpdatedAt": "2026-12-11T15:22:37.686Z",
+  "users": [
+    {
+      "id": "owner-namat4131",
+      "fullName": "مالك التطبيق — ترجمان القرآن",
+      "email": "namat4131@gmail.com",
+      "passwordSalt": "dcf6309e0a0fea4da1d2b57e758c7b6d",
+      "passwordHash": "05a486de6241973e6561c8389244718364cb6d714c0d12f5648ad24a6a9ffa50",
+      "role": "owner",
+      "ownerVerified": true,
+      "disabled": false,
+      "createdAt": "2026-12-10T20:49:49.804Z",
+      "updatedAt": "2026-12-10T20:49:49.804Z",
+      "profileData": {
+        "bookmarkedSurah": 1,
+        "mushafLastPage": 604,
+        "favoriteAdhkar": {},
+        "quizPlayerName": "علي",
+        "vibrationEnabled": true,
+        "notificationsEnabled": true,
+        "adhanSoundEnabled": true,
+        "fontScale": "medium"
+      }
+    }
+  ],
+  "resetTokens": [],
+  "broadcasts": [
+    {
+      "id": "welcome-v3",
+      "title": "تحديث بنك الأسئلة والمسابقات الدينية",
+      "message": "تمت إضافة ٢٠٠ سؤال جديد للمسابقات العامة و٢٠٠ سؤال جديد لقسم تعليم الأطفال مع تحسين سرعة الفتح الفوري.",
+      "type": "update",
+      "active": true,
+      "createdAt": "2026-12-10T20:49:49.804Z"
+    }
+  ],
+  "sections": [
+    {
+      "id": "home",
+      "title": "الرئيسية",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "quran",
+      "title": "القرآن الكريم",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "quran-mushaf",
+      "title": "المصحف الشريف",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "prayer",
+      "title": "مواقيت الصلاة",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "qibla",
+      "title": "اتجاه القبلة",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "adhkar",
+      "title": "حصن المسلم والأذكار",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "tasbih",
+      "title": "المسبحة الإلكترونية",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "quiz",
+      "title": "المسابقات الدينية",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "kids",
+      "title": "موسوعة تربية وتعليم الطفل",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "dhikr-group",
+      "title": "الذكر الجماعي",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "channels",
+      "title": "منوعات",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "feelings",
+      "title": "صيدلية القلوب والمشاعر",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "khitma",
+      "title": "متابعة الختمة",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "reciters",
+      "title": "تلاوات القراء",
+      "enabled": true,
+      "featured": true
+    },
+    {
+      "id": "ruqyah",
+      "title": "الرقية الشرعية",
+      "enabled": true,
+      "featured": true
+    }
+  ],
+  "appSettings": {
+    "appName": "ترجمان القرآن",
+    "announcementBanner": "مرحباً بكم في تطبيق ترجمان القرآن للقرآن الكريم والسنة النبوية والأذكار",
+    "maintenanceMode": false,
+    "allowNewRegistrations": true,
+    "defaultQuizQuestionCount": 10,
+    "collectiveDhikrGlobalMultiplier": 1
+  },
+  "customQuestions": [],
+  "customAdhkar": [],
+  "backupHistory": [
+    {
+      "id": "bkp-mxi16967",
+      "filename": "backup-2026-12-10T20-49-49-807Z-initial-bootstrap.json",
+      "createdAt": "2026-12-10T20:49:49.807Z",
+      "reason": "initial-bootstrap",
+      "usersCount": 1
+    }
+  ]
+}

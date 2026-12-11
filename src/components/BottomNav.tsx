@@ -119,7 +119,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     <>
       {/* Bottom Bar Container */}
       <nav
-        className={`fixed bottom-0 left-0 right-0 z-[66] backdrop-blur-2xl border-t pb-[env(safe-area-inset-bottom,0px)] transition-all duration-300 ease-in-out shadow-md ${
+        className={`fixed bottom-0 left-0 right-0 z-[66] backdrop-blur-2xl border-t pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] transition-all duration-300 ease-in-out shadow-md ${
           isVisible
             ? 'translate-y-0 opacity-100 pointer-events-auto'
             : 'translate-y-full opacity-0 pointer-events-none'
@@ -191,7 +191,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
       {/* More Features Drawer Modal */}
       {isMoreOpen && (
-        <div className="fixed inset-0 z-[65] flex flex-col justify-end bg-black/60 backdrop-blur-sm animate-fade-in" dir={dir}>
+        <div
+          data-safe-area-managed="true"
+          className="fixed inset-0 z-[65] flex flex-col justify-end bg-black/60 backdrop-blur-sm animate-fade-in pt-[env(safe-area-inset-top,0px)]"
+          dir={dir}
+        >
           <div className="flex-1" onClick={() => setIsMoreOpen(false)} />
           <div
             className="border-t rounded-t-3xl max-h-[85dvh] overflow-y-auto p-5 pb-[calc(88px+env(safe-area-inset-bottom,0px))] shadow-2xl transition-colors"

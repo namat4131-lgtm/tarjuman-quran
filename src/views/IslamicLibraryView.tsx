@@ -43,7 +43,13 @@ import { IslamicLibraryAdminPanel } from '../components/IslamicLibraryAdminPanel
 import { AddLibraryBookModal } from '../components/AddLibraryBookModal';
 import { IslamicLibraryPdfReader } from '../components/IslamicLibraryPdfReader';
 import { uploadLibraryPdfResumable } from '../utils/libraryPdfUpload';
-import { cachedFetchJson, invalidateFetchCache } from '../utils/fastFetchCache';
+import {
+  DEFAULT_API_RETRIES,
+  DEFAULT_API_TIMEOUT_MS,
+  cachedFetchJson,
+  invalidateFetchCache
+} from '../utils/fastFetchCache';
+import { apiUrl } from '../utils/apiBase';
 import {
   BookDownloadProgress,
   OfflineBookMeta,
@@ -81,6 +87,8 @@ function readCachedCatalogSnapshot(): {
   books?: LibraryBookRecord[];
   authors?: AuthorWithCount[];
   report?: LibraryReportSnapshot;
+  categoryCounts?: Record<string, number>;
+  totalActiveBooks?: number;
 } | null {
   try {
     const raw = localStorage.getItem(LIBRARY_OFFLINE_CATALOG_KEY);
@@ -120,13 +128,70 @@ function formatArabicVolumesCount(count: number): string {
   return `${count} مجلداً`;
 }
 
-function getEffectiveVolumesLabel(book: LibraryBookRecord): string {
-  const attCount = book.pdfAttachments?.length || 0;
+type CompactAwareBook = LibraryBookRecord & { pdfAttachmentsCount?: number };
+
+function getEffectiveVolumesCount(book: CompactAwareBook): number {
+  const attCount = Math.max(book.pdfAttachments?.length || 0, book.pdfAttachmentsCount || 0);
+  if (attCount > 0) return attCount;
+  return Math.max(1, book.volumesCount || book.volumes?.length || 1);
+}
+
+function getEffectiveVolumesLabel(book: CompactAwareBook): string {
+  const attCount = Math.max(book.pdfAttachments?.length || 0, book.pdfAttachmentsCount || 0);
   if (attCount > 0) {
     return formatArabicVolumesCount(attCount);
   }
   const safeCount = Math.max(1, book.volumesCount || book.volumes?.length || 1);
   return book.volumesCountLabel || formatArabicVolumesCount(safeCount);
+}
+
+function getEffectiveBookVolumes(book: LibraryBookRecord): LibraryBookRecord['volumes'] {
+  const atts = Array.isArray(book.pdfAttachments) ? book.pdfAttachments : [];
+  if (atts.length === 0) {
+    return (book.volumes || []).map((v) => ({
+      ...v,
+      pdfUrl: undefined,
+      pdfAttachmentId: undefined
+    }));
+  }
+  const existingVols = Array.isArray(book.volumes) ? book.volumes : [];
+  if (
+    existingVols.length === atts.length &&
+    existingVols.every((v) => Boolean(v.pdfUrl) && Boolean(v.pdfAttachmentId))
+  ) {
+    return existingVols;
+  }
+  const byAttId = new Map(
+    existingVols.filter((v) => v.pdfAttachmentId).map((v) => [v.pdfAttachmentId!, v])
+  );
+  const byUrl = new Map(
+    existingVols.filter((v) => v.pdfUrl).map((v) => [v.pdfUrl!, v])
+  );
+  return atts.map((att, idx) => {
+    const matched = byAttId.get(att.id) || byUrl.get(att.pdfUrl);
+    const volNum = String(idx + 1);
+    const rawVolTitle = (att.volumeTitle || '').trim();
+    const isOpaqueCodeTitle = /^[a-z0-9._-]+$/i.test(rawVolTitle);
+    const displayTitle =
+      matched?.title && !matched.title.includes('(النسخة الرئيسية)')
+        ? matched.title
+        : rawVolTitle && !isOpaqueCodeTitle
+        ? rawVolTitle
+        : atts.length === 1
+        ? book.title
+        : `${book.title} — المجلد ${volNum}`;
+    return {
+      id: matched?.id || `${book.id}-v-${idx + 1}`,
+      number: volNum,
+      title: displayTitle,
+      description: matched?.description,
+      pdfAttachmentId: att.id,
+      pdfFileName: att.originalName || att.fileName,
+      pdfUrl: att.pdfUrl,
+      fileSizeBytes: att.fileSizeBytes,
+      status: 'pdf-attached'
+    };
+  });
 }
 
 function buildFallbackReport(books: LibraryBookRecord[]): LibraryReportSnapshot {
@@ -182,7 +247,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
   const [sessionOwnerToken, setSessionOwnerToken] = useState<string | undefined>(propOwnerToken);
 
   const [activeTab, setActiveTab] = useState<LibraryMainTab>('categories');
-  const [books, setBooks] = useState<LibraryBookRecord[]>(() => {
+  const [books, setBooks] = useState<CompactAwareBook[]>(() => {
     const cached = readCachedCatalogSnapshot();
     return cached?.books || LIBRARY_BOOKS_SEED;
   });
@@ -194,8 +259,28 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     const cached = readCachedCatalogSnapshot();
     return cached?.report || buildFallbackReport(cached?.books || LIBRARY_BOOKS_SEED);
   });
+  const [serverCategoryCounts, setServerCategoryCounts] = useState<Record<string, number> | null>(() => {
+    const cached = readCachedCatalogSnapshot();
+    return cached?.categoryCounts || null;
+  });
+  const [totalActiveBooks, setTotalActiveBooks] = useState<number>(() => {
+    const cached = readCachedCatalogSnapshot();
+    return cached?.totalActiveBooks || cached?.report?.addedBooksCount || LIBRARY_BOOKS_SEED.length;
+  });
+  const [totalMatchedBooks, setTotalMatchedBooks] = useState<number>(() => {
+    const cached = readCachedCatalogSnapshot();
+    return cached?.totalActiveBooks || cached?.report?.addedBooksCount || LIBRARY_BOOKS_SEED.length;
+  });
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [hasMoreBooks, setHasMoreBooks] = useState<boolean>(false);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [loadingBooksPage, setLoadingBooksPage] = useState<boolean>(false);
+  const [bookDetailsById, setBookDetailsById] = useState<Record<string, LibraryBookRecord>>({});
+  const [loadingBookDetailId, setLoadingBookDetailId] = useState<string | null>(null);
   const [readingProgress, setReadingProgress] = useState<Record<string, ReadingProgressEntry>>({});
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [serverCatalogLoaded, setServerCatalogLoaded] = useState(false);
 
   // Offline saved books & live download manager
   const [offlineBooksMap, setOfflineBooksMap] = useState<Record<string, OfflineBookMeta>>({});
@@ -209,12 +294,15 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
 
   // Filters & sorting
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [authorSearchQuery, setAuthorSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<LibraryCategoryId | 'all'>('all');
   const [selectedAuthorId, setSelectedAuthorId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | BookFileStatus | 'offline-saved'>('all');
   const [bookSortMode, setBookSortMode] = useState<'alphabetical' | 'category'>('alphabetical');
   const [visibleBooksLimit, setVisibleBooksLimit] = useState<number>(24);
+  const filtersInitializedRef = useRef(false);
+  const booksFetchSeqRef = useRef(0);
 
   // Modals & Book Detail
   const [showAddBookModal, setShowAddBookModal] = useState(false);
@@ -245,6 +333,14 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     if (propOwnerToken) setSessionOwnerToken(propOwnerToken);
   }, [propOwnerToken]);
 
+  // Debounce search query for smooth server-side search without firing per keystroke
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
   // Load saved offline books from IndexedDB on mount
   const refreshOfflineBooks = useCallback(async () => {
     const meta = await listAllOfflineBooksMeta();
@@ -258,27 +354,107 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     };
   }, [refreshOfflineBooks]);
 
-  // Reset pagination when filters change so initial render stays light on mobile devices
+  // Reset fallback pagination when filters change
   useEffect(() => {
     setVisibleBooksLimit(24);
   }, [selectedCategory, selectedAuthorId, statusFilter, searchQuery, bookSortMode]);
 
+  const buildBooksQueryUrl = useCallback(
+    (opts: {
+      page: number;
+      includeMeta: boolean;
+      category: LibraryCategoryId | 'all';
+      authorId: string | null;
+      status: 'all' | BookFileStatus | 'offline-saved';
+      search: string;
+      sort: 'alphabetical' | 'category';
+      offlineIds: string[];
+    }) => {
+      const params = new URLSearchParams();
+      params.set('page', String(opts.page));
+      params.set('limit', '24');
+      params.set('compact', '1');
+      params.set('sort', opts.sort);
+      if (!opts.includeMeta) params.set('includeMeta', '0');
+      if (opts.category !== 'all') params.set('category', opts.category);
+      if (opts.authorId) params.set('authorId', opts.authorId);
+      if (opts.status === 'offline-saved') {
+        if (opts.offlineIds.length > 0) {
+          params.set('bookIds', opts.offlineIds.join(','));
+        }
+      } else if (opts.status !== 'all') {
+        params.set('status', opts.status);
+      }
+      if (opts.search.trim()) params.set('search', opts.search.trim());
+      return `/api/library/catalog?${params.toString()}`;
+    },
+    []
+  );
+
+  const loadFullBookDetail = useCallback(async (bookId: string, forceRefresh = false) => {
+    const detailUrl = `/api/library/books/${encodeURIComponent(bookId)}`;
+    if (forceRefresh) invalidateFetchCache(detailUrl);
+    setLoadingBookDetailId(bookId);
+    try {
+      const data = await cachedFetchJson<{ ok?: boolean; book?: LibraryBookRecord }>(detailUrl, {
+        ttlMs: 120_000,
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        forceRefresh
+      });
+      if (data?.book) {
+        setBookDetailsById((prev) => ({ ...prev, [bookId]: data.book! }));
+      }
+    } catch {
+      // keep compact card fallback if offline
+    } finally {
+      setLoadingBookDetailId((curr) => (curr === bookId ? null : curr));
+    }
+  }, []);
+
   const loadCatalogFromServer = useCallback(async (forceRefresh = false) => {
     setLoading(true);
+    setCatalogError(null);
+    const defaultPage1Url = '/api/library/catalog?page=1&limit=24&compact=1&sort=alphabetical';
     try {
-      if (forceRefresh) invalidateFetchCache('/api/library/catalog');
+      if (forceRefresh) {
+        invalidateFetchCache('/api/library/catalog');
+        setBookDetailsById({});
+      }
       const data = await cachedFetchJson<{
-        books?: LibraryBookRecord[];
+        total?: number;
+        totalActiveBooks?: number;
+        page?: number;
+        hasMore?: boolean;
+        books?: CompactAwareBook[];
+        categoryCounts?: Record<string, number>;
         authors?: AuthorWithCount[];
         report?: LibraryReportSnapshot;
         readingProgress?: Record<string, ReadingProgressEntry>;
-      }>('/api/library/catalog', { ttlMs: 45_000, retries: 1, forceRefresh });
+      }>(defaultPage1Url, {
+        ttlMs: 60_000,
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        forceRefresh
+      });
       if (Array.isArray(data.books)) setBooks(data.books);
       if (Array.isArray(data.authors)) setAuthors(data.authors);
       if (data.report) setReport(data.report);
+      if (data.categoryCounts && typeof data.categoryCounts === 'object') {
+        setServerCategoryCounts(data.categoryCounts);
+      }
+      const activeTotal =
+        typeof data.totalActiveBooks === 'number'
+          ? data.totalActiveBooks
+          : data.report?.addedBooksCount || data.total || data.books?.length || 0;
+      setTotalActiveBooks(activeTotal);
+      setTotalMatchedBooks(typeof data.total === 'number' ? data.total : activeTotal);
+      setCurrentPage(data.page || 1);
+      setHasMoreBooks(Boolean(data.hasMore));
       if (data.readingProgress && typeof data.readingProgress === 'object') {
         setReadingProgress((prev) => ({ ...prev, ...data.readingProgress }));
       }
+      setServerCatalogLoaded(true);
       if (Array.isArray(data.books) && data.books.length > 0) {
         try {
           localStorage.setItem(
@@ -286,7 +462,9 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
             JSON.stringify({
               books: data.books,
               authors: data.authors,
-              report: data.report
+              report: data.report,
+              categoryCounts: data.categoryCounts,
+              totalActiveBooks: activeTotal
             })
           );
         } catch {
@@ -294,7 +472,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
         }
       }
     } catch {
-      // keep cached catalog or seed gracefully when offline
+      setCatalogError('تعذّر تحميل أحدث بيانات المكتبة الإسلامية من الخادم. تحقق من اتصال الإنترنت وأعد المحاولة.');
     } finally {
       setLoading(false);
     }
@@ -450,11 +628,129 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
 
   const activeBooks = useMemo(() => books.filter((b) => !b.deleted), [books]);
   const bookById = useMemo(() => new Map(activeBooks.map((b) => [b.id, b])), [activeBooks]);
-  const selectedBook = selectedBookId ? bookById.get(selectedBookId) || null : null;
+  const selectedBook = selectedBookId
+    ? bookDetailsById[selectedBookId] || bookById.get(selectedBookId) || null
+    : null;
+
+  // Fetch filtered/sorted page 1 from server whenever filters or debounced search change
+  const fetchBooksPageFromServer = useCallback(
+    async (pageNum: number, append: boolean) => {
+      if (!serverCatalogLoaded) return;
+      const offlineIdsArr = Array.from(offlineBookIds);
+      if (statusFilter === 'offline-saved' && offlineIdsArr.length === 0) {
+        setBooks([]);
+        setTotalMatchedBooks(0);
+        setCurrentPage(1);
+        setHasMoreBooks(false);
+        return;
+      }
+
+      const seq = ++booksFetchSeqRef.current;
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoadingBooksPage(true);
+      }
+
+      const isDefaultQuery =
+        pageNum === 1 &&
+        selectedCategory === 'all' &&
+        !selectedAuthorId &&
+        statusFilter === 'all' &&
+        !debouncedSearchQuery.trim() &&
+        bookSortMode === 'alphabetical';
+
+      const url = buildBooksQueryUrl({
+        page: pageNum,
+        includeMeta: isDefaultQuery,
+        category: selectedCategory,
+        authorId: selectedAuthorId,
+        status: statusFilter,
+        search: debouncedSearchQuery,
+        sort: bookSortMode,
+        offlineIds: offlineIdsArr
+      });
+
+      try {
+        const data = await cachedFetchJson<{
+          total?: number;
+          totalActiveBooks?: number;
+          page?: number;
+          hasMore?: boolean;
+          books?: CompactAwareBook[];
+        }>(url, {
+          ttlMs: 60_000,
+          timeoutMs: DEFAULT_API_TIMEOUT_MS,
+          retries: DEFAULT_API_RETRIES
+        });
+        if (seq !== booksFetchSeqRef.current) return;
+        const incoming = Array.isArray(data.books) ? data.books : [];
+        if (append) {
+          setBooks((prev) => {
+            const seen = new Set(prev.map((b) => b.id));
+            const merged = [...prev];
+            for (const b of incoming) {
+              if (!seen.has(b.id)) {
+                seen.add(b.id);
+                merged.push(b);
+              }
+            }
+            return merged;
+          });
+        } else {
+          setBooks(incoming);
+        }
+        if (typeof data.total === 'number') setTotalMatchedBooks(data.total);
+        if (typeof data.totalActiveBooks === 'number') setTotalActiveBooks(data.totalActiveBooks);
+        setCurrentPage(data.page || pageNum);
+        setHasMoreBooks(Boolean(data.hasMore));
+      } catch {
+        // retain current list on transient error
+      } finally {
+        if (seq === booksFetchSeqRef.current) {
+          setLoadingMore(false);
+          setLoadingBooksPage(false);
+        }
+      }
+    },
+    [
+      serverCatalogLoaded,
+      offlineBookIds,
+      statusFilter,
+      selectedCategory,
+      selectedAuthorId,
+      debouncedSearchQuery,
+      bookSortMode,
+      buildBooksQueryUrl
+    ]
+  );
+
+  useEffect(() => {
+    if (!serverCatalogLoaded) return;
+    if (!filtersInitializedRef.current) {
+      filtersInitializedRef.current = true;
+      return;
+    }
+    fetchBooksPageFromServer(1, false);
+  }, [
+    serverCatalogLoaded,
+    selectedCategory,
+    selectedAuthorId,
+    statusFilter,
+    debouncedSearchQuery,
+    bookSortMode,
+    fetchBooksPageFromServer
+  ]);
 
   const categoryCounts = useMemo(() => {
     const map = new Map<LibraryCategoryId, number>();
     for (const cat of LIBRARY_CATEGORIES) map.set(cat.id, 0);
+    if (serverCategoryCounts) {
+      for (const cat of LIBRARY_CATEGORIES) {
+        map.set(cat.id, serverCategoryCounts[cat.id] || 0);
+      }
+      return map;
+    }
     for (const book of activeBooks) {
       map.set(book.primaryCategory, (map.get(book.primaryCategory) || 0) + 1);
       for (const sec of book.secondaryCategories) {
@@ -462,9 +758,12 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
       }
     }
     return map;
-  }, [activeBooks]);
+  }, [activeBooks, serverCategoryCounts]);
 
   const filteredBooks = useMemo(() => {
+    if (serverCatalogLoaded) {
+      return activeBooks;
+    }
     const list = activeBooks.filter((book) => {
       if (
         selectedCategory !== 'all' &&
@@ -497,7 +796,16 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
       }
       return a.title.localeCompare(b.title, 'ar');
     });
-  }, [activeBooks, selectedCategory, selectedAuthorId, statusFilter, offlineBookIds, searchQuery, bookSortMode]);
+  }, [
+    serverCatalogLoaded,
+    activeBooks,
+    selectedCategory,
+    selectedAuthorId,
+    statusFilter,
+    offlineBookIds,
+    searchQuery,
+    bookSortMode
+  ]);
 
   const filteredAuthors = useMemo(() => {
     const q = normalizeLibraryArabic(authorSearchQuery);
@@ -534,6 +842,9 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     setVolumeSearch('');
     setDetailUploadError(null);
     setDetailUploadStatus(null);
+    if (!bookDetailsById[bookId]) {
+      loadFullBookDetail(bookId);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -556,7 +867,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
         };
       default:
         return {
-          label: 'بانتظار إرفاق PDF',
+          label: 'لا يوجد ملف بعد',
           cls: 'bg-blue-600/15 text-blue-600 dark:text-blue-400 border-blue-500/35'
         };
     }
@@ -613,10 +924,11 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     setDetailAttachVolId(undefined);
     if (okCount > 0) {
       setDetailUploadStatus(`تم حفظ ${okCount} ملف PDF في التخزين الدائم بنجاح.`);
-      loadCatalogFromServer();
+      loadFullBookDetail(selectedBook.id, true);
+      loadCatalogFromServer(true);
     } else {
       setDetailUploadStatus(null);
-      loadCatalogFromServer();
+      loadCatalogFromServer(true);
     }
   };
 
@@ -624,7 +936,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     if (!sessionOwnerToken) return;
     try {
       const res = await fetch(
-        `/api/library/books/${encodeURIComponent(bookId)}/pdfs/${encodeURIComponent(pdfId)}`,
+        apiUrl(`/api/library/books/${encodeURIComponent(bookId)}/pdfs/${encodeURIComponent(pdfId)}`),
         {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${sessionOwnerToken}` }
@@ -632,7 +944,8 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
       );
       if (res.ok) {
         setDetailUploadStatus('تم حذف ملف PDF من التخزين الدائم.');
-        loadCatalogFromServer();
+        loadFullBookDetail(bookId, true);
+        loadCatalogFromServer(true);
       }
     } catch {
       setDetailUploadError('تعذر حذف الملف.');
@@ -653,10 +966,11 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     const primaryCat = CATEGORY_MAP.get(selectedBook.primaryCategory);
     const badge = statusBadge(getEffectiveBookStatus(selectedBook));
     const effectiveVolumesLabel = getEffectiveVolumesLabel(selectedBook);
-    const filteredVolumes = selectedBook.volumes.filter((v) => {
+    const effectiveVolumes = getEffectiveBookVolumes(selectedBook);
+    const filteredVolumes = effectiveVolumes.filter((v) => {
       if (!volumeSearch.trim()) return true;
       const q = normalizeLibraryArabic(volumeSearch);
-      return normalizeLibraryArabic(`${v.number} ${v.title} ${v.description || ''}`).includes(q);
+      return normalizeLibraryArabic(`${v.number} ${v.title} ${v.description || ''} ${v.pdfFileName || ''}`).includes(q);
     });
 
     return (
@@ -850,15 +1164,24 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                 </div>
               )}
 
-              {(!selectedBook.pdfAttachments || selectedBook.pdfAttachments.length === 0) ? (
+              {loadingBookDetailId === selectedBook.id && !bookDetailsById[selectedBook.id] ? (
+                <div
+                  className={`rounded-2xl border p-5 text-center flex items-center justify-center gap-2 text-xs font-bold ${
+                    isLight ? 'bg-stone-50 border-stone-200' : 'bg-[#101512] border-white/10'
+                  }`}
+                >
+                  <RefreshCw className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400" />
+                  <span>جارٍ تحميل جميع أجزاء ومرفقات الكتاب...</span>
+                </div>
+              ) : (!selectedBook.pdfAttachments || selectedBook.pdfAttachments.length === 0) ? (
                 <div
                   className={`rounded-2xl border p-5 text-center space-y-2 ${
                     isLight ? 'bg-stone-50 border-stone-200' : 'bg-[#101512] border-white/10'
                   }`}
                 >
-                  <div className="text-sm font-bold">بانتظار إرفاق ملف الكتاب</div>
+                  <div className="text-sm font-bold">لا يوجد ملف بعد</div>
                   <p className="text-xs opacity-70">
-                    يمكنك اختيار ملف PDF واحد أو عدة ملفات مباشرة من التنزيلات أو المستندات على هاتفك وحفظها في التخزين الدائم.
+                    لا يوجد ملف PDF مرفق لهذا الكتاب حالياً. يمكن للمالك إرفاق ملف PDF واحد أو عدة مجلدات لاحقاً.
                   </p>
                 </div>
               ) : (
@@ -1011,9 +1334,9 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-base font-extrabold flex items-center gap-2">
                   <Layers className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                  الأجزاء والمجلدات ({selectedBook.volumes.length})
+                  الأجزاء والمجلدات ({effectiveVolumes.length})
                 </h2>
-                {selectedBook.volumes.length > 6 && (
+                {effectiveVolumes.length > 6 && (
                   <div className="relative w-full sm:w-72">
                     <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 opacity-50" />
                     <input
@@ -1059,7 +1382,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                               ? 'محفوظ دون إنترنت'
                               : vol.pdfUrl
                               ? 'متاح للعرض والتحميل'
-                              : 'بانتظار إرفاق PDF'}
+                              : 'لا يوجد ملف بعد'}
                           </span>
                         </div>
                         <h3 className="font-bold text-sm">{vol.title}</h3>
@@ -1271,13 +1594,42 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
         </div>
       </div>
 
+      {/* Loading / Final Error Notice with Retry */}
+      {loading && !serverCatalogLoaded && (
+        <div className={`rounded-2xl border p-3.5 text-xs font-bold flex items-center justify-center gap-2 ${surfaceCard}`}>
+          <RefreshCw className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400" />
+          <span>جارٍ تحميل فهرس المكتبة الإسلامية الكامل من الخادم...</span>
+        </div>
+      )}
+
+      {!loading && catalogError && (
+        <div
+          role="alert"
+          data-testid="library-catalog-error"
+          className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs font-bold text-rose-700 dark:text-rose-300 flex flex-wrap items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{catalogError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => loadCatalogFromServer(true)}
+            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
+
       {/* Main Navigation Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'categories' as LibraryMainTab, label: 'التصنيفات الـ ١٥', icon: <Layers className="w-4 h-4" /> },
             { id: 'authors' as LibraryMainTab, label: `المؤلفون (${authors.length})`, icon: <Users className="w-4 h-4" /> },
-            { id: 'books' as LibraryMainTab, label: `فهرس الكتب (${activeBooks.length})`, icon: <BookOpen className="w-4 h-4" /> },
+            { id: 'books' as LibraryMainTab, label: `فهرس الكتب (${totalActiveBooks})`, icon: <BookOpen className="w-4 h-4" /> },
             { id: 'report' as LibraryMainTab, label: 'تقرير الإنجاز الحقيقي', icon: <BarChart3 className="w-4 h-4" /> },
             { id: 'admin' as LibraryMainTab, label: 'إدارة المكتبة', icon: <Settings className="w-4 h-4" /> }
           ].map((tab) => (
@@ -1418,7 +1770,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                   onChange={(e) => setSelectedCategory(e.target.value as LibraryCategoryId | 'all')}
                   className={`rounded-xl border px-3 py-2 text-xs font-bold outline-none ${inputStyle}`}
                 >
-                  <option value="all">جميع التصنيفات الـ ١٥ ({activeBooks.length})</option>
+                  <option value="all">جميع التصنيفات الـ ١٥ ({totalActiveBooks})</option>
                   {LIBRARY_CATEGORIES.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.order}. {c.label} ({categoryCounts.get(c.id) || 0})
@@ -1436,7 +1788,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                   <option value="all">كل الحالات</option>
                   <option value="pdf-attached">PDF مرفق</option>
                   <option value="offline-saved">محفوظة دون إنترنت ({offlineBookIds.size})</option>
-                  <option value="awaiting-pdf">بانتظار إرفاق PDF</option>
+                  <option value="awaiting-pdf">لا يوجد ملف بعد</option>
                   <option value="needs-review">يحتاج مراجعة</option>
                   <option value="upload-failed">فشل الرفع</option>
                 </select>
@@ -1454,9 +1806,9 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
               </div>
 
               <div className="text-xs font-bold opacity-75">
-                عرض {filteredBooks.length} من {activeBooks.length} كتاب
+                عرض {serverCatalogLoaded ? filteredBooks.length : Math.min(filteredBooks.length, visibleBooksLimit)} من {serverCatalogLoaded ? totalMatchedBooks : filteredBooks.length} كتاب
                 {offlineBookIds.size > 0 ? ` · ${offlineBookIds.size} دون إنترنت` : ''}
-                {loading ? ' · جاري التحديث...' : ''}
+                {loading || loadingBooksPage ? ' · جاري التحديث...' : ''}
               </div>
             </div>
 
@@ -1546,7 +1898,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
           ) : (
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredBooks.slice(0, visibleBooksLimit).map((book) => {
+                {(serverCatalogLoaded ? filteredBooks : filteredBooks.slice(0, visibleBooksLimit)).map((book) => {
                   const primaryCat = CATEGORY_MAP.get(book.primaryCategory);
                   const badge = statusBadge(getEffectiveBookStatus(book));
                   const effectiveVolumesLabel = getEffectiveVolumesLabel(book);
@@ -1688,7 +2040,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                                 : 'bg-[#06684E] hover:bg-emerald-700 text-white font-extrabold'
                             }`}
                           >
-                            التفاصيل والأجزاء ({book.volumes.length})
+                            التفاصيل والأجزاء ({getEffectiveVolumesCount(book)})
                           </button>
                         </div>
 
@@ -1718,14 +2070,29 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                 })}
               </div>
 
-              {filteredBooks.length > visibleBooksLimit && (
+              {(serverCatalogLoaded ? hasMoreBooks : filteredBooks.length > visibleBooksLimit) && (
                 <div className="flex justify-center pt-2">
                   <button
                     type="button"
-                    onClick={() => setVisibleBooksLimit((prev) => prev + 24)}
-                    className="px-6 py-2.5 rounded-2xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer"
+                    disabled={loadingMore}
+                    onClick={() => {
+                      if (serverCatalogLoaded) {
+                        fetchBooksPageFromServer(currentPage + 1, true);
+                      } else {
+                        setVisibleBooksLimit((prev) => prev + 24);
+                      }
+                    }}
+                    className="px-6 py-2.5 rounded-2xl bg-[#06684E] hover:bg-emerald-700 disabled:opacity-60 text-white text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer inline-flex items-center gap-2"
                   >
-                    عرض المزيد من الكتب ({Math.min(24, filteredBooks.length - visibleBooksLimit)} من أصل {filteredBooks.length - visibleBooksLimit} متبقٍ)
+                    {loadingMore && <RefreshCw className="w-4 h-4 animate-spin" />}
+                    {loadingMore
+                      ? 'جارٍ تحميل المزيد من الكتب...'
+                      : (() => {
+                          const remaining = serverCatalogLoaded
+                            ? Math.max(0, totalMatchedBooks - filteredBooks.length)
+                            : Math.max(0, filteredBooks.length - visibleBooksLimit);
+                          return `عرض المزيد من الكتب (${Math.min(24, remaining)} من أصل ${remaining} متبقٍ)`;
+                        })()}
                   </button>
                 </div>
               )}

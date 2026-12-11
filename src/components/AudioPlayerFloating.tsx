@@ -46,7 +46,7 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
 
   return (
     <div
-      className={`fixed bottom-20 left-4 right-4 max-w-lg mx-auto z-40 backdrop-blur-xl border rounded-2xl p-3 shadow-xl animate-slide-up ${
+      className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] max-w-lg mx-auto z-40 backdrop-blur-xl border rounded-2xl p-3 shadow-xl animate-slide-up ${
         isLight
           ? 'bg-[#faf7f0]/95 border-stone-300/80 shadow-stone-300/50 text-stone-900'
           : 'bg-[#181614]/95 border-white/10 shadow-black/60 text-stone-100'

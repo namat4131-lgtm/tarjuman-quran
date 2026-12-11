@@ -59,7 +59,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header
-      className="sticky top-0 z-40 backdrop-blur-xl border-b transition-colors duration-300 shadow-2xs"
+      className="sticky top-0 z-40 backdrop-blur-xl border-b transition-colors duration-300 shadow-2xs pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
       style={{
         backgroundColor: 'var(--nav-bg)',
         borderColor: 'var(--border-color)',

@@ -35,7 +35,13 @@ import {
 } from '../data/hadithEncyclopediaThemes';
 import { IslamicOrnament } from './IslamicIcons';
 import { copyHadithFormatted } from '../utils/copyHadithHelper';
-import { cachedFetchJson } from '../utils/fastFetchCache';
+import {
+  DEFAULT_API_RETRIES,
+  DEFAULT_API_TIMEOUT_MS,
+  cachedFetchJson,
+  fetchWithRetry
+} from '../utils/fastFetchCache';
+import { formatCountLtr } from '../utils/apiBase';
 
 export interface EncyclopediaBrowserSavedState {
   grade: HadithSectionFilterKey;
@@ -60,6 +66,8 @@ interface EncyclopediaHadithBrowserProps {
   savedState?: EncyclopediaBrowserSavedState | null;
   onSaveState?: (state: EncyclopediaBrowserSavedState) => void;
   coverageStatus: IsnadCoverageStatusResponse | null;
+  fallbackGradeBreakdown?: IsnadCoverageStatusResponse['gradeBreakdown'] | null;
+  statsLoading?: boolean;
   narrators: Record<string, NarratorRecord>;
   encyclopediaTheme: HadithEncyclopediaThemeSpec;
   theme: Theme;
@@ -124,6 +132,8 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
   savedState = null,
   onSaveState,
   coverageStatus,
+  fallbackGradeBreakdown = null,
+  statsLoading = false,
   narrators,
   encyclopediaTheme,
   theme,
@@ -233,12 +243,13 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
       .sort((a, b) => a.shortName.localeCompare(b.shortName, 'ar'));
   }, [narrators]);
 
-  const gb = coverageStatus?.gradeBreakdown;
+  const gb = coverageStatus?.gradeBreakdown || fallbackGradeBreakdown;
+  const hasStatsCounts = Boolean(gb || coverageStatus?.overall.processedHadiths);
 
   const sectionTabs: Array<{
     key: HadithSectionFilterKey;
     label: string;
-    count: number;
+    count: number | null;
     accentHex: string;
     isOverlap?: boolean;
   }> = useMemo(
@@ -246,7 +257,7 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
       {
         key: 'all',
         label: 'جميع الأحاديث الفريدة',
-        count: gb?.totalUniqueHadiths ?? coverageStatus?.overall.processedHadiths ?? 0,
+        count: hasStatsCounts ? (gb?.totalUniqueHadiths ?? coverageStatus?.overall.processedHadiths ?? null) : null,
         accentHex: encyclopediaTheme.primary
       },
       {
@@ -340,8 +351,8 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
 
     cachedFetchJson<EncyclopediaBrowseResponse & { error?: string }>(url, {
       ttlMs: 120_000,
-      timeoutMs: 12_000,
-      retries: 1,
+      timeoutMs: DEFAULT_API_TIMEOUT_MS,
+      retries: DEFAULT_API_RETRIES,
       forceRefresh: retryCounter > 0,
       fetchInit: { signal: controller.signal }
     })
@@ -413,8 +424,9 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
     const key = `${item.bookId}-${item.idInBook}`;
     let fullTextToCopy = item.excerpt;
     try {
-      const resp = await fetch(
-        `/api/hadith/encyclopedia/hadith/${encodeURIComponent(item.bookId)}/${item.idInBook}`
+      const resp = await fetchWithRetry(
+        `/api/hadith/encyclopedia/hadith/${encodeURIComponent(item.bookId)}/${item.idInBook}`,
+        { timeoutMs: DEFAULT_API_TIMEOUT_MS, retries: DEFAULT_API_RETRIES }
       );
       if (resp.ok) {
         const detail = await resp.json();
@@ -511,10 +523,14 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
         </h2>
         <p className="text-xs sm:text-sm opacity-90 max-w-3xl leading-relaxed">
           جميع الأعداد أدناه محسوبة مباشرة من{' '}
-          <strong className="tabular-nums">
-            {(gb?.totalUniqueHadiths ?? coverageStatus?.overall.processedHadiths ?? 0).toLocaleString('ar-EG')}
+          <strong className="tabular-nums inline-block" dir="ltr" style={{ unicodeBidi: 'isolate' }}>
+            {hasStatsCounts
+              ? formatCountLtr(gb?.totalUniqueHadiths ?? coverageStatus?.overall.processedHadiths ?? 0)
+              : statsLoading
+              ? '...'
+              : '—'}
           </strong>{' '}
-          حديثاً فريداً مفحوصاً عبر المصنفات العشرة. لكل حديث حكم أساسي واحد دون تكرار في الإجمالي،
+          حديثاً فريداً مفحوصاً عبر المصنفات المعتمدة. لكل حديث حكم أساسي واحد دون تكرار في الإجمالي،
           بينما تُسجّل الأوصاف المتداخلة (كالمنكر والشاذ والمعلول والخلاف العلمي) بشكل مستقل،
           ولكل حديث صفحته المستقلة وشجرة إسناده التفاعلية.
         </p>
@@ -611,8 +627,8 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
                   aria-hidden="true"
                 />
                 <span>{tab.label}</span>
-                <span className="tabular-nums opacity-90">
-                  ({tab.count.toLocaleString('ar-EG')})
+                <span className="tabular-nums opacity-90" dir="ltr">
+                  ({hasStatsCounts && tab.count !== null ? formatCountLtr(tab.count) : '...'})
                 </span>
               </button>
             );
@@ -862,8 +878,8 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
                     {mn.gender === 'female' && (
                       <span className="text-[10px] opacity-85">(راوية)</span>
                     )}
-                    <span className="tabular-nums opacity-80">
-                      ({mn.hadithCount.toLocaleString('ar-EG')})
+                    <span className="tabular-nums opacity-80" dir="ltr">
+                      ({formatCountLtr(mn.hadithCount)})
                     </span>
                   </button>
                   <button
@@ -912,22 +928,44 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
       {/* Results Count Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold px-1">
         <div className="flex items-center gap-2">
-          <span>
-            النتائج المطابقة الفعلية:{' '}
-            <strong className="text-sm font-black tabular-nums text-[var(--he-accent)]">
-              {total.toLocaleString('ar-EG')}
-            </strong>{' '}
-            حديثاً
-          </span>
+          {loading ? (
+            <span className="inline-flex items-center gap-1.5 opacity-80">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--he-accent)]" />
+              <span>جارٍ تحميل النتائج من الخادم...</span>
+            </span>
+          ) : error ? (
+            <span className="opacity-75">تعذّر جلب عدد النتائج</span>
+          ) : (
+            <span>
+              النتائج المطابقة الفعلية:{' '}
+              <strong
+                dir="ltr"
+                style={{ unicodeBidi: 'isolate' }}
+                className="inline-block text-sm font-black tabular-nums text-[var(--he-accent)]"
+              >
+                {formatCountLtr(total)}
+              </strong>{' '}
+              حديثاً
+            </span>
+          )}
           {narratorId !== 'all' && narrators[narratorId] && (
             <span className="text-[11px] font-black text-[var(--he-accent)]">
               · مرويات: {narrators[narratorId].shortName}
             </span>
           )}
         </div>
-        <div className="tabular-nums opacity-75">
-          صفحة {page.toLocaleString('ar-EG')} من {totalPages.toLocaleString('ar-EG')}
-        </div>
+        {!loading && !error && (
+          <div className="tabular-nums opacity-75">
+            صفحة{' '}
+            <span dir="ltr" className="inline-block">
+              {formatCountLtr(page)}
+            </span>{' '}
+            من{' '}
+            <span dir="ltr" className="inline-block">
+              {formatCountLtr(totalPages)}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Results List */}
@@ -1132,8 +1170,8 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
             <ChevronRight className="w-4 h-4" />
             <span>السابق</span>
           </button>
-          <span className="text-xs font-black tabular-nums px-3">
-            {page.toLocaleString('ar-EG')} / {totalPages.toLocaleString('ar-EG')}
+          <span className="text-xs font-black tabular-nums px-3" dir="ltr">
+            {formatCountLtr(page)} / {formatCountLtr(totalPages)}
           </span>
           <button
             type="button"

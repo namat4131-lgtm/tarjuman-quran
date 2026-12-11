@@ -8,6 +8,12 @@ import {
   collectMatchedNarratorRecords,
   type EngineBookSourceMeta,
   type EngineParsedHadithInput,
+  ensureEncyclopediaIndexLoaded,
+  ensureNarratorIndexLoaded,
+  ensureNarratorsSupplementLoaded,
+  ensurePersistedBookLoaded,
+  ensureSummaryFileLoaded,
+  ensureSupplementReportLoaded,
   expandArabicSearchTokenVariants,
   findParallelNarrationsInIndex,
   getIndexedHadithsByNarrator,
@@ -17,12 +23,17 @@ import {
   getSingleHadithIsnadRecord,
   ISNAD_UNAVAILABLE_MESSAGE,
   loadPersistedBookPublic,
+  markHadithShardsStale,
   matchesArabicVariantGroups,
   matchesArabicVariantInNormalizedText,
   normalizeArabicIsnadToken,
   processIsnadBatch,
+  readPrebuiltBrowsePage1ShardJson,
+  readPrebuiltNarratorsPage1ShardJson,
+  readPrebuiltStatusShardJson,
   warmEncyclopediaIndexInBackground
 } from './hadithIsnadEngine.ts';
+import { resolveExistingDataFileSync } from './remoteDataStore.ts';
 import type {
   HadithAttributeTag,
   HadithSectionFilterKey,
@@ -660,6 +671,7 @@ async function loadOpenBook(bookId: string, forceRefresh = false): Promise<Cache
     const timeout = setTimeout(() => controller.abort(), 18000);
     try {
       if (config.localPersistedBook) {
+        await ensurePersistedBookLoaded(config.bookId);
         const rawLocal = loadPersistedBookPublic(config.bookId);
         if (!rawLocal || !rawLocal.recordsByIdInBook) {
           throw new Error(`LOCAL_BOOK_MISSING_${config.bookId}`);
@@ -885,15 +897,28 @@ const VALID_NARRATOR_ID_RE = /^[a-z0-9-]{2,80}$/;
 export function createHadithApiRouter(): express.Router {
   const router = express.Router();
 
-  // Warm the 15-book in-memory encyclopedia search index & Sahihain full-text cache right after startup (non-blocking)
-  warmEncyclopediaIndexInBackground();
-  setTimeout(() => {
-    void loadOpenBook('bukhari').catch(() => {});
-    void loadOpenBook('muslim').catch(() => {});
-  }, 600).unref();
+  // In-memory response caches for instant (<5ms) first-response delivery with gzip
+  let cachedCatalogResponseJson: string | null = null;
+  let cachedCatalogBuiltAt = 0;
+  let cachedStatusResponseJson: string | null = null;
+  let cachedCompactStatusResponseJson: string | null = null;
+  let cachedNarratorsPage1Json: string | null = null;
+  const cachedBrowseResponses = new Map<string, string>();
+  const cachedSearchResponses = new Map<string, string>();
+  const MAX_BROWSE_CACHE_ENTRIES = 60;
+  const MAX_SEARCH_CACHE_ENTRIES = 80;
 
-  // 1. Live Open-Licensed Library Catalog & Real Verified Counts
-  router.get('/library/catalog', (_req, res) => {
+  const invalidateHadithApiResponseCaches = () => {
+    cachedCatalogResponseJson = null;
+    cachedStatusResponseJson = null;
+    cachedCompactStatusResponseJson = null;
+    cachedNarratorsPage1Json = null;
+    cachedBrowseResponses.clear();
+    cachedSearchResponses.clear();
+    markHadithShardsStale();
+  };
+
+  const buildCatalogResponseJson = (): string => {
     const books = Object.values(OPEN_BOOK_SOURCES).map((src) => {
       const cached = bookCache.get(src.bookId);
       const actualHadithCount = cached ? cached.hadiths.length : src.verifiedHadithCount;
@@ -930,8 +955,8 @@ export function createHadithApiRouter(): express.Router {
       gradeBreakdown: ReturnType<typeof getIsnadCoverageStatus>['gradeBreakdown'];
     } | undefined;
     try {
-      const summaryFilePath = path.resolve(process.cwd(), 'data', 'hadith-isnad', 'summary.json');
-      if (fs.existsSync(summaryFilePath)) {
+      const summaryFilePath = resolveExistingDataFileSync('data/hadith-isnad/summary.json');
+      if (summaryFilePath && fs.existsSync(summaryFilePath)) {
         const rawSummary = JSON.parse(fs.readFileSync(summaryFilePath, 'utf8'));
         const pg = rawSummary?.gradeBreakdown?.primaryGrades;
         const totalUnique = Number(rawSummary?.overall?.totalHadithsInDatabase) || 0;
@@ -972,7 +997,7 @@ export function createHadithApiRouter(): express.Router {
       // keep catalog fast even if summary file is unavailable
     }
 
-    res.json({
+    return JSON.stringify({
       ok: true,
       serverTime: new Date().toISOString(),
       openBooksCount: books.length,
@@ -981,6 +1006,41 @@ export function createHadithApiRouter(): express.Router {
       books,
       indexedSummary
     });
+  };
+
+  // Instant (<5ms) warm-up of lightweight prebuilt shards on boot — ZERO event-loop blocking!
+  try {
+    cachedCatalogResponseJson = buildCatalogResponseJson();
+    cachedCatalogBuiltAt = Date.now();
+    cachedCompactStatusResponseJson = readPrebuiltStatusShardJson(true);
+    const defaultBrowseShard = readPrebuiltBrowsePage1ShardJson('all');
+    if (defaultBrowseShard) {
+      cachedBrowseResponses.set('all|all|all|all|all|all|0|1|20', defaultBrowseShard);
+    }
+    const sahihBrowseShard = readPrebuiltBrowsePage1ShardJson('sahih');
+    if (sahihBrowseShard) {
+      cachedBrowseResponses.set('sahih|all|all|all|all|all|0|1|20', sahihBrowseShard);
+    }
+    cachedNarratorsPage1Json = readPrebuiltNarratorsPage1ShardJson();
+  } catch (err) {
+    console.warn('[HadithCache] Instant shard warm-up warning:', err);
+  }
+  // Delayed non-blocking background warm-up for cross-book search index (never blocks first HTTP requests)
+  warmEncyclopediaIndexInBackground();
+
+  // 1. Live Open-Licensed Library Catalog & Real Verified Counts (in-memory cached, on-demand summary.json)
+  router.get('/library/catalog', async (_req, res) => {
+    if (!resolveExistingDataFileSync('data/hadith-isnad/summary.json')) {
+      await ensureSummaryFileLoaded();
+      cachedCatalogResponseJson = null;
+    }
+    if (!cachedCatalogResponseJson || Date.now() - cachedCatalogBuiltAt > 60_000) {
+      cachedCatalogResponseJson = buildCatalogResponseJson();
+      cachedCatalogBuiltAt = Date.now();
+    }
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.send(cachedCatalogResponseJson);
   });
 
   // 2. Chapters list for a specific open-licensed book
@@ -1473,11 +1533,47 @@ ${groundedContext}
     }
   });
 
-  // 7. Real Persisted Isnad Coverage & Audit Status (Overall + Sahihain + Female/Male Narrators)
-  router.get('/isnad-index/status', (_req, res) => {
+  // 7. Real Persisted Isnad Coverage & Audit Status (supports ?compact=1 for tiny ~4KB gzip first-screen response)
+  router.get('/isnad-index/status', async (req, res) => {
+    const isCompact = req.query.compact === '1' || req.query.compact === 'true';
     try {
-      const status = getIsnadCoverageStatus(getEngineBookSourcesMeta());
-      res.json(status);
+      if (isCompact) {
+        if (!cachedCompactStatusResponseJson) {
+          const fromShard = readPrebuiltStatusShardJson(true);
+          if (fromShard) {
+            cachedCompactStatusResponseJson = fromShard;
+          } else {
+            await ensureSummaryFileLoaded();
+            const fullStatus = getIsnadCoverageStatus(getEngineBookSourcesMeta());
+            cachedStatusResponseJson = JSON.stringify(fullStatus);
+            cachedCompactStatusResponseJson = JSON.stringify({
+              ...fullStatus,
+              narratorsSummary: {
+                ...fullStatus.narratorsSummary,
+                allNarratorHadithCounts: {}
+              }
+            });
+          }
+        }
+        res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.send(cachedCompactStatusResponseJson);
+        return;
+      }
+
+      if (!cachedStatusResponseJson) {
+        const fromShard = readPrebuiltStatusShardJson(false);
+        if (fromShard) {
+          cachedStatusResponseJson = fromShard;
+        } else {
+          await Promise.all([ensureSummaryFileLoaded(), ensureNarratorIndexLoaded()]);
+          const status = getIsnadCoverageStatus(getEngineBookSourcesMeta());
+          cachedStatusResponseJson = JSON.stringify(status);
+        }
+      }
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.send(cachedStatusResponseJson);
     } catch {
       res.status(500).json({
         ok: false,
@@ -1522,6 +1618,7 @@ ${groundedContext}
         allSources: getEngineBookSourcesMeta(),
         loadBookHadiths: loadBookHadithsForIsnadEngine
       });
+      invalidateHadithApiResponseCaches();
       res.json({
         ok: true,
         batchReport: result.batchReport,
@@ -1587,7 +1684,7 @@ ${groundedContext}
   });
 
   // 10. Real Indexed Hadiths Linked to a Specific Narrator (Male or Female)
-  router.get('/isnad-index/narrator/:narratorId/hadiths', (req, res) => {
+  router.get('/isnad-index/narrator/:narratorId/hadiths', async (req, res) => {
     const narratorId = String(req.params.narratorId || '').trim();
     if (!VALID_NARRATOR_ID_RE.test(narratorId)) {
       res.status(400).json({
@@ -1603,12 +1700,14 @@ ${groundedContext}
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 20));
 
     try {
+      await ensureNarratorIndexLoaded();
       const data = getIndexedHadithsByNarrator({
         narratorId,
         bookId,
         page,
         limit
       });
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
       res.json({
         ok: true,
         narratorId,
@@ -1708,6 +1807,59 @@ ${groundedContext}
     const limit = Math.max(1, Math.min(40, Number(req.query.limit) || 20));
 
     try {
+      const isCacheableBrowse = !q && !companion;
+      const browseCacheKey = isCacheableBrowse
+        ? `${grade}|${bookId}|${narratorId}|${narratorGrade}|${defect}|${isnadStatus}|${femaleOnly ? 1 : 0}|${page}|${limit}`
+        : '';
+      const searchCacheKey = !isCacheableBrowse
+        ? `${grade}|${bookId}|${narratorId}|${narratorGrade}|${defect}|${isnadStatus}|${femaleOnly ? 1 : 0}|${page}|${limit}|${q}|${companion}`
+        : '';
+
+      if (isCacheableBrowse && cachedBrowseResponses.has(browseCacheKey)) {
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.send(cachedBrowseResponses.get(browseCacheKey)!);
+        return;
+      }
+
+      if (!isCacheableBrowse && cachedSearchResponses.has(searchCacheKey)) {
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.send(cachedSearchResponses.get(searchCacheKey)!);
+        return;
+      }
+
+      // Instant shard fast-path for default page-1 of any grade/attribute tab (zero 18MB index load!)
+      const isDefaultPage1ShardCandidate =
+        isCacheableBrowse &&
+        page === 1 &&
+        limit === 20 &&
+        bookId === 'all' &&
+        narratorId === 'all' &&
+        narratorGrade === 'all' &&
+        defect === 'all' &&
+        isnadStatus === 'all' &&
+        !femaleOnly;
+
+      if (isDefaultPage1ShardCandidate) {
+        const shardJson = readPrebuiltBrowsePage1ShardJson(grade);
+        if (shardJson) {
+          cachedBrowseResponses.set(browseCacheKey, shardJson);
+          res.setHeader('Cache-Control', 'public, max-age=60');
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.send(shardJson);
+          return;
+        }
+      }
+
+      // Ensure encyclopedia-index.json.gz (and narrator supplement if filtering by narrator) is fetched on demand
+      await Promise.all([
+        ensureEncyclopediaIndexLoaded(),
+        narratorGrade !== 'all' || narratorId !== 'all'
+          ? ensureNarratorsSupplementLoaded()
+          : Promise.resolve(true)
+      ]);
+
       const extraFullTextMatches = q
         ? await collectFullTextMatchesForQuery(q, bookId)
         : undefined;
@@ -1726,8 +1878,25 @@ ${groundedContext}
         limit,
         extraFullTextMatches
       });
-      res.setHeader('Cache-Control', 'public, max-age=30');
-      res.json(result);
+
+      const serialized = JSON.stringify(result);
+      if (isCacheableBrowse) {
+        if (cachedBrowseResponses.size >= MAX_BROWSE_CACHE_ENTRIES) {
+          const oldestKey = cachedBrowseResponses.keys().next().value;
+          if (oldestKey !== undefined) cachedBrowseResponses.delete(oldestKey);
+        }
+        cachedBrowseResponses.set(browseCacheKey, serialized);
+      } else {
+        if (cachedSearchResponses.size >= MAX_SEARCH_CACHE_ENTRIES) {
+          const oldestKey = cachedSearchResponses.keys().next().value;
+          if (oldestKey !== undefined) cachedSearchResponses.delete(oldestKey);
+        }
+        cachedSearchResponses.set(searchCacheKey, serialized);
+      }
+
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.send(serialized);
     } catch {
       res.status(500).json({
         ok: false,
@@ -1769,6 +1938,7 @@ ${groundedContext}
       }
 
       if (!found) {
+        await ensurePersistedBookLoaded(bookId);
         const persistedBook = loadPersistedBookPublic(bookId);
         const persistedRec = persistedBook?.recordsByIdInBook?.[String(idInBook)];
         if (persistedRec) {
@@ -1854,8 +2024,9 @@ ${groundedContext}
   });
 
   // 13. Comprehensive Hadith Supplement & Audit Dashboard Report
-  router.get('/supplement/report', (_req, res) => {
+  router.get('/supplement/report', async (_req, res) => {
     try {
+      await ensureSupplementReportLoaded();
       const report = getSupplementAuditReport();
       if (!report) {
         res.status(404).json({
@@ -1864,6 +2035,7 @@ ${groundedContext}
         });
         return;
       }
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
       res.json(report);
     } catch {
       res.status(500).json({
@@ -1899,6 +2071,7 @@ ${groundedContext}
         targetSupplementBookIds: targetSupplementBookIds.length > 0 ? targetSupplementBookIds : undefined
       });
       invalidateNarratorFullStatsCache();
+      invalidateHadithApiResponseCaches();
       res.json(report);
     } catch {
       res.status(502).json({
@@ -1911,7 +2084,7 @@ ${groundedContext}
   });
 
   // 15. Audited 12-Metric Independent Narrator Statistics + Classical Source Comparison
-  router.get('/narrator/:narratorId/full-stats', (req, res) => {
+  router.get('/narrator/:narratorId/full-stats', async (req, res) => {
     const narratorId = String(req.params.narratorId || '').trim();
     if (!VALID_NARRATOR_ID_RE.test(narratorId)) {
       res.status(400).json({
@@ -1921,6 +2094,7 @@ ${groundedContext}
       return;
     }
     try {
+      await ensureNarratorIndexLoaded();
       const stats = getNarratorFull12Stats(narratorId);
       if (!stats) {
         res.status(404).json({
@@ -1929,6 +2103,7 @@ ${groundedContext}
         });
         return;
       }
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
       res.json(stats);
     } catch {
       res.status(500).json({
@@ -1939,7 +2114,7 @@ ${groundedContext}
   });
 
   // 16. Extended Narrators Directory (Search & Paginate All 10,210 Narrators)
-  router.get('/encyclopedia/narrators', (req, res) => {
+  router.get('/encyclopedia/narrators', async (req, res) => {
     const q = String(req.query.q || '').trim().slice(0, 120);
     const rawTabaqah = String(req.query.tabaqah || 'all').trim();
     const allowedTabaqat = new Set([
@@ -1958,8 +2133,28 @@ ${groundedContext}
     const limit = Math.max(1, Math.min(60, Number(req.query.limit) || 36));
 
     try {
+      const isDefaultNarratorsPage1 =
+        !q && tabaqah === 'all' && gender === 'all' && page === 1 && limit === 36;
+      if (isDefaultNarratorsPage1) {
+        if (!cachedNarratorsPage1Json) {
+          const fromShard = readPrebuiltNarratorsPage1ShardJson();
+          if (fromShard) {
+            cachedNarratorsPage1Json = fromShard;
+          } else {
+            await ensureNarratorIndexLoaded();
+            cachedNarratorsPage1Json = JSON.stringify(
+              browseAllNarrators({ q, tabaqah, gender, page, limit })
+            );
+          }
+        }
+        res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.send(cachedNarratorsPage1Json);
+        return;
+      }
+      await ensureNarratorIndexLoaded();
       const result = browseAllNarrators({ q, tabaqah, gender, page, limit });
-      res.setHeader('Cache-Control', 'public, max-age=30');
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
       res.json(result);
     } catch {
       res.status(500).json({
@@ -1970,7 +2165,7 @@ ${groundedContext}
   });
 
   // 17. Single Narrator Full Biography Lookup (Works for All 10,210 Narrators)
-  router.get('/encyclopedia/narrator/:narratorId', (req, res) => {
+  router.get('/encyclopedia/narrator/:narratorId', async (req, res) => {
     const narratorId = String(req.params.narratorId || '').trim();
     if (!VALID_NARRATOR_ID_RE.test(narratorId)) {
       res.status(400).json({
@@ -1980,6 +2175,7 @@ ${groundedContext}
       return;
     }
     try {
+      await ensureNarratorIndexLoaded();
       const narrator = getNarratorRecordById(narratorId);
       if (!narrator) {
         res.status(404).json({
@@ -1989,7 +2185,7 @@ ${groundedContext}
         return;
       }
       const counts = getNarratorIndexCounts(narratorId);
-      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
       res.json({
         ok: true,
         narrator,

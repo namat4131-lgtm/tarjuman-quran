@@ -27,6 +27,11 @@ import {
   NarratorHadithStats
 } from '../data/hadithEncyclopediaThemes';
 import { IslamicOrnament } from './IslamicIcons';
+import {
+  cachedFetchJson,
+  DEFAULT_API_RETRIES,
+  DEFAULT_API_TIMEOUT_MS
+} from '../utils/fastFetchCache';
 
 interface IndexedNarratorHadithItem {
   bookId: string;
@@ -158,6 +163,7 @@ export const FemaleNarratorsSection: React.FC<FemaleNarratorsSectionProps> = ({
       return;
     }
 
+    const controller = new AbortController();
     let cancelled = false;
     setLoadingIndexed(true);
 
@@ -166,10 +172,20 @@ export const FemaleNarratorsSection: React.FC<FemaleNarratorsSectionProps> = ({
     params.set('limit', '12');
     if (indexedBookFilter !== 'all') params.set('bookId', indexedBookFilter);
 
-    fetch(
-      `/api/hadith/isnad-index/narrator/${encodeURIComponent(selectedFemale.id)}/hadiths?${params.toString()}`
+    cachedFetchJson<{
+      ok: boolean;
+      items?: IndexedNarratorHadithItem[];
+      total?: number;
+      totalPages?: number;
+    }>(
+      `/api/hadith/isnad-index/narrator/${encodeURIComponent(selectedFemale.id)}/hadiths?${params.toString()}`,
+      {
+        ttlMs: 5 * 60_000,
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        fetchInit: { signal: controller.signal }
+      }
     )
-      .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;
         if (data && data.ok) {
@@ -190,6 +206,7 @@ export const FemaleNarratorsSection: React.FC<FemaleNarratorsSectionProps> = ({
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [selectedFemale?.id, indexedPage, indexedBookFilter]);
 

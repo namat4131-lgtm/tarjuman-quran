@@ -17,6 +17,12 @@ import {
 } from '../data/sahabaEncyclopediaData.ts';
 import { ANGELS_QUIZ_QUESTIONS_DB } from '../data/angelsQuizBank.ts';
 import { SAHABA_QUIZ_QUESTIONS_DB } from '../data/sahabaQuizBank.ts';
+import {
+  fetchRepoJson,
+  getRemoteCacheFilePath,
+  getWritableDataDir,
+  resolveExistingDataFileSync
+} from './remoteDataStore.ts';
 
 export type OwnerTokenVerifier = (token: string | undefined) => {
   valid: boolean;
@@ -51,31 +57,83 @@ const ALLOWED_SAHABA_CATS = new Set<Exclude<SahabaCategoryId, 'all'>>(
 );
 
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_ROOT)) {
-    fs.mkdirSync(DATA_ROOT, { recursive: true });
+  try {
+    if (!fs.existsSync(DATA_ROOT)) {
+      fs.mkdirSync(DATA_ROOT, { recursive: true });
+    }
+  } catch {
+    // Production deployment may have read-only workspace; fallback to /tmp
   }
 }
 
+let cachedAngelsDb: PersistedCollection<AngelRecord> | null = null;
+let cachedSahabaDb: PersistedCollection<SahabaRecord> | null = null;
+let sahabaLoadPromise: Promise<PersistedCollection<SahabaRecord>> | null = null;
+let angelsLoadPromise: Promise<PersistedCollection<AngelRecord>> | null = null;
+
 function atomicWriteJson(filePath: string, data: unknown) {
-  ensureDataDir();
-  const resolved = path.resolve(filePath);
-  if (!resolved.startsWith(DATA_ROOT + path.sep)) {
-    throw new Error('Invalid storage target path');
+  const serialized = JSON.stringify(data, null, 2);
+  let targetPath: string;
+  if (process.env.FORCE_REMOTE_DATA === '1') {
+    targetPath = path.resolve(getWritableDataDir(), path.basename(filePath));
+  } else {
+    try {
+      ensureDataDir();
+      const resolved = path.resolve(filePath);
+      if (!resolved.startsWith(DATA_ROOT + path.sep)) {
+        throw new Error('Invalid storage target path');
+      }
+      targetPath = resolved;
+    } catch {
+      targetPath = path.resolve(getWritableDataDir(), path.basename(filePath));
+    }
   }
-  const tmpPath = `${resolved}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmpPath, resolved);
+
+  try {
+    const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, serialized, 'utf8');
+    fs.renameSync(tmpPath, targetPath);
+  } catch {
+    const fallbackTarget = path.resolve(getWritableDataDir(), path.basename(filePath));
+    const tmpPath = `${fallbackTarget}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, serialized, 'utf8');
+    fs.renameSync(tmpPath, fallbackTarget);
+  }
+
+  if (path.basename(filePath) === path.basename(ANGELS_DB_FILE)) {
+    cachedAngelsDb = data as PersistedCollection<AngelRecord>;
+  } else if (path.basename(filePath) === path.basename(SAHABA_DB_FILE)) {
+    cachedSahabaDb = data as PersistedCollection<SahabaRecord>;
+  }
+}
+
+function mergeSeedIntoCollection<T extends { id: string }>(
+  existing: PersistedCollection<T>,
+  seedItems: T[]
+): boolean {
+  const existingMap = new Map(existing.items.map((item) => [item.id, item]));
+  const deletedSet = new Set(existing.deletedIds);
+  let mutated = false;
+  for (const seed of seedItems) {
+    if (!existingMap.has(seed.id) && !deletedSet.has(seed.id)) {
+      existing.items.push({ ...seed });
+      existingMap.set(seed.id, seed);
+      mutated = true;
+    }
+  }
+  return mutated;
 }
 
 function loadOrSeedCollection<T extends { id: string }>(
   filePath: string,
   seedItems: T[]
 ): PersistedCollection<T> {
-  ensureDataDir();
+  const relPath = `data/${path.basename(filePath)}`;
+  const existingPath = resolveExistingDataFileSync(relPath);
   let existing: PersistedCollection<T> | null = null;
-  if (fs.existsSync(filePath)) {
+  if (existingPath && fs.existsSync(existingPath)) {
     try {
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      const parsed = JSON.parse(fs.readFileSync(existingPath, 'utf8'));
       if (parsed && Array.isArray(parsed.items)) {
         existing = {
           version: Number(parsed.version) || 1,
@@ -100,22 +158,119 @@ function loadOrSeedCollection<T extends { id: string }>(
     return fresh;
   }
 
-  const existingMap = new Map(existing.items.map((item) => [item.id, item]));
-  const deletedSet = new Set(existing.deletedIds);
-  let mutated = false;
-
-  for (const seed of seedItems) {
-    if (!existingMap.has(seed.id) && !deletedSet.has(seed.id)) {
-      existing.items.push({ ...seed });
-      mutated = true;
-    }
-  }
-
+  const mutated = mergeSeedIntoCollection(existing, seedItems);
   if (mutated) {
     existing.updatedAt = new Date().toISOString();
     atomicWriteJson(filePath, existing);
   }
   return existing;
+}
+
+async function ensureAngelsCollectionLoaded(): Promise<PersistedCollection<AngelRecord>> {
+  if (cachedAngelsDb) return cachedAngelsDb;
+  const localPath = resolveExistingDataFileSync('data/angelsEncyclopedia.json');
+  if (localPath) {
+    cachedAngelsDb = loadOrSeedCollection<AngelRecord>(ANGELS_DB_FILE, ANGELS_SEED_DATA);
+    return cachedAngelsDb;
+  }
+  if (angelsLoadPromise) return angelsLoadPromise;
+
+  angelsLoadPromise = (async () => {
+    const remote = await fetchRepoJson<PersistedCollection<AngelRecord>>('data/angelsEncyclopedia.json', 20_000);
+    if (remote && Array.isArray(remote.items)) {
+      const col: PersistedCollection<AngelRecord> = {
+        version: Number(remote.version) || 1,
+        updatedAt: typeof remote.updatedAt === 'string' ? remote.updatedAt : new Date().toISOString(),
+        deletedIds: Array.isArray(remote.deletedIds) ? remote.deletedIds.map(String) : [],
+        items: remote.items
+      };
+      mergeSeedIntoCollection(col, ANGELS_SEED_DATA);
+      cachedAngelsDb = col;
+      return col;
+    }
+    cachedAngelsDb = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      deletedIds: [],
+      items: ANGELS_SEED_DATA.map((item) => ({ ...item }))
+    };
+    return cachedAngelsDb;
+  })();
+
+  try {
+    return await angelsLoadPromise;
+  } finally {
+    angelsLoadPromise = null;
+  }
+}
+
+async function ensureSahabaCollectionLoaded(): Promise<PersistedCollection<SahabaRecord>> {
+  if (cachedSahabaDb) return cachedSahabaDb;
+  const localPath = resolveExistingDataFileSync('data/sahabaEncyclopedia.json');
+  if (localPath && localPath === path.resolve(SAHABA_DB_FILE)) {
+    cachedSahabaDb = loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+    return cachedSahabaDb;
+  }
+  if (sahabaLoadPromise) return sahabaLoadPromise;
+
+  sahabaLoadPromise = (async () => {
+    const resolvedCachePath = getRemoteCacheFilePath('data/sahabaEncyclopedia.resolved.json');
+    if (fs.existsSync(resolvedCachePath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(resolvedCachePath, 'utf8')) as PersistedCollection<SahabaRecord>;
+        if (parsed && Array.isArray(parsed.items) && parsed.items.length >= 500) {
+          mergeSeedIntoCollection(parsed, SAHABA_SEED_DATA);
+          cachedSahabaDb = parsed;
+          return parsed;
+        }
+      } catch {
+        // re-fetch
+      }
+    }
+
+    const remote = await fetchRepoJson<PersistedCollection<SahabaRecord>>('data/sahabaEncyclopedia.json', 25_000);
+    const col: PersistedCollection<SahabaRecord> =
+      remote && Array.isArray(remote.items)
+        ? {
+            version: Number(remote.version) || 1,
+            updatedAt: typeof remote.updatedAt === 'string' ? remote.updatedAt : new Date().toISOString(),
+            deletedIds: Array.isArray(remote.deletedIds) ? remote.deletedIds.map(String) : [],
+            items: remote.items
+          }
+        : {
+            version: 1,
+            updatedAt: new Date().toISOString(),
+            deletedIds: [],
+            items: SAHABA_SEED_DATA.map((item) => ({ ...item }))
+          };
+
+    if (col.items.length < 500) {
+      const additions = await fetchRepoJson<{ items?: SahabaRecord[] }>('sahabaAdditions1000.json', 25_000);
+      if (additions && Array.isArray(additions.items)) {
+        mergeSeedIntoCollection(col, additions.items);
+      }
+    }
+    mergeSeedIntoCollection(col, SAHABA_SEED_DATA);
+
+    try {
+      const dir = path.dirname(resolvedCachePath);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      const tmpPath = `${resolvedCachePath}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(col), 'utf8');
+      fs.renameSync(tmpPath, resolvedCachePath);
+    } catch {
+      // non-fatal
+    }
+
+    cachedSahabaDb = col;
+    return col;
+  })();
+
+  try {
+    return await sahabaLoadPromise;
+  } finally {
+    sahabaLoadPromise = null;
+  }
 }
 
 function cleanStr(val: unknown, maxLen = 2000): string {
@@ -495,9 +650,13 @@ function sanitizeAngelPayload(
 export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVerifier): express.Router {
   const router = express.Router();
 
-  // Warm-initialize both JSON databases immediately so files exist on disk
-  loadOrSeedCollection<AngelRecord>(ANGELS_DB_FILE, ANGELS_SEED_DATA);
-  loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+  // Warm-initialize ONLY when local data/ files already exist (in production, fetch on demand from GitHub)
+  if (resolveExistingDataFileSync('data/angelsEncyclopedia.json') === path.resolve(ANGELS_DB_FILE)) {
+    cachedAngelsDb = loadOrSeedCollection<AngelRecord>(ANGELS_DB_FILE, ANGELS_SEED_DATA);
+  }
+  if (resolveExistingDataFileSync('data/sahabaEncyclopedia.json') === path.resolve(SAHABA_DB_FILE)) {
+    cachedSahabaDb = loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+  }
 
   const requireOwner = (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const token = extractOwnerToken(req);
@@ -511,9 +670,11 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
   };
 
   // ==================== STATS ====================
-  router.get('/stats', (req, res) => {
-    const angelsDb = loadOrSeedCollection<AngelRecord>(ANGELS_DB_FILE, ANGELS_SEED_DATA);
-    const sahabaDb = loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+  router.get('/stats', async (req, res) => {
+    const [angelsDb, sahabaDb] = await Promise.all([
+      ensureAngelsCollectionLoaded(),
+      ensureSahabaCollectionLoaded()
+    ]);
     const includeDrafts = req.query.includeDrafts === 'true' && verifyOwnerAuthToken(extractOwnerToken(req)).valid;
 
     const angelsVisible = includeDrafts ? angelsDb.items : angelsDb.items.filter((a) => a.published);
@@ -535,6 +696,7 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
       'not-proven': angelsVisible.filter((a) => a.verificationTier === 'not-proven').length
     };
 
+    res.setHeader('Cache-Control', includeDrafts ? 'private, max-age=15' : 'public, max-age=300, stale-while-revalidate=3600');
     res.json({
       angels: {
         total: angelsVisible.length,
@@ -554,8 +716,8 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
   });
 
   // ==================== ANGELS ROUTES ====================
-  router.get('/angels', (req, res) => {
-    const db = loadOrSeedCollection<AngelRecord>(ANGELS_DB_FILE, ANGELS_SEED_DATA);
+  router.get('/angels', async (req, res) => {
+    const db = await ensureAngelsCollectionLoaded();
     const includeDrafts = req.query.includeDrafts === 'true' && verifyOwnerAuthToken(extractOwnerToken(req)).valid;
     const tier = typeof req.query.tier === 'string' ? req.query.tier : '';
     const search = typeof req.query.search === 'string' ? normalizeSahabaSearchText(req.query.search) : '';
@@ -574,19 +736,21 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
     }
     items.sort((a, b) => (a.order || 999) - (b.order || 999));
 
+    res.setHeader('Cache-Control', includeDrafts ? 'private, max-age=15' : 'public, max-age=300, stale-while-revalidate=3600');
     res.json({ total: items.length, items });
   });
 
-  router.get('/angels/:id', (req, res) => {
-    const db = loadOrSeedCollection<AngelRecord>(ANGELS_DB_FILE, ANGELS_SEED_DATA);
+  router.get('/angels/:id', async (req, res) => {
+    const db = await ensureAngelsCollectionLoaded();
     const includeDrafts = verifyOwnerAuthToken(extractOwnerToken(req)).valid;
     const found = db.items.find((a) => a.id === req.params.id && (includeDrafts || a.published));
     if (!found) return res.status(404).json({ error: 'لم يتم العثور على البطاقة المطلوبة.' });
+    res.setHeader('Cache-Control', includeDrafts ? 'private, max-age=15' : 'public, max-age=300, stale-while-revalidate=3600');
     return res.json({ item: found });
   });
 
-  router.post('/angels', requireOwner, (req, res) => {
-    const db = loadOrSeedCollection<AngelRecord>(ANGELS_DB_FILE, ANGELS_SEED_DATA);
+  router.post('/angels', requireOwner, async (req, res) => {
+    const db = await ensureAngelsCollectionLoaded();
     const created = sanitizeAngelPayload(req.body || {}, undefined, db.items.length + 1);
     if (!created) {
       return res.status(400).json({ error: 'يرجى إدخال اسم صحيح للملك أو الصنف.' });
@@ -601,8 +765,8 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
     return res.status(201).json({ item: created, total: db.items.length });
   });
 
-  router.put('/angels/:id', requireOwner, (req, res) => {
-    const db = loadOrSeedCollection<AngelRecord>(ANGELS_DB_FILE, ANGELS_SEED_DATA);
+  router.put('/angels/:id', requireOwner, async (req, res) => {
+    const db = await ensureAngelsCollectionLoaded();
     const idx = db.items.findIndex((a) => a.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'البطاقة غير موجودة.' });
     const updated = sanitizeAngelPayload(req.body || {}, db.items[idx], db.items[idx].order);
@@ -613,8 +777,8 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
     return res.json({ item: updated });
   });
 
-  router.delete('/angels/:id', requireOwner, (req, res) => {
-    const db = loadOrSeedCollection<AngelRecord>(ANGELS_DB_FILE, ANGELS_SEED_DATA);
+  router.delete('/angels/:id', requireOwner, async (req, res) => {
+    const db = await ensureAngelsCollectionLoaded();
     const idx = db.items.findIndex((a) => a.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'البطاقة غير موجودة.' });
     const [removed] = db.items.splice(idx, 1);
@@ -625,8 +789,8 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
   });
 
   // ==================== SAHABA ROUTES ====================
-  router.get('/sahaba/duplicates', requireOwner, (_req, res) => {
-    const db = loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+  router.get('/sahaba/duplicates', requireOwner, async (_req, res) => {
+    const db = await ensureSahabaCollectionLoaded();
     const duplicates: Array<{ idA: string; nameA: string; idB: string; nameB: string; reason: string }> = [];
     for (let i = 0; i < db.items.length; i++) {
       const candidate = db.items[i];
@@ -644,8 +808,8 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
     res.json({ count: duplicates.length, duplicates });
   });
 
-  router.get('/sahaba', (req, res) => {
-    const db = loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+  router.get('/sahaba', async (req, res) => {
+    const db = await ensureSahabaCollectionLoaded();
     const includeDrafts = req.query.includeDrafts === 'true' && verifyOwnerAuthToken(extractOwnerToken(req)).valid;
     const category = typeof req.query.category === 'string' ? req.query.category : 'all';
     const search = typeof req.query.search === 'string' ? req.query.search : '';
@@ -665,21 +829,23 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
       items = items.filter((s) => matchesSahabaQuery(s, search));
     }
 
+    res.setHeader('Cache-Control', includeDrafts ? 'private, max-age=15' : 'public, max-age=300, stale-while-revalidate=3600');
     res.json({ total: items.length, items });
   });
 
-  router.get('/sahaba/:id', (req, res) => {
-    const db = loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+  router.get('/sahaba/:id', async (req, res) => {
+    const db = await ensureSahabaCollectionLoaded();
     const includeDrafts = verifyOwnerAuthToken(extractOwnerToken(req)).valid;
     const found = db.items.find(
       (s) => s.id === req.params.id && (includeDrafts || (s.published && s.approved))
     );
     if (!found) return res.status(404).json({ error: 'لم يتم العثور على ترجمة الصحابي المطلوبة.' });
+    res.setHeader('Cache-Control', includeDrafts ? 'private, max-age=15' : 'public, max-age=300, stale-while-revalidate=3600');
     return res.json({ item: found });
   });
 
-  router.post('/sahaba', requireOwner, (req, res) => {
-    const db = loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+  router.post('/sahaba', requireOwner, async (req, res) => {
+    const db = await ensureSahabaCollectionLoaded();
     const created = sanitizeSahabaPayload(req.body || {});
     if (!created) {
       return res.status(400).json({ error: 'يرجى إدخال الاسم الكامل للصحابي أو الصحابية.' });
@@ -702,8 +868,8 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
     return res.status(201).json({ item: created, total: db.items.length });
   });
 
-  router.put('/sahaba/:id', requireOwner, (req, res) => {
-    const db = loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+  router.put('/sahaba/:id', requireOwner, async (req, res) => {
+    const db = await ensureSahabaCollectionLoaded();
     const idx = db.items.findIndex((s) => s.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'السجل غير موجود.' });
     const updated = sanitizeSahabaPayload(req.body || {}, db.items[idx]);
@@ -714,8 +880,8 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
     return res.json({ item: updated });
   });
 
-  router.delete('/sahaba/:id', requireOwner, (req, res) => {
-    const db = loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+  router.delete('/sahaba/:id', requireOwner, async (req, res) => {
+    const db = await ensureSahabaCollectionLoaded();
     const idx = db.items.findIndex((s) => s.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'السجل غير موجود.' });
     const [removed] = db.items.splice(idx, 1);
@@ -725,8 +891,8 @@ export function createKidsEncyclopediaRouter(verifyOwnerAuthToken: OwnerTokenVer
     return res.json({ deletedId: removed.id, total: db.items.length });
   });
 
-  router.post('/sahaba/import', requireOwner, (req, res) => {
-    const db = loadOrSeedCollection<SahabaRecord>(SAHABA_DB_FILE, SAHABA_SEED_DATA);
+  router.post('/sahaba/import', requireOwner, async (req, res) => {
+    const db = await ensureSahabaCollectionLoaded();
     const format = req.body?.format === 'csv' ? 'csv' : 'json';
     const autoApprove = req.body?.autoApprove === true;
     const autoPublish = req.body?.autoPublish === true;

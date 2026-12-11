@@ -43,7 +43,13 @@ import {
   X
 } from 'lucide-react';
 import { Theme } from '../types';
-import { cachedFetchJson } from '../utils/fastFetchCache';
+import {
+  DEFAULT_API_RETRIES,
+  DEFAULT_API_TIMEOUT_MS,
+  cachedFetchJson,
+  invalidateFetchCache
+} from '../utils/fastFetchCache';
+import { formatCountLtr } from '../utils/apiBase';
 import {
   computeNarratorHadithStatsMap,
   formatArabicHadithCount,
@@ -297,6 +303,8 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
   // Real Live Database Catalog Stats (NO estimates!)
   const [catalogData, setCatalogData] = useState<LiveCatalogResponse | null>(null);
   const [catalogLoaded, setCatalogLoaded] = useState<boolean>(false);
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
 
   // Real Persisted Isnad Coverage & Audit Status
   const [isnadCoverageStatus, setIsnadCoverageStatus] = useState<IsnadCoverageStatusResponse | null>(
@@ -361,8 +369,16 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       params.set('page', String(narratorDirPage));
       params.set('limit', '36');
 
-      fetch(`/api/hadith/encyclopedia/narrators?${params.toString()}`)
-        .then((r) => r.json())
+      cachedFetchJson<{
+        ok?: boolean;
+        items?: Array<NarratorRecord & { indexedHadithsCount?: number; indexedRoutesCount?: number }>;
+        total?: number;
+        totalPages?: number;
+      }>(`/api/hadith/encyclopedia/narrators?${params.toString()}`, {
+        ttlMs: 120_000,
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES
+      })
         .then((res) => {
           if (cancelled) return;
           if (res && res.ok && Array.isArray(res.items)) {
@@ -411,8 +427,10 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       (fullBioNarratorId && !effectiveNarrators[fullBioNarratorId] ? fullBioNarratorId : null);
     if (!missingId || !isOnline) return;
     let cancelled = false;
-    fetch(`/api/hadith/encyclopedia/narrator/${encodeURIComponent(missingId)}`)
-      .then((r) => r.json())
+    cachedFetchJson<{ ok?: boolean; narrator?: NarratorRecord }>(
+      `/api/hadith/encyclopedia/narrator/${encodeURIComponent(missingId)}`,
+      { ttlMs: 300_000, timeoutMs: DEFAULT_API_TIMEOUT_MS, retries: DEFAULT_API_RETRIES }
+    )
       .then((res) => {
         if (!cancelled && res && res.ok && res.narrator) {
           registerDynamicNarrators({ [res.narrator.id]: res.narrator as NarratorRecord });
@@ -445,10 +463,10 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
     setNarratorLiveItems([]);
     setNarratorLiveTotal(null);
 
-    fetch(
-      `/api/hadith/library/search?q=${encodeURIComponent(rec.shortName)}&limit=20`
+    cachedFetchJson<{ ok?: boolean; items?: LiveHadithEntry[]; total?: number }>(
+      `/api/hadith/library/search?q=${encodeURIComponent(rec.shortName)}&limit=20`,
+      { ttlMs: 120_000, timeoutMs: DEFAULT_API_TIMEOUT_MS, retries: DEFAULT_API_RETRIES }
     )
-      .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;
         if (data && data.ok) {
@@ -528,35 +546,48 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
     setRecentCacheCount(recentItems.length);
   };
 
-  // Load real database statistics from backend catalog
-  const fetchLiveCatalog = async () => {
+  // Load real database statistics from backend catalog (90s timeout, 2 automatic retries)
+  const fetchLiveCatalog = async (forceRefresh = false) => {
+    setCatalogLoading(true);
+    setCatalogError(null);
     try {
-      const res = await fetch('/api/hadith/library/catalog');
-      if (res.ok) {
-        const data = (await res.json()) as LiveCatalogResponse;
-        if (data && data.ok) {
-          setCatalogData(data);
-        }
+      if (forceRefresh) invalidateFetchCache('/api/hadith/library/catalog');
+      const data = await cachedFetchJson<LiveCatalogResponse>('/api/hadith/library/catalog', {
+        ttlMs: 60_000,
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        forceRefresh
+      });
+      if (data && data.ok) {
+        setCatalogData(data);
+        setCatalogError(null);
+      } else {
+        setCatalogError('تعذّر تحميل إحصائيات موسوعة الحديث من الخادم. يرجى إعادة المحاولة.');
       }
     } catch {
-      // Offline fallback uses IndexedDB + local store real counts
+      setCatalogError('تعذّر الاتصال بخادم موسوعة الحديث أو انتهت مهلة الطلب. تحقق من الإنترنت وأعد المحاولة.');
     } finally {
       setCatalogLoaded(true);
+      setCatalogLoading(false);
     }
   };
 
-  const fetchIsnadCoverageStatus = async () => {
+  const fetchIsnadCoverageStatus = async (forceRefresh = false) => {
     setLoadingCoverage(true);
     try {
-      const res = await fetch('/api/hadith/isnad-index/status');
-      if (res.ok) {
-        const data = (await res.json()) as IsnadCoverageStatusResponse;
-        if (data && data.ok) {
-          setIsnadCoverageStatus(data);
-        }
+      const statusUrl = '/api/hadith/isnad-index/status?compact=1';
+      if (forceRefresh) invalidateFetchCache(statusUrl);
+      const data = await cachedFetchJson<IsnadCoverageStatusResponse>(statusUrl, {
+        ttlMs: 60_000,
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        forceRefresh
+      });
+      if (data && data.ok) {
+        setIsnadCoverageStatus(data);
       }
     } catch {
-      // ignore when offline
+      // handled gracefully when offline or retried via main banner
     } finally {
       setLoadingCoverage(false);
     }
@@ -567,7 +598,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
     fetchLiveCatalog();
     const onOnline = () => {
       setIsOnline(true);
-      fetchLiveCatalog();
+      fetchLiveCatalog(true);
     };
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
@@ -578,10 +609,13 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
     };
   }, []);
 
-  // Defer full isnad-index/status payload until the user opens the coverage dashboard or narrators list
+  // Load full isnad-index/status payload when opening browser, coverage dashboard, or narrators directory
   useEffect(() => {
     if (
-      (page === 'isnad-coverage' || page === 'narrators' || page === 'female-narrators') &&
+      (page === 'encyclopedia-browse' ||
+        page === 'isnad-coverage' ||
+        page === 'narrators' ||
+        page === 'female-narrators') &&
       !isnadCoverageStatus &&
       !loadingCoverage
     ) {
@@ -875,8 +909,8 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
         items?: typeof liveSearchResults;
       }>(`/api/hadith/library/search?${params.toString()}`, {
         ttlMs: 120_000,
-        timeoutMs: 12_000,
-        retries: 1
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES
       });
       if (!data || !data.ok) {
         setLiveSearchError(data?.error || 'تعذّر إتمام البحث في المكتبة المفتوحة حالياً.');
@@ -961,8 +995,10 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
     const targetPrev = fromPage || (page === 'narrator-bio' ? previousBioPage : page);
     if (!effectiveNarrators[narratorId]) {
       if (isOnline) {
-        fetch(`/api/hadith/encyclopedia/narrator/${encodeURIComponent(narratorId)}`)
-          .then((r) => r.json())
+        cachedFetchJson<{ ok?: boolean; narrator?: NarratorRecord }>(
+          `/api/hadith/encyclopedia/narrator/${encodeURIComponent(narratorId)}`,
+          { ttlMs: 300_000, timeoutMs: DEFAULT_API_TIMEOUT_MS, retries: DEFAULT_API_RETRIES }
+        )
           .then((res) => {
             if (res && res.ok && res.narrator) {
               registerDynamicNarrators({ [res.narrator.id]: res.narrator as NarratorRecord });
@@ -1319,13 +1355,16 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
     {
       id: 'hadith-library',
       title: 'مكتبة الأحاديث',
-      subtitle: `${realStats.totalHadiths.toLocaleString('ar-EG')} حديثاً في ${realStats.totalBooks.toLocaleString('ar-EG')} مصنفاً بمختلف درجاتها ومصادرها وأسانيدها`,
+      subtitle:
+        catalogData || isnadCoverageStatus
+          ? `${formatCountLtr(realStats.totalHadiths)} حديثاً في ${formatCountLtr(realStats.totalBooks)} مصنفاً بمختلف درجاتها ومصادرها وأسانيدها`
+          : 'جارٍ تحميل إحصائيات المصنفات والأحاديث المفهرسة...',
       icon: <BookOpen className="w-5 h-5" />,
       accentBg: '#08584A',
       onClick: () => openEncyclopediaBrowser({ grade: 'all' }),
       subActions: [
         {
-          label: `مكتبة المصنفات (${realStats.totalBooks.toLocaleString('ar-EG')})`,
+          label: `مكتبة المصنفات (${formatCountLtr(realStats.totalBooks)})`,
           onClick: () => {
             setPage('books');
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1350,7 +1389,9 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
     {
       id: 'hadith-rulings',
       title: 'أحكام الحديث',
-      subtitle: `تصنيف الأحاديث (${realStats.realGrades.sahih.toLocaleString('ar-EG')} صحيح · ${realStats.realGrades.hasan.toLocaleString('ar-EG')} حسن · ${realStats.realGrades.daif.toLocaleString('ar-EG')} ضعيف · ${realStats.realGrades.mawdu.toLocaleString('ar-EG')} موضوع) وأقوال العلماء وأسباب الحكم`,
+      subtitle: realStats.hasGradeBreakdown
+        ? `تصنيف الأحاديث (${formatCountLtr(realStats.realGrades.sahih)} صحيح · ${formatCountLtr(realStats.realGrades.hasan)} حسن · ${formatCountLtr(realStats.realGrades.daif)} ضعيف · ${formatCountLtr(realStats.realGrades.mawdu)} موضوع) وأقوال العلماء وأسباب الحكم`
+        : 'تصنيف الأحاديث بحسب أحكام العلماء وأسباب الحكم...',
       icon: <Scale className="w-5 h-5" />,
       accentBg: '#15803D',
       onClick: () => {
@@ -1406,7 +1447,10 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
     {
       id: 'narrators-jarh-tadil',
       title: 'الرواة والجرح والتعديل',
-      subtitle: `${realStats.totalNarrators.toLocaleString('ar-EG')} راوياً وصحابية ومحدّثة بأقوال النقاد ومراتب الجرح والتعديل ومروياتهم`,
+      subtitle:
+        catalogData || isnadCoverageStatus
+          ? `${formatCountLtr(realStats.totalNarrators)} راوياً وصحابية ومحدّثة بأقوال النقاد ومراتب الجرح والتعديل ومروياتهم`
+          : 'تراجم الرواة والصحابيات ومراتب الجرح والتعديل ومروياتهم...',
       icon: <Users className="w-5 h-5" />,
       accentBg: '#593259',
       onClick: () => {
@@ -1415,7 +1459,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       },
       subActions: [
         {
-          label: `الصحابيات والراويات (${allNarratorsList.filter((n) => n.gender === 'female').length.toLocaleString('ar-EG')})`,
+          label: `الصحابيات والراويات (${formatCountLtr(allNarratorsList.filter((n) => n.gender === 'female').length)})`,
           onClick: () => {
             setSelectedFemaleNarratorId(null);
             setPage('female-narrators');
@@ -1428,7 +1472,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       id: 'isnad-trees',
       title: 'شجرة الأسانيد',
       subtitle: isnadCoverageStatus
-        ? `${isnadCoverageStatus.overall.completeIsnadCount.toLocaleString('ar-EG')} شجرة إسناد مكتملة و${isnadCoverageStatus.overall.totalVerifiedRoutes.toLocaleString('ar-EG')} طريقاً موثّقاً`
+        ? `${formatCountLtr(isnadCoverageStatus.overall.completeIsnadCount)} شجرة إسناد مكتملة و${formatCountLtr(isnadCoverageStatus.overall.totalVerifiedRoutes)} طريقاً موثّقاً`
         : 'عرض عمودي وتفرّعات الطرق والأسانيد وتدقيق التغطية الفعلية',
       icon: <GitBranch className="w-5 h-5" />,
       accentBg: '#0F766E',
@@ -1663,7 +1707,11 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                   type="text"
                   value={homeSearchInput}
                   onChange={(e) => setHomeSearchInput(e.target.value)}
-                  placeholder={`ابحث في ${realStats.totalHadiths.toLocaleString('ar-EG')} حديثاً باللفظ أو الصحابي أو الراوي أو رقم الحديث...`}
+                  placeholder={
+                    catalogData || isnadCoverageStatus
+                      ? `ابحث في ${formatCountLtr(realStats.totalHadiths)} حديثاً باللفظ أو الصحابي أو الراوي أو رقم الحديث...`
+                      : 'ابحث في موسوعة الحديث باللفظ أو الصحابي أو الراوي أو رقم الحديث...'
+                  }
                   className={`w-full min-h-[52px] pr-12 pl-4 py-3 rounded-2xl border text-sm sm:text-base font-semibold outline-none transition-colors ${
                     isDark
                       ? 'bg-[#101312] border-white/15 text-white placeholder:text-neutral-500 focus:border-emerald-500'
@@ -1679,6 +1727,27 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
               </button>
             </form>
           </section>
+
+          {/* Final Fetch Error Banner with Retry (shown only after all retries fail) */}
+          {!catalogLoading && catalogError && !catalogData && !isnadCoverageStatus && (
+            <div
+              role="alert"
+              data-testid="hadith-stats-error"
+              className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-300 flex flex-wrap items-center justify-between gap-3"
+            >
+              <span>{catalogError}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  fetchLiveCatalog(true);
+                  fetchIsnadCoverageStatus(true);
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                إعادة المحاولة
+              </button>
+            </div>
+          )}
 
           {/* 2×2 COLORED SQUARE KPI CARDS (REAL AUDITED DB COUNTS ONLY) */}
           <section aria-label="إحصائيات قاعدة البيانات" className="space-y-3">
@@ -1704,18 +1773,39 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                 </div>
 
                 <div className="space-y-1.5 mt-4">
-                  <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums">
-                    {catalogLoaded || isnadCoverageStatus
-                      ? realStats.totalHadiths.toLocaleString('ar-EG')
-                      : '—'}
+                  <div
+                    data-testid="hadith-kpi-total"
+                    className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight tabular-nums whitespace-nowrap"
+                  >
+                    {catalogData || isnadCoverageStatus ? (
+                      <span dir="ltr" className="inline-block" style={{ unicodeBidi: 'isolate' }}>
+                        {formatCountLtr(realStats.totalHadiths)}
+                      </span>
+                    ) : catalogLoading ? (
+                      <span className="text-sm sm:text-base font-bold opacity-85">جارٍ التحميل...</span>
+                    ) : (
+                      <span className="text-sm sm:text-base font-bold opacity-85">تعذّر التحميل</span>
+                    )}
                   </div>
                   <div className="text-base sm:text-xl font-black leading-snug">
                     إجمالي الأحاديث المفهرسة
                   </div>
                   <div className="text-xs sm:text-sm text-[#F8F5EE]/80 font-medium">
-                    {realStats.totalOpenRawRecords && realStats.totalOpenRawRecords !== realStats.totalHadiths
-                      ? `أحاديث فريدة بعد توحيد الترقيم من ${realStats.totalOpenRawRecords.toLocaleString('ar-EG')} سجل في الكتب المفتوحة`
-                      : 'سجلات حقيقية مفهرسة في جميع المصنفات'}
+                    {catalogData || isnadCoverageStatus ? (
+                      realStats.totalOpenRawRecords && realStats.totalOpenRawRecords !== realStats.totalHadiths ? (
+                        <>
+                          أحاديث فريدة بعد توحيد الترقيم من{' '}
+                          <span dir="ltr" className="inline-block tabular-nums">
+                            {formatCountLtr(realStats.totalOpenRawRecords)}
+                          </span>{' '}
+                          سجل في الكتب المفتوحة
+                        </>
+                      ) : (
+                        'سجلات حقيقية مفهرسة في جميع المصنفات'
+                      )
+                    ) : (
+                      'يُجلب الإجمالي الحقيقي من الخادم...'
+                    )}
                   </div>
                 </div>
               </button>
@@ -1744,14 +1834,16 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                 </div>
 
                 <div className="space-y-1.5 mt-4">
-                  <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums">
-                    {realStats.totalBooks.toLocaleString('ar-EG')}
+                  <div className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight tabular-nums whitespace-nowrap">
+                    <span dir="ltr" className="inline-block" style={{ unicodeBidi: 'isolate' }}>
+                      {formatCountLtr(realStats.totalBooks)}
+                    </span>
                   </div>
                   <div className="text-base sm:text-xl font-black leading-snug">
                     المصنفات
                   </div>
                   <div className="text-xs sm:text-sm text-[#F8F5EE]/80 font-medium">
-                    مجموع كتب الحديث (15 نصية كاملة)
+                    مجموع كتب الحديث (25 مصنفاً مفهرساً)
                   </div>
                 </div>
               </button>
@@ -1771,10 +1863,16 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                 </div>
 
                 <div className="space-y-1.5 mt-4">
-                  <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums">
-                    {catalogLoaded || isnadCoverageStatus
-                      ? realStats.totalSahih.toLocaleString('ar-EG')
-                      : '—'}
+                  <div className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight tabular-nums whitespace-nowrap">
+                    {catalogData || isnadCoverageStatus ? (
+                      <span dir="ltr" className="inline-block" style={{ unicodeBidi: 'isolate' }}>
+                        {formatCountLtr(realStats.totalSahih)}
+                      </span>
+                    ) : catalogLoading ? (
+                      <span className="text-sm sm:text-base font-bold opacity-85">جارٍ التحميل...</span>
+                    ) : (
+                      <span className="text-sm sm:text-base font-bold opacity-85">—</span>
+                    )}
                   </div>
                   <div className="text-base sm:text-xl font-black leading-snug">
                     الأحاديث الصحيحة
@@ -1803,17 +1901,34 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                 </div>
 
                 <div className="space-y-1.5 mt-4">
-                  <div className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums">
-                    {realStats.totalNarrators.toLocaleString('ar-EG')}
+                  <div className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight tabular-nums whitespace-nowrap">
+                    {catalogData || isnadCoverageStatus ? (
+                      <span dir="ltr" className="inline-block" style={{ unicodeBidi: 'isolate' }}>
+                        {formatCountLtr(realStats.totalNarrators)}
+                      </span>
+                    ) : catalogLoading ? (
+                      <span className="text-sm sm:text-base font-bold opacity-85">جارٍ التحميل...</span>
+                    ) : (
+                      <span dir="ltr" className="inline-block" style={{ unicodeBidi: 'isolate' }}>
+                        {formatCountLtr(realStats.totalNarrators)}
+                      </span>
+                    )}
                   </div>
                   <div className="text-base sm:text-xl font-black leading-snug">
                     رواة الحديث
                   </div>
                   <div className="text-xs sm:text-sm text-[#F8F5EE]/80 font-medium">
                     رجالاً ونساءً ·{' '}
-                    {realStats.totalVerifiedRoutes !== null
-                      ? `${realStats.totalVerifiedRoutes.toLocaleString('ar-EG')} طريقاً`
-                      : 'أعلام الأسانيد'}
+                    {realStats.totalVerifiedRoutes !== null ? (
+                      <>
+                        <span dir="ltr" className="inline-block tabular-nums">
+                          {formatCountLtr(realStats.totalVerifiedRoutes)}
+                        </span>{' '}
+                        طريقاً
+                      </>
+                    ) : (
+                      'أعلام الأسانيد'
+                    )}
                   </div>
                 </div>
               </button>
@@ -1838,16 +1953,39 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                   </h2>
                 </div>
                 <p className="text-xs opacity-75 leading-relaxed">
-                  أرقام حقيقية مستخرجة مباشرة من الفهرس الموحّد ({realStats.totalHadiths.toLocaleString('ar-EG')}{' '}
-                  حديثاً فريداً
-                  {realStats.totalOpenRawRecords && realStats.totalOpenRawRecords !== realStats.totalHadiths
-                    ? ` من أصل ${realStats.totalOpenRawRecords.toLocaleString('ar-EG')} سجل في الكتب المفتوحة قبل توحيد الترقيم`
-                    : ''}
-                  ، منها{' '}
-                  {realStats.completeIsnadCount !== null
-                    ? realStats.completeIsnadCount.toLocaleString('ar-EG')
-                    : '—'}{' '}
-                  بشجرة إسناد مكتملة). مجموع الأحكام الأساسية الستة يساوي الإجمالي بدقة دون ازدواجية، وتُعرض الأوصاف المتداخلة في صف مستقل.
+                  {catalogData || isnadCoverageStatus ? (
+                    <>
+                      أرقام حقيقية مستخرجة مباشرة من الفهرس الموحّد (
+                      <span dir="ltr" className="inline-block font-bold tabular-nums">
+                        {formatCountLtr(realStats.totalHadiths)}
+                      </span>{' '}
+                      حديثاً فريداً
+                      {realStats.totalOpenRawRecords && realStats.totalOpenRawRecords !== realStats.totalHadiths ? (
+                        <>
+                          {' '}من أصل{' '}
+                          <span dir="ltr" className="inline-block tabular-nums">
+                            {formatCountLtr(realStats.totalOpenRawRecords)}
+                          </span>{' '}
+                          سجل في الكتب المفتوحة قبل توحيد الترقيم
+                        </>
+                      ) : (
+                        ''
+                      )}
+                      ، منها{' '}
+                      {realStats.completeIsnadCount !== null ? (
+                        <span dir="ltr" className="inline-block tabular-nums">
+                          {formatCountLtr(realStats.completeIsnadCount)}
+                        </span>
+                      ) : (
+                        '—'
+                      )}{' '}
+                      بشجرة إسناد مكتملة). مجموع الأحكام الأساسية الستة يساوي الإجمالي بدقة دون ازدواجية، وتُعرض الأوصاف المتداخلة في صف مستقل.
+                    </>
+                  ) : catalogLoading ? (
+                    'جارٍ تحميل أعداد الأحاديث وتوزيع الأحكام من الخادم...'
+                  ) : (
+                    'تعذّر تحميل توزيع الأحكام من الخادم حالياً.'
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1905,8 +2043,16 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                       color: isDark ? meta.textDark : meta.textLight
                     }}
                   >
-                    <div className="text-2xl font-black tabular-nums">
-                      {realStats.hasGradeBreakdown ? countMap[gKey].toLocaleString('ar-EG') : '—'}
+                    <div className="text-xl sm:text-2xl font-black tabular-nums whitespace-nowrap">
+                      {realStats.hasGradeBreakdown ? (
+                        <span dir="ltr" className="inline-block" style={{ unicodeBidi: 'isolate' }}>
+                          {formatCountLtr(countMap[gKey])}
+                        </span>
+                      ) : catalogLoading ? (
+                        <span className="text-xs font-bold opacity-75">جارٍ التحميل...</span>
+                      ) : (
+                        '—'
+                      )}
                     </div>
                     <div className="text-xs font-black leading-snug">{meta.label}</div>
                     <div className="text-[10px] opacity-80">اضغط لعرض الجميع</div>
@@ -1945,8 +2091,8 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                       style={{ backgroundColor: meta.solidHex }}
                     />
                     <span>{meta.label}</span>
-                    <strong className="tabular-nums text-[var(--he-accent)]">
-                      ({realStats.hasGradeBreakdown ? item.count.toLocaleString('ar-EG') : '—'})
+                    <strong className="tabular-nums text-[var(--he-accent)]" dir="ltr">
+                      ({realStats.hasGradeBreakdown ? formatCountLtr(item.count) : catalogLoading ? '...' : '—'})
                     </strong>
                   </button>
                 );
@@ -2093,6 +2239,8 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
           savedState={browserSavedState}
           onSaveState={setBrowserSavedState}
           coverageStatus={isnadCoverageStatus}
+          fallbackGradeBreakdown={catalogData?.indexedSummary?.gradeBreakdown ?? null}
+          statsLoading={catalogLoading && !catalogData && !isnadCoverageStatus}
           narrators={store.narrators}
           encyclopediaTheme={activeThemeSpec}
           theme={theme}
@@ -2269,7 +2417,13 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                     >
                       <div>
                         <div className="text-lg sm:text-xl font-black text-[var(--he-accent)] dark:text-[var(--he-accent)] tabular-nums">
-                          {realHadithCount.toLocaleString('ar-EG')}
+                          {catalogLoading && realHadithCount === 0 ? (
+                            <span className="text-xs font-bold opacity-65">...</span>
+                          ) : (
+                            <span dir="ltr" style={{ unicodeBidi: 'isolate' }} className="whitespace-nowrap">
+                              {formatCountLtr(realHadithCount)}
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] font-bold opacity-75">
                           {isFullOpenBook ? 'حديث متوفر فعلياً' : 'أحاديث مخرّجة بالموسوعة'}
@@ -2277,9 +2431,13 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                       </div>
                       <div className={`border-r ${isDark ? 'border-white/10' : 'border-[#DFD8C4]'}`}>
                         <div className="text-lg sm:text-xl font-black text-[#1D3962] dark:text-[#9FC0EC] tabular-nums">
-                          {realChapterCount !== null
-                            ? realChapterCount.toLocaleString('ar-EG')
-                            : 'فهرس وتخريج'}
+                          {realChapterCount !== null ? (
+                            <span dir="ltr" style={{ unicodeBidi: 'isolate' }} className="whitespace-nowrap">
+                              {formatCountLtr(realChapterCount)}
+                            </span>
+                          ) : (
+                            'فهرس وتخريج'
+                          )}
                         </div>
                         <div className="text-[11px] font-bold opacity-75">
                           {realChapterCount !== null ? 'كتاباً وباباً مرتّباً' : 'مصدر مرجعي موثّق'}
@@ -2585,9 +2743,23 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
               >
                 <div className="text-xs sm:text-sm leading-relaxed">
                   <strong className="text-[var(--he-accent)] dark:text-[var(--he-accent)]">
-                    {gradeListFilter === 'sahih-all'
-                      ? `يتوفر أيضاً ${realStats.totalSahih.toLocaleString('ar-EG')} حديثاً صحيحاً في الصحيحين:`
-                      : `يتوفر أيضاً ${realStats.totalHadiths.toLocaleString('ar-EG')} حديثاً كاملاً في الكتب المفتوحة:`}
+                    {gradeListFilter === 'sahih-all' ? (
+                      <>
+                        يتوفر أيضاً{' '}
+                        <span dir="ltr" style={{ unicodeBidi: 'isolate' }} className="whitespace-nowrap">
+                          {formatCountLtr(realStats.totalSahih)}
+                        </span>{' '}
+                        حديثاً صحيحاً في الموسوعة:
+                      </>
+                    ) : (
+                      <>
+                        يتوفر أيضاً{' '}
+                        <span dir="ltr" style={{ unicodeBidi: 'isolate' }} className="whitespace-nowrap">
+                          {formatCountLtr(realStats.totalHadiths)}
+                        </span>{' '}
+                        حديثاً كاملاً في الكتب المفتوحة:
+                      </>
+                    )}
                   </strong>{' '}
                   يمكنك فتح صحيح البخاري أو صحيح مسلم أو أي مصنّف من الكتب التسعة للتصفح الكامل.
                 </div>
@@ -3992,7 +4164,11 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
           >
             <div>
               <h2 className="text-xl sm:text-2xl font-black text-[var(--he-accent)] dark:text-[#F8F5EE]">
-                موسوعة رواة الحديث ورجال الأسانيد ({realStats.totalNarrators.toLocaleString('ar-EG')} راوياً)
+                موسوعة رواة الحديث ورجال الأسانيد (
+                <span dir="ltr" style={{ unicodeBidi: 'isolate' }} className="whitespace-nowrap">
+                  {formatCountLtr(realStats.totalNarrators)}
+                </span>{' '}
+                راوياً)
               </h2>
               <p className="text-xs sm:text-sm opacity-75 mt-1">
                 اضغط على أي راوٍ لفتح بطاقته الكاملة المتضمنة الطبقة والشيوخ والتلاميذ وأقوال علماء الجرح والتعديل ومصادر الترجمة
@@ -4121,7 +4297,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                   const indexedCount =
                     typeof extraCounts.indexedHadithsCount === 'number'
                       ? extraCounts.indexedHadithsCount
-                      : isnadCoverageStatus?.narratorsSummary.allNarratorHadithCounts[n.id]
+                      : isnadCoverageStatus?.narratorsSummary?.allNarratorHadithCounts?.[n.id]
                           ?.hadiths || 0;
                   return (
                     <button
@@ -5812,14 +5988,21 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                       <div className="space-y-2.5 pt-2 border-t border-current/10">
                         <div className="flex items-center justify-between gap-2">
                           <h4 className="text-sm font-black">
-                            روايات الراوي في المصنفات المفتوحة ({realStats.totalHadiths.toLocaleString('ar-EG')} حديث)
+                            روايات الراوي في المصنفات المفتوحة (
+                            <span dir="ltr" style={{ unicodeBidi: 'isolate' }} className="whitespace-nowrap">
+                              {formatCountLtr(realStats.totalHadiths)}
+                            </span>{' '}
+                            حديث)
                           </h4>
                           {narratorLiveTotal !== null && (
                             <span
                               className="text-xs font-extrabold tabular-nums"
                               style={{ color: 'var(--he-accent)' }}
                             >
-                              إجمالي المواضع: {narratorLiveTotal.toLocaleString('ar-EG')}
+                              إجمالي المواضع:{' '}
+                              <span dir="ltr" style={{ unicodeBidi: 'isolate' }} className="whitespace-nowrap">
+                                {formatCountLtr(narratorLiveTotal)}
+                              </span>
                             </span>
                           )}
                         </div>

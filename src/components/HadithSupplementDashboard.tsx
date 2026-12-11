@@ -21,6 +21,11 @@ import {
 } from '../data/hadithEncyclopediaTypes';
 import { HadithEncyclopediaThemeSpec } from '../data/hadithEncyclopediaThemes';
 import { IslamicOrnament } from './IslamicIcons';
+import {
+  DEFAULT_API_RETRIES,
+  DEFAULT_API_TIMEOUT_MS,
+  fetchWithRetry
+} from '../utils/fastFetchCache';
 
 interface HadithSupplementDashboardProps {
   encyclopediaTheme: HadithEncyclopediaThemeSpec;
@@ -69,7 +74,10 @@ export const HadithSupplementDashboard: React.FC<HadithSupplementDashboardProps>
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/hadith/supplement/report');
+      const res = await fetchWithRetry('/api/hadith/supplement/report', {
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES
+      });
       const data = await res.json();
       const parsed: SupplementAuditReport | null =
         data && data.ok
@@ -98,10 +106,14 @@ export const HadithSupplementDashboard: React.FC<HadithSupplementDashboardProps>
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch('/api/hadith/supplement/run-batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reparseCoreBooks: false })
+      const res = await fetchWithRetry('/api/hadith/supplement/run-batch', {
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        fetchInit: {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reparseCoreBooks: false })
+        }
       });
       const data = await res.json();
       const parsed: SupplementAuditReport | null =

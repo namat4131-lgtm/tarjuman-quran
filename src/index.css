@@ -7,7 +7,7 @@
        url('https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2') format('woff2');
   font-weight: normal;
   font-style: normal;
-  font-display: block;
+  font-display: swap;
 }
 
 @theme {
@@ -212,6 +212,10 @@ html.light {
   --subtle-green-touch: #3d7259;
   --input-bg: #f8f3e8;
   --icon-color: #8a6d37;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
   color-scheme: light;
 }
 
@@ -417,4 +421,18 @@ html[data-app-theme="custom"] h3 {
   contain-intrinsic-size: auto 92px;
 }
 
+/* Mobile Safe Area protection for full-screen centered modals & bottom-sheet overlays */
+.fixed.inset-0.items-center:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
 
+.fixed.inset-0.items-end:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+}
+
+.fixed.inset-0.items-end:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > div {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}

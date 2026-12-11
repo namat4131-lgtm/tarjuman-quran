@@ -515,7 +515,13 @@ export default function App() {
       )}
 
       {/* Main View Area */}
-      <main className={isMushafFullscreenActive ? "flex-1 w-full p-0" : "flex-1 max-w-4xl w-full mx-auto px-4 pt-3"}>
+      <main
+        className={
+          isMushafFullscreenActive
+            ? "flex-1 w-full p-0"
+            : "flex-1 max-w-4xl w-full mx-auto pt-3 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"
+        }
+      >
         {currentView === 'home' && (
           <HomeView
             setCurrentView={setCurrentView}

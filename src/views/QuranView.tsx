@@ -30,6 +30,7 @@ import { MushafView, toArabicDigits, UthmaniAyahMedallion, OrnateSurahInfoCircle
 import { SurahScholarlyModal } from '../components/SurahScholarlyModal';
 import { ScholarlyEntryType } from '../data/surahVirtuesAndReasonsDb';
 import { sanitizeQuranText, sanitizeIslamicText } from '../utils/arabicTextSanitizer';
+import { preloadMushafFont } from '../utils/mushafFontLoader';
 
 interface QuranViewProps {
   onPlaySurahAudio: (surahNumber: number, surahName: string, reciterName: string, audioUrl: string) => void;
@@ -88,6 +89,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
     surahNumber: 1,
     initialTab: 'virtue'
   });
+
+  useEffect(() => {
+    void preloadMushafFont();
+  }, []);
 
   useEffect(() => {
     if (initialMushafPage && initialMushafPage >= 1 && initialMushafPage <= 604) {
@@ -336,7 +341,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
         <div className="space-y-4 animate-fade-in">
           {/* Reader Top Bar */}
           <div
-            className={`flex items-center justify-between p-3.5 rounded-2xl border backdrop-blur-md sticky top-16 z-30 ${
+            className={`flex items-center justify-between p-3.5 rounded-2xl border backdrop-blur-md sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-30 ${
               isLight
                 ? 'bg-[#fffdf9]/95 border-amber-300 shadow-sm'
                 : 'bg-neutral-900/90 border-amber-500/20'

@@ -47,6 +47,11 @@ import {
   NarratorHadithStats
 } from '../data/hadithEncyclopediaThemes';
 import { copyHadithFormatted } from '../utils/copyHadithHelper';
+import {
+  DEFAULT_API_RETRIES,
+  DEFAULT_API_TIMEOUT_MS,
+  fetchWithRetry
+} from '../utils/fastFetchCache';
 
 interface HadithLiveBookReaderProps {
   book: HadithBookRecord;
@@ -468,8 +473,9 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
       if (opts.idInBook !== undefined) params.set('idInBook', String(opts.idInBook));
       else if (opts.pos !== undefined) params.set('pos', String(opts.pos));
 
-      const res = await fetch(
-        `/api/hadith/library/book/${encodeURIComponent(book.id)}/hadith-by-pos?${params.toString()}`
+      const res = await fetchWithRetry(
+        `/api/hadith/library/book/${encodeURIComponent(book.id)}/hadith-by-pos?${params.toString()}`,
+        { timeoutMs: DEFAULT_API_TIMEOUT_MS, retries: DEFAULT_API_RETRIES }
       );
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -523,10 +529,11 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
         return;
       }
 
-      const res = await fetch(
+      const res = await fetchWithRetry(
         `/api/hadith/library/book/${encodeURIComponent(book.id)}/chapters${
           forceRefresh ? '?refresh=1' : ''
-        }`
+        }`,
+        { timeoutMs: DEFAULT_API_TIMEOUT_MS, retries: DEFAULT_API_RETRIES }
       );
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -589,12 +596,18 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
       setLoadingServerIsnad(false);
       return;
     }
+    const controller = new AbortController();
     let cancelled = false;
     setLoadingServerIsnad(true);
-    fetch(
+    fetchWithRetry(
       `/api/hadith/isnad-index/hadith/${encodeURIComponent(book.id)}/${encodeURIComponent(
         String(singleHadith.item.idInBook)
-      )}`
+      )}`,
+      {
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        fetchInit: { signal: controller.signal }
+      }
     )
       .then((r) => r.json())
       .then((data) => {
@@ -618,6 +631,7 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [singleHadith?.item.bookId, singleHadith?.item.idInBook, book.id, isOnline, hasLiveApi]);
 
@@ -678,8 +692,9 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
         if (appliedSearch) params.set('q', appliedSearch);
         if (appliedNumber) params.set('hadithNumber', appliedNumber);
 
-        const res = await fetch(
-          `/api/hadith/library/book/${encodeURIComponent(book.id)}/hadiths?${params.toString()}`
+        const res = await fetchWithRetry(
+          `/api/hadith/library/book/${encodeURIComponent(book.id)}/hadiths?${params.toString()}`,
+          { timeoutMs: DEFAULT_API_TIMEOUT_MS, retries: DEFAULT_API_RETRIES }
         );
         const data = await res.json();
         if (!res.ok || !data.ok) {
@@ -725,8 +740,9 @@ export const HadithLiveBookReader: React.FC<HadithLiveBookReaderProps> = ({
     setDownloadingOffline(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(
-        `/api/hadith/library/book/${encodeURIComponent(book.id)}/download`
+      const res = await fetchWithRetry(
+        `/api/hadith/library/book/${encodeURIComponent(book.id)}/download`,
+        { timeoutMs: DEFAULT_API_TIMEOUT_MS, retries: DEFAULT_API_RETRIES }
       );
       const data = await res.json();
       if (!res.ok || !data.ok) {

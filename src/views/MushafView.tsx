@@ -21,7 +21,9 @@ import {
   Trash2,
   Plus,
   CornerDownLeft,
-  Repeat
+  Repeat,
+  Mic,
+  MicOff
 } from 'lucide-react';
 import {
   IslamicOrnament,
@@ -63,6 +65,13 @@ import { QiraatTreeModal } from '../components/QiraatTreeModal';
 import { AudioRecitersBottomSheet } from '../components/AudioRecitersBottomSheet';
 import { SurahScholarlyModal } from '../components/SurahScholarlyModal';
 import { ScholarlyEntryType } from '../data/surahVirtuesAndReasonsDb';
+import { apiUrl } from '../utils/apiBase';
+import {
+  preloadMushafFont,
+  useMushafFontReady,
+  MUSHAF_FAST_FALLBACK_FONT
+} from '../utils/mushafFontLoader';
+import { TarteelTrainingOverlay } from '../components/TarteelTrainingOverlay';
 
 export interface BookmarkRecord {
   id: 'red' | 'green' | 'blue' | string;
@@ -1099,33 +1108,17 @@ const inFlightPageFetchMap = new Map<number, Promise<PageAyah[]>>();
 
 const PAGE_STORAGE_PREFIX = 'nur_mushaf_page_v5_';
 
-function buildOfflineFallbackPageAyahs(page: number): PageAyah[] {
-  if (PREBUNDLED_MUSHAF_PAGES[page]) return PREBUNDLED_MUSHAF_PAGES[page];
-  const fallbackSurahMeta =
-    SURAHS_LIST.slice()
-      .reverse()
-      .find((s) => s.pageStart <= page) || SURAHS_LIST[0];
-  const approxJuz = Math.min(30, Math.floor((page - 1) / 20) + 1);
-  const approxHizbQuarter = Math.min(240, Math.max(1, Math.round((page / 604) * 240)));
-  return Array.from({ length: 15 }, (_, idx) => {
-    const lineNum = idx + 1;
-    const estAyahNum = Math.min(fallbackSurahMeta.numberOfAyahs, Math.max(1, idx + 1));
-    return {
-      number: (page - 1) * 15 + lineNum,
-      numberInSurah: estAyahNum,
-      text: `سورة ${fallbackSurahMeta.name} — الآية ${toArabicDigits(estAyahNum)} (صفحة ${toArabicDigits(page)})`,
-      juz: approxJuz,
-      hizbQuarter: approxHizbQuarter,
-      surah: {
-        number: fallbackSurahMeta.number,
-        name: fallbackSurahMeta.name,
-        englishName: fallbackSurahMeta.englishName
-      },
-      byLine: {
-        [lineNum]: `آية ${toArabicDigits(estAyahNum)}`
-      }
-    };
-  });
+function isFakePlaceholderPageAyahs(list: PageAyah[]): boolean {
+  if (!Array.isArray(list) || list.length === 0) return true;
+  const first = list[0];
+  if (!first || typeof first.text !== 'string') return true;
+  if (first.byLine) {
+    const firstLineText = Object.values(first.byLine)[0] || '';
+    if (/^آية\s+[\u0660-\u0669\d]+$/.test(firstLineText.trim())) {
+      return true;
+    }
+  }
+  return /^سورة\s+.+—\s+الآية\s+.+\(صفحة\s+/.test(first.text.trim());
 }
 
 function sanitizePageAyahsList(list: PageAyah[]): PageAyah[] {
@@ -1145,13 +1138,15 @@ function sanitizePageAyahsList(list: PageAyah[]): PageAyah[] {
 
 function getCachedMushafPageSync(page: number): PageAyah[] | null {
   if (mushafPageMemoryCache.has(page)) {
-    return mushafPageMemoryCache.get(page)!;
+    const mem = mushafPageMemoryCache.get(page)!;
+    if (!isFakePlaceholderPageAyahs(mem)) return mem;
+    mushafPageMemoryCache.delete(page);
   }
   try {
     const raw = localStorage.getItem(PAGE_STORAGE_PREFIX + page);
     if (raw) {
       const parsed = JSON.parse(raw) as PageAyah[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && parsed.length > 0 && !isFakePlaceholderPageAyahs(parsed)) {
         const cleaned = sanitizePageAyahsList(parsed);
         mushafPageMemoryCache.set(page, cleaned);
         return cleaned;
@@ -1164,7 +1159,7 @@ function getCachedMushafPageSync(page: number): PageAyah[] | null {
 }
 
 function getImmediateMushafPageSync(page: number): PageAyah[] {
-  return getCachedMushafPageSync(page) || buildOfflineFallbackPageAyahs(page);
+  return getCachedMushafPageSync(page) || [];
 }
 
 function saveMushafPageToCache(page: number, ayahs: PageAyah[]): void {
@@ -1277,8 +1272,97 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 5500): Promise<any 
   }
 }
 
+function mapServerQuranPagePayload(page: number, payload: any): PageAyah[] | null {
+  if (!payload || !Array.isArray(payload.ayahs) || payload.ayahs.length === 0) return null;
+  return payload.ayahs.map((a: any) => {
+    const surahNum = Number(a.surahNumber || a.surah?.number) || 1;
+    const surahMeta = SURAHS_LIST.find((s) => s.number === surahNum) || SURAHS_LIST[0];
+    const rawByLine = a.byLine && typeof a.byLine === 'object' ? a.byLine : undefined;
+    const cleanByLine = rawByLine
+      ? Object.fromEntries(
+          Object.entries(rawByLine).map(([ln, seg]) => [Number(ln), sanitizeQuranText(String(seg || ''))])
+        )
+      : undefined;
+    return {
+      number: Number(a.number) || (page - 1) * 10 + Number(a.numberInSurah || 1),
+      numberInSurah: Number(a.numberInSurah) || 1,
+      text: sanitizeQuranText(String(a.text || '')),
+      juz: Number(a.juz) || Math.min(30, Math.floor((page - 1) / 20) + 1),
+      hizbQuarter: Number(a.hizbQuarter) || 1,
+      surah: {
+        number: surahMeta.number,
+        name: surahMeta.name,
+        englishName: surahMeta.englishName
+      },
+      ...(cleanByLine && Object.keys(cleanByLine).length > 0 ? { byLine: cleanByLine } : {})
+    };
+  });
+}
+
+function mapQuranComPayload(page: number, qcomJson: any): PageAyah[] | null {
+  if (!Array.isArray(qcomJson?.verses) || qcomJson.verses.length === 0) return null;
+  return qcomJson.verses.map((v: any) => {
+    const chapterId = Number(v.chapter_id) || Number(String(v.verse_key).split(':')[0]) || 1;
+    const verseNum = Number(v.verse_number) || Number(String(v.verse_key).split(':')[1]) || 1;
+    const surahMeta = SURAHS_LIST.find((s) => s.number === chapterId) || SURAHS_LIST[0];
+
+    const byLine: Record<number, string> = {};
+    const wordStrings: string[] = [];
+
+    if (Array.isArray(v.words)) {
+      let lastWordLine = 1;
+      for (const w of v.words) {
+        if (w.page_number && Number(w.page_number) !== page) continue;
+        const rawLn = Number(w.line_number) || lastWordLine || 1;
+        const txt = sanitizeQuranText(String(w.text_uthmani || ''));
+        if (!txt) continue;
+        if (w.char_type_name === 'end') {
+          const targetLn = byLine[rawLn] ? rawLn : lastWordLine;
+          byLine[targetLn] = byLine[targetLn] ? `${byLine[targetLn]} ${txt}` : txt;
+        } else {
+          lastWordLine = rawLn;
+          byLine[rawLn] = byLine[rawLn] ? `${byLine[rawLn]} ${txt}` : txt;
+          wordStrings.push(txt);
+        }
+      }
+    }
+
+    return {
+      number: Number(v.id) || (page - 1) * 10 + verseNum,
+      numberInSurah: verseNum,
+      text: sanitizeQuranText(String(v.text_uthmani || wordStrings.join(' '))),
+      juz: Number(v.juz_number) || Math.min(30, Math.floor((page - 1) / 20) + 1),
+      hizbQuarter: Number(v.rub_el_hizb_number || v.hizb_number || 1),
+      surah: {
+        number: surahMeta.number,
+        name: surahMeta.name,
+        englishName: surahMeta.englishName
+      },
+      byLine
+    };
+  });
+}
+
+function mapAlQuranCloudPayload(cloudJson: any): PageAyah[] | null {
+  if (!Array.isArray(cloudJson?.data?.ayahs) || cloudJson.data.ayahs.length === 0) return null;
+  return (cloudJson.data.ayahs as PageAyah[]).map((a) => {
+    const surahMeta = SURAHS_LIST.find((s) => s.number === a.surah.number);
+    return {
+      ...a,
+      text: sanitizeQuranText(a.text),
+      surah: {
+        number: a.surah.number,
+        name: surahMeta ? surahMeta.name : a.surah.name,
+        englishName: surahMeta ? surahMeta.englishName : a.surah.englishName
+      }
+    };
+  });
+}
+
 /**
- * Fetch exact word-by-word & line_number (1..15) data from api.quran.com (with alquran.cloud fallback)
+ * Fetch exact word-by-word & line_number (1..15) data across ALL 604 pages:
+ * Races our cached server route (/api/quran/page/:page) with api.quran.com and api.alquran.cloud
+ * so real Quran text renders immediately without ever falling back to placeholder text.
  */
 async function fetchAndCacheMushafPage(page: number): Promise<PageAyah[]> {
   const cached = getCachedMushafPageSync(page);
@@ -1291,90 +1375,62 @@ async function fetchAndCacheMushafPage(page: number): Promise<PageAyah[]> {
   }
 
   const promise = (async (): Promise<PageAyah[]> => {
-    try {
-      // Primary: api.quran.com v4 verses/by_page with exact word line_number (1..15) & page_number
-      const qcomJson = await fetchJsonWithTimeout(
-        `https://api.quran.com/api/v4/verses/by_page/${page}?words=true&word_fields=text_uthmani,line_number,page_number,position,char_type_name&fields=text_uthmani,chapter_id,juz_number,hizb_number&per_page=50`,
-        5500
-      );
-      if (Array.isArray(qcomJson?.verses) && qcomJson.verses.length > 0) {
-        const result: PageAyah[] = qcomJson.verses.map((v: any) => {
-          const chapterId = Number(v.chapter_id) || Number(String(v.verse_key).split(':')[0]) || 1;
-          const verseNum = Number(v.verse_number) || Number(String(v.verse_key).split(':')[1]) || 1;
-          const surahMeta =
-            SURAHS_LIST.find((s) => s.number === chapterId) || SURAHS_LIST[0];
+    const serverAttempt = fetchJsonWithTimeout(apiUrl(`/api/quran/page/${page}`), 4500)
+      .then((json) => mapServerQuranPagePayload(page, json))
+      .catch(() => null);
 
-          const byLine: Record<number, string> = {};
-          const wordStrings: string[] = [];
+    const qcomAttempt = fetchJsonWithTimeout(
+      `https://api.quran.com/api/v4/verses/by_page/${page}?words=true&word_fields=text_uthmani,line_number,page_number,position,char_type_name&fields=text_uthmani,chapter_id,juz_number,hizb_number,rub_el_hizb_number&per_page=50`,
+      5000
+    )
+      .then((json) => mapQuranComPayload(page, json))
+      .catch(() => null);
 
-          if (Array.isArray(v.words)) {
-            let lastWordLine = 1;
-            for (const w of v.words) {
-              if (w.page_number && Number(w.page_number) !== page) continue;
-              const rawLn = Number(w.line_number) || lastWordLine || 1;
-              const txt = sanitizeQuranText(String(w.text_uthmani || ''));
-              if (!txt) continue;
-              if (w.char_type_name === 'end') {
-                // Attach Ayah end number to the line of the last word when rawLn has no words of this Ayah
-                const targetLn = byLine[rawLn] ? rawLn : lastWordLine;
-                byLine[targetLn] = byLine[targetLn] ? `${byLine[targetLn]} ${txt}` : txt;
-              } else {
-                lastWordLine = rawLn;
-                byLine[rawLn] = byLine[rawLn] ? `${byLine[rawLn]} ${txt}` : txt;
-                wordStrings.push(txt);
-              }
-            }
+    const cloudAttempt = fetchJsonWithTimeout(
+      `https://api.alquran.cloud/v1/page/${page}/quran-uthmani`,
+      5000
+    )
+      .then((json) => mapAlQuranCloudPayload(json))
+      .catch(() => null);
+
+    // Return the first valid real Quran response immediately
+    const firstValid = await new Promise<PageAyah[] | null>((resolve) => {
+      let settled = false;
+      let remaining = 3;
+      const onCandidate = (res: PageAyah[] | null) => {
+        remaining--;
+        if (!settled && res && res.length > 0) {
+          settled = true;
+          resolve(res);
+          return;
+        }
+        if (!settled && remaining <= 0) {
+          resolve(null);
+        }
+      };
+      void serverAttempt.then(onCandidate);
+      void qcomAttempt.then(onCandidate);
+      void cloudAttempt.then(onCandidate);
+    });
+
+    if (firstValid && firstValid.length > 0) {
+      saveMushafPageToCache(page, firstValid);
+      // If alquran.cloud won first without byLine, upgrade cache silently when server/qcom finishes
+      if (!firstValid.some((a) => a.byLine && Object.keys(a.byLine).length > 0)) {
+        void Promise.all([serverAttempt, qcomAttempt]).then(([srvRes, qcRes]) => {
+          const richer =
+            (srvRes && srvRes.some((a) => a.byLine && Object.keys(a.byLine).length > 0) && srvRes) ||
+            (qcRes && qcRes.some((a) => a.byLine && Object.keys(a.byLine).length > 0) && qcRes);
+          if (richer) {
+            saveMushafPageToCache(page, richer);
           }
-
-          return {
-            number: Number(v.id) || (page - 1) * 10 + verseNum,
-            numberInSurah: verseNum,
-            text: sanitizeQuranText(String(v.text_uthmani || wordStrings.join(' '))),
-            juz: Number(v.juz_number) || Math.min(30, Math.floor((page - 1) / 20) + 1),
-            hizbQuarter: Number(v.rub_el_hizb_number || v.hizb_number || 1),
-            surah: {
-              number: surahMeta.number,
-              name: surahMeta.name,
-              englishName: surahMeta.englishName
-            },
-            byLine
-          };
         });
-
-        saveMushafPageToCache(page, result);
-        return result;
       }
-    } catch {
-      // fallback to alquran.cloud below
-    }
-
-    try {
-      const cloudJson = await fetchJsonWithTimeout(
-        `https://api.alquran.cloud/v1/page/${page}/quran-uthmani`,
-        5500
-      );
-      if (Array.isArray(cloudJson?.data?.ayahs) && cloudJson.data.ayahs.length > 0) {
-        const list = (cloudJson.data.ayahs as PageAyah[]).map((a) => {
-          const surahMeta = SURAHS_LIST.find((s) => s.number === a.surah.number);
-          return {
-            ...a,
-            text: sanitizeQuranText(a.text),
-            surah: {
-              number: a.surah.number,
-              name: surahMeta ? surahMeta.name : a.surah.name,
-              englishName: surahMeta ? surahMeta.englishName : a.surah.englishName
-            }
-          };
-        });
-        saveMushafPageToCache(page, list);
-        return list;
-      }
-    } catch {
-      // ignore
+      return firstValid;
     }
 
     if (cached && cached.length > 0) return cached;
-    return buildOfflineFallbackPageAyahs(page);
+    return [];
   })();
 
   inFlightPageFetchMap.set(page, promise);
@@ -1658,7 +1714,16 @@ export const MushafView: React.FC<MushafViewProps> = ({
     [isControlsVisible, onToggleControls]
   );
 
-  // Page ayahs loaded synchronously from cache or instant offline 15-line fallback so pageAyahs is NEVER empty
+  // Preload & track Mushaf font readiness so text displays immediately with fast fallback then swaps seamlessly
+  const isUthmaniFontReady = useMushafFontReady();
+  useEffect(() => {
+    void preloadMushafFont();
+  }, []);
+
+  // Free Tarteel Voice Recitation Training Mode (100% free, independent of normal Mushaf view & audio player)
+  const [isTarteelMode, setIsTarteelMode] = useState<boolean>(false);
+
+  // Page ayahs loaded synchronously from cache (never fake «آية» placeholder text!)
   const [pageAyahs, setPageAyahs] = useState<PageAyah[]>(() =>
     getImmediateMushafPageSync(currentPage)
   );
@@ -2152,11 +2217,9 @@ export const MushafView: React.FC<MushafViewProps> = ({
       const hasExplicitTarget =
         targetAyahNumInSurah !== undefined || targetPosition !== undefined;
 
-      // Synchronously update pageAyahs (from cache or instant fallback) so there is NEVER a blank or unclickable frame
+      // Synchronously update pageAyahs from cache (never fake «آية» placeholder text)
       const syncCached = getCachedMushafPageSync(clamped);
-      const immediateAyahs = syncCached && syncCached.length > 0
-        ? syncCached
-        : buildOfflineFallbackPageAyahs(clamped);
+      const immediateAyahs = syncCached && syncCached.length > 0 ? syncCached : [];
 
       setPageAyahs(immediateAyahs);
       setPageAyahsPageNum(clamped);
@@ -2293,19 +2356,21 @@ export const MushafView: React.FC<MushafViewProps> = ({
         }
       }
 
-      // Lightweight neighbor preload ONLY after user settles on the page for 360ms
-      // (Avoids saturating browser HTTP sockets during 50+ rapid page flips)
+      // Preload next & previous pages (text + image) quickly in the background while reading current page
       preloadTimer = setTimeout(() => {
         if (isCancelled || currentPageRef.current !== currentPage) return;
         if (currentPage < 604) {
           preloadMushafPageImage(currentPage + 1);
           void fetchAndCacheMushafPage(currentPage + 1);
         }
+        if (currentPage + 2 <= 604) {
+          void fetchAndCacheMushafPage(currentPage + 2);
+        }
         if (currentPage > 1) {
           preloadMushafPageImage(currentPage - 1);
           void fetchAndCacheMushafPage(currentPage - 1);
         }
-      }, 360);
+      }, 120);
     };
 
     void loadCurrentAndPreloadNeighbors();
@@ -3178,13 +3243,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
     <div
       dir="rtl"
       data-preserve-dir="true"
+      data-mushaf-root="true"
       className={`fixed inset-0 z-30 flex flex-col justify-between overflow-hidden select-none transition-colors duration-200 ${
         isDark ? 'bg-[#12110f] text-[#ece6d8]' : 'bg-[#fbf9f1] text-[#141210]'
       }`}
     >
       {/* Floating Feedback Toast */}
       {toastMessage && (
-        <div className="fixed top-14 left-1/2 transform -translate-x-1/2 z-[80] bg-[#1f2421]/95 text-[#f7f6f2] px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-[13.5px] font-bold pointer-events-none">
+        <div className="fixed top-[calc(3.5rem+env(safe-area-inset-top,0px))] left-1/2 transform -translate-x-1/2 z-[80] bg-[#1f2421]/95 text-[#f7f6f2] px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-[13.5px] font-bold pointer-events-none">
           <Check className="w-4 h-4 text-[#22a05b]" />
           <span>{toastMessage}</span>
         </div>
@@ -3192,7 +3258,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
       {/* Top Mushaf Controls Bar (Revealed smoothly when swiping up or clicking top header, enlarged +1 step) */}
       <div
-        className={`fixed top-0 inset-x-0 z-40 max-w-2xl mx-auto px-3 pt-[max(env(safe-area-inset-top),8px)] pb-2 transition-all duration-300 ease-out ${
+        className={`fixed top-0 inset-x-0 z-40 max-w-2xl mx-auto px-3 pt-[calc(env(safe-area-inset-top,0px)+8px)] pb-2 transition-all duration-300 ease-out ${
           isControlsVisible
             ? 'translate-y-0 opacity-100 pointer-events-auto'
             : '-translate-y-full opacity-0 pointer-events-none'
@@ -3374,12 +3440,12 @@ export const MushafView: React.FC<MushafViewProps> = ({
           WebkitUserSelect: 'none',
           userSelect: 'none'
         }}
-        className={`relative flex-1 min-h-0 w-full h-[100dvh] flex flex-col items-center justify-between overflow-hidden transition-all duration-300 ease-out ${
+        className={`relative flex-1 min-h-0 w-full h-[100dvh] flex flex-col items-center justify-between overflow-hidden transition-all duration-300 ease-out pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] ${
           isDark ? 'bg-[#12110f]' : 'bg-[#fbf9f1]'
         } ${
           isControlsVisible
-            ? 'pt-[max(env(safe-area-inset-top,0px),58px)] pb-[calc(62px+env(safe-area-inset-bottom,0px))]'
-            : 'pt-[max(env(safe-area-inset-top,0px),2px)] pb-[max(env(safe-area-inset-bottom,0px),4px)]'
+            ? 'pt-[calc(64px+env(safe-area-inset-top,0px))] pb-[calc(68px+env(safe-area-inset-bottom,0px))]'
+            : 'pt-[calc(env(safe-area-inset-top,0px)+4px)] pb-[calc(env(safe-area-inset-bottom,0px)+6px)]'
         }`}
       >
         {/* =================================================================
@@ -3460,7 +3526,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         </div>
 
         {/* Hanging Colored Bookmark Ribbons at Top Edge (الأحمر، الأخضر، الأزرق) */}
-        <div className="absolute top-9 left-6 sm:left-12 z-25 flex items-start gap-1.5 pointer-events-none">
+        <div className="absolute top-[calc(2.25rem+env(safe-area-inset-top,0px))] left-6 sm:left-12 z-25 flex items-start gap-1.5 pointer-events-none">
           {hasRedRibbon && (
             <button
               type="button"
@@ -3516,6 +3582,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
             <div
               ref={pageBoxRef}
               onClick={(e) => {
+                if (isTarteelMode) return;
                 const now = Date.now();
                 // Ignore synthetic click immediately following a touch swipe or native touchEnd tap
                 if (
@@ -3526,10 +3593,22 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 }
                 handlePageTapAtClientCoords(e.clientX, e.clientY);
               }}
-              className="relative w-full h-full max-w-[calc((100dvh-56px)*0.74)] mx-auto select-none cursor-pointer"
+              className="relative w-full h-full max-w-[calc((100dvh-68px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))*0.74)] mx-auto select-none cursor-pointer"
             >
-              {/* 0ms Instant Progressive & Offline 15-Line UthmanicHafs Vector Layer (enlarged +1 step: text-[24.5px] sm:text-[27.5px]) */}
-              {(!pageImageLoaded || pageImageError) && pageAyahsPageNum === currentPage && (
+              {/* Free Tarteel Recitation Training Mode Overlay (blank page start -> voice reveals ayahs sequentially) */}
+              {isTarteelMode && (
+                <TarteelTrainingOverlay
+                  currentPage={currentPage}
+                  pageAyahs={pageAyahsPageNum === currentPage ? pageAyahs : []}
+                  isLoadingPage={pageAyahsPageNum !== currentPage || pageAyahs.length === 0}
+                  isDark={isDark}
+                  onExit={() => setIsTarteelMode(false)}
+                  onGoToPage={(targetPage) => goToPage(targetPage)}
+                />
+              )}
+
+              {/* 0ms Instant Progressive & Offline 15-Line Vector Layer (immediate fallback Arabic font -> seamless swap to UthmanicHafs, NEVER fake «آية» text) */}
+              {!isTarteelMode && (!pageImageLoaded || pageImageError) && pageAyahsPageNum === currentPage && (
                 <div
                   data-quran-preserve="true"
                   dir="rtl"
@@ -3537,35 +3616,56 @@ export const MushafView: React.FC<MushafViewProps> = ({
                     isDark ? 'bg-[#12110f] text-[#ece6d8]' : 'bg-[#fbf9f1] text-[#141210]'
                   }`}
                 >
-                  {Array.from({ length: 15 }, (_, idx) => {
-                    const lineNum = idx + 1;
-                    const segs = grouped15Lines.get(lineNum) || [];
-                    return (
+                  {pageAyahs.length > 0 ? (
+                    Array.from({ length: 15 }, (_, idx) => {
+                      const lineNum = idx + 1;
+                      const segs = grouped15Lines.get(lineNum) || [];
+                      return (
+                        <div
+                          key={lineNum}
+                          className={`w-full flex items-center justify-between text-[24.5px] sm:text-[27.5px] leading-[1.75] whitespace-nowrap overflow-visible ${
+                            isUthmaniFontReady ? 'font-mushaf-uthmani' : ''
+                          } ${isDark ? 'text-[#ece6d8]' : 'text-[#141210]'}`}
+                          style={{
+                            height: '6.45%',
+                            fontFamily: isUthmaniFontReady ? undefined : MUSHAF_FAST_FALLBACK_FONT
+                          }}
+                        >
+                          <div
+                            className="w-full text-justify"
+                            style={{ textAlignLast: 'justify', wordSpacing: '0.04em' }}
+                          >
+                            {segs.map((s) => (
+                              <span key={s.key}>
+                                {renderTextWithOrnateMedallions(s.textUthmani)}{' '}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    /* Subtle clean shimmer lines during brief initial fetch — NEVER displays fake «آية» text */
+                    Array.from({ length: 15 }, (_, idx) => (
                       <div
-                        key={lineNum}
-                        className={`w-full flex items-center justify-between font-mushaf-uthmani text-[24.5px] sm:text-[27.5px] leading-[1.75] whitespace-nowrap overflow-visible ${
-                          isDark ? 'text-[#ece6d8]' : 'text-[#141210]'
-                        }`}
+                        key={`skel-${idx}`}
+                        className="w-full flex items-center"
                         style={{ height: '6.45%' }}
                       >
                         <div
-                          className="w-full text-justify"
-                          style={{ textAlignLast: 'justify', wordSpacing: '0.04em' }}
-                        >
-                          {segs.map((s) => (
-                            <span key={s.key}>
-                              {renderTextWithOrnateMedallions(s.textUthmani)}{' '}
-                            </span>
-                          ))}
-                        </div>
+                          className={`h-3.5 rounded-full animate-pulse ${
+                            isDark ? 'bg-[#2a251d]' : 'bg-[#ece3cf]'
+                          }`}
+                          style={{ width: idx === 0 || idx === 14 ? '72%' : '96%' }}
+                        />
                       </div>
-                    );
-                  })}
+                    ))
+                  )}
                 </div>
               )}
 
               {/* Authentic King Fahd Complex Madinah Mushaf Page Image */}
-              {!pageImageError && (
+              {!isTarteelMode && !pageImageError && (
                 <img
                   ref={pageImgRef}
                   src={primaryImageUrl}
@@ -3605,7 +3705,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   - Second Circle (Left Circle, left: 23.00%): حرف (س) -> يرمز إلى «سبب نزول السورة»
                   - Uses an elegant Arabic font in a calm golden color matching the Mushaf.
                  =============================================================== */}
-              {pageSurahBanners.map((banner) => (
+              {!isTarteelMode && pageSurahBanners.map((banner) => (
                 <React.Fragment key={`surah-banner-circles-${banner.surah}`}>
                   {/* الدائرة الأولى (اليمنى) في شريط السورة: حرف (ف) في منتصف دائرة فضل السورة تماماً */}
                   <button
@@ -3740,7 +3840,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
               {/* EXACT PER-LINE, PER-AYAH BOUNDING SEGMENTS (AyahLineSegment[])
                   CRITICAL: pointer-events-none ensures these dynamic overlays NEVER capture touchstart e.target
                   or abort browser touch streams when unmounted on page flip! */}
-              {pageLineSegments.map((seg) => {
+              {!isTarteelMode && pageLineSegments.map((seg) => {
                 const isThisAyahSelected =
                   isHighlightVisible && seg.verseKey === selectedVerseKey;
                 if (!isThisAyahSelected) return null;
@@ -3782,6 +3882,45 @@ export const MushafView: React.FC<MushafViewProps> = ({
           data-no-page-tap="true"
           className="relative w-full max-w-[568px] mx-auto pt-1 pb-2 flex items-center justify-center px-4 z-20 shrink-0"
         >
+          {/* Free Tarteel Voice Recitation Training Button (Bottom-Right beside Page Number, never covering ayahs) */}
+          <button
+            type="button"
+            data-testid="tarteel-mic-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!isTarteelMode) {
+                if (isControlsVisible) toggleControls(false);
+                setIsAyahSheetOpen(false);
+                setSelectedAyah(null);
+              }
+              setIsTarteelMode((prev) => !prev);
+            }}
+            title={
+              isTarteelMode
+                ? 'إيقاف تدريب الترتيل والعودة للصفحة'
+                : 'تدريب على الترتيل (تسميع صوتي مجاني)'
+            }
+            aria-label={
+              isTarteelMode
+                ? 'إيقاف تدريب الترتيل'
+                : 'بدء تدريب على الترتيل'
+            }
+            aria-pressed={isTarteelMode}
+            className={`absolute right-3 sm:right-5 w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-full border flex items-center justify-center transition-all cursor-pointer select-none ${
+              isTarteelMode
+                ? 'bg-emerald-600 border-emerald-400 text-white shadow-md ring-4 ring-emerald-500/25'
+                : isDark
+                ? 'bg-[#1c1914] border-[#b99b66] text-[#e6cf9e] hover:border-[#d8bc86] shadow-[inset_0_0_0_1.5px_rgba(185,155,102,0.28)]'
+                : 'bg-[#f6efe0] border-[#b39868] text-[#4a381d] hover:border-[#8c734b] shadow-[inset_0_0_0_1.5px_rgba(179,152,104,0.32)]'
+            }`}
+          >
+            {isTarteelMode ? (
+              <MicOff className="w-4 h-4" />
+            ) : (
+              <Mic className="w-4 h-4" />
+            )}
+          </button>
+
           {/* Centered Page Number Frame (منتصف أسفل صفحة المصحف تماماً — 1..604 Western Arabic Numerals) */}
           <MushafPageNumberBadge
             page={currentPage}

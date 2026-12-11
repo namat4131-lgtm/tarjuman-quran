@@ -1,0 +1,30 @@
+# Exclude large data datasets from production deployment bundle
+# (Fetched on-demand from GitHub raw CDN and cached in /tmp + browser Cache API)
+data/
+data/**
+
+# Exclude root bulk import JSON datasets (already merged/hosted on GitHub)
+sahabaAdditions1000.json
+library-additions.json
+kids1000Questions.json
+library-pdf-mapping.json
+library-review-updates.json
+prophetsEncyclopedia.json
+
+# Exclude unused AI Studio chat recordings/screenshots while keeping official app logo
+public/assets/aistudio/*
+!public/assets/aistudio/1794141781611_777c68a5.jpg
+dist/assets/aistudio/*
+!dist/assets/aistudio/1794141781611_777c68a5.jpg
+
+# Standard build & environment exclusions
+.git/
+node_modules/
+android/
+coverage/
+.DS_Store
+*.log
+.env
+.env.local
+.env.*.local
+!.env.example

@@ -25,6 +25,11 @@ import {
 } from '../data/hadithEncyclopediaTypes';
 import { HadithEncyclopediaThemeSpec } from '../data/hadithEncyclopediaThemes';
 import { IslamicOrnament } from './IslamicIcons';
+import {
+  DEFAULT_API_RETRIES,
+  DEFAULT_API_TIMEOUT_MS,
+  fetchWithRetry
+} from '../utils/fastFetchCache';
 
 interface IsnadCoverageDashboardProps {
   status: IsnadCoverageStatusResponse | null;
@@ -74,10 +79,14 @@ export const IsnadCoverageDashboard: React.FC<IsnadCoverageDashboardProps> = ({
     setErrorMessage(null);
     setActiveBookRunning(bookId || scope);
     try {
-      const res = await fetch('/api/hadith/isnad-index/process-batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scope, bookId, batchSize })
+      const res = await fetchWithRetry('/api/hadith/isnad-index/process-batch', {
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        fetchInit: {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scope, bookId, batchSize })
+        }
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {

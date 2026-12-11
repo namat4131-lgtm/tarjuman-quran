@@ -19,6 +19,7 @@ import {
 } from '../data/islamicLibraryTypes';
 import { uploadLibraryPdfResumable } from '../utils/libraryPdfUpload';
 import { verifyOwnerAccountIdentity } from '../utils/authService';
+import { apiUrl } from '../utils/apiBase';
 
 interface AddLibraryBookModalProps {
   theme: 'dark' | 'light';
@@ -186,7 +187,7 @@ export const AddLibraryBookModal: React.FC<AddLibraryBookModalProps> = ({
     try {
       let targetBook = createdBook;
       if (!targetBook) {
-        const res = await fetch('/api/library/books', {
+        const res = await fetch(apiUrl('/api/library/books'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

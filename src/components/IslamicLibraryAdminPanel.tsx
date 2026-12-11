@@ -33,6 +33,7 @@ import {
 import { verifyOwnerAccountIdentity } from '../utils/authService';
 import { uploadLibraryPdfResumable } from '../utils/libraryPdfUpload';
 import { AddLibraryBookModal } from './AddLibraryBookModal';
+import { apiUrl } from '../utils/apiBase';
 
 interface IslamicLibraryAdminPanelProps {
   theme: 'dark' | 'light';
@@ -149,7 +150,7 @@ export const IslamicLibraryAdminPanel: React.FC<IslamicLibraryAdminPanelProps> =
     if (!activeToken) return;
     setLoading(true);
     try {
-      const res = await fetch('/api/library/catalog?includeDeleted=true', {
+      const res = await fetch(apiUrl('/api/library/catalog?includeDeleted=true'), {
         headers: { Authorization: `Bearer ${activeToken}` }
       });
       if (!res.ok) throw new Error('تعذر تحميل بيانات الإدارة.');
@@ -281,7 +282,7 @@ export const IslamicLibraryAdminPanel: React.FC<IslamicLibraryAdminPanelProps> =
         payload.authorId = editForm.authorId;
       }
 
-      const res = await fetch(`/api/library/books/${encodeURIComponent(editingBook.id)}`, {
+      const res = await fetch(apiUrl(`/api/library/books/${encodeURIComponent(editingBook.id)}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -308,7 +309,7 @@ export const IslamicLibraryAdminPanel: React.FC<IslamicLibraryAdminPanelProps> =
     if (!activeToken) return;
     setFeedback(null);
     try {
-      const res = await fetch('/api/library/authors', {
+      const res = await fetch(apiUrl('/api/library/authors'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -346,7 +347,7 @@ export const IslamicLibraryAdminPanel: React.FC<IslamicLibraryAdminPanelProps> =
     if (!activeToken || !volumeTargetBook) return;
     try {
       const res = await fetch(
-        `/api/library/books/${encodeURIComponent(volumeTargetBook.id)}/volumes`,
+        apiUrl(`/api/library/books/${encodeURIComponent(volumeTargetBook.id)}/volumes`),
         {
           method: 'POST',
           headers: {
@@ -433,7 +434,7 @@ export const IslamicLibraryAdminPanel: React.FC<IslamicLibraryAdminPanelProps> =
     if (!activeToken) return;
     try {
       const res = await fetch(
-        `/api/library/books/${encodeURIComponent(bookId)}/pdfs/${encodeURIComponent(pdfId)}`,
+        apiUrl(`/api/library/books/${encodeURIComponent(bookId)}/pdfs/${encodeURIComponent(pdfId)}`),
         {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${activeToken}` }
@@ -454,7 +455,7 @@ export const IslamicLibraryAdminPanel: React.FC<IslamicLibraryAdminPanelProps> =
   const handleConfirmSoftDelete = async () => {
     if (!activeToken || !deleteTarget) return;
     try {
-      const res = await fetch(`/api/library/books/${encodeURIComponent(deleteTarget.id)}`, {
+      const res = await fetch(apiUrl(`/api/library/books/${encodeURIComponent(deleteTarget.id)}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${activeToken}` }
       });
@@ -473,7 +474,7 @@ export const IslamicLibraryAdminPanel: React.FC<IslamicLibraryAdminPanelProps> =
   const handleRestoreBook = async (book: LibraryBookRecord) => {
     if (!activeToken) return;
     try {
-      const res = await fetch(`/api/library/books/${encodeURIComponent(book.id)}/restore`, {
+      const res = await fetch(apiUrl(`/api/library/books/${encodeURIComponent(book.id)}/restore`), {
         method: 'POST',
         headers: { Authorization: `Bearer ${activeToken}` }
       });
@@ -489,7 +490,7 @@ export const IslamicLibraryAdminPanel: React.FC<IslamicLibraryAdminPanelProps> =
     e.preventDefault();
     if (!activeToken || !mergeTargetId || !mergeSourceId) return;
     try {
-      const res = await fetch('/api/library/books/merge', {
+      const res = await fetch(apiUrl('/api/library/books/merge'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -515,7 +516,7 @@ export const IslamicLibraryAdminPanel: React.FC<IslamicLibraryAdminPanelProps> =
     if (!activeToken || !importContent.trim()) return;
     setImportLoading(true);
     try {
-      const res = await fetch('/api/library/import', {
+      const res = await fetch(apiUrl('/api/library/import'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

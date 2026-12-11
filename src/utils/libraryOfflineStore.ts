@@ -1,4 +1,6 @@
 import { BookFileFormat, inspectBookBytes } from './libraryBookFormats';
+import { apiUrl } from './apiBase';
+import { DEFAULT_API_RETRIES, DEFAULT_API_TIMEOUT_MS, fetchWithRetry } from './fastFetchCache';
 
 const OFFLINE_DB_NAME = 'tarjuman_library_offline_v1';
 const OFFLINE_DB_VERSION = 1;
@@ -77,12 +79,16 @@ export function buildLibraryStreamUrl(
   attachmentId: string,
   mode: 'view' | 'download' = 'view'
 ): string {
-  const base = `/api/library/books/${encodeURIComponent(bookId)}/attachments/${encodeURIComponent(attachmentId)}/stream`;
+  const base = apiUrl(
+    `/api/library/books/${encodeURIComponent(bookId)}/attachments/${encodeURIComponent(attachmentId)}/stream`
+  );
   return mode === 'download' ? `${base}?mode=download` : base;
 }
 
 export function buildLibraryVerifyUrl(bookId: string, attachmentId: string): string {
-  return `/api/library/books/${encodeURIComponent(bookId)}/attachments/${encodeURIComponent(attachmentId)}/verify`;
+  return apiUrl(
+    `/api/library/books/${encodeURIComponent(bookId)}/attachments/${encodeURIComponent(attachmentId)}/verify`
+  );
 }
 
 export function buildTarjumanSafeFilename(
@@ -258,26 +264,30 @@ export async function downloadBookForOfflineAndDevice(opts: {
   });
 
   const streamUrl = buildLibraryStreamUrl(bookId, attachmentId, 'download');
-  const connectAbort = new AbortController();
-  const forwardAbort = () => connectAbort.abort();
-  signal?.addEventListener('abort', forwardAbort, { once: true });
-  const connectTimer = setTimeout(() => connectAbort.abort(), 25_000);
 
   let response: Response;
   try {
-    response = await fetch(streamUrl, {
-      method: 'GET',
-      signal: connectAbort.signal,
-      cache: 'no-store'
+    response = await fetchWithRetry(streamUrl, {
+      timeoutMs: DEFAULT_API_TIMEOUT_MS,
+      retries: DEFAULT_API_RETRIES,
+      fetchInit: {
+        method: 'GET',
+        signal,
+        cache: 'no-store'
+      }
     });
   } catch (err) {
-    clearTimeout(connectTimer);
-    signal?.removeEventListener('abort', forwardAbort);
     if (signal?.aborted) throw err;
-    throw new Error('انتهت مهلة الاتصال أثناء بدء التحميل. تحقق من الإنترنت وأعد المحاولة.');
+    if (fallbackDirectUrl && /^https?:\/\//i.test(fallbackDirectUrl)) {
+      response = await fetchWithRetry(fallbackDirectUrl, {
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        fetchInit: { method: 'GET', signal, cache: 'no-store' }
+      });
+    } else {
+      throw new Error('انتهت مهلة الاتصال أثناء بدء التحميل. تحقق من الإنترنت وأعد المحاولة.');
+    }
   }
-  clearTimeout(connectTimer);
-  signal?.removeEventListener('abort', forwardAbort);
 
   if (!response.ok) {
     let serverMsg = '';
@@ -287,8 +297,12 @@ export async function downloadBookForOfflineAndDevice(opts: {
     } catch {
       // ignore non-json error body
     }
-    if (fallbackDirectUrl && response.status >= 500) {
-      response = await fetch(fallbackDirectUrl, { method: 'GET', signal, cache: 'no-store' });
+    if (fallbackDirectUrl && /^https?:\/\//i.test(fallbackDirectUrl) && response.status >= 500) {
+      response = await fetchWithRetry(fallbackDirectUrl, {
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        fetchInit: { method: 'GET', signal, cache: 'no-store' }
+      });
     }
     if (!response.ok) {
       throw new Error(

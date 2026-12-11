@@ -33,6 +33,12 @@ import { IslamicOrnament } from './IslamicIcons';
 import { LiveParsedIsnadDiagram, ParsedIsnadNodeItem } from './IsnadTreeDiagram';
 import { copyHadithFormatted } from '../utils/copyHadithHelper';
 import { analyzePerNarrationTadlis } from '../utils/hadithTadlisAnalyzer';
+import {
+  cachedFetchJson,
+  DEFAULT_API_RETRIES,
+  DEFAULT_API_TIMEOUT_MS,
+  invalidateFetchCache
+} from '../utils/fastFetchCache';
 
 const ISNAD_UNAVAILABLE_TEXT = 'لم يكتمل توثيق إسناد هذا الحديث';
 
@@ -75,15 +81,24 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
   const [manualCopyText, setManualCopyText] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState<number>(0);
   const treeRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
     setLoading(true);
     setError(null);
 
-    fetch(`/api/hadith/encyclopedia/hadith/${encodeURIComponent(bookId)}/${idInBook}`)
-      .then((r) => r.json())
+    const url = `/api/hadith/encyclopedia/hadith/${encodeURIComponent(bookId)}/${idInBook}`;
+    if (reloadTick > 0) invalidateFetchCache(url);
+
+    cachedFetchJson<StandaloneHadithDetailResponse & { error?: string }>(url, {
+      ttlMs: 10 * 60_000,
+      timeoutMs: DEFAULT_API_TIMEOUT_MS,
+      retries: DEFAULT_API_RETRIES,
+      fetchInit: { signal: controller.signal }
+    })
       .then((res) => {
         if (cancelled) return;
         if (res && res.ok) {
@@ -107,8 +122,9 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [bookId, idInBook]);
+  }, [bookId, idInBook, reloadTick]);
 
   const effectiveNarrators = useMemo<Record<string, NarratorRecord>>(
     () => ({ ...narrators, ...(data?.matchedNarrators || {}) }),
@@ -206,14 +222,24 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
         <div className="text-sm font-black text-rose-700 dark:text-rose-300">
           {error || 'تعذّر العثور على الحديث المطلوب.'}
         </div>
-        <button
-          type="button"
-          onClick={onBack}
-          className="px-4 py-2 rounded-xl text-xs font-extrabold border cursor-pointer"
-          style={{ backgroundColor: 'var(--he-surface-alt)', borderColor: 'var(--he-border)' }}
-        >
-          العودة إلى الموسوعة
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => setReloadTick((v) => v + 1)}
+            className="px-4 py-2 rounded-xl text-xs font-black text-white cursor-pointer hover:opacity-90"
+            style={{ backgroundColor: encyclopediaTheme.primary }}
+          >
+            إعادة المحاولة
+          </button>
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-4 py-2 rounded-xl text-xs font-extrabold border cursor-pointer"
+            style={{ backgroundColor: 'var(--he-surface-alt)', borderColor: 'var(--he-border)' }}
+          >
+            العودة إلى الموسوعة
+          </button>
+        </div>
       </div>
     );
   }

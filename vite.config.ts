@@ -1,11 +1,33 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
+
+const KEEP_AISTUDIO_ASSETS = new Set(['1794141781611_777c68a5.jpg']);
+
+function pruneUnusedDistAistudioAssets(): Plugin {
+  return {
+    name: 'prune-unused-dist-aistudio-assets',
+    closeBundle() {
+      const distAistudioDir = path.resolve(import.meta.dirname, 'dist', 'assets', 'aistudio');
+      if (!fs.existsSync(distAistudioDir)) return;
+      for (const entry of fs.readdirSync(distAistudioDir)) {
+        if (!KEEP_AISTUDIO_ASSETS.has(entry)) {
+          try {
+            fs.rmSync(path.join(distAistudioDir, entry), { recursive: true, force: true });
+          } catch {
+            // ignore cleanup errors
+          }
+        }
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), pruneUnusedDistAistudioAssets()],
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {

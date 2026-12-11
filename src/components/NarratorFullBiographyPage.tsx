@@ -29,6 +29,11 @@ import {
   NarratorHadithStats
 } from '../data/hadithEncyclopediaThemes';
 import { IslamicOrnament } from './IslamicIcons';
+import {
+  cachedFetchJson,
+  DEFAULT_API_RETRIES,
+  DEFAULT_API_TIMEOUT_MS
+} from '../utils/fastFetchCache';
 
 interface IndexedNarratorHadithItem {
   bookId: string;
@@ -195,10 +200,18 @@ export const NarratorFullBiographyPage: React.FC<NarratorFullBiographyPageProps>
       setFull12Stats(null);
       return;
     }
+    const controller = new AbortController();
     let cancelled = false;
     setLoadingFullStats(true);
-    fetch(`/api/hadith/narrator/${encodeURIComponent(narrator.id)}/full-stats`)
-      .then((r) => r.json())
+    cachedFetchJson<NarratorFull12StatsData>(
+      `/api/hadith/narrator/${encodeURIComponent(narrator.id)}/full-stats`,
+      {
+        ttlMs: 10 * 60_000,
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        fetchInit: { signal: controller.signal }
+      }
+    )
       .then((data) => {
         if (!cancelled && data && data.ok && data.metrics) {
           setFull12Stats(data as NarratorFull12StatsData);
@@ -215,6 +228,7 @@ export const NarratorFullBiographyPage: React.FC<NarratorFullBiographyPageProps>
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [narrator.id]);
 
@@ -226,6 +240,7 @@ export const NarratorFullBiographyPage: React.FC<NarratorFullBiographyPageProps>
       return;
     }
 
+    const controller = new AbortController();
     let cancelled = false;
     setLoadingIndexed(true);
 
@@ -234,10 +249,20 @@ export const NarratorFullBiographyPage: React.FC<NarratorFullBiographyPageProps>
     params.set('limit', '12');
     if (bookFilter !== 'all') params.set('bookId', bookFilter);
 
-    fetch(
-      `/api/hadith/isnad-index/narrator/${encodeURIComponent(narrator.id)}/hadiths?${params.toString()}`
+    cachedFetchJson<{
+      ok: boolean;
+      items?: IndexedNarratorHadithItem[];
+      total?: number;
+      totalPages?: number;
+    }>(
+      `/api/hadith/isnad-index/narrator/${encodeURIComponent(narrator.id)}/hadiths?${params.toString()}`,
+      {
+        ttlMs: 5 * 60_000,
+        timeoutMs: DEFAULT_API_TIMEOUT_MS,
+        retries: DEFAULT_API_RETRIES,
+        fetchInit: { signal: controller.signal }
+      }
     )
-      .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;
         if (data && data.ok) {
@@ -258,6 +283,7 @@ export const NarratorFullBiographyPage: React.FC<NarratorFullBiographyPageProps>
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [narrator.id, indexedPage, bookFilter]);
 

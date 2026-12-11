@@ -15,6 +15,7 @@ import {
 import { Theme } from '../types';
 import { AiHadithSearchResult, AiHadithVerdictStatus } from '../data/hadithEncyclopediaTypes';
 import { IslamicOrnament } from './IslamicIcons';
+import { apiUrl } from '../utils/apiBase';
 
 interface HadithAiSearchTabProps {
   theme: Theme;
@@ -120,7 +121,7 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
     }, 32_000);
 
     try {
-      const res = await fetch('/api/hadith/ai-search', {
+      const res = await fetch(apiUrl('/api/hadith/ai-search'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,

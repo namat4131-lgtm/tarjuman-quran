@@ -18,6 +18,12 @@ import {
 } from '../data/islamicLibraryData.ts';
 import type { LibraryPdfAttachment, LibraryReportSnapshot } from '../data/islamicLibraryTypes.ts';
 import type { OwnerTokenVerifier } from './kidsEncyclopediaRoutes.ts';
+import {
+  fetchRepoJson,
+  getRemoteCacheFilePath,
+  getWritableDataDir,
+  resolveExistingDataFileSync
+} from './remoteDataStore.ts';
 
 interface ReadingProgressEntry {
   bookId: string;
@@ -89,18 +95,63 @@ function isPermanentlyRemovedBook(title: string, authorId?: string): boolean {
 // In-memory cache to prevent re-reading and re-parsing islamicLibrary.json on every request
 let cachedLibraryDb: PersistedLibraryDb | null = null;
 let cachedReportSnapshot: LibraryReportSnapshot | null = null;
+let cachedPublicCatalogJson: string | null = null;
+let cachedDefaultCompactPage1Json: string | null = null;
+let cachedCategoryCounts: Record<string, number> | null = null;
 let cachedLibraryVersionTag = '';
 
 function invalidateLibraryMemoryCache(nextDb?: PersistedLibraryDb) {
   if (nextDb) {
     cachedLibraryDb = nextDb;
     cachedReportSnapshot = null;
+    cachedPublicCatalogJson = null;
+    cachedDefaultCompactPage1Json = null;
+    cachedCategoryCounts = null;
     cachedLibraryVersionTag = `"lib-${nextDb.updatedAt}-${nextDb.books.length}"`;
   } else {
     cachedLibraryDb = null;
     cachedReportSnapshot = null;
+    cachedPublicCatalogJson = null;
+    cachedDefaultCompactPage1Json = null;
+    cachedCategoryCounts = null;
     cachedLibraryVersionTag = '';
   }
+}
+
+function getEffectiveStatusForServer(book: LibraryBookRecord): BookFileStatus {
+  const hasRealPdf =
+    (book.pdfAttachments?.length || 0) > 0 ||
+    (Array.isArray(book.volumes) && book.volumes.some((v) => Boolean(v.pdfUrl)));
+  if (hasRealPdf) return 'pdf-attached';
+  if (book.status === 'upload-failed') return 'upload-failed';
+  return 'awaiting-pdf';
+}
+
+function computeCategoryCounts(activeBooks: LibraryBookRecord[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const cat of LIBRARY_CATEGORIES) counts[cat.id] = 0;
+  for (const book of activeBooks) {
+    counts[book.primaryCategory] = (counts[book.primaryCategory] || 0) + 1;
+    for (const sec of book.secondaryCategories || []) {
+      counts[sec] = (counts[sec] || 0) + 1;
+    }
+  }
+  return counts;
+}
+
+function toCompactBookCard(book: LibraryBookRecord): LibraryBookRecord & { pdfAttachmentsCount: number } {
+  syncBookVolumesFromAttachmentsInMemory(book);
+  const attCount = book.pdfAttachments?.length || 0;
+  const effectiveVolumesCount =
+    attCount > 0 ? attCount : Math.max(1, book.volumesCount || book.volumes?.length || 1);
+  return {
+    ...book,
+    volumesCount: effectiveVolumesCount,
+    volumesCountLabel: book.volumesCountLabel || formatArabicVolumesCount(effectiveVolumesCount),
+    volumes: [],
+    pdfAttachments: attCount > 0 ? [book.pdfAttachments[0]] : [],
+    pdfAttachmentsCount: attCount
+  };
 }
 
 function purgePermanentlyRemovedBooks(db: PersistedLibraryDb): boolean {
@@ -145,9 +196,13 @@ function purgePermanentlyRemovedBooks(db: PersistedLibraryDb): boolean {
 }
 
 function ensureDirs() {
-  if (!fs.existsSync(DATA_ROOT)) fs.mkdirSync(DATA_ROOT, { recursive: true });
-  if (!fs.existsSync(LIBRARY_PDF_DIR)) fs.mkdirSync(LIBRARY_PDF_DIR, { recursive: true });
-  if (!fs.existsSync(LIBRARY_CHUNKS_DIR)) fs.mkdirSync(LIBRARY_CHUNKS_DIR, { recursive: true });
+  try {
+    if (!fs.existsSync(DATA_ROOT)) fs.mkdirSync(DATA_ROOT, { recursive: true });
+    if (!fs.existsSync(LIBRARY_PDF_DIR)) fs.mkdirSync(LIBRARY_PDF_DIR, { recursive: true });
+    if (!fs.existsSync(LIBRARY_CHUNKS_DIR)) fs.mkdirSync(LIBRARY_CHUNKS_DIR, { recursive: true });
+  } catch {
+    // Production container may have read-only workspace; writable /tmp dir is used on demand.
+  }
 }
 
 function assertInsideDir(baseDir: string, targetPath: string): string {
@@ -160,12 +215,34 @@ function assertInsideDir(baseDir: string, targetPath: string): string {
 }
 
 function atomicWriteJson(filePath: string, payload: unknown) {
-  ensureDirs();
-  const resolved = assertInsideDir(DATA_ROOT, filePath);
-  const tmpPath = `${resolved}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
-  fs.renameSync(tmpPath, resolved);
-  if (resolved === path.resolve(LIBRARY_DB_FILE) && payload && typeof payload === 'object') {
+  const serialized = JSON.stringify(payload, null, 2);
+  let targetPath: string;
+  if (process.env.FORCE_REMOTE_DATA === '1') {
+    const writableRoot = getWritableDataDir();
+    targetPath = path.resolve(writableRoot, path.basename(filePath));
+  } else {
+    try {
+      ensureDirs();
+      targetPath = assertInsideDir(DATA_ROOT, filePath);
+    } catch {
+      const writableRoot = getWritableDataDir();
+      targetPath = path.resolve(writableRoot, path.basename(filePath));
+    }
+  }
+
+  try {
+    const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, serialized, 'utf8');
+    fs.renameSync(tmpPath, targetPath);
+  } catch {
+    const fallbackRoot = getWritableDataDir();
+    const fallbackTarget = path.resolve(fallbackRoot, path.basename(filePath));
+    const tmpPath = `${fallbackTarget}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, serialized, 'utf8');
+    fs.renameSync(tmpPath, fallbackTarget);
+  }
+
+  if (path.basename(filePath) === path.basename(LIBRARY_DB_FILE) && payload && typeof payload === 'object') {
     invalidateLibraryMemoryCache(payload as PersistedLibraryDb);
   }
 }
@@ -265,6 +342,74 @@ function normalizeLibraryBookRecord(book: LibraryBookRecord): boolean {
   return changed;
 }
 
+/**
+ * Ensures in-memory `book.volumes` always accurately reflects all attached PDF files
+ * (e.g. المسند shows all 44 volumes, each linked to its own GitHub PDF URL, never "مجلد واحد").
+ */
+function syncBookVolumesFromAttachmentsInMemory(book: LibraryBookRecord): void {
+  const atts = Array.isArray(book.pdfAttachments) ? book.pdfAttachments : [];
+  if (atts.length === 0) {
+    // Ensure books without PDFs have zero broken pdfUrl references
+    if (Array.isArray(book.volumes)) {
+      book.volumes = book.volumes.map((v) => ({
+        ...v,
+        pdfUrl: undefined,
+        pdfAttachmentId: undefined,
+        status: book.status === 'upload-failed' ? 'upload-failed' : 'awaiting-pdf'
+      }));
+    }
+    return;
+  }
+
+  book.volumesCount = atts.length;
+  book.volumesCountLabel = formatArabicVolumesCount(atts.length);
+
+  const existingVols = Array.isArray(book.volumes) ? book.volumes : [];
+  const allVolsHaveValidPdf =
+    existingVols.length === atts.length &&
+    existingVols.every((v) => Boolean(v.pdfUrl) && Boolean(v.pdfAttachmentId));
+
+  if (allVolsHaveValidPdf) {
+    return;
+  }
+
+  const existingByAttId = new Map(
+    existingVols.filter((v) => v.pdfAttachmentId).map((v) => [v.pdfAttachmentId!, v])
+  );
+  const existingByUrl = new Map(
+    existingVols.filter((v) => v.pdfUrl).map((v) => [v.pdfUrl!, v])
+  );
+
+  book.volumes = atts.map((att, idx) => {
+    const matched = existingByAttId.get(att.id) || existingByUrl.get(att.pdfUrl);
+    const volNum = String(idx + 1);
+    const cleanOrig = (att.originalName || att.fileName || '').replace(/\.pdf$/i, '').trim();
+    const rawVolTitle = (att.volumeTitle || '').trim();
+    const isOpaqueCodeTitle = /^[a-z0-9._-]+$/i.test(rawVolTitle);
+    const displayTitle =
+      matched?.title && !matched.title.includes('(النسخة الرئيسية)')
+        ? matched.title
+        : rawVolTitle && !isOpaqueCodeTitle
+        ? rawVolTitle
+        : atts.length === 1
+        ? book.title
+        : `${book.title} — المجلد ${volNum}`;
+
+    return {
+      id: matched?.id || `${book.id}-v-${idx + 1}`,
+      number: volNum,
+      title: displayTitle,
+      description:
+        matched?.description || (isOpaqueCodeTitle && cleanOrig ? `الملف: ${cleanOrig}.pdf` : undefined),
+      pdfAttachmentId: att.id,
+      pdfFileName: att.originalName || att.fileName,
+      pdfUrl: att.pdfUrl,
+      fileSizeBytes: att.fileSizeBytes,
+      status: 'pdf-attached'
+    };
+  });
+}
+
 function loadOrSeedLibraryDb(): PersistedLibraryDb {
   if (cachedLibraryDb) {
     return cachedLibraryDb;
@@ -343,6 +488,7 @@ function loadOrSeedLibraryDb(): PersistedLibraryDb {
     if (normalizeLibraryBookRecord(book)) {
       changed = true;
     }
+    syncBookVolumesFromAttachmentsInMemory(book);
   }
   if (changed) {
     existing.updatedAt = new Date().toISOString();
@@ -351,6 +497,252 @@ function loadOrSeedLibraryDb(): PersistedLibraryDb {
     invalidateLibraryMemoryCache(existing);
   }
   return existing;
+}
+
+interface RemoteLibraryAdditionsFile {
+  books?: LibraryBookRecord[];
+  authors?: LibraryAuthorRecord[];
+}
+
+interface RemotePdfMappingFile {
+  books?: Array<{
+    book_id: string;
+    files?: Array<{
+      part_label?: string;
+      file_name?: string;
+      size_bytes?: number;
+      pdfUrl?: string;
+    }>;
+  }>;
+}
+
+interface RemoteReviewUpdatesFile {
+  newAuthors?: LibraryAuthorRecord[];
+  updates?: Array<{
+    id: string;
+    needsReview?: boolean;
+    notes?: string;
+    remainingReason?: string;
+    title?: string;
+    authorName?: string;
+    authorId?: string;
+    primaryCategory?: string;
+    duplicateOf?: string;
+  }>;
+}
+
+let libraryRemoteLoadPromise: Promise<PersistedLibraryDb> | null = null;
+
+function finalizeLibraryDbInMemory(db: PersistedLibraryDb): PersistedLibraryDb {
+  purgePermanentlyRemovedBooks(db);
+  if (!db.readingProgress || typeof db.readingProgress !== 'object') {
+    db.readingProgress = {};
+  }
+  const authorIds = new Set(db.authors.map((a) => a.id));
+  for (const seedAuthor of LIBRARY_AUTHORS_SEED) {
+    if (seedAuthor.id === 'abu-hamzah-al-muhajir') continue;
+    if (!authorIds.has(seedAuthor.id)) {
+      db.authors.push({ ...seedAuthor, specialties: [...seedAuthor.specialties] });
+      authorIds.add(seedAuthor.id);
+    }
+  }
+  const bookIds = new Set(db.books.map((b) => b.id));
+  for (const seedBook of LIBRARY_BOOKS_SEED) {
+    if (isPermanentlyRemovedBook(seedBook.title, seedBook.authorId)) continue;
+    if (!bookIds.has(seedBook.id)) {
+      db.books.push({
+        ...seedBook,
+        volumes: seedBook.volumes.map((v) => ({ ...v })),
+        pdfAttachments: [...seedBook.pdfAttachments]
+      });
+      bookIds.add(seedBook.id);
+    }
+  }
+  for (const book of db.books) {
+    normalizeLibraryBookRecord(book);
+    syncBookVolumesFromAttachmentsInMemory(book);
+  }
+  invalidateLibraryMemoryCache(db);
+  return db;
+}
+
+function applyRemoteLibraryPatches(
+  db: PersistedLibraryDb,
+  additions: RemoteLibraryAdditionsFile | null,
+  pdfMapping: RemotePdfMappingFile | null,
+  reviewUpdates: RemoteReviewUpdatesFile | null
+): void {
+  const now = new Date().toISOString();
+  const authorById = new Map(db.authors.map((a) => [a.id, a]));
+  const bookById = new Map(db.books.map((b) => [b.id, b]));
+
+  // 1. Add missing authors from additions & reviewUpdates
+  for (const srcAuthors of [additions?.authors, reviewUpdates?.newAuthors]) {
+    if (!Array.isArray(srcAuthors)) continue;
+    for (const a of srcAuthors) {
+      if (!a?.id || a.id === 'abu-hamzah-al-muhajir' || authorById.has(a.id)) continue;
+      const authorRecord: LibraryAuthorRecord = {
+        ...a,
+        specialties: Array.isArray(a.specialties) && a.specialties.length > 0 ? [...a.specialties] : ['العلوم الشرعية'],
+        cardColorHex: a.cardColorHex || AUTHOR_PALETTE[db.authors.length % AUTHOR_PALETTE.length]
+      };
+      db.authors.push(authorRecord);
+      authorById.set(authorRecord.id, authorRecord);
+    }
+  }
+
+  // 2. Add missing books from library-additions.json
+  if (Array.isArray(additions?.books)) {
+    for (const b of additions.books) {
+      if (!b?.id || bookById.has(b.id) || isPermanentlyRemovedBook(b.title, b.authorId)) continue;
+      const cloned: LibraryBookRecord = {
+        ...b,
+        alternativeTitles: Array.isArray(b.alternativeTitles) ? [...b.alternativeTitles] : [],
+        secondaryCategories: Array.isArray(b.secondaryCategories) ? [...b.secondaryCategories] : [],
+        volumes: Array.isArray(b.volumes) ? b.volumes.map((v) => ({ ...v })) : [],
+        pdfAttachments: Array.isArray(b.pdfAttachments) ? b.pdfAttachments.map((p) => ({ ...p })) : []
+      };
+      db.books.push(cloned);
+      bookById.set(cloned.id, cloned);
+    }
+  }
+
+  // 3. Apply library-pdf-mapping.json GitHub PDF URLs
+  if (Array.isArray(pdfMapping?.books)) {
+    for (const entry of pdfMapping.books) {
+      if (!entry?.book_id || !Array.isArray(entry.files) || entry.files.length === 0) continue;
+      const book = bookById.get(entry.book_id);
+      if (!book) continue;
+      if (!Array.isArray(book.pdfAttachments)) book.pdfAttachments = [];
+      const existingUrls = new Set(book.pdfAttachments.map((a) => a.pdfUrl));
+      entry.files.forEach((f, idx) => {
+        if (!f?.pdfUrl || existingUrls.has(f.pdfUrl)) return;
+        const fileName = f.file_name || `volume-${idx + 1}.pdf`;
+        book.pdfAttachments.push({
+          id: `${book.id}-gh-${idx + 1}`,
+          fileName,
+          originalName: fileName,
+          fileSizeBytes: Number(f.size_bytes) || 0,
+          pdfUrl: f.pdfUrl,
+          volumeNumber: String(book.pdfAttachments.length + 1),
+          volumeTitle: f.part_label || fileName.replace(/\.pdf$/i, ''),
+          uploadedAt: now
+        });
+        existingUrls.add(f.pdfUrl);
+      });
+    }
+  }
+
+  // 4. Apply library-review-updates.json (metadata corrections & duplicate merges)
+  if (Array.isArray(reviewUpdates?.updates)) {
+    const duplicateIdsToRemove = new Set<string>();
+    for (const upd of reviewUpdates.updates) {
+      if (!upd?.id) continue;
+      const book = bookById.get(upd.id);
+      if (!book) continue;
+
+      if (upd.title) book.title = upd.title;
+      if (upd.authorId) book.authorId = upd.authorId;
+      if (upd.authorName) book.authorName = upd.authorName;
+      if (upd.primaryCategory && ALLOWED_CATEGORIES.has(upd.primaryCategory as LibraryCategoryId)) {
+        book.primaryCategory = upd.primaryCategory as LibraryCategoryId;
+      }
+      if (typeof upd.needsReview === 'boolean') {
+        book.needsReview = upd.needsReview;
+      }
+      if (upd.remainingReason || upd.notes) {
+        book.reviewNote = upd.remainingReason || upd.notes;
+      }
+
+      if (upd.duplicateOf && upd.duplicateOf !== book.id) {
+        const target = bookById.get(upd.duplicateOf);
+        if (target) {
+          const targetUrls = new Set((target.pdfAttachments || []).map((a) => a.pdfUrl));
+          for (const att of book.pdfAttachments || []) {
+            if (att.pdfUrl && !targetUrls.has(att.pdfUrl)) {
+              target.pdfAttachments.push({ ...att });
+              targetUrls.add(att.pdfUrl);
+            }
+          }
+          const altSet = new Set([...(target.alternativeTitles || []), book.title, ...(book.alternativeTitles || [])]);
+          altSet.delete(target.title);
+          target.alternativeTitles = Array.from(altSet);
+          duplicateIdsToRemove.add(book.id);
+        }
+      }
+    }
+    if (duplicateIdsToRemove.size > 0) {
+      db.books = db.books.filter((b) => !duplicateIdsToRemove.has(b.id));
+    }
+  }
+}
+
+/**
+ * Ensures the Islamic Library database is loaded into memory.
+ * - Dev (local `data/islamicLibrary.json` present): reads locally with zero network.
+ * - Production (`data/` excluded from deploy bundle): fetches on demand from GitHub
+ *   and merges any root patch files once, caching the resolved DB in `/tmp` + memory.
+ */
+export async function ensureLibraryDbLoaded(): Promise<PersistedLibraryDb> {
+  if (cachedLibraryDb) {
+    return cachedLibraryDb;
+  }
+
+  const localExisting = resolveExistingDataFileSync('data/islamicLibrary.json');
+  if (localExisting && localExisting === path.resolve(LIBRARY_DB_FILE)) {
+    return loadOrSeedLibraryDb();
+  }
+
+  if (libraryRemoteLoadPromise) {
+    return libraryRemoteLoadPromise;
+  }
+
+  libraryRemoteLoadPromise = (async (): Promise<PersistedLibraryDb> => {
+    const resolvedCachePath = getRemoteCacheFilePath('data/islamicLibrary.resolved.json');
+    if (fs.existsSync(resolvedCachePath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(resolvedCachePath, 'utf8')) as PersistedLibraryDb;
+        if (parsed && Array.isArray(parsed.books) && parsed.books.length >= 600 && Array.isArray(parsed.authors)) {
+          return finalizeLibraryDbInMemory(parsed);
+        }
+      } catch {
+        // re-fetch cleanly if cache was incomplete
+      }
+    }
+
+    const remoteBase = await fetchRepoJson<PersistedLibraryDb>('data/islamicLibrary.json', 25_000);
+    if (remoteBase && Array.isArray(remoteBase.books) && Array.isArray(remoteBase.authors)) {
+      if (remoteBase.books.filter((b) => !b.deleted).length < 600) {
+        const [additions, pdfMapping, reviewUpdates] = await Promise.all([
+          fetchRepoJson<RemoteLibraryAdditionsFile>('library-additions.json', 25_000),
+          fetchRepoJson<RemotePdfMappingFile>('library-pdf-mapping.json', 25_000),
+          fetchRepoJson<RemoteReviewUpdatesFile>('library-review-updates.json', 25_000)
+        ]);
+        applyRemoteLibraryPatches(remoteBase, additions, pdfMapping, reviewUpdates);
+      }
+
+      const finalized = finalizeLibraryDbInMemory(remoteBase);
+      try {
+        const dir = path.dirname(resolvedCachePath);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        const tmpPath = `${resolvedCachePath}.${process.pid}.${Date.now()}.tmp`;
+        fs.writeFileSync(tmpPath, JSON.stringify(finalized), 'utf8');
+        fs.renameSync(tmpPath, resolvedCachePath);
+      } catch {
+        // non-fatal cache write failure
+      }
+      return finalized;
+    }
+
+    // Offline fallback: use in-repo seed catalog
+    return loadOrSeedLibraryDb();
+  })();
+
+  try {
+    return await libraryRemoteLoadPromise;
+  } finally {
+    libraryRemoteLoadPromise = null;
+  }
 }
 
 function ensureAuthorInDb(
@@ -484,8 +876,82 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   const router = express.Router();
   router.use(express.json({ limit: '12mb' }));
 
-  // Warm-load and persist v2 DB on boot
-  loadOrSeedLibraryDb();
+  function buildAuthorsSorted(db: PersistedLibraryDb, activeBooksAll: LibraryBookRecord[], includeAllForOwner: boolean) {
+    const authorBookCounts: Record<string, number> = {};
+    for (const b of activeBooksAll) {
+      authorBookCounts[b.authorId] = (authorBookCounts[b.authorId] || 0) + 1;
+    }
+    return [...db.authors]
+      .filter((a) => (authorBookCounts[a.id] || 0) > 0 || includeAllForOwner)
+      .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+      .map((a) => ({
+        ...a,
+        booksCount: authorBookCounts[a.id] || 0
+      }));
+  }
+
+  function buildDefaultPublicCatalogJson(db: PersistedLibraryDb): string {
+    const activeBooksAll = db.books.filter((b) => !b.deleted);
+    for (const b of activeBooksAll) {
+      syncBookVolumesFromAttachmentsInMemory(b);
+    }
+    const authorsSorted = buildAuthorsSorted(db, activeBooksAll, false);
+    if (!cachedReportSnapshot) {
+      cachedReportSnapshot = computeRealReport(db);
+    }
+    if (!cachedCategoryCounts) {
+      cachedCategoryCounts = computeCategoryCounts(activeBooksAll);
+    }
+
+    return JSON.stringify({
+      total: activeBooksAll.length,
+      totalActiveBooks: activeBooksAll.length,
+      books: activeBooksAll,
+      categoryCounts: cachedCategoryCounts,
+      authors: authorsSorted,
+      report: cachedReportSnapshot,
+      readingProgress: db.readingProgress
+    });
+  }
+
+  function buildDefaultCompactPage1Json(db: PersistedLibraryDb): string {
+    const activeBooksAll = db.books.filter((b) => !b.deleted);
+    for (const b of activeBooksAll) {
+      syncBookVolumesFromAttachmentsInMemory(b);
+    }
+    const sorted = [...activeBooksAll].sort((a, b) => a.title.localeCompare(b.title, 'ar'));
+    const limit = 24;
+    const pageBooks = sorted.slice(0, limit).map(toCompactBookCard);
+    const authorsSorted = buildAuthorsSorted(db, activeBooksAll, false);
+    if (!cachedReportSnapshot) {
+      cachedReportSnapshot = computeRealReport(db);
+    }
+    if (!cachedCategoryCounts) {
+      cachedCategoryCounts = computeCategoryCounts(activeBooksAll);
+    }
+
+    return JSON.stringify({
+      total: activeBooksAll.length,
+      totalActiveBooks: activeBooksAll.length,
+      page: 1,
+      limit,
+      totalPages: Math.max(1, Math.ceil(activeBooksAll.length / limit)),
+      hasMore: activeBooksAll.length > limit,
+      compact: true,
+      books: pageBooks,
+      categoryCounts: cachedCategoryCounts,
+      authors: authorsSorted,
+      report: cachedReportSnapshot,
+      readingProgress: db.readingProgress
+    });
+  }
+
+  // Warm-load v2 DB and compact page-1 JSON cache on boot ONLY when local data/islamicLibrary.json exists.
+  // In production (where data/ is excluded from the deploy bundle), the DB is fetched on demand from GitHub.
+  if (resolveExistingDataFileSync('data/islamicLibrary.json') === path.resolve(LIBRARY_DB_FILE)) {
+    const initialDb = loadOrSeedLibraryDb();
+    cachedDefaultCompactPage1Json = buildDefaultCompactPage1Json(initialDb);
+  }
 
   const requireOwner = (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const check = verifyOwnerAuthToken(extractOwnerToken(req));
@@ -498,20 +964,93 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   };
 
   // ==================== PUBLIC CATALOG & REPORT ====================
-  router.get('/catalog', (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.get('/catalog', async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const isOwner = verifyOwnerAuthToken(extractOwnerToken(req)).valid;
     const includeDeleted = req.query.includeDeleted === 'true' && isOwner;
     const category = typeof req.query.category === 'string' ? req.query.category : '';
     const authorId = typeof req.query.authorId === 'string' ? req.query.authorId : '';
     const status = typeof req.query.status === 'string' ? req.query.status : '';
     const search = typeof req.query.search === 'string' ? req.query.search : '';
+    const sort = req.query.sort === 'category' ? 'category' : 'alphabetical';
+    const compact = req.query.compact === '1' || req.query.compact === 'true';
+    const includeMeta = req.query.includeMeta !== '0' && req.query.includeMeta !== 'false';
+    const bookIdsRaw = typeof req.query.bookIds === 'string' ? req.query.bookIds.trim() : '';
     const pageParam = Number(req.query.page);
     const limitParam = Number(req.query.limit);
     const hasPagination =
       Number.isFinite(limitParam) && limitParam > 0 && limitParam <= 200;
+    const safePage = Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
+    const safeLimit = hasPagination ? Math.floor(limitParam) : 0;
 
-    let books = includeDeleted ? [...db.books] : db.books.filter((b) => !b.deleted);
+    // Fast path 1: pre-serialized compact page 1 (24 books + categoryCounts + authors + report, <1ms + gzip)
+    const isDefaultCompactPage1 =
+      !isOwner &&
+      !includeDeleted &&
+      !category &&
+      !authorId &&
+      !status &&
+      !search.trim() &&
+      !bookIdsRaw &&
+      compact &&
+      includeMeta &&
+      sort === 'alphabetical' &&
+      hasPagination &&
+      safePage === 1 &&
+      safeLimit === 24;
+
+    if (isDefaultCompactPage1) {
+      if (!cachedDefaultCompactPage1Json) {
+        cachedDefaultCompactPage1Json = buildDefaultCompactPage1Json(db);
+      }
+      if (cachedLibraryVersionTag) {
+        res.setHeader('ETag', `${cachedLibraryVersionTag}-p1c`);
+      }
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.send(cachedDefaultCompactPage1Json);
+      return;
+    }
+
+    // Fast path 2: legacy unpaginated full public catalog (pre-serialized in memory)
+    const isDefaultPublicRequest =
+      !isOwner &&
+      !includeDeleted &&
+      !category &&
+      !authorId &&
+      !status &&
+      !search.trim() &&
+      !bookIdsRaw &&
+      !hasPagination &&
+      !compact &&
+      includeMeta;
+
+    if (isDefaultPublicRequest) {
+      if (!cachedPublicCatalogJson) {
+        cachedPublicCatalogJson = buildDefaultPublicCatalogJson(db);
+      }
+      if (cachedLibraryVersionTag) {
+        res.setHeader('ETag', cachedLibraryVersionTag);
+      }
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.send(cachedPublicCatalogJson);
+      return;
+    }
+
+    const activeBooksAll = db.books.filter((b) => !b.deleted);
+    let books = includeDeleted ? [...db.books] : activeBooksAll;
+
+    if (bookIdsRaw) {
+      const idSet = new Set(
+        bookIdsRaw
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 500)
+      );
+      books = books.filter((b) => idSet.has(b.id));
+    }
 
     if (category && ALLOWED_CATEGORIES.has(category as LibraryCategoryId)) {
       const cat = category as LibraryCategoryId;
@@ -524,54 +1063,96 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
       if (status === 'needs-review') {
         books = books.filter((b) => Boolean(b.needsReview));
       } else {
-        books = books.filter((b) => b.status === status);
+        books = books.filter((b) => getEffectiveStatusForServer(b) === status);
       }
     }
     if (search.trim()) {
       books = books.filter((b) => matchesLibrarySearch(b, search, CATEGORY_MAP));
     }
 
+    books = [...books].sort((a, b) => {
+      if (sort === 'category') {
+        const orderA = CATEGORY_MAP.get(a.primaryCategory)?.order ?? 99;
+        const orderB = CATEGORY_MAP.get(b.primaryCategory)?.order ?? 99;
+        if (orderA !== orderB) return orderA - orderB;
+      }
+      return a.title.localeCompare(b.title, 'ar');
+    });
+
     const totalMatched = books.length;
+    let totalPages = 1;
+    let hasMore = false;
     if (hasPagination) {
-      const safePage = Number.isFinite(pageParam) && pageParam >= 1 ? Math.floor(pageParam) : 1;
-      const safeLimit = Math.floor(limitParam);
+      totalPages = Math.max(1, Math.ceil(totalMatched / safeLimit));
       const start = (safePage - 1) * safeLimit;
+      hasMore = start + safeLimit < totalMatched;
       books = books.slice(start, start + safeLimit);
     }
 
-    const activeBooksAll = db.books.filter((b) => !b.deleted);
-    const authorBookCounts: Record<string, number> = {};
-    for (const b of activeBooksAll) {
-      authorBookCounts[b.authorId] = (authorBookCounts[b.authorId] || 0) + 1;
-    }
-
-    const authorsSorted = [...db.authors]
-      .filter((a) => (authorBookCounts[a.id] || 0) > 0 || isOwner)
-      .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
-      .map((a) => ({
-        ...a,
-        booksCount: authorBookCounts[a.id] || 0
-      }));
-
-    if (!cachedReportSnapshot) {
-      cachedReportSnapshot = computeRealReport(db);
-    }
+    const responseBooks = compact ? books.map(toCompactBookCard) : books;
 
     if (cachedLibraryVersionTag) {
       res.setHeader('ETag', cachedLibraryVersionTag);
     }
-    res.setHeader('Cache-Control', 'private, max-age=30');
+    res.setHeader('Cache-Control', isOwner ? 'private, max-age=15' : 'public, max-age=300, stale-while-revalidate=3600');
+
+    if (!includeMeta) {
+      res.json({
+        total: totalMatched,
+        totalActiveBooks: activeBooksAll.length,
+        page: hasPagination ? safePage : 1,
+        limit: hasPagination ? safeLimit : totalMatched,
+        totalPages,
+        hasMore,
+        compact,
+        books: responseBooks
+      });
+      return;
+    }
+
+    const authorsSorted = buildAuthorsSorted(db, activeBooksAll, isOwner);
+    if (!cachedReportSnapshot) {
+      cachedReportSnapshot = computeRealReport(db);
+    }
+    if (!cachedCategoryCounts) {
+      cachedCategoryCounts = computeCategoryCounts(activeBooksAll);
+    }
+
     res.json({
       total: totalMatched,
-      books,
+      totalActiveBooks: activeBooksAll.length,
+      page: hasPagination ? safePage : 1,
+      limit: hasPagination ? safeLimit : totalMatched,
+      totalPages,
+      hasMore,
+      compact,
+      books: responseBooks,
+      categoryCounts: cachedCategoryCounts,
       authors: authorsSorted,
       report: cachedReportSnapshot,
       readingProgress: db.readingProgress
     });
   });
 
-  router.get('/report', (_req, res) => {
-    const db = loadOrSeedLibraryDb();
+  // On-demand single-book full detail (returns all volumes & all PDF attachments)
+  router.get('/books/:bookId', async (req, res) => {
+    const bookId = typeof req.params.bookId === 'string' ? req.params.bookId.trim() : '';
+    if (!bookId || bookId.length > 160) {
+      return res.status(400).json({ error: 'معرّف الكتاب غير صالح.' });
+    }
+    const db = await ensureLibraryDbLoaded();
+    const isOwner = verifyOwnerAuthToken(extractOwnerToken(req)).valid;
+    const book = db.books.find((b) => b.id === bookId && (isOwner || !b.deleted));
+    if (!book) {
+      return res.status(404).json({ error: 'الكتاب المطلوب غير موجود.' });
+    }
+    syncBookVolumesFromAttachmentsInMemory(book);
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+    return res.json({ ok: true, book });
+  });
+
+  router.get('/report', async (_req, res) => {
+    const db = await ensureLibraryDbLoaded();
     if (!cachedReportSnapshot) {
       cachedReportSnapshot = computeRealReport(db);
     }
@@ -580,12 +1161,12 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   });
 
   // ==================== READING PROGRESS PERSISTENCE ====================
-  router.get('/reading-progress', (_req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.get('/reading-progress', async (_req, res) => {
+    const db = await ensureLibraryDbLoaded();
     res.json({ readingProgress: db.readingProgress || {} });
   });
 
-  router.put('/reading-progress', (req, res) => {
+  router.put('/reading-progress', async (req, res) => {
     const bookId = cleanStr(req.body?.bookId, 120);
     const pdfId = cleanStr(req.body?.pdfId, 120);
     const page = Number(req.body?.page);
@@ -593,7 +1174,7 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
     if (!bookId || !pdfId || !Number.isFinite(page) || page < 1) {
       return res.status(400).json({ error: 'بيانات موضع القراءة غير صالحة.' });
     }
-    const db = loadOrSeedLibraryDb();
+    const db = await ensureLibraryDbLoaded();
     const key = `${bookId}::${pdfId}`;
     db.readingProgress[key] = {
       bookId,
@@ -808,7 +1389,7 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   router.get('/books/:bookId/attachments/:attachmentId/verify', async (req, res) => {
     const bookId = cleanStr(req.params.bookId, 140);
     const attachmentId = cleanStr(req.params.attachmentId, 160);
-    const db = loadOrSeedLibraryDb();
+    const db = await ensureLibraryDbLoaded();
     const resolved = resolveBookAttachmentSource(db, bookId, attachmentId);
     if (!resolved) {
       return res.status(404).json({
@@ -933,7 +1514,7 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
     const mode = req.query.mode === 'download' ? 'download' : 'view';
     const isHead = req.method === 'HEAD';
 
-    const db = loadOrSeedLibraryDb();
+    const db = await ensureLibraryDbLoaded();
     const resolved = resolveBookAttachmentSource(db, bookId, attachmentId);
     if (!resolved) {
       res.status(404).json({ ok: false, code: 'ATTACHMENT_NOT_FOUND', error: 'ملف الكتاب المطلوب غير موجود.' });
@@ -1189,8 +1770,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   router.get('/books/:bookId/attachments/:attachmentId/stream', handleStreamAttachment);
 
   // ==================== RESUMABLE CHUNKED PDF UPLOAD (ANDROID/MOBILE READY) ====================
-  router.post('/uploads/init', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.post('/uploads/init', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const bookId = cleanStr(req.body?.bookId, 120);
     const originalName = cleanStr(req.body?.originalName, 240) || 'book.pdf';
     const fileSizeBytes = Number(req.body?.fileSizeBytes);
@@ -1290,7 +1871,7 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
     return res.json({ receivedChunk: chunkIndex, bytes: buf.length });
   });
 
-  router.post('/uploads/:uploadId/complete', requireOwner, (req, res) => {
+  router.post('/uploads/:uploadId/complete', requireOwner, async (req, res) => {
     const uploadId = String(req.params.uploadId || '');
     if (!/^up_[a-f0-9]{16,32}$/.test(uploadId)) {
       return res.status(400).json({ error: 'معرف جلسة الرفع غير صالح.' });
@@ -1308,7 +1889,7 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
     }
 
     const meta: UploadSessionMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-    const db = loadOrSeedLibraryDb();
+    const db = await ensureLibraryDbLoaded();
     const book = db.books.find((b) => b.id === meta.bookId && !b.deleted);
     if (!book) return res.status(404).json({ error: 'الكتاب المرتبط بالملف غير موجود.' });
 
@@ -1434,8 +2015,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   });
 
   // Record upload failure honestly on the book record
-  router.post('/books/:id/upload-failed', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.post('/books/:id/upload-failed', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const book = db.books.find((b) => b.id === req.params.id && !b.deleted);
     if (!book) return res.status(404).json({ error: 'الكتاب غير موجود.' });
     const reason = cleanStr(req.body?.reason, 300) || 'فشل رفع الملف؛ يمكنك إعادة المحاولة.';
@@ -1450,8 +2031,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   });
 
   // Delete an attached PDF permanently from storage
-  router.delete('/books/:id/pdfs/:pdfId', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.delete('/books/:id/pdfs/:pdfId', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const book = db.books.find((b) => b.id === req.params.id);
     if (!book) return res.status(404).json({ error: 'الكتاب غير موجود.' });
 
@@ -1484,8 +2065,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   });
 
   // ==================== AUTHOR MANAGEMENT ====================
-  router.post('/authors', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.post('/authors', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const name = cleanStr(req.body?.name, 200);
     if (!name || name.length < 2) {
       return res.status(400).json({ error: 'يرجى إدخال اسم المؤلف كاملاً.' });
@@ -1524,8 +2105,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   });
 
   // ==================== BOOK CRUD, TRANSFER & MERGE ====================
-  router.post('/books', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.post('/books', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const body = req.body || {};
     const title = cleanStr(body.title, 260);
     if (!title || title.length < 2) {
@@ -1619,8 +2200,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
     return res.status(201).json({ book: newBook, author, report: computeRealReport(db) });
   });
 
-  router.put('/books/:id', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.put('/books/:id', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const idx = db.books.findIndex((b) => b.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'الكتاب غير موجود.' });
     const existing = db.books[idx];
@@ -1705,8 +2286,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   });
 
   // Add volume / part to book
-  router.post('/books/:id/volumes', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.post('/books/:id/volumes', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const book = db.books.find((b) => b.id === req.params.id && !b.deleted);
     if (!book) return res.status(404).json({ error: 'الكتاب غير موجود.' });
 
@@ -1730,8 +2311,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   });
 
   // Merge two matching book records
-  router.post('/books/merge', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.post('/books/merge', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const targetId = cleanStr(req.body?.targetId, 120);
     const sourceId = cleanStr(req.body?.sourceId, 120);
     if (!targetId || !sourceId || targetId === sourceId) {
@@ -1774,8 +2355,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   });
 
   // Soft delete & restore
-  router.delete('/books/:id', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.delete('/books/:id', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const book = db.books.find((b) => b.id === req.params.id);
     if (!book) return res.status(404).json({ error: 'الكتاب غير موجود.' });
     book.deleted = true;
@@ -1785,8 +2366,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
     return res.json({ deletedId: book.id, report: computeRealReport(db) });
   });
 
-  router.post('/books/:id/restore', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.post('/books/:id/restore', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const book = db.books.find((b) => b.id === req.params.id);
     if (!book) return res.status(404).json({ error: 'الكتاب غير موجود.' });
     book.deleted = false;
@@ -1798,8 +2379,8 @@ export function createIslamicLibraryRouter(verifyOwnerAuthToken: OwnerTokenVerif
   });
 
   // Bulk Importer (TXT / CSV / JSON)
-  router.post('/import', requireOwner, (req, res) => {
-    const db = loadOrSeedLibraryDb();
+  router.post('/import', requireOwner, async (req, res) => {
+    const db = await ensureLibraryDbLoaded();
     const format = req.body?.format === 'csv' ? 'csv' : req.body?.format === 'txt' ? 'txt' : 'json';
     const rawContent = typeof req.body?.content === 'string' ? req.body.content : '';
     if (!rawContent.trim()) return res.status(400).json({ error: 'محتوى القائمة فارغ.' });

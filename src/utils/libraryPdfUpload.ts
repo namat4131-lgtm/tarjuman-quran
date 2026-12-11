@@ -1,4 +1,5 @@
 import type { LibraryBookRecord, LibraryPdfAttachment } from '../data/islamicLibraryTypes';
+import { apiUrl } from './apiBase';
 
 export interface PdfUploadProgressEvent {
   percent: number;
@@ -76,7 +77,7 @@ export async function uploadLibraryPdfResumable(params: {
     stage: 'initializing'
   });
 
-  const initRes = await fetch('/api/library/uploads/init', {
+  const initRes = await fetch(apiUrl('/api/library/uploads/init'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -129,7 +130,7 @@ export async function uploadLibraryPdfResumable(params: {
     for (let attempt = 1; attempt <= MAX_CHUNK_RETRIES; attempt++) {
       try {
         const chunkRes = await fetch(
-          `/api/library/uploads/${encodeURIComponent(uploadId)}/chunk`,
+          apiUrl(`/api/library/uploads/${encodeURIComponent(uploadId)}/chunk`),
           {
             method: 'POST',
             headers: {
@@ -159,7 +160,7 @@ export async function uploadLibraryPdfResumable(params: {
 
     if (lastErr) {
       // Mark upload failure honestly on the book so user can resume/retry later
-      await fetch(`/api/library/books/${encodeURIComponent(bookId)}/upload-failed`, {
+      await fetch(apiUrl(`/api/library/books/${encodeURIComponent(bookId)}/upload-failed`), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -195,7 +196,7 @@ export async function uploadLibraryPdfResumable(params: {
   });
 
   const completeRes = await fetch(
-    `/api/library/uploads/${encodeURIComponent(uploadId)}/complete`,
+    apiUrl(`/api/library/uploads/${encodeURIComponent(uploadId)}/complete`),
     {
       method: 'POST',
       headers: {

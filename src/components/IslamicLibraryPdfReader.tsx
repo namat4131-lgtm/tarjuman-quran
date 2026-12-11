@@ -43,6 +43,9 @@ import {
   setSavedBookPage
 } from '../utils/libraryOfflineStore';
 
+import { apiUrl } from '../utils/apiBase';
+import { DEFAULT_API_RETRIES, DEFAULT_API_TIMEOUT_MS, fetchWithRetry } from '../utils/fastFetchCache';
+
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const PDFJS_ASSETS_BASE =
@@ -58,7 +61,7 @@ const PDFJS_COMMON_OPTIONS = {
   useSystemFonts: true
 } as const;
 
-const DOCUMENT_LOAD_TIMEOUT_MS = 30_000;
+const DOCUMENT_LOAD_TIMEOUT_MS = DEFAULT_API_TIMEOUT_MS;
 
 export interface IslamicLibraryPdfReaderProps {
   bookId: string;
@@ -107,26 +110,21 @@ async function fetchPdfBytesWithProgress(
   expectedSizeBytes: number | undefined,
   onProgress: (percent: number, loadedBytes: number) => void
 ): Promise<Uint8Array> {
-  const headerAbort = new AbortController();
-  const onParentAbort = () => headerAbort.abort();
-  signal.addEventListener('abort', onParentAbort, { once: true });
-  const headerTimer = window.setTimeout(() => headerAbort.abort(), 25_000);
-
   let response: Response;
   try {
-    response = await fetch(url, {
-      method: 'GET',
-      signal: headerAbort.signal,
-      cache: 'no-store'
+    response = await fetchWithRetry(url, {
+      timeoutMs: DEFAULT_API_TIMEOUT_MS,
+      retries: DEFAULT_API_RETRIES,
+      fetchInit: {
+        method: 'GET',
+        signal,
+        cache: 'no-store'
+      }
     });
   } catch (err) {
-    window.clearTimeout(headerTimer);
-    signal.removeEventListener('abort', onParentAbort);
     if (signal.aborted) throw err;
     throw new Error('انتهت مهلة الاتصال بمصدر الكتاب. تحقق من الإنترنت وأعد المحاولة.');
   }
-  window.clearTimeout(headerTimer);
-  signal.removeEventListener('abort', onParentAbort);
 
   if (!response.ok) {
     let serverErr = '';
@@ -170,7 +168,7 @@ async function fetchPdfBytesWithProgress(
       }
       const chunkResult = await withTimeout(
         reader.read(),
-        25_000,
+        DEFAULT_API_TIMEOUT_MS,
         'توقف تدفق بيانات الكتاب بسبب بطء أو انقطاع الاتصال. أعد المحاولة.'
       );
       if (chunkResult.done) break;
@@ -362,7 +360,7 @@ export const IslamicLibraryPdfReader: React.FC<IslamicLibraryPdfReaderProps> = (
       }
       serverSaveTimerRef.current = window.setTimeout(() => {
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-        fetch('/api/library/reading-progress', {
+        fetch(apiUrl('/api/library/reading-progress'), {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ bookId, pdfId, page, totalPages: total })
@@ -414,7 +412,7 @@ export const IslamicLibraryPdfReader: React.FC<IslamicLibraryPdfReaderProps> = (
       const doc = await withTimeout(
         task.promise,
         DOCUMENT_LOAD_TIMEOUT_MS,
-        'انتهت مهلة تحميل المستند (30 ثانية). يمكنك إعادة المحاولة أو استخدام العرض المباشر.'
+        'انتهت مهلة تحميل المستند. يمكنك إعادة المحاولة.'
       );
       if (!doc.numPages || doc.numPages < 1) {
         doc.cleanup();
@@ -424,7 +422,7 @@ export const IslamicLibraryPdfReader: React.FC<IslamicLibraryPdfReaderProps> = (
       // Verify the initial page actually decodes before showing the reader
       await withTimeout(
         doc.getPage(restored),
-        15_000,
+        30_000,
         'تعذر تجهيز الصفحة الأولى من ملف PDF.'
       );
       return { doc, restored };
@@ -552,21 +550,14 @@ export const IslamicLibraryPdfReader: React.FC<IslamicLibraryPdfReaderProps> = (
         let verifiedSizeBytes = fileSizeBytesRef.current;
 
         try {
-          const verifyController = new AbortController();
-          const onParentAbort = () => verifyController.abort();
-          loadAbort.signal.addEventListener('abort', onParentAbort, { once: true });
-          const verifyTimer = window.setTimeout(() => verifyController.abort(), 9_000);
-
-          let verifyRes: Response;
-          try {
-            verifyRes = await fetch(verifyUrl, {
+          const verifyRes = await fetchWithRetry(verifyUrl, {
+            timeoutMs: DEFAULT_API_TIMEOUT_MS,
+            retries: DEFAULT_API_RETRIES,
+            fetchInit: {
               cache: 'no-store',
-              signal: verifyController.signal
-            });
-          } finally {
-            window.clearTimeout(verifyTimer);
-            loadAbort.signal.removeEventListener('abort', onParentAbort);
-          }
+              signal: loadAbort.signal
+            }
+          });
 
           const verifyData = (await verifyRes.json()) as {
             ok?: boolean;
@@ -675,22 +666,46 @@ export const IslamicLibraryPdfReader: React.FC<IslamicLibraryPdfReaderProps> = (
             }
           }
 
-          // Stage B: Automatic WebView/Proxy-safe direct fetch fallback with live % progress
+          // Stage B: Automatic WebView/Proxy-safe direct fetch fallback with live % progress + GitHub direct fallback
           if (!loadedDoc) {
             if (cancelled) return;
             setLoadingStageText('جاري جلب صفحات الكتاب...');
             setLoadingPercent(4);
-            const rawBytes = await fetchPdfBytesWithProgress(
-              resolvedSourceUrl,
-              loadAbort.signal,
-              verifiedSizeBytes,
-              (pct) => {
-                if (!cancelled) {
-                  setLoadingPercent(pct);
-                  setLoadingStageText(`جاري تجهيز الكتاب (${pct}%)...`);
+            let rawBytes: Uint8Array;
+            try {
+              rawBytes = await fetchPdfBytesWithProgress(
+                resolvedSourceUrl,
+                loadAbort.signal,
+                verifiedSizeBytes,
+                (pct) => {
+                  if (!cancelled) {
+                    setLoadingPercent(pct);
+                    setLoadingStageText(`جاري تجهيز الكتاب (${pct}%)...`);
+                  }
                 }
+              );
+            } catch (streamErr) {
+              if (cancelled || loadAbort.signal.aborted) return;
+              if (
+                pdfUrl &&
+                /^https:\/\//i.test(pdfUrl) &&
+                resolvedSourceUrl !== pdfUrl
+              ) {
+                rawBytes = await fetchPdfBytesWithProgress(
+                  pdfUrl,
+                  loadAbort.signal,
+                  verifiedSizeBytes,
+                  (pct) => {
+                    if (!cancelled) {
+                      setLoadingPercent(pct);
+                      setLoadingStageText(`جاري تجهيز الكتاب (${pct}%)...`);
+                    }
+                  }
+                );
+              } else {
+                throw streamErr;
               }
-            );
+            }
             if (cancelled) return;
             setLoadingStageText('جاري فك تشفير الصفحة الأولى...');
             setLoadingPercent(98);
@@ -1170,7 +1185,8 @@ export const IslamicLibraryPdfReader: React.FC<IslamicLibraryPdfReaderProps> = (
   return (
     <div
       ref={containerRef}
-      className={`fixed inset-0 z-[70] flex flex-col select-none pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-4 ${canvasBackdrop}`}
+      data-safe-area-managed="true"
+      className={`fixed inset-0 z-[70] flex flex-col select-none pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:pb-[max(1rem,env(safe-area-inset-bottom,0px))] ${canvasBackdrop}`}
       dir="rtl"
       data-testid="book-reader-modal"
     >

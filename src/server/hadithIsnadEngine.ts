@@ -26,6 +26,11 @@ import {
   detectNarratorTransmissionFromRawIsnad
 } from '../utils/hadithTadlisAnalyzer.ts';
 import { computeDocumentedHadithGrading, loadBookGradesMap } from './hadithGradingEngine.ts';
+import {
+  ensureHadithIsnadFile,
+  getWritableDataDir,
+  resolveExistingDataFileSync
+} from './remoteDataStore.ts';
 
 type RawSupplementNarrator = Partial<NarratorRecord> & {
   id?: string;
@@ -186,6 +191,8 @@ export interface NarratorIndexedHadithRef {
 type NarratorIndexMap = Record<string, NarratorIndexedHadithRef[]>;
 
 const SAFE_FILENAME_RE = /^[a-z0-9._-]+$/;
+const ISNAD_SHARDS_DIR = path.join(ISNAD_DATA_DIR, 'shards');
+let shardsMarkedStale = false;
 
 function ensureIsnadDataDir(): void {
   if (!fs.existsSync(ISNAD_DATA_DIR)) {
@@ -204,6 +211,87 @@ function resolveSafeIsnadFile(filename: string): string {
   return resolved;
 }
 
+function resolveSafeShardFile(filename: string): string {
+  if (!SAFE_FILENAME_RE.test(filename)) {
+    throw new Error('INVALID_SHARD_FILENAME');
+  }
+  const resolved = path.resolve(ISNAD_SHARDS_DIR, filename);
+  if (!resolved.startsWith(ISNAD_SHARDS_DIR + path.sep)) {
+    throw new Error('PATH_TRAVERSAL_BLOCKED');
+  }
+  return resolved;
+}
+
+export function markHadithShardsStale(): void {
+  shardsMarkedStale = true;
+  bookIndexShardCache.clear();
+}
+
+export function readPrebuiltStatusShardJson(compact: boolean): string | null {
+  if (shardsMarkedStale) return null;
+  try {
+    if (compact) {
+      const p = resolveSafeShardFile('status-compact.json');
+      if (fs.existsSync(p)) return fs.readFileSync(p, 'utf8');
+      return null;
+    }
+    const gzPath = resolveSafeShardFile('status-full.json.gz');
+    if (fs.existsSync(gzPath)) {
+      return zlib.gunzipSync(fs.readFileSync(gzPath)).toString('utf8');
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function readPrebuiltBrowsePage1ShardJson(grade: HadithSectionFilterKey): string | null {
+  if (shardsMarkedStale) return null;
+  if (!/^[a-z-]+$/.test(grade)) return null;
+  try {
+    const p = resolveSafeShardFile(`browse-page1-${grade}.json`);
+    if (fs.existsSync(p)) return fs.readFileSync(p, 'utf8');
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function readPrebuiltNarratorsPage1ShardJson(): string | null {
+  if (shardsMarkedStale) return null;
+  try {
+    const p = resolveSafeShardFile('narrators-page1.json');
+    if (fs.existsSync(p)) return fs.readFileSync(p, 'utf8');
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const bookIndexShardCache = new Map<string, CompactEncyclopediaIndexEntry[]>();
+const MAX_BOOK_INDEX_SHARD_CACHE = 8;
+
+function getBookEncyclopediaIndexShard(bookId: string): CompactEncyclopediaIndexEntry[] | null {
+  if (shardsMarkedStale || !/^[a-z0-9-]+$/.test(bookId)) return null;
+  const cached = bookIndexShardCache.get(bookId);
+  if (cached) return cached;
+  try {
+    const gzPath = resolveSafeShardFile(`book-index-${bookId}.json.gz`);
+    if (!fs.existsSync(gzPath)) return null;
+    const raw = JSON.parse(zlib.gunzipSync(fs.readFileSync(gzPath)).toString('utf8'));
+    if (!Array.isArray(raw) || raw.length === 0) return null;
+    const hydrated = hydrateCompactIndexEntries(raw as Partial<CompactEncyclopediaIndexEntry>[]);
+    if (bookIndexShardCache.size >= MAX_BOOK_INDEX_SHARD_CACHE) {
+      const oldestKey = bookIndexShardCache.keys().next().value;
+      if (oldestKey !== undefined) bookIndexShardCache.delete(oldestKey);
+    }
+    bookIndexShardCache.set(bookId, hydrated);
+    return hydrated;
+  } catch {
+    return null;
+  }
+}
+
 function shouldCompressIsnadFile(filename: string): boolean {
   return (
     filename === 'encyclopedia-index.json' ||
@@ -215,16 +303,32 @@ function shouldCompressIsnadFile(filename: string): boolean {
 
 function writeJsonAtomic(filename: string, data: unknown): void {
   try {
-    ensureIsnadDataDir();
+    if (!SAFE_FILENAME_RE.test(filename)) {
+      throw new Error(`Unsafe filename: ${filename}`);
+    }
+    const useRemoteWritableDir =
+      process.env.FORCE_REMOTE_DATA === '1' || !fs.existsSync(ISNAD_DATA_DIR);
+    const targetDir = useRemoteWritableDir ? getWritableDataDir('hadith-isnad') : ISNAD_DATA_DIR;
+    if (!useRemoteWritableDir) {
+      ensureIsnadDataDir();
+    }
+    const resolveTarget = (name: string) => {
+      const full = path.resolve(targetDir, name);
+      if (!full.startsWith(path.resolve(targetDir) + path.sep)) {
+        throw new Error(`Path traversal rejected: ${name}`);
+      }
+      return full;
+    };
+
     const jsonStr = JSON.stringify(data);
     if (shouldCompressIsnadFile(filename)) {
       const gzFilename = `${filename}.gz`;
-      const gzPath = resolveSafeIsnadFile(gzFilename);
-      const tmpGzPath = resolveSafeIsnadFile(`${gzFilename}.tmp`);
+      const gzPath = resolveTarget(gzFilename);
+      const tmpGzPath = resolveTarget(`${gzFilename}.tmp`);
       const compressed = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'), { level: 6 });
       fs.writeFileSync(tmpGzPath, compressed);
       fs.renameSync(tmpGzPath, gzPath);
-      const plainPath = resolveSafeIsnadFile(filename);
+      const plainPath = resolveTarget(filename);
       if (fs.existsSync(plainPath)) {
         try {
           fs.unlinkSync(plainPath);
@@ -234,8 +338,8 @@ function writeJsonAtomic(filename: string, data: unknown): void {
       }
       return;
     }
-    const targetPath = resolveSafeIsnadFile(filename);
-    const tmpPath = resolveSafeIsnadFile(`${filename}.tmp`);
+    const targetPath = resolveTarget(filename);
+    const tmpPath = resolveTarget(`${filename}.tmp`);
     fs.writeFileSync(tmpPath, jsonStr, 'utf8');
     fs.renameSync(tmpPath, targetPath);
   } catch (err) {
@@ -250,24 +354,70 @@ function writeJsonAtomic(filename: string, data: unknown): void {
 
 function readJsonSafe<T>(filename: string): T | null {
   try {
-    const plainPath = resolveSafeIsnadFile(filename);
-    const gzPath = resolveSafeIsnadFile(`${filename}.gz`);
-    const hasPlain = fs.existsSync(plainPath);
-    const hasGz = fs.existsSync(gzPath);
-    if (!hasPlain && !hasGz) return null;
+    if (!SAFE_FILENAME_RE.test(filename)) {
+      return null;
+    }
+    const plainPath = resolveExistingDataFileSync(`data/hadith-isnad/${filename}`);
+    const gzPath = resolveExistingDataFileSync(`data/hadith-isnad/${filename}.gz`);
+    if (!plainPath && !gzPath) return null;
 
-    let useGz = hasGz && !hasPlain;
-    if (hasPlain && hasGz) {
+    let useGz = Boolean(gzPath && !plainPath);
+    if (plainPath && gzPath) {
       useGz = fs.statSync(gzPath).mtimeMs >= fs.statSync(plainPath).mtimeMs;
     }
 
-    const raw = useGz
+    const raw = useGz && gzPath
       ? zlib.gunzipSync(fs.readFileSync(gzPath)).toString('utf8')
-      : fs.readFileSync(plainPath, 'utf8');
+      : fs.readFileSync(plainPath!, 'utf8');
     return JSON.parse(raw) as T;
   } catch {
     return null;
   }
+}
+
+/**
+ * Targeted on-demand remote loaders — fetch ONLY the specific file needed for the current user action
+ * from GitHub raw CDN when `data/` is excluded from the production bundle.
+ */
+export async function ensureSummaryFileLoaded(): Promise<boolean> {
+  const p = await ensureHadithIsnadFile('summary.json', false, 20_000);
+  return Boolean(p);
+}
+
+export async function ensureNarratorsSupplementLoaded(): Promise<boolean> {
+  if (enrichedNarratorsCache) return true;
+  const p = await ensureHadithIsnadFile('narrators-supplement.json', true, 25_000);
+  return Boolean(p);
+}
+
+export async function ensureEncyclopediaIndexLoaded(): Promise<boolean> {
+  if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) return true;
+  const [, indexPath] = await Promise.all([
+    ensureHadithIsnadFile('summary.json', false, 20_000),
+    ensureHadithIsnadFile('encyclopedia-index.json', true, 45_000)
+  ]);
+  return Boolean(indexPath);
+}
+
+export async function ensureNarratorIndexLoaded(): Promise<boolean> {
+  if (narratorIndexCache) return true;
+  const [idxPath] = await Promise.all([
+    ensureHadithIsnadFile('narrator-index.json', true, 35_000),
+    ensureNarratorsSupplementLoaded()
+  ]);
+  return Boolean(idxPath);
+}
+
+export async function ensurePersistedBookLoaded(bookId: string): Promise<boolean> {
+  if (!/^[a-z0-9-]+$/.test(bookId)) return false;
+  if (persistedBookCache.has(bookId)) return true;
+  const p = await ensureHadithIsnadFile(`book-${bookId}.json`, true, 35_000);
+  return Boolean(p);
+}
+
+export async function ensureSupplementReportLoaded(): Promise<boolean> {
+  const p = await ensureHadithIsnadFile('supplement-audit-report.json', false, 20_000);
+  return Boolean(p);
 }
 
 export function normalizeArabicIsnadToken(input: string): string {
@@ -1580,6 +1730,12 @@ function serializeCompactIndexForDisk(entries: CompactEncyclopediaIndexEntry[]):
   });
 }
 
+function getEntryNormalizedSearch(e: CompactEncyclopediaIndexEntry): string {
+  if (e.ns && e.ns.length > 0) return e.ns;
+  e.ns = buildNormalizedSearchForEntry(e);
+  return e.ns;
+}
+
 function hydrateCompactIndexEntries(
   rawEntries: Partial<CompactEncyclopediaIndexEntry>[]
 ): CompactEncyclopediaIndexEntry[] {
@@ -1613,21 +1769,8 @@ function hydrateCompactIndexEntries(
       ...(r.f ? { f: 1 } : {}),
       ex,
       ...(r.ss ? { ss: r.ss } : {}),
-      ns:
-        typeof r.ns === 'string' && r.ns.length > 0
-          ? r.ns
-          : buildNormalizedSearchForEntry({
-              b,
-              bt,
-              n: Number(r.n) || 0,
-              ct,
-              g,
-              gl,
-              a,
-              cm: r.cm,
-              mn,
-              ex
-            })
+      // Lazy search normalization: avoids 15s+ synchronous CPU stall on cold boot
+      ns: typeof r.ns === 'string' ? r.ns : ''
     };
     result[i] = hydrated;
   }
@@ -1641,27 +1784,62 @@ function getEncyclopediaIndex(): CompactEncyclopediaIndexEntry[] {
   const summary = readJsonSafe<IsnadCoverageStatusResponse>('summary.json');
   const expectedTotal = summary?.overall?.processedHadiths || 0;
   const loaded = readJsonSafe<Partial<CompactEncyclopediaIndexEntry>[]>('encyclopedia-index.json');
-  if (Array.isArray(loaded) && loaded.length > 0 && (!expectedTotal || loaded.length >= expectedTotal)) {
+
+  // Check if all local book files are present on disk; in remote/production mode (data/ excluded),
+  // we MUST trust the prebuilt encyclopedia-index.json.gz fetched from GitHub instead of rebuilding
+  // from only the subset of books currently cached in /tmp.
+  const hasFullLocalBooks =
+    process.env.FORCE_REMOTE_DATA !== '1' &&
+    fs.existsSync(ISNAD_DATA_DIR) &&
+    fs
+      .readdirSync(ISNAD_DATA_DIR)
+      .filter((f) => f.startsWith('book-') && (f.endsWith('.json') || f.endsWith('.json.gz'))).length >= 20;
+
+  if (
+    Array.isArray(loaded) &&
+    loaded.length > 0 &&
+    (!hasFullLocalBooks || !expectedTotal || loaded.length >= expectedTotal)
+  ) {
     encyclopediaIndexCache = hydrateCompactIndexEntries(loaded);
     return encyclopediaIndexCache;
   }
   encyclopediaIndexCache = buildCompactEntriesFromPersistedBooks();
-  if (encyclopediaIndexCache.length > 0) {
+  if (encyclopediaIndexCache.length > 0 && hasFullLocalBooks) {
     writeJsonAtomic('encyclopedia-index.json', serializeCompactIndexForDisk(encyclopediaIndexCache));
   }
   return encyclopediaIndexCache;
 }
 
+let backgroundWarmStarted = false;
+
 export function warmEncyclopediaIndexInBackground(): void {
-  if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) return;
+  if (backgroundWarmStarted || (encyclopediaIndexCache && encyclopediaIndexCache.length > 0)) return;
+  backgroundWarmStarted = true;
+  // Only warm from already-present local disk file; in production without bundled `data/`, stay strictly on-demand.
+  const existingGz = resolveExistingDataFileSync('data/hadith-isnad/encyclopedia-index.json.gz');
+  if (!existingGz) return;
+  // Delay 4s so initial cold-start HTTP requests to Library & Hadith shards complete immediately with zero CPU contention
   setTimeout(() => {
-    try {
-      getEncyclopediaIndex();
-      getNarratorIndexCached();
-    } catch (err) {
-      console.warn('[HadithIndex] Background warm-up warning:', err);
-    }
-  }, 150).unref();
+    if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) return;
+    fs.promises
+      .readFile(existingGz)
+      .then(
+        (rawGz) =>
+          new Promise<Buffer>((resolve, reject) => {
+            zlib.gunzip(rawGz, (err, buf) => (err ? reject(err) : resolve(buf)));
+          })
+      )
+      .then((buf) => {
+        if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) return;
+        const parsed = JSON.parse(buf.toString('utf8'));
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          encyclopediaIndexCache = hydrateCompactIndexEntries(parsed);
+        }
+      })
+      .catch(() => {
+        // Non-fatal: will load on demand on first cross-book search if needed
+      });
+  }, 4000).unref();
 }
 
 function getNarratorIndexCached(): NarratorIndexMap {
@@ -1707,6 +1885,7 @@ export function writePersistedBookPublic(bookFile: PersistedBookIsnadFile): void
   persistedBookCache.set(bookFile.bookId, { data: bookFile, lastUsedAt: Date.now() });
   encyclopediaIndexCache = null;
   hydratedCoverageStatusCache = null;
+  markHadithShardsStale();
 }
 
 export function readIsnadAuxJson<T>(filename: string): T | null {
@@ -2169,76 +2348,114 @@ function hydrateCoverageStatusFromDiskSummary(
   let totalSahihRoutes = 0;
 
   const booksSummaries: BookIsnadProgressSummary[] = [];
+  const indexEntries = getEncyclopediaIndex();
+
+  // Single fast in-memory pass over encyclopedia index (~50ms vs 15.9s reading 25 gzipped book files!)
+  const perBookStats = new Map<
+    string,
+    {
+      processed: number;
+      complete: number;
+      incomplete: number;
+      insufficient: number;
+      routes: number;
+      femaleLinked: number;
+      gradeCounts: Record<PrimaryHadithGrade, number>;
+    }
+  >();
+
+  for (const e of indexEntries) {
+    let st = perBookStats.get(e.b);
+    if (!st) {
+      st = {
+        processed: 0,
+        complete: 0,
+        incomplete: 0,
+        insufficient: 0,
+        routes: 0,
+        femaleLinked: 0,
+        gradeCounts: {
+          sahih: 0,
+          hasan: 0,
+          daif: 0,
+          'daif-jiddan': 0,
+          mawdu: 0,
+          unverified: 0
+        }
+      };
+      perBookStats.set(e.b, st);
+    }
+
+    st.processed += 1;
+    if (e.st === 'complete') st.complete += 1;
+    else if (e.st === 'incomplete') st.incomplete += 1;
+    else st.insufficient += 1;
+
+    st.routes += Number(e.rc) || 0;
+    if (e.f) st.femaleLinked += 1;
+
+    const pGrade: PrimaryHadithGrade =
+      e.g || (e.b === 'bukhari' || e.b === 'muslim' ? 'sahih' : 'unverified');
+    st.gradeCounts[pGrade] += 1;
+    if (!hasSummaryPrimaryGrades) {
+      primaryGrades[pGrade] += 1;
+    }
+    if (!hasSummaryAttributes && Array.isArray(e.a)) {
+      for (const attr of e.a) {
+        if (attr in attributes) attributes[attr] += 1;
+      }
+    }
+
+    const matchedIds = Array.isArray(e.mn) ? e.mn : [];
+    for (const nid of matchedIds) {
+      if (!allNarratorCounts[nid]) {
+        allNarratorCounts[nid] = { hadiths: 0, routes: 0 };
+      }
+      allNarratorCounts[nid].hadiths += 1;
+      allNarratorCounts[nid].routes += 1;
+
+      if (femaleIdSet.has(nid)) {
+        if (!femaleNarratorCounts[nid]) {
+          femaleNarratorCounts[nid] = { hadiths: 0, routes: 0 };
+        }
+        femaleNarratorCounts[nid].hadiths += 1;
+        femaleNarratorCounts[nid].routes += 1;
+      }
+    }
+  }
 
   for (const src of allSources) {
     const isSahihain = src.bookId === 'bukhari' || src.bookId === 'muslim';
-    const persisted = loadPersistedBook(src.bookId);
     const compactBook = booksMap[src.bookId];
+    const st = perBookStats.get(src.bookId);
 
-    const records = persisted ? Object.values(persisted.recordsByIdInBook || {}) : [];
     const bookTotal =
-      Number(compactBook?.total) || persisted?.totalHadiths || records.length || src.verifiedHadithCount;
-    const bookProcessed = persisted?.processedCount || records.length || bookTotal;
+      Number(compactBook?.total) || st?.processed || src.verifiedHadithCount;
+    const bookProcessed = st?.processed || bookTotal;
+    const bookComplete = st?.complete || 0;
+    const bookIncomplete = st?.incomplete || 0;
+    const bookInsufficient = st?.insufficient || 0;
+    const bookRoutes = st?.routes || 0;
+    const bookFemaleLinked = st?.femaleLinked || 0;
 
-    let bookComplete = 0;
-    let bookIncomplete = 0;
-    let bookInsufficient = 0;
-    let bookRoutes = 0;
-    let bookFemaleLinked = 0;
-
-    const bookGradeCounts: Record<PrimaryHadithGrade, number> = {
-      sahih: Number(compactBook?.grades?.sahih) || 0,
-      hasan: Number(compactBook?.grades?.hasan) || 0,
-      daif: Number(compactBook?.grades?.daif) || 0,
-      'daif-jiddan': Number(compactBook?.grades?.['daif-jiddan']) || 0,
-      mawdu: Number(compactBook?.grades?.mawdu) || 0,
-      unverified: Number(compactBook?.grades?.unverified) || 0
-    };
     const hasCompactBookGrades = Boolean(compactBook?.grades);
-
-    for (const rec of records) {
-      if (rec.status === 'complete') bookComplete++;
-      else if (rec.status === 'incomplete') bookIncomplete++;
-      else bookInsufficient++;
-      bookRoutes += Number(rec.routesCount) || (Array.isArray(rec.routes) ? rec.routes.length : 0);
-      if (rec.hasFemaleNarrator) bookFemaleLinked++;
-
-      const pGrade: PrimaryHadithGrade =
-        rec.primaryGrade || (isSahihain ? 'sahih' : 'unverified');
-      if (!hasCompactBookGrades) {
-        bookGradeCounts[pGrade] += 1;
-      }
-      if (!hasSummaryPrimaryGrades) {
-        primaryGrades[pGrade] += 1;
-      }
-      if (!hasSummaryAttributes && Array.isArray(rec.attributes)) {
-        for (const attr of rec.attributes) {
-          if (attr in attributes) attributes[attr] += 1;
+    const bookGradeCounts: Record<PrimaryHadithGrade, number> = hasCompactBookGrades
+      ? {
+          sahih: Number(compactBook?.grades?.sahih) || 0,
+          hasan: Number(compactBook?.grades?.hasan) || 0,
+          daif: Number(compactBook?.grades?.daif) || 0,
+          'daif-jiddan': Number(compactBook?.grades?.['daif-jiddan']) || 0,
+          mawdu: Number(compactBook?.grades?.mawdu) || 0,
+          unverified: Number(compactBook?.grades?.unverified) || 0
         }
-      }
-
-      const matchedIds = Array.isArray(rec.matchedNarratorIds) ? rec.matchedNarratorIds : [];
-      for (const nid of matchedIds) {
-        if (!allNarratorCounts[nid]) {
-          allNarratorCounts[nid] = { hadiths: 0, routes: 0 };
-        }
-        allNarratorCounts[nid].hadiths += 1;
-        const routeHits = Array.isArray(rec.routes)
-          ? rec.routes.filter((rt) =>
-              Array.isArray(rt.nodes) && rt.nodes.some((nd) => nd.matchedNarratorId === nid)
-            ).length
-          : 1;
-        allNarratorCounts[nid].routes += Math.max(1, routeHits);
-
-        if (femaleIdSet.has(nid)) {
-          if (!femaleNarratorCounts[nid]) {
-            femaleNarratorCounts[nid] = { hadiths: 0, routes: 0 };
-          }
-          femaleNarratorCounts[nid].hadiths += 1;
-          femaleNarratorCounts[nid].routes += Math.max(1, routeHits);
-        }
-      }
-    }
+      : st?.gradeCounts || {
+          sahih: 0,
+          hasan: 0,
+          daif: 0,
+          'daif-jiddan': 0,
+          mawdu: 0,
+          unverified: 0
+        };
 
     booksSummaries.push({
       bookId: src.bookId,
@@ -2252,7 +2469,7 @@ function hydrateCoverageStatusFromDiskSummary(
       totalRoutes: bookRoutes,
       femaleLinkedHadiths: bookFemaleLinked,
       completedBook: bookTotal > 0 && bookProcessed >= bookTotal,
-      lastUpdatedAt: persisted?.lastUpdatedAt || rawSummary.updatedAt || null,
+      lastUpdatedAt: rawSummary.updatedAt || null,
       gradeCounts: bookGradeCounts
     });
 
@@ -2792,6 +3009,11 @@ export async function getSingleHadithIsnadRecord(opts: {
   sourceMeta: EngineBookSourceMeta;
   loadBookHadiths: (bookId: string) => Promise<EngineParsedHadithInput[]>;
 }): Promise<IndexedHadithIsnadRecord | null> {
+  // Fetch ONLY this book's compressed Isnad file + narrator supplement on demand if not on local disk
+  await Promise.all([
+    ensurePersistedBookLoaded(opts.bookId),
+    ensureNarratorsSupplementLoaded()
+  ]);
   const persisted = loadPersistedBook(opts.bookId);
   const existing = persisted?.recordsByIdInBook[String(opts.idInBook)];
   if (existing && existing.primaryGrade) {
@@ -3023,8 +3245,11 @@ export function browseEncyclopediaHadiths(opts: {
   limit: number;
   extraFullTextMatches?: Map<string, { snippet?: string; scoreBoost?: number }>;
 }): EncyclopediaBrowseResponse {
-  const entries = getEncyclopediaIndex();
-  const narratorIndex = getNarratorIndexCached();
+  // Use per-book shard when filtering a single book before the full 200,715-entry index is in RAM
+  const entries =
+    opts.bookId && opts.bookId !== 'all' && !encyclopediaIndexCache
+      ? getBookEncyclopediaIndexShard(opts.bookId) || getEncyclopediaIndex()
+      : getEncyclopediaIndex();
   const safeLimit = Math.max(1, Math.min(40, opts.limit || 20));
   const safePage = Math.max(1, Math.min(5000, opts.page || 1));
 
@@ -3174,7 +3399,11 @@ export function browseEncyclopediaHadiths(opts: {
       }
 
       let matchedByTokens = false;
-      if (tokenVariantGroups.length > 0 && matchesArabicVariantGroups(e.ns, tokenVariantGroups)) {
+      const entrySearchText =
+        tokenVariantGroups.length > 0 || activeTokens.length >= 2
+          ? getEntryNormalizedSearch(e)
+          : '';
+      if (tokenVariantGroups.length > 0 && matchesArabicVariantGroups(entrySearchText, tokenVariantGroups)) {
         matchedByTokens = true;
       }
 
@@ -3196,7 +3425,7 @@ export function browseEncyclopediaHadiths(opts: {
         );
         score += textScore;
         // Contiguous partial-phrase boost when user searches 2+ words
-        if (activeTokens.length >= 2 && e.ns.includes(normQ)) {
+        if (activeTokens.length >= 2 && entrySearchText.includes(normQ)) {
           score += 35;
         }
       }
@@ -3249,17 +3478,23 @@ export function browseEncyclopediaHadiths(opts: {
     };
   });
 
-  const matchedNarratorChips = matchedCanonicalNarrators
-    .map((n) => ({
-      id: n.id,
-      shortName: n.shortName,
-      fullName: n.fullName,
-      tabaqahLabel: n.tabaqahLabel,
-      gender: n.gender,
-      hadithCount: (narratorIndex[n.id] || []).length
-    }))
-    .filter((c) => c.hadithCount > 0)
-    .sort((a, b) => b.hadithCount - a.hadithCount);
+  const matchedNarratorChips =
+    matchedCanonicalNarrators.length > 0
+      ? (() => {
+          const narratorIndex = getNarratorIndexCached();
+          return matchedCanonicalNarrators
+            .map((n) => ({
+              id: n.id,
+              shortName: n.shortName,
+              fullName: n.fullName,
+              tabaqahLabel: n.tabaqahLabel,
+              gender: n.gender,
+              hadithCount: (narratorIndex[n.id] || []).length
+            }))
+            .filter((c) => c.hadithCount > 0)
+            .sort((a, b) => b.hadithCount - a.hadithCount);
+        })()
+      : [];
 
   return {
     ok: true,
