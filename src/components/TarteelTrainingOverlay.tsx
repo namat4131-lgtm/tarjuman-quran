@@ -8,12 +8,16 @@ import {
   X,
   ChevronRight,
   ChevronLeft,
-  Eye
+  Eye,
+  SlidersHorizontal
 } from 'lucide-react';
 import {
   tokenizeAyahWords,
   evaluateRecitationAgainstAyah,
-  saveLastTarteelPage
+  saveLastTarteelPage,
+  getTarteelColorMode,
+  saveTarteelColorMode,
+  TarteelColorMode
 } from '../utils/tarteelRecitationEngine';
 import { MUSHAF_FAST_FALLBACK_FONT, useMushafFontReady } from '../utils/mushafFontLoader';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
@@ -201,8 +205,11 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
     expectedWord: string;
     spokenWord: string | null;
   } | null>(null);
-  // Optional brief hint for the next word when user gets stuck
+  // Optional brief hint for the first two words of the current ayah
   const [showNextWordHint, setShowNextWordHint] = useState<boolean>(false);
+  // Persisted recitation color preference: 'highlighted' (emerald/gold, default) | 'natural' (plain Mushaf color)
+  const [colorMode, setColorMode] = useState<TarteelColorMode>(() => getTarteelColorMode());
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   // Live microphone listening state
   const [isListening, setIsListening] = useState<boolean>(false);
   const [micStatusMessage, setMicStatusMessage] = useState<string>('');
@@ -467,10 +474,30 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
     onExit();
   };
 
+  const handleSelectColorMode = (mode: TarteelColorMode, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setColorMode(mode);
+    saveTarteelColorMode(mode);
+  };
+
   const currentAyah = !isPageCompleted ? pageAyahs[revealedCount] : null;
   const currentAyahTokens = !isPageCompleted ? tokenizedAyahs[revealedCount] || [] : [];
-  const nextExpectedWord =
-    currentAyahTokens[matchedWordIdx]?.display || currentAyahTokens[0]?.display || '';
+  // Strictly the first two words of the current ayah (never more than 2 words)
+  const hintTwoWords = useMemo(() => {
+    if (!currentAyah) return '';
+    if (currentAyahTokens.length > 0) {
+      return currentAyahTokens
+        .slice(0, 2)
+        .map((t) => t.display)
+        .join(' ');
+    }
+    return currentAyah.text
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .join(' ');
+  }, [currentAyah, currentAyahTokens]);
 
   return (
     <div
@@ -544,47 +571,140 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExit}
-          data-testid="tarteel-exit-btn"
-          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[12px] font-extrabold border shrink-0 transition-colors cursor-pointer ${
-            isDark
-              ? 'bg-white/5 hover:bg-white/10 border-white/15 text-amber-200'
-              : 'bg-white hover:bg-amber-50 border-[#d5c49e] text-[#4a381d]'
-          }`}
-        >
-          <X className="w-3.5 h-3.5" />
-          <span>خروج من التدريب</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsSettingsOpen((v) => !v);
+            }}
+            data-testid="tarteel-settings-btn"
+            aria-expanded={isSettingsOpen}
+            title="إعدادات الترتيل"
+            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11.5px] font-bold border shrink-0 transition-colors cursor-pointer ${
+              isSettingsOpen
+                ? isDark
+                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                  : 'bg-emerald-50 border-emerald-500 text-emerald-900'
+                : isDark
+                ? 'bg-white/5 hover:bg-white/10 border-white/15 text-amber-200'
+                : 'bg-white hover:bg-amber-50 border-[#d5c49e] text-[#4a381d]'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">إعدادات الترتيل</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExit}
+            data-testid="tarteel-exit-btn"
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[12px] font-extrabold border shrink-0 transition-colors cursor-pointer ${
+              isDark
+                ? 'bg-white/5 hover:bg-white/10 border-white/15 text-amber-200'
+                : 'bg-white hover:bg-amber-50 border-[#d5c49e] text-[#4a381d]'
+            }`}
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>خروج من التدريب</span>
+          </button>
+        </div>
       </div>
 
-      {/* Immediate Error Alert Banner (only visible when a recitation mistake is detected) */}
+      {/* Collapsible Tarteel Settings Drawer (Recitation Color Options) */}
+      {isSettingsOpen && (
+        <div
+          data-testid="tarteel-settings-panel"
+          className={`px-3 py-2.5 border-b shrink-0 space-y-2 ${
+            isDark
+              ? 'bg-[#171511] border-[#b99b66]/25 text-[#ece6d8]'
+              : 'bg-[#f8f3e8] border-[#dfd1b2] text-[#2b2216]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12px] font-extrabold">ألوان التلاوة الصحيحة</span>
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="tarteel-color-natural"
+                onClick={(e) => handleSelectColorMode('natural', e)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11.5px] font-bold border transition-all cursor-pointer ${
+                  colorMode === 'natural'
+                    ? isDark
+                      ? 'bg-[#2a251c] border-[#d8bf8c] text-[#f3deb0] shadow-xs'
+                      : 'bg-white border-[#8b6f3e] text-[#141210] shadow-xs'
+                    : isDark
+                    ? 'bg-white/5 border-white/10 text-neutral-400 hover:text-neutral-200'
+                    : 'bg-white/60 border-[#dfd1b2] text-[#6c5b3e] hover:bg-white'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-2.5 h-2.5 rounded-full border ${
+                    isDark ? 'bg-[#ece6d8] border-white/30' : 'bg-[#141210] border-black/20'
+                  }`}
+                />
+                <span>طبيعي</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="tarteel-color-highlighted"
+                onClick={(e) => handleSelectColorMode('highlighted', e)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11.5px] font-bold border transition-all cursor-pointer ${
+                  colorMode === 'highlighted'
+                    ? isDark
+                      ? 'bg-emerald-950/60 border-emerald-400 text-emerald-200 shadow-xs'
+                      : 'bg-emerald-50 border-emerald-600 text-emerald-900 shadow-xs'
+                    : isDark
+                    ? 'bg-white/5 border-white/10 text-neutral-400 hover:text-neutral-200'
+                    : 'bg-white/60 border-[#dfd1b2] text-[#6c5b3e] hover:bg-white'
+                }`}
+              >
+                <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#c99e44]" />
+                </span>
+                <span>مميز</span>
+              </button>
+            </div>
+          </div>
+
+          <p className={`text-[10.5px] leading-relaxed ${isDark ? 'text-neutral-400' : 'text-[#6c5b3e]'}`}>
+            {colorMode === 'highlighted'
+              ? 'الكلمات الصحيحة بالأخضر الزمردي والآية المكتملة بالذهبي الهادئ — وتظهر الأخطاء بالأحمر دائماً.'
+              : 'يظهر النص بلون المصحف العادي دون تلوين — وتظهر الأخطاء بالأحمر دائماً.'}
+          </p>
+        </div>
+      )}
+
+      {/* Immediate Error Alert Banner (always red in every color mode when a mistake occurs) */}
       {errorState && !isPageCompleted && (
         <div
           data-testid="tarteel-error-banner"
           className={`px-3 py-2 border-b flex items-center justify-between gap-2 shrink-0 ${
             isDark
-              ? 'bg-rose-950/75 border-rose-500/40 text-rose-100'
-              : 'bg-rose-50 border-rose-300 text-rose-900'
+              ? 'bg-red-950/80 border-red-500/50 text-red-100'
+              : 'bg-red-50 border-red-300 text-red-900'
           }`}
         >
           <div className="flex items-start gap-2 min-w-0">
             <AlertCircle
               className={`w-4 h-4 shrink-0 mt-0.5 ${
-                isDark ? 'text-rose-400' : 'text-rose-600'
+                isDark ? 'text-red-400' : 'text-red-600'
               }`}
             />
             <div className="text-[12px] leading-snug min-w-0">
               <div className="font-extrabold">
                 خطأ في التلاوة — راجع موضع الكلمة وأعد القراءة
               </div>
-              <div className="opacity-90 mt-0.5 flex flex-wrap items-center gap-x-2">
+              <div className="opacity-95 mt-0.5 flex flex-wrap items-center gap-x-2">
                 <span>
                   المطلوب:{' '}
                   <strong
-                    className={`px-1.5 py-0.5 rounded ${
-                      isDark ? 'bg-rose-500/25 text-amber-200' : 'bg-rose-200/70 text-rose-950'
+                    data-quran-preserve="true"
+                    className={`px-1.5 py-0.5 rounded font-bold ${
+                      isDark ? 'bg-red-500/30 text-red-200' : 'bg-red-200/80 text-red-950'
                     }`}
                   >
                     {errorState.expectedWord}
@@ -604,8 +724,8 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
             onClick={handleRetryCurrentAyah}
             className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11.5px] font-extrabold shrink-0 transition-colors cursor-pointer ${
               isDark
-                ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                : 'bg-rose-700 hover:bg-rose-600 text-white'
+                ? 'bg-red-600 hover:bg-red-500 text-white'
+                : 'bg-red-600 hover:bg-red-700 text-white'
             }`}
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -674,7 +794,13 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
                   {isRevealed ? (
                     <span
                       data-testid="tarteel-revealed-ayah"
-                      className="inline"
+                      className={`inline transition-colors duration-200 ${
+                        colorMode === 'highlighted'
+                          ? isDark
+                            ? 'text-[#dfc07a]'
+                            : 'text-[#8c671e]'
+                          : ''
+                      }`}
                     >
                       <span>{ayah.text}</span>{' '}
                       <TarteelAyahEndMarker
@@ -694,8 +820,13 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
                           return (
                             <React.Fragment key={`aw-${wIdx}`}>
                               <span
-                                className={`rounded px-0.5 ${
-                                  isDark ? 'bg-emerald-500/15' : 'bg-emerald-50/90'
+                                data-testid="tarteel-matched-word"
+                                className={`transition-colors duration-150 ${
+                                  colorMode === 'highlighted'
+                                    ? isDark
+                                      ? 'rounded px-0.5 bg-emerald-500/15 text-emerald-400'
+                                      : 'rounded px-0.5 bg-emerald-50/90 text-emerald-700'
+                                    : ''
                                 }`}
                               >
                                 {wordText}
@@ -710,8 +841,8 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
                                 data-testid="tarteel-error-highlight"
                                 className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-lg border-2 font-bold ${
                                   isDark
-                                    ? 'bg-rose-500/25 border-rose-400 text-rose-200'
-                                    : 'bg-rose-100 border-rose-500 text-rose-900'
+                                    ? 'bg-red-500/25 border-red-500 text-red-300'
+                                    : 'bg-red-100 border-red-600 text-red-700'
                                 }`}
                               >
                                 {wordText}
@@ -842,18 +973,30 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
             <>
               <button
                 type="button"
+                data-testid="tarteel-hint-btn"
                 onClick={(e) => {
                   e.stopPropagation();
                   setShowNextWordHint((v) => !v);
                 }}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11.5px] font-bold border cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11.5px] font-bold border cursor-pointer ${
                   isDark
                     ? 'bg-white/5 hover:bg-white/10 border-white/10 text-amber-200'
                     : 'bg-white hover:bg-amber-50 border-[#d5c49e] text-[#5c492b]'
                 }`}
               >
-                <Eye className="w-3.5 h-3.5" />
-                <span>{showNextWordHint && nextExpectedWord ? nextExpectedWord : 'تلميح'}</span>
+                <Eye className="w-3.5 h-3.5 shrink-0" />
+                {showNextWordHint && hintTwoWords ? (
+                  <span
+                    data-quran-preserve="true"
+                    data-testid="tarteel-hint-words"
+                    dir="rtl"
+                    className={isUthmaniReady ? 'font-mushaf-uthmani text-[15px] leading-none' : 'text-[13px]'}
+                  >
+                    {hintTwoWords}
+                  </span>
+                ) : (
+                  <span>تلميح</span>
+                )}
               </button>
 
               {(matchedWordIdx > 0 || errorState) && (

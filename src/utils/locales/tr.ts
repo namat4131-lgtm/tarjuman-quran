@@ -381,6 +381,14 @@ export const TR_LOCALE_PACK: LocalePack = {
     'الصفحة السابقة': 'Önceki Sayfa',
     'الصفحة التالية': 'Sonraki Sayfa',
     'تلميح': 'İpucu',
+    'إعدادات الترتيل': 'Tertil Ayarları',
+    'ألوان التلاوة الصحيحة': 'Doğru Tilavet Renkleri',
+    'طبيعي': 'Normal',
+    'مميز': 'Vurgulu',
+    'الكلمات الصحيحة بالأخضر الزمردي والآية المكتملة بالذهبي الهادئ — وتظهر الأخطاء بالأحمر دائماً.':
+      'Doğru kelimeler zümrüt yeşili, tamamlanan ayetler sakin altın renginde görünür — hatalar her zaman kırmızıdır.',
+    'يظهر النص بلون المصحف العادي دون تلوين — وتظهر الأخطاء بالأحمر دائماً.':
+      'Metin renklendirme olmadan standart Mushaf renginde görünür — hatalar her zaman kırmızıdır.',
     'جاري تجهيز آيات الصفحة للتدريب...': 'Sayfa ayetleri eğitim için hazırlanıyor...',
     'التعرف الصوتي غير مدعوم في هذا المتصفح، يرجى استخدام Chrome أو متصفح حديث.':
       'Ses tanıma bu tarayıcıda desteklenmiyor. Lütfen Chrome veya güncel bir tarayıcı kullanın.',

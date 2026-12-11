@@ -6,6 +6,9 @@
  */
 
 const TARTEEL_LAST_PAGE_STORAGE_KEY = 'nur_tarteel_last_page';
+const TARTEEL_COLOR_MODE_STORAGE_KEY = 'nur_tarteel_color_mode';
+
+export type TarteelColorMode = 'highlighted' | 'natural';
 
 // Pure Quranic pause/ornament symbols that are not spoken words
 const NON_WORD_SYMBOLS_RE = /^[\u06D6-\u06ED\u06DD\u06DE\u06E9\u0600-\u0605\u0610-\u061A\u064B-\u065F\u0670\u0660-\u0669\u06F0-\u06F9\d()﴿﴾[\].,،؛:!؟\-ـ\s]+$/;
@@ -378,4 +381,22 @@ export function getLastTarteelPage(): number | null {
     // ignore
   }
   return null;
+}
+
+export function getTarteelColorMode(): TarteelColorMode {
+  try {
+    const raw = localStorage.getItem(TARTEEL_COLOR_MODE_STORAGE_KEY);
+    if (raw === 'natural' || raw === 'highlighted') return raw;
+  } catch {
+    // ignore
+  }
+  return 'highlighted';
+}
+
+export function saveTarteelColorMode(mode: TarteelColorMode): void {
+  try {
+    localStorage.setItem(TARTEEL_COLOR_MODE_STORAGE_KEY, mode);
+  } catch {
+    // ignore storage quota errors
+  }
 }

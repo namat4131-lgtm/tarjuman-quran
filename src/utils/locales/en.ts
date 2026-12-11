@@ -381,6 +381,14 @@ export const EN_LOCALE_PACK: LocalePack = {
     'الصفحة السابقة': 'Previous Page',
     'الصفحة التالية': 'Next Page',
     'تلميح': 'Hint',
+    'إعدادات الترتيل': 'Tarteel Settings',
+    'ألوان التلاوة الصحيحة': 'Correct Recitation Colors',
+    'طبيعي': 'Natural',
+    'مميز': 'Highlighted',
+    'الكلمات الصحيحة بالأخضر الزمردي والآية المكتملة بالذهبي الهادئ — وتظهر الأخطاء بالأحمر دائماً.':
+      'Correct words appear in emerald green and completed verses in soft gold — mistakes always appear in red.',
+    'يظهر النص بلون المصحف العادي دون تلوين — وتظهر الأخطاء بالأحمر دائماً.':
+      'Text appears in the standard Mushaf color without highlighting — mistakes always appear in red.',
     'جاري تجهيز آيات الصفحة للتدريب...': 'Preparing page verses for training...',
     'التعرف الصوتي غير مدعوم في هذا المتصفح، يرجى استخدام Chrome أو متصفح حديث.':
       'Speech recognition is not supported in this browser. Please use Chrome or a modern browser.',
