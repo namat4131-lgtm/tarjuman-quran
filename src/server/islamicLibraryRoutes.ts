@@ -35,6 +35,7 @@ interface ReadingProgressEntry {
 
 interface PersistedLibraryDb {
   version: number;
+  patchesVersion?: number;
   updatedAt: string;
   books: LibraryBookRecord[];
   authors: LibraryAuthorRecord[];
@@ -56,6 +57,7 @@ interface UploadSessionMeta {
 }
 
 const DB_SCHEMA_VERSION = 2;
+const LIBRARY_PATCHES_VERSION = 3;
 const DATA_ROOT = path.resolve(process.cwd(), 'data');
 const LIBRARY_DB_FILE = path.join(DATA_ROOT, 'islamicLibrary.json');
 const LIBRARY_PDF_DIR = path.join(DATA_ROOT, 'library-pdfs');
@@ -410,6 +412,26 @@ function syncBookVolumesFromAttachmentsInMemory(book: LibraryBookRecord): void {
   });
 }
 
+function readLocalRepoJsonSync<T>(repoRelPath: string): T | null {
+  try {
+    const cleanRel = repoRelPath.replace(/^\/+/, '').replace(/\\/g, '/');
+    const targetPath = path.resolve(process.cwd(), cleanRel);
+    if (!targetPath.startsWith(process.cwd() + path.sep) || !fs.existsSync(targetPath)) {
+      return null;
+    }
+    return JSON.parse(fs.readFileSync(targetPath, 'utf8')) as T;
+  } catch {
+    return null;
+  }
+}
+
+function applyLocalLibraryPatchesSync(db: PersistedLibraryDb): boolean {
+  const additions = readLocalRepoJsonSync<RemoteLibraryAdditionsFile>('library-additions.json');
+  const pdfMapping = readLocalRepoJsonSync<RemotePdfMappingFile>('library-pdf-mapping.json');
+  const reviewUpdates = readLocalRepoJsonSync<RemoteReviewUpdatesFile>('library-review-updates.json');
+  return applyRemoteLibraryPatches(db, additions, pdfMapping, reviewUpdates);
+}
+
 function loadOrSeedLibraryDb(): PersistedLibraryDb {
   if (cachedLibraryDb) {
     return cachedLibraryDb;
@@ -437,6 +459,7 @@ function loadOrSeedLibraryDb(): PersistedLibraryDb {
 
     const fresh: PersistedLibraryDb = {
       version: DB_SCHEMA_VERSION,
+      patchesVersion: LIBRARY_PATCHES_VERSION,
       updatedAt: new Date().toISOString(),
       books: LIBRARY_BOOKS_SEED.filter((b) => !isPermanentlyRemovedBook(b.title, b.authorId)).map((b) => ({
         ...b,
@@ -450,12 +473,17 @@ function loadOrSeedLibraryDb(): PersistedLibraryDb {
       audit: { ...INITIAL_LIBRARY_AUDIT, lastUpdatedAt: new Date().toISOString() },
       readingProgress: preservedReadingProgress
     };
+    applyLocalLibraryPatchesSync(fresh);
     purgePermanentlyRemovedBooks(fresh);
+    for (const book of fresh.books) {
+      normalizeLibraryBookRecord(book);
+      syncBookVolumesFromAttachmentsInMemory(book);
+    }
     atomicWriteJson(LIBRARY_DB_FILE, fresh);
     return fresh;
   }
 
-  // Ensure readingProgress exists and merge any missing seed records without overwriting user edits
+  // Ensure readingProgress exists and always merge seed + library-additions + pdf-mapping + review-updates
   let changed = false;
   if (purgePermanentlyRemovedBooks(existing)) {
     changed = true;
@@ -484,6 +512,12 @@ function loadOrSeedLibraryDb(): PersistedLibraryDb {
       changed = true;
     }
   }
+  if (applyLocalLibraryPatchesSync(existing)) {
+    changed = true;
+  }
+  if (purgePermanentlyRemovedBooks(existing)) {
+    changed = true;
+  }
   for (const book of existing.books) {
     if (normalizeLibraryBookRecord(book)) {
       changed = true;
@@ -491,9 +525,11 @@ function loadOrSeedLibraryDb(): PersistedLibraryDb {
     syncBookVolumesFromAttachmentsInMemory(book);
   }
   if (changed) {
+    existing.patchesVersion = LIBRARY_PATCHES_VERSION;
     existing.updatedAt = new Date().toISOString();
     atomicWriteJson(LIBRARY_DB_FILE, existing);
   } else {
+    existing.patchesVersion = LIBRARY_PATCHES_VERSION;
     invalidateLibraryMemoryCache(existing);
   }
   return existing;
@@ -571,10 +607,12 @@ function applyRemoteLibraryPatches(
   additions: RemoteLibraryAdditionsFile | null,
   pdfMapping: RemotePdfMappingFile | null,
   reviewUpdates: RemoteReviewUpdatesFile | null
-): void {
+): boolean {
   const now = new Date().toISOString();
+  const initialBookIds = new Set(db.books.map((b) => b.id));
   const authorById = new Map(db.authors.map((a) => [a.id, a]));
   const bookById = new Map(db.books.map((b) => [b.id, b]));
+  let mutated = false;
 
   // 1. Add missing authors from additions & reviewUpdates
   for (const srcAuthors of [additions?.authors, reviewUpdates?.newAuthors]) {
@@ -588,13 +626,28 @@ function applyRemoteLibraryPatches(
       };
       db.authors.push(authorRecord);
       authorById.set(authorRecord.id, authorRecord);
+      mutated = true;
     }
   }
 
-  // 2. Add missing books from library-additions.json
+  // 2. Always merge books and GitHub PDF attachments from library-additions.json
+  const transientlyAddedIds = new Set<string>();
   if (Array.isArray(additions?.books)) {
     for (const b of additions.books) {
-      if (!b?.id || bookById.has(b.id) || isPermanentlyRemovedBook(b.title, b.authorId)) continue;
+      if (!b?.id || isPermanentlyRemovedBook(b.title, b.authorId)) continue;
+      const existing = bookById.get(b.id);
+      if (existing) {
+        if (!Array.isArray(existing.pdfAttachments)) existing.pdfAttachments = [];
+        const existingUrls = new Set(existing.pdfAttachments.map((a) => a.pdfUrl));
+        for (const att of b.pdfAttachments || []) {
+          if (att?.pdfUrl && !existingUrls.has(att.pdfUrl)) {
+            existing.pdfAttachments.push({ ...att });
+            existingUrls.add(att.pdfUrl);
+            mutated = true;
+          }
+        }
+        continue;
+      }
       const cloned: LibraryBookRecord = {
         ...b,
         alternativeTitles: Array.isArray(b.alternativeTitles) ? [...b.alternativeTitles] : [],
@@ -604,10 +657,11 @@ function applyRemoteLibraryPatches(
       };
       db.books.push(cloned);
       bookById.set(cloned.id, cloned);
+      transientlyAddedIds.add(cloned.id);
     }
   }
 
-  // 3. Apply library-pdf-mapping.json GitHub PDF URLs
+  // 3. Always apply library-pdf-mapping.json GitHub PDF URLs
   if (Array.isArray(pdfMapping?.books)) {
     for (const entry of pdfMapping.books) {
       if (!entry?.book_id || !Array.isArray(entry.files) || entry.files.length === 0) continue;
@@ -629,45 +683,76 @@ function applyRemoteLibraryPatches(
           uploadedAt: now
         });
         existingUrls.add(f.pdfUrl);
+        if (initialBookIds.has(book.id)) {
+          mutated = true;
+        }
       });
     }
   }
 
-  // 4. Apply library-review-updates.json (metadata corrections & duplicate merges)
+  // 4. Always apply library-review-updates.json (metadata corrections & duplicate merges)
+  const duplicateIdsToRemove = new Set<string>();
   if (Array.isArray(reviewUpdates?.updates)) {
-    const duplicateIdsToRemove = new Set<string>();
     for (const upd of reviewUpdates.updates) {
       if (!upd?.id) continue;
       const book = bookById.get(upd.id);
       if (!book) continue;
+      const isInitialBook = initialBookIds.has(book.id);
 
-      if (upd.title) book.title = upd.title;
-      if (upd.authorId) book.authorId = upd.authorId;
-      if (upd.authorName) book.authorName = upd.authorName;
-      if (upd.primaryCategory && ALLOWED_CATEGORIES.has(upd.primaryCategory as LibraryCategoryId)) {
+      if (upd.title && book.title !== upd.title) {
+        book.title = upd.title;
+        if (isInitialBook) mutated = true;
+      }
+      if (upd.authorId && book.authorId !== upd.authorId) {
+        book.authorId = upd.authorId;
+        if (isInitialBook) mutated = true;
+      }
+      if (upd.authorName && book.authorName !== upd.authorName) {
+        book.authorName = upd.authorName;
+        if (isInitialBook) mutated = true;
+      }
+      if (
+        upd.primaryCategory &&
+        ALLOWED_CATEGORIES.has(upd.primaryCategory as LibraryCategoryId) &&
+        book.primaryCategory !== upd.primaryCategory
+      ) {
         book.primaryCategory = upd.primaryCategory as LibraryCategoryId;
+        if (isInitialBook) mutated = true;
       }
-      if (typeof upd.needsReview === 'boolean') {
+      if (typeof upd.needsReview === 'boolean' && Boolean(book.needsReview) !== upd.needsReview) {
         book.needsReview = upd.needsReview;
+        if (isInitialBook) mutated = true;
       }
-      if (upd.remainingReason || upd.notes) {
-        book.reviewNote = upd.remainingReason || upd.notes;
+      const nextNote = upd.remainingReason || upd.notes;
+      if (nextNote && book.reviewNote !== nextNote) {
+        book.reviewNote = nextNote;
+        if (isInitialBook) mutated = true;
       }
 
       if (upd.duplicateOf && upd.duplicateOf !== book.id) {
         const target = bookById.get(upd.duplicateOf);
         if (target) {
-          const targetUrls = new Set((target.pdfAttachments || []).map((a) => a.pdfUrl));
+          if (!Array.isArray(target.pdfAttachments)) target.pdfAttachments = [];
+          const targetUrls = new Set(target.pdfAttachments.map((a) => a.pdfUrl));
           for (const att of book.pdfAttachments || []) {
             if (att.pdfUrl && !targetUrls.has(att.pdfUrl)) {
               target.pdfAttachments.push({ ...att });
               targetUrls.add(att.pdfUrl);
+              mutated = true;
             }
           }
+          const prevAltCount = (target.alternativeTitles || []).length;
           const altSet = new Set([...(target.alternativeTitles || []), book.title, ...(book.alternativeTitles || [])]);
           altSet.delete(target.title);
-          target.alternativeTitles = Array.from(altSet);
+          const nextAlts = Array.from(altSet);
+          if (nextAlts.length !== prevAltCount) {
+            target.alternativeTitles = nextAlts;
+            mutated = true;
+          }
           duplicateIdsToRemove.add(book.id);
+          if (isInitialBook) {
+            mutated = true;
+          }
         }
       }
     }
@@ -675,13 +760,24 @@ function applyRemoteLibraryPatches(
       db.books = db.books.filter((b) => !duplicateIdsToRemove.has(b.id));
     }
   }
+
+  for (const addedId of transientlyAddedIds) {
+    if (!duplicateIdsToRemove.has(addedId)) {
+      mutated = true;
+      break;
+    }
+  }
+
+  return mutated;
 }
 
 /**
  * Ensures the Islamic Library database is loaded into memory.
- * - Dev (local `data/islamicLibrary.json` present): reads locally with zero network.
- * - Production (`data/` excluded from deploy bundle): fetches on demand from GitHub
- *   and merges any root patch files once, caching the resolved DB in `/tmp` + memory.
+ * - Bundled metadata (`data/islamicLibrary.json` + root `library-*.json` patches):
+ *   reads locally with zero network and always merges additions, PDF mappings, and review updates.
+ * - Remote fallback (`FORCE_REMOTE_DATA=1` or when local files are absent):
+ *   fetches from GitHub and always merges all three patch files, caching in `/tmp` + memory.
+ * - PDFs always remain hosted externally on GitHub (`tarjuman-library-1` to `6`) and load on demand.
  */
 export async function ensureLibraryDbLoaded(): Promise<PersistedLibraryDb> {
   if (cachedLibraryDb) {
@@ -698,11 +794,16 @@ export async function ensureLibraryDbLoaded(): Promise<PersistedLibraryDb> {
   }
 
   libraryRemoteLoadPromise = (async (): Promise<PersistedLibraryDb> => {
-    const resolvedCachePath = getRemoteCacheFilePath('data/islamicLibrary.resolved.json');
+    const resolvedCachePath = getRemoteCacheFilePath(`data/islamicLibrary.resolved.v${LIBRARY_PATCHES_VERSION}.json`);
     if (fs.existsSync(resolvedCachePath)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(resolvedCachePath, 'utf8')) as PersistedLibraryDb;
-        if (parsed && Array.isArray(parsed.books) && parsed.books.length >= 600 && Array.isArray(parsed.authors)) {
+        if (
+          parsed &&
+          parsed.patchesVersion === LIBRARY_PATCHES_VERSION &&
+          Array.isArray(parsed.books) &&
+          Array.isArray(parsed.authors)
+        ) {
           return finalizeLibraryDbInMemory(parsed);
         }
       } catch {
@@ -712,14 +813,13 @@ export async function ensureLibraryDbLoaded(): Promise<PersistedLibraryDb> {
 
     const remoteBase = await fetchRepoJson<PersistedLibraryDb>('data/islamicLibrary.json', 25_000);
     if (remoteBase && Array.isArray(remoteBase.books) && Array.isArray(remoteBase.authors)) {
-      if (remoteBase.books.filter((b) => !b.deleted).length < 600) {
-        const [additions, pdfMapping, reviewUpdates] = await Promise.all([
-          fetchRepoJson<RemoteLibraryAdditionsFile>('library-additions.json', 25_000),
-          fetchRepoJson<RemotePdfMappingFile>('library-pdf-mapping.json', 25_000),
-          fetchRepoJson<RemoteReviewUpdatesFile>('library-review-updates.json', 25_000)
-        ]);
-        applyRemoteLibraryPatches(remoteBase, additions, pdfMapping, reviewUpdates);
-      }
+      const [additions, pdfMapping, reviewUpdates] = await Promise.all([
+        fetchRepoJson<RemoteLibraryAdditionsFile>('library-additions.json', 25_000),
+        fetchRepoJson<RemotePdfMappingFile>('library-pdf-mapping.json', 25_000),
+        fetchRepoJson<RemoteReviewUpdatesFile>('library-review-updates.json', 25_000)
+      ]);
+      applyRemoteLibraryPatches(remoteBase, additions, pdfMapping, reviewUpdates);
+      remoteBase.patchesVersion = LIBRARY_PATCHES_VERSION;
 
       const finalized = finalizeLibraryDbInMemory(remoteBase);
       try {
@@ -734,7 +834,7 @@ export async function ensureLibraryDbLoaded(): Promise<PersistedLibraryDb> {
       return finalized;
     }
 
-    // Offline fallback: use in-repo seed catalog
+    // Offline fallback: use in-repo seed catalog + local patch files
     return loadOrSeedLibraryDb();
   })();
 

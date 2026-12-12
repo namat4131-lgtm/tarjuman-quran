@@ -1,14 +1,13 @@
 # Exclude large data datasets from production deployment bundle
-# (Fetched on-demand from GitHub raw CDN and cached in /tmp + browser Cache API)
-data/
-data/**
+# Keep lightweight Islamic Library metadata (~1.6 MB, zero PDFs) inside the app;
+# heavy Hadith/Sahaba datasets are fetched on-demand from GitHub, and PDFs stay in tarjuman-library-1..6
+data/*
+!data/islamicLibrary.json
+*.pdf
 
-# Exclude root bulk import JSON datasets (already merged/hosted on GitHub)
+# Exclude root bulk import JSON datasets (library-*.json metadata files stay inside app)
 sahabaAdditions1000.json
-library-additions.json
 kids1000Questions.json
-library-pdf-mapping.json
-library-review-updates.json
 prophetsEncyclopedia.json
 
 # Exclude unused AI Studio chat recordings/screenshots while keeping official app logo
