@@ -57,7 +57,7 @@ interface UploadSessionMeta {
 }
 
 const DB_SCHEMA_VERSION = 2;
-const LIBRARY_PATCHES_VERSION = 5;
+const LIBRARY_PATCHES_VERSION = 6;
 const DATA_ROOT = path.resolve(process.cwd(), 'data');
 const LIBRARY_DB_FILE = path.join(DATA_ROOT, 'islamicLibrary.json');
 const LIBRARY_PDF_DIR = path.join(DATA_ROOT, 'library-pdfs');
@@ -757,10 +757,20 @@ function applyRemoteLibraryPatches(
         if (target) {
           if (!Array.isArray(target.pdfAttachments)) target.pdfAttachments = [];
           const targetUrls = new Set(target.pdfAttachments.map((a) => a.pdfUrl));
+          const targetIds = new Set(target.pdfAttachments.map((a) => a.id));
+          let nextAttNum = target.pdfAttachments.length + 1;
           for (const att of book.pdfAttachments || []) {
             if (att.pdfUrl && !targetUrls.has(att.pdfUrl)) {
-              target.pdfAttachments.push({ ...att });
+              let nextId = att.id;
+              if (!nextId || targetIds.has(nextId)) {
+                while (targetIds.has(`${target.id}-pdf-${nextAttNum}`)) nextAttNum++;
+                nextId = `${target.id}-pdf-${nextAttNum}`;
+                nextAttNum++;
+              }
+              target.pdfAttachments.push({ ...att, id: nextId });
               targetUrls.add(att.pdfUrl);
+              targetIds.add(nextId);
+              target.status = 'pdf-attached';
               mutated = true;
             }
           }

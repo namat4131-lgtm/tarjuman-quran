@@ -59,6 +59,16 @@ const PERMANENTLY_REMOVED_SEED_BOOK_IDS = new Set([
   'book-abd-al-rahman-al-dawsari-4'
 ]);
 
+const MERGED_DUPLICATE_SEED_BOOK_IDS = new Set([
+  'book-muhammad-ibn-abd-al-wahhab-7',
+  'book-imam-ahmad-6',
+  'book-ibn-al-jawzi-11',
+  'book-ibn-abd-al-barr-6',
+  'book-ibn-al-qayyim-3',
+  'book-ibn-al-qayyim-8',
+  'book-ibn-al-qayyim-11'
+]);
+
 function buildSeedData(): {
   authors: LibraryAuthorRecord[];
   books: LibraryBookRecord[];
@@ -84,7 +94,7 @@ function buildSeedData(): {
 
     group.books.forEach((b, idx) => {
       const bookId = makeSlugId(group.id, idx);
-      if (PERMANENTLY_REMOVED_SEED_BOOK_IDS.has(bookId)) {
+      if (PERMANENTLY_REMOVED_SEED_BOOK_IDS.has(bookId) || MERGED_DUPLICATE_SEED_BOOK_IDS.has(bookId)) {
         return;
       }
       const status: BookFileStatus = b.needsReview ? 'needs-review' : 'awaiting-pdf';
