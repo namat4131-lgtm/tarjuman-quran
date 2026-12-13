@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-13T17:34:16.810Z",
+  "updatedAt": "2026-12-13T18:05:15.086Z",
   "books": [
     {
       "id": "book-ibn-abi-yala-1",
@@ -410,31 +410,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-muhammad-ibn-abd-al-wahhab-1",
-      "title": "الأصول الثلاثة",
-      "alternativeTitles": [],
-      "authorId": "muhammad-ibn-abd-al-wahhab",
-      "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «الأصول الثلاثة» من مؤلفات الإمام محمد بن عبد الوهاب التميمي النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "bundledFilesNote": "تُجمع مع شروط الصلاة والقواعد الأربع وكتاب التوحيد وكشف الشبهات والواجبات المتحتمات والأربعين النووية في ملف واحد حسب طلب المستخدم.",
-      "volumes": [
-        {
-          "id": "book-muhammad-ibn-abd-al-wahhab-1-v-1",
-          "number": "1",
-          "title": "الأصول الثلاثة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-muhammad-ibn-abd-al-wahhab-2",
       "title": "شروط الصلاة وأركانها وواجباتها",
       "alternativeTitles": [],
@@ -475,31 +450,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-muhammad-ibn-abd-al-wahhab-3",
-      "title": "القواعد الأربع",
-      "alternativeTitles": [],
-      "authorId": "muhammad-ibn-abd-al-wahhab",
-      "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «القواعد الأربع» من مؤلفات الإمام محمد بن عبد الوهاب التميمي النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "bundledFilesNote": "مُدرجة أيضاً ضمن المجموعة المجمعة في ملف واحد مع الأصول الثلاثة.",
-      "volumes": [
-        {
-          "id": "book-muhammad-ibn-abd-al-wahhab-3-v-1",
-          "number": "1",
-          "title": "القواعد الأربع (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-muhammad-ibn-abd-al-wahhab-4",
       "title": "كتاب التوحيد",
       "alternativeTitles": [],
@@ -536,31 +486,6 @@
         }
       ],
       "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-muhammad-ibn-abd-al-wahhab-6",
-      "title": "الواجبات المتحتمات المعرفة على كل مسلم ومسلمة",
-      "alternativeTitles": [],
-      "authorId": "muhammad-ibn-abd-al-wahhab",
-      "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «الواجبات المتحتمات المعرفة على كل مسلم ومسلمة» من مؤلفات الإمام محمد بن عبد الوهاب التميمي النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "bundledFilesNote": "مُدرجة أيضاً ضمن المجموعة المجمعة في ملف واحد مع الأصول الثلاثة.",
-      "volumes": [
-        {
-          "id": "book-muhammad-ibn-abd-al-wahhab-6-v-1",
-          "number": "1",
-          "title": "الواجبات المتحتمات المعرفة على كل مسلم ومسلمة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -799,30 +724,6 @@
         }
       ],
       "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-muhammad-ibn-abd-al-wahhab-14",
-      "title": "مجموعة رسائل في التوحيد والإيمان",
-      "alternativeTitles": [],
-      "authorId": "muhammad-ibn-abd-al-wahhab",
-      "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «مجموعة رسائل في التوحيد والإيمان» من مؤلفات الإمام محمد بن عبد الوهاب التميمي النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-muhammad-ibn-abd-al-wahhab-14-v-1",
-          "number": "1",
-          "title": "مجموعة رسائل في التوحيد والإيمان (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -1344,31 +1245,6 @@
       ],
       "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-muhammad-ibn-abd-al-wahhab-30",
-      "title": "مجموعة كتب الفقه للإمام محمد بن عبد الوهاب",
-      "alternativeTitles": [],
-      "authorId": "muhammad-ibn-abd-al-wahhab",
-      "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",
-      "primaryCategory": "fiqh-hanbali",
-      "secondaryCategories": [],
-      "summary": "كتاب «مجموعة كتب الفقه للإمام محمد بن عبد الوهاب» من مؤلفات الإمام محمد بن عبد الوهاب التميمي النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-muhammad-ibn-abd-al-wahhab-30-v-1",
-          "number": "1",
-          "title": "مجموعة كتب الفقه للإمام محمد بن عبد الوهاب (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "reviewNote": "وردت في القسم ١٨٦ كمجموعة مستقلة وتحتاج ربط ملفاتها أو تفصيل محتوياتها.",
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {

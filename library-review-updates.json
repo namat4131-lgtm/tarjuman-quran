@@ -3089,6 +3089,30 @@
       "id": "book-ibn-al-qayyim-42",
       "needsReview": false,
       "primaryCategory": "zuhd-raqaiq"
+    },
+    {
+      "id": "book-muhammad-ibn-abd-al-wahhab-1",
+      "needsReview": false,
+      "duplicateOf": "book-sulayman-ibn-abdullah-6",
+      "notes": "ضمن محتويات الملف المجمّع 142034.pdf على البطاقة المحفوظة book-sulayman-ibn-abdullah-6."
+    },
+    {
+      "id": "book-muhammad-ibn-abd-al-wahhab-3",
+      "needsReview": false,
+      "duplicateOf": "book-sulayman-ibn-abdullah-6",
+      "notes": "ضمن محتويات الملف المجمّع 142034.pdf على البطاقة المحفوظة book-sulayman-ibn-abdullah-6."
+    },
+    {
+      "id": "book-muhammad-ibn-abd-al-wahhab-6",
+      "needsReview": false,
+      "duplicateOf": "book-sulayman-ibn-abdullah-6",
+      "notes": "ضمن محتويات الملف المجمّع 142034.pdf على البطاقة المحفوظة book-sulayman-ibn-abdullah-6."
+    },
+    {
+      "id": "book-muhammad-ibn-abd-al-wahhab-14",
+      "needsReview": false,
+      "duplicateOf": "book-sulayman-ibn-abdullah-7",
+      "notes": "مجموعة رسائل في التوحيد والإيمان (8 كتب) هي محتوى ملف مؤلفات الشيخ محمد بن عبد الوهاب القسم الأول المرفق على book-sulayman-ibn-abdullah-7."
     }
   ]
 }

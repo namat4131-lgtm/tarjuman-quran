@@ -57,7 +57,7 @@ interface UploadSessionMeta {
 }
 
 const DB_SCHEMA_VERSION = 2;
-const LIBRARY_PATCHES_VERSION = 6;
+const LIBRARY_PATCHES_VERSION = 8;
 const DATA_ROOT = path.resolve(process.cwd(), 'data');
 const LIBRARY_DB_FILE = path.join(DATA_ROOT, 'islamicLibrary.json');
 const LIBRARY_PDF_DIR = path.join(DATA_ROOT, 'library-pdfs');
@@ -95,6 +95,7 @@ const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
   'book-muhammad-ibn-abd-al-wahhab-5',
   'book-muhammad-ibn-abd-al-wahhab-27',
   'book-muhammad-ibn-abd-al-wahhab-28',
+  'book-muhammad-ibn-abd-al-wahhab-30',
   'book-abd-al-rahman-al-dawsari-1',
   'book-abd-al-rahman-al-dawsari-2',
   'book-abd-al-rahman-al-dawsari-3',
@@ -104,7 +105,8 @@ const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
 const REMOVED_WAHHAB_NORM_TITLES = new Set([
   normalizeLibraryArabic('مختصر السيرة النبوية'),
   normalizeLibraryArabic('كشف الشبهات'),
-  normalizeLibraryArabic('الأصول الثلاثة والأصول الستة والقواعد الأربع')
+  normalizeLibraryArabic('الأصول الثلاثة والأصول الستة والقواعد الأربع'),
+  normalizeLibraryArabic('مجموعة كتب الفقه للإمام محمد بن عبد الوهاب')
 ]);
 
 // Permanently deleted books that must never reappear after reload, restart, or re-import
