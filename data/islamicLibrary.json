@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-12T08:07:54.935Z",
+  "updatedAt": "2026-12-13T15:40:43.305Z",
   "books": [
     {
       "id": "book-ibn-abi-yala-1",
@@ -155,8 +155,8 @@
         "aqeedah-tawheed"
       ],
       "summary": "كتاب «شرح أصول اعتقاد أهل السنة والجماعة» من مؤلفات الإمام اللالكائي – أبو القاسم هبة الله بن الحسن، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 2,
+      "volumesCountLabel": "مجلدان",
       "bundledFilesNote": "مجلدان في ملف واحد حسب القائمة الأصلية.",
       "volumes": [
         {
@@ -167,6 +167,16 @@
           "pdfFileName": "شرح_أصول_اعتقاد_أهل_السنة_والجماعة.pdf",
           "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/%D8%B4%D8%B1%D8%AD_%D8%A3%D8%B5%D9%88%D9%84_%D8%A7%D8%B9%D8%AA%D9%82%D8%A7%D8%AF_%D8%A3%D9%87%D9%84_%D8%A7%D9%84%D8%B3%D9%86%D8%A9_%D9%88%D8%A7%D9%84%D8%AC%D9%85%D8%A7%D8%B9%D8%A9.pdf",
           "fileSizeBytes": 1667076,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-al-lalakai-1-v-2",
+          "number": "2",
+          "title": "الملف الكامل",
+          "pdfAttachmentId": "book-al-lalakai-1-pdf-2",
+          "pdfFileName": "134645.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/134645.pdf",
+          "fileSizeBytes": 31771808,
           "status": "pdf-attached"
         }
       ],
@@ -180,6 +190,16 @@
           "volumeNumber": "شرح_أصول_اعتقاد_أهل_السنة_والجماعة",
           "volumeTitle": "شرح_أصول_اعتقاد_أهل_السنة_والجماعة",
           "uploadedAt": "2026-12-08T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-lalakai-1-pdf-2",
+          "fileName": "134645.pdf",
+          "originalName": "134645.pdf",
+          "fileSizeBytes": 31771808,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/134645.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
         }
       ],
       "status": "pdf-attached",
@@ -516,33 +536,6 @@
         }
       ],
       "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-muhammad-ibn-abd-al-wahhab-5",
-      "title": "كشف الشبهات",
-      "alternativeTitles": [],
-      "authorId": "muhammad-ibn-abd-al-wahhab",
-      "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [
-        "rudud-munazarat"
-      ],
-      "summary": "كتاب «كشف الشبهات» من مؤلفات الإمام محمد بن عبد الوهاب التميمي النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "bundledFilesNote": "مُدرج أيضاً ضمن المجموعة المجمعة في ملف واحد مع الأصول الثلاثة.",
-      "volumes": [
-        {
-          "id": "book-muhammad-ibn-abd-al-wahhab-5-v-1",
-          "number": "1",
-          "title": "كشف الشبهات (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -1358,54 +1351,6 @@
         }
       ],
       "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-muhammad-ibn-abd-al-wahhab-27",
-      "title": "مختصر السيرة النبوية",
-      "alternativeTitles": [],
-      "authorId": "muhammad-ibn-abd-al-wahhab",
-      "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",
-      "primaryCategory": "seerah-shamail",
-      "secondaryCategories": [],
-      "summary": "كتاب «مختصر السيرة النبوية» من مؤلفات الإمام محمد بن عبد الوهاب التميمي النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-muhammad-ibn-abd-al-wahhab-27-v-1",
-          "number": "1",
-          "title": "مختصر السيرة النبوية (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-muhammad-ibn-abd-al-wahhab-28",
-      "title": "الأصول الثلاثة والأصول الستة والقواعد الأربع",
-      "alternativeTitles": [],
-      "authorId": "muhammad-ibn-abd-al-wahhab",
-      "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «الأصول الثلاثة والأصول الستة والقواعد الأربع» من مؤلفات الإمام محمد بن عبد الوهاب التميمي النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-muhammad-ibn-abd-al-wahhab-28-v-1",
-          "number": "1",
-          "title": "الأصول الثلاثة والأصول الستة والقواعد الأربع (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -2697,18 +2642,29 @@
       "primaryCategory": "fiqh-hanbali",
       "secondaryCategories": [],
       "summary": "كتاب «فقه الإمام أحمد بن حنبل – الزوائد» من مؤلفات الإمام أحمد بن حنبل الشيباني، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 2,
+      "volumesCountLabel": "مجلدان",
       "volumes": [
         {
           "id": "book-imam-ahmad-9-v-1",
           "number": "1",
-          "title": "فقه الإمام أحمد بن حنبل – الزوائد (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/66984p.pdf",
-          "pdfFileName": "66984p.pdf",
+          "title": "فقه الإمام أحمد بن حنبل – الزوائد — المجلد 1",
+          "description": "الملف: 66984p.pdf",
           "pdfAttachmentId": "book-imam-ahmad-9-pdf-1",
-          "fileSizeBytes": 185630
+          "pdfFileName": "66984p.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/66984p.pdf",
+          "fileSizeBytes": 185630,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-imam-ahmad-9-v-2",
+          "number": "2",
+          "title": "الملف الكامل",
+          "pdfAttachmentId": "book-imam-ahmad-9-pdf-2",
+          "pdfFileName": "66984.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/66984.pdf",
+          "fileSizeBytes": 27004969,
+          "status": "pdf-attached"
         }
       ],
       "pdfAttachments": [
@@ -2721,6 +2677,16 @@
           "volumeNumber": "66984p",
           "volumeTitle": "66984p",
           "uploadedAt": "2026-12-08T00:00:00.000Z"
+        },
+        {
+          "id": "book-imam-ahmad-9-pdf-2",
+          "fileName": "66984.pdf",
+          "originalName": "66984.pdf",
+          "fileSizeBytes": 27004969,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/66984.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
         }
       ],
       "status": "pdf-attached",
@@ -2745,12 +2711,27 @@
         {
           "id": "book-abdullah-ibn-ahmad-1-v-1",
           "number": "1",
-          "title": "كتاب السنة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/soonah1.pdf",
+          "pdfFileName": "soonah1.pdf",
+          "pdfAttachmentId": "book-abdullah-ibn-ahmad-1-pdf-1",
+          "fileSizeBytes": 31475971
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-abdullah-ibn-ahmad-1-pdf-1",
+          "fileName": "soonah1.pdf",
+          "originalName": "soonah1.pdf",
+          "fileSizeBytes": 31475971,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/soonah1.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -6543,11 +6524,26 @@
           "id": "book-muhammad-ibn-nasr-al-marwazi-1-v-1",
           "number": "1",
           "title": "تعظيم قدر الصلاة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/%D8%AA%D8%B9%D8%B8%D9%8A%D9%85%20%D9%82%D8%AF%D8%B1%20%D8%A7%D9%84%D8%B5%D9%84%D8%A7%D8%A9%20%D8%A7%D9%84%D9%85%D8%B1%D9%88%D8%B2%D9%8A.pdf",
+          "pdfFileName": "تعظيم قدر الصلاة المروزي.pdf",
+          "pdfAttachmentId": "book-muhammad-ibn-nasr-al-marwazi-1-pdf-1",
+          "fileSizeBytes": 24558484
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-muhammad-ibn-nasr-al-marwazi-1-pdf-1",
+          "fileName": "تعظيم قدر الصلاة المروزي.pdf",
+          "originalName": "تعظيم قدر الصلاة المروزي.pdf",
+          "fileSizeBytes": 24558484,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/%D8%AA%D8%B9%D8%B8%D9%8A%D9%85%20%D9%82%D8%AF%D8%B1%20%D8%A7%D9%84%D8%B5%D9%84%D8%A7%D8%A9%20%D8%A7%D9%84%D9%85%D8%B1%D9%88%D8%B2%D9%8A.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -10599,11 +10595,26 @@
           "id": "book-ibn-taymiyyah-62-v-1",
           "number": "1",
           "title": "الفتاوى العراقية (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/fatawa.pdf",
+          "pdfFileName": "fatawa.pdf",
+          "pdfAttachmentId": "book-ibn-taymiyyah-62-pdf-1",
+          "fileSizeBytes": 24990668
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-taymiyyah-62-pdf-1",
+          "fileName": "fatawa.pdf",
+          "originalName": "fatawa.pdf",
+          "fileSizeBytes": 24990668,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/fatawa.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -10905,12 +10916,27 @@
         {
           "id": "book-ibn-al-qayyim-2-v-1",
           "number": "1",
-          "title": "الكافية الشافية في الانتصار للفرقة الناجية – نونية ابن القيم (المشروحة) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/01-03_78467s.pdf",
+          "pdfFileName": "01-03_78467s.pdf",
+          "pdfAttachmentId": "book-ibn-al-qayyim-2-pdf-1",
+          "fileSizeBytes": 25923882
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-qayyim-2-pdf-1",
+          "fileName": "01-03_78467s.pdf",
+          "originalName": "01-03_78467s.pdf",
+          "fileSizeBytes": 25923882,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/01-03_78467s.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -11078,12 +11104,27 @@
         {
           "id": "book-ibn-al-qayyim-7-v-1",
           "number": "1",
-          "title": "أحكام أهل الذمة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%A7%D9%87%D9%84%20%D8%A7%D9%84%D8%B0%D9%85%D8%A9.pdf",
+          "pdfFileName": "اهل الذمة.pdf",
+          "pdfAttachmentId": "book-ibn-al-qayyim-7-pdf-1",
+          "fileSizeBytes": 22694470
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-qayyim-7-pdf-1",
+          "fileName": "اهل الذمة.pdf",
+          "originalName": "اهل الذمة.pdf",
+          "fileSizeBytes": 22694470,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%A7%D9%87%D9%84%20%D8%A7%D9%84%D8%B0%D9%85%D8%A9.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -11832,12 +11873,27 @@
         {
           "id": "book-ibn-al-qayyim-24-v-1",
           "number": "1",
-          "title": "الصواعق المرسلة على الجهمية والمعطلة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/%D8%A7%D9%84%D8%B5%D9%88%D8%A7%D8%B9%D9%82_%D8%A7%D9%84%D9%85%D8%B1%D8%B3%D9%84%D8%A9_%D8%B9%D9%84%D9%89_%D8%A7%D9%84%D9%85%D8%B9%D8%B7%D9%84%D8%A9_%D9%88%D8%A7%D9%84%D8%AC%D9%87%D9%85%D9%8A%D8%A9.pdf",
+          "pdfFileName": "الصواعق_المرسلة_على_المعطلة_والجهمية.pdf",
+          "pdfAttachmentId": "book-ibn-al-qayyim-24-pdf-1",
+          "fileSizeBytes": 24149489
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-qayyim-24-pdf-1",
+          "fileName": "الصواعق_المرسلة_على_المعطلة_والجهمية.pdf",
+          "originalName": "الصواعق_المرسلة_على_المعطلة_والجهمية.pdf",
+          "fileSizeBytes": 24149489,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/%D8%A7%D9%84%D8%B5%D9%88%D8%A7%D8%B9%D9%82_%D8%A7%D9%84%D9%85%D8%B1%D8%B3%D9%84%D8%A9_%D8%B9%D9%84%D9%89_%D8%A7%D9%84%D9%85%D8%B9%D8%B7%D9%84%D8%A9_%D9%88%D8%A7%D9%84%D8%AC%D9%87%D9%85%D9%8A%D8%A9.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -11850,18 +11906,53 @@
       "primaryCategory": "zuhd-raqaiq",
       "secondaryCategories": [],
       "summary": "كتاب «مدارج السالكين» من مؤلفات الإمام ابن قيم الجوزية – محمد بن أبي بكر بن أيوب الزرعي الدمشقي (ت 751هـ)، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 2,
+      "volumesCountLabel": "مجلدان",
       "volumes": [
         {
           "id": "book-ibn-al-qayyim-25-v-1",
           "number": "1",
-          "title": "مدارج السالكين (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الجزء الأول من الملف",
+          "pdfAttachmentId": "book-ibn-al-qayyim-25-pdf-1",
+          "pdfFileName": "121763-part1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/121763-part1.pdf",
+          "fileSizeBytes": 41919605,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-ibn-al-qayyim-25-v-2",
+          "number": "2",
+          "title": "الجزء الثاني من الملف",
+          "pdfAttachmentId": "book-ibn-al-qayyim-25-pdf-2",
+          "pdfFileName": "121763-part2.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/121763-part2.pdf",
+          "fileSizeBytes": 19212607,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-qayyim-25-pdf-1",
+          "fileName": "121763-part1.pdf",
+          "originalName": "121763-part1.pdf",
+          "fileSizeBytes": 41919605,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/121763-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-ibn-al-qayyim-25-pdf-2",
+          "fileName": "121763-part2.pdf",
+          "originalName": "121763-part2.pdf",
+          "fileSizeBytes": 19212607,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/121763-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -11882,12 +11973,27 @@
         {
           "id": "book-ibn-al-qayyim-26-v-1",
           "number": "1",
-          "title": "إغاثة اللهفان من مصائد الشيطان (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/118632s.pdf",
+          "pdfFileName": "118632s.pdf",
+          "pdfAttachmentId": "book-ibn-al-qayyim-26-pdf-1",
+          "fileSizeBytes": 24647581
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-qayyim-26-pdf-1",
+          "fileName": "118632s.pdf",
+          "originalName": "118632s.pdf",
+          "fileSizeBytes": 24647581,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/118632s.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -11908,12 +12014,27 @@
         {
           "id": "book-ibn-al-qayyim-27-v-1",
           "number": "1",
-          "title": "مختصر الصواعق المرسلة على الجهمية والمعطلة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/msmgm-1.pdf",
+          "pdfFileName": "msmgm-1.pdf",
+          "pdfAttachmentId": "book-ibn-al-qayyim-27-pdf-1",
+          "fileSizeBytes": 24033300
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-qayyim-27-pdf-1",
+          "fileName": "msmgm-1.pdf",
+          "originalName": "msmgm-1.pdf",
+          "fileSizeBytes": 24033300,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/msmgm-1.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -11934,12 +12055,27 @@
         {
           "id": "book-ibn-al-qayyim-28-v-1",
           "number": "1",
-          "title": "بدائع الفوائد (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/27182s.pdf",
+          "pdfFileName": "27182s.pdf",
+          "pdfAttachmentId": "book-ibn-al-qayyim-28-pdf-1",
+          "fileSizeBytes": 36660241
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-qayyim-28-pdf-1",
+          "fileName": "27182s.pdf",
+          "originalName": "27182s.pdf",
+          "fileSizeBytes": 36660241,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/27182s.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -12081,12 +12217,27 @@
         {
           "id": "book-ibn-al-qayyim-32-v-1",
           "number": "1",
-          "title": "مفتاح دار السعادة ومنشور ولاية العلم والإرادة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/119218s.pdf",
+          "pdfFileName": "119218s.pdf",
+          "pdfAttachmentId": "book-ibn-al-qayyim-32-pdf-1",
+          "fileSizeBytes": 32287166
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-qayyim-32-pdf-1",
+          "fileName": "119218s.pdf",
+          "originalName": "119218s.pdf",
+          "fileSizeBytes": 32287166,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/119218s.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -12240,131 +12391,181 @@
       "primaryCategory": "history-tarajim",
       "secondaryCategories": [],
       "summary": "كتاب «تاريخ الإسلام ووفيات المشاهير والأعلام» من مؤلفات الإمام الحافظ شمس الدين محمد بن أحمد بن عثمان الذهبي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 12,
-      "volumesCountLabel": "12 مجلداً",
+      "volumesCount": 16,
+      "volumesCountLabel": "16 أجزاء / مجلدات",
       "volumes": [
         {
           "id": "book-al-dhahabi-1-v-1",
-          "number": "1",
-          "title": "الجزء الثالث",
-          "pdfAttachmentId": "book-unknown-1-pdf-1",
-          "pdfFileName": "03_105733.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/03_105733.pdf",
-          "fileSizeBytes": 18064607,
-          "status": "pdf-attached"
+          "number": "2",
+          "title": "الجزء الثاني",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/02_105732.pdf",
+          "pdfFileName": "02_105732.pdf",
+          "pdfAttachmentId": "book-al-dhahabi-1-pdf-13",
+          "fileSizeBytes": 23557267
         },
         {
           "id": "book-al-dhahabi-1-v-2",
-          "number": "2",
-          "title": "الجزء السادس",
-          "pdfAttachmentId": "book-unknown-1-pdf-2",
-          "pdfFileName": "06_105736.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/06_105736.pdf",
-          "fileSizeBytes": 19745489,
-          "status": "pdf-attached"
+          "number": "3",
+          "title": "الجزء الثالث",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/03_105733.pdf",
+          "pdfFileName": "03_105733.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-1",
+          "fileSizeBytes": 18064607
         },
         {
           "id": "book-al-dhahabi-1-v-3",
-          "number": "3",
-          "title": "الجزء السابع",
-          "pdfAttachmentId": "book-unknown-1-pdf-3",
-          "pdfFileName": "07_105737.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/07_105737.pdf",
-          "fileSizeBytes": 16936065,
-          "status": "pdf-attached"
+          "number": "4",
+          "title": "الجزء الرابع",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/04_105734.pdf",
+          "pdfFileName": "04_105734.pdf",
+          "pdfAttachmentId": "book-al-dhahabi-1-pdf-14",
+          "fileSizeBytes": 22180892
         },
         {
           "id": "book-al-dhahabi-1-v-4",
-          "number": "4",
-          "title": "الجزء الثامن",
-          "pdfAttachmentId": "book-unknown-1-pdf-4",
-          "pdfFileName": "08_105738.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/08_105738.pdf",
-          "fileSizeBytes": 15912935,
-          "status": "pdf-attached"
+          "number": "5",
+          "title": "الجزء الخامس",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/05_105735.pdf",
+          "pdfFileName": "05_105735.pdf",
+          "pdfAttachmentId": "book-al-dhahabi-1-pdf-15",
+          "fileSizeBytes": 23879448
         },
         {
           "id": "book-al-dhahabi-1-v-5",
-          "number": "5",
-          "title": "الجزء التاسع",
-          "pdfAttachmentId": "book-unknown-1-pdf-5",
-          "pdfFileName": "09_105739.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/09_105739.pdf",
-          "fileSizeBytes": 14701652,
-          "status": "pdf-attached"
+          "number": "6",
+          "title": "الجزء السادس",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/06_105736.pdf",
+          "pdfFileName": "06_105736.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-2",
+          "fileSizeBytes": 19745489
         },
         {
           "id": "book-al-dhahabi-1-v-6",
-          "number": "6",
-          "title": "الجزء العاشر",
-          "pdfAttachmentId": "book-unknown-1-pdf-6",
-          "pdfFileName": "10_105740.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/10_105740.pdf",
-          "fileSizeBytes": 16544439,
-          "status": "pdf-attached"
+          "number": "7",
+          "title": "الجزء السابع",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/07_105737.pdf",
+          "pdfFileName": "07_105737.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-3",
+          "fileSizeBytes": 16936065
         },
         {
           "id": "book-al-dhahabi-1-v-7",
-          "number": "7",
-          "title": "الجزء الحادي عشر",
-          "pdfAttachmentId": "book-unknown-1-pdf-7",
-          "pdfFileName": "11_105741.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/11_105741.pdf",
-          "fileSizeBytes": 20119571,
-          "status": "pdf-attached"
+          "number": "8",
+          "title": "الجزء الثامن",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/08_105738.pdf",
+          "pdfFileName": "08_105738.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-4",
+          "fileSizeBytes": 15912935
         },
         {
           "id": "book-al-dhahabi-1-v-8",
-          "number": "8",
-          "title": "الجزء 13",
-          "pdfAttachmentId": "book-unknown-1-pdf-8",
-          "pdfFileName": "13_105743.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/13_105743.pdf",
-          "fileSizeBytes": 19320228,
-          "status": "pdf-attached"
+          "number": "9",
+          "title": "الجزء التاسع",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/09_105739.pdf",
+          "pdfFileName": "09_105739.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-5",
+          "fileSizeBytes": 14701652
         },
         {
           "id": "book-al-dhahabi-1-v-9",
-          "number": "9",
-          "title": "الجزء 14",
-          "pdfAttachmentId": "book-unknown-1-pdf-9",
-          "pdfFileName": "14_105744.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/14_105744.pdf",
-          "fileSizeBytes": 19119631,
-          "status": "pdf-attached"
+          "number": "10",
+          "title": "الجزء العاشر",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/10_105740.pdf",
+          "pdfFileName": "10_105740.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-6",
+          "fileSizeBytes": 16544439
         },
         {
           "id": "book-al-dhahabi-1-v-10",
-          "number": "10",
-          "title": "الجزء 15",
-          "pdfAttachmentId": "book-unknown-1-pdf-10",
-          "pdfFileName": "15_105745.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/15_105745.pdf",
-          "fileSizeBytes": 19854768,
-          "status": "pdf-attached"
+          "number": "11",
+          "title": "الجزء الحادي عشر",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/11_105741.pdf",
+          "pdfFileName": "11_105741.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-7",
+          "fileSizeBytes": 20119571
         },
         {
           "id": "book-al-dhahabi-1-v-11",
-          "number": "11",
-          "title": "الجزء 16",
-          "pdfAttachmentId": "book-unknown-1-pdf-11",
-          "pdfFileName": "16_105746.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/16_105746.pdf",
-          "fileSizeBytes": 20047351,
-          "status": "pdf-attached"
+          "number": "12",
+          "title": "الجزء الثاني عشر",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/12_105742.pdf",
+          "pdfFileName": "12_105742.pdf",
+          "pdfAttachmentId": "book-al-dhahabi-1-pdf-16",
+          "fileSizeBytes": 24261343
         },
         {
           "id": "book-al-dhahabi-1-v-12",
-          "number": "12",
+          "number": "13",
+          "title": "الجزء 13",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/13_105743.pdf",
+          "pdfFileName": "13_105743.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-8",
+          "fileSizeBytes": 19320228
+        },
+        {
+          "id": "book-al-dhahabi-1-v-13",
+          "number": "14",
+          "title": "الجزء 14",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/14_105744.pdf",
+          "pdfFileName": "14_105744.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-9",
+          "fileSizeBytes": 19119631
+        },
+        {
+          "id": "book-al-dhahabi-1-v-14",
+          "number": "15",
+          "title": "الجزء 15",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/15_105745.pdf",
+          "pdfFileName": "15_105745.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-10",
+          "fileSizeBytes": 19854768
+        },
+        {
+          "id": "book-al-dhahabi-1-v-15",
+          "number": "16",
+          "title": "الجزء 16",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/16_105746.pdf",
+          "pdfFileName": "16_105746.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-11",
+          "fileSizeBytes": 20047351
+        },
+        {
+          "id": "book-al-dhahabi-1-v-16",
+          "number": "17",
           "title": "الجزء 17",
-          "pdfAttachmentId": "book-unknown-1-pdf-12",
-          "pdfFileName": "17_105747.pdf",
+          "status": "pdf-attached",
           "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/17_105747.pdf",
-          "fileSizeBytes": 8188148,
-          "status": "pdf-attached"
+          "pdfFileName": "17_105747.pdf",
+          "pdfAttachmentId": "book-unknown-1-pdf-12",
+          "fileSizeBytes": 8188148
         }
       ],
       "pdfAttachments": [
+        {
+          "id": "book-al-dhahabi-1-pdf-13",
+          "fileName": "02_105732.pdf",
+          "originalName": "02_105732.pdf",
+          "fileSizeBytes": 23557267,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/02_105732.pdf",
+          "volumeNumber": "الجزء الثاني",
+          "volumeTitle": "الجزء الثاني",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
         {
           "id": "book-unknown-1-pdf-1",
           "fileName": "03_105733.pdf",
@@ -12374,6 +12575,26 @@
           "volumeNumber": "الجزء الثالث",
           "volumeTitle": "الجزء الثالث",
           "uploadedAt": "2026-12-08T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-dhahabi-1-pdf-14",
+          "fileName": "04_105734.pdf",
+          "originalName": "04_105734.pdf",
+          "fileSizeBytes": 22180892,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/04_105734.pdf",
+          "volumeNumber": "الجزء الرابع",
+          "volumeTitle": "الجزء الرابع",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-dhahabi-1-pdf-15",
+          "fileName": "05_105735.pdf",
+          "originalName": "05_105735.pdf",
+          "fileSizeBytes": 23879448,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/05_105735.pdf",
+          "volumeNumber": "الجزء الخامس",
+          "volumeTitle": "الجزء الخامس",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
         },
         {
           "id": "book-unknown-1-pdf-2",
@@ -12434,6 +12655,16 @@
           "volumeNumber": "الجزء الحادي عشر",
           "volumeTitle": "الجزء الحادي عشر",
           "uploadedAt": "2026-12-08T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-dhahabi-1-pdf-16",
+          "fileName": "12_105742.pdf",
+          "originalName": "12_105742.pdf",
+          "fileSizeBytes": 24261343,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/12_105742.pdf",
+          "volumeNumber": "الجزء الثاني عشر",
+          "volumeTitle": "الجزء الثاني عشر",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
         },
         {
           "id": "book-unknown-1-pdf-8",
@@ -15002,12 +15233,27 @@
         {
           "id": "book-al-ajurri-1-v-1",
           "number": "1",
-          "title": "كتاب الشريعة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/ksag.pdf",
+          "pdfFileName": "ksag.pdf",
+          "pdfAttachmentId": "book-al-ajurri-1-pdf-1",
+          "fileSizeBytes": 32209557
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-al-ajurri-1-pdf-1",
+          "fileName": "ksag.pdf",
+          "originalName": "ksag.pdf",
+          "fileSizeBytes": 32209557,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/ksag.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -15376,12 +15622,27 @@
         {
           "id": "book-imam-muslim-1-v-1",
           "number": "1",
-          "title": "صحيح مسلم (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/samu.pdf",
+          "pdfFileName": "samu.pdf",
+          "pdfAttachmentId": "book-imam-muslim-1-pdf-1",
+          "fileSizeBytes": 40406336
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-imam-muslim-1-pdf-1",
+          "fileName": "samu.pdf",
+          "originalName": "samu.pdf",
+          "fileSizeBytes": 40406336,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/samu.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -15439,12 +15700,27 @@
         {
           "id": "book-imam-al-bukhari-1-v-1",
           "number": "1",
-          "title": "صحيح البخاري (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/ar_Sahih_AlBokhary.pdf",
+          "pdfFileName": "ar_Sahih_AlBokhary.pdf",
+          "pdfAttachmentId": "book-imam-al-bukhari-1-pdf-1",
+          "fileSizeBytes": 21708177
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-imam-al-bukhari-1-pdf-1",
+          "fileName": "ar_Sahih_AlBokhary.pdf",
+          "originalName": "ar_Sahih_AlBokhary.pdf",
+          "fileSizeBytes": 21708177,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/ar_Sahih_AlBokhary.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -15461,18 +15737,53 @@
         "hadith-sciences"
       ],
       "summary": "كتاب «التاريخ الكبير للإمام البخاري» من مؤلفات الإمام أبو عبد الله محمد بن إسماعيل البخاري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 2,
+      "volumesCountLabel": "مجلدان",
       "volumes": [
         {
           "id": "book-imam-al-bukhari-2-v-1",
           "number": "1",
-          "title": "التاريخ الكبير للإمام البخاري (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الجزء الأول من الملف",
+          "pdfAttachmentId": "book-imam-al-bukhari-2-pdf-1",
+          "pdfFileName": "التاريخ الكبير للإمام البخاري 256-part1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE%20%D8%A7%D9%84%D9%83%D8%A8%D9%8A%D8%B1%20%D9%84%D9%84%D8%A5%D9%85%D8%A7%D9%85%20%D8%A7%D9%84%D8%A8%D8%AE%D8%A7%D8%B1%D9%8A%20256-part1.pdf",
+          "fileSizeBytes": 41917207,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-imam-al-bukhari-2-v-2",
+          "number": "2",
+          "title": "الجزء الثاني من الملف",
+          "pdfAttachmentId": "book-imam-al-bukhari-2-pdf-2",
+          "pdfFileName": "التاريخ الكبير للإمام البخاري 256-part2.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE%20%D8%A7%D9%84%D9%83%D8%A8%D9%8A%D8%B1%20%D9%84%D9%84%D8%A5%D9%85%D8%A7%D9%85%20%D8%A7%D9%84%D8%A8%D8%AE%D8%A7%D8%B1%D9%8A%20256-part2.pdf",
+          "fileSizeBytes": 36550330,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-imam-al-bukhari-2-pdf-1",
+          "fileName": "التاريخ الكبير للإمام البخاري 256-part1.pdf",
+          "originalName": "التاريخ الكبير للإمام البخاري 256-part1.pdf",
+          "fileSizeBytes": 41917207,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE%20%D8%A7%D9%84%D9%83%D8%A8%D9%8A%D8%B1%20%D9%84%D9%84%D8%A5%D9%85%D8%A7%D9%85%20%D8%A7%D9%84%D8%A8%D8%AE%D8%A7%D8%B1%D9%8A%20256-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-imam-al-bukhari-2-pdf-2",
+          "fileName": "التاريخ الكبير للإمام البخاري 256-part2.pdf",
+          "originalName": "التاريخ الكبير للإمام البخاري 256-part2.pdf",
+          "fileSizeBytes": 36550330,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE%20%D8%A7%D9%84%D9%83%D8%A8%D9%8A%D8%B1%20%D9%84%D9%84%D8%A5%D9%85%D8%A7%D9%85%20%D8%A7%D9%84%D8%A8%D8%AE%D8%A7%D8%B1%D9%8A%20256-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -15859,12 +16170,27 @@
         {
           "id": "book-ibn-abi-khaythamah-1-v-1",
           "number": "1",
-          "title": "التاريخ الكبير المعروف بتاريخ ابن أبي خيثمة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE_%D8%A7%D9%84%D9%83%D8%A8%D9%8A%D8%B1_%D8%A7%D9%84%D9%85%D8%B9%D8%B1%D9%88%D9%81_%D8%A8%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE_%D8%A7%D8%A8%D9%86.pdf",
+          "pdfFileName": "التاريخ_الكبير_المعروف_بتاريخ_ابن.pdf",
+          "pdfAttachmentId": "book-ibn-abi-khaythamah-1-pdf-1",
+          "fileSizeBytes": 32133963
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-abi-khaythamah-1-pdf-1",
+          "fileName": "التاريخ_الكبير_المعروف_بتاريخ_ابن.pdf",
+          "originalName": "التاريخ_الكبير_المعروف_بتاريخ_ابن.pdf",
+          "fileSizeBytes": 32133963,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE_%D8%A7%D9%84%D9%83%D8%A8%D9%8A%D8%B1_%D8%A7%D9%84%D9%85%D8%B9%D8%B1%D9%88%D9%81_%D8%A8%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE_%D8%A7%D8%A8%D9%86.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -17937,12 +18263,27 @@
         {
           "id": "book-imam-malik-1-v-1",
           "number": "1",
-          "title": "موطأ مالك (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/5776.pdf",
+          "pdfFileName": "5776.pdf",
+          "pdfAttachmentId": "book-imam-malik-1-pdf-1",
+          "fileSizeBytes": 22930622
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-imam-malik-1-pdf-1",
+          "fileName": "5776.pdf",
+          "originalName": "5776.pdf",
+          "fileSizeBytes": 22930622,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/5776.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -18164,18 +18505,53 @@
       "primaryCategory": "sahaba-tabiun",
       "secondaryCategories": [],
       "summary": "كتاب «أسد الغابة في معرفة الصحابة» من مؤلفات الإمام مجد الدين المبارك وعز الدين علي بن الأثير الجزري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 2,
+      "volumesCountLabel": "مجلدان",
       "volumes": [
         {
           "id": "book-ibn-al-athir-1-v-1",
           "number": "1",
-          "title": "أسد الغابة في معرفة الصحابة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الجزء الأول من الملف",
+          "pdfAttachmentId": "book-ibn-al-athir-1-pdf-1",
+          "pdfFileName": "أسد الغابة في معرفة الصحابة-part1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/%D8%A3%D8%B3%D8%AF%20%D8%A7%D9%84%D8%BA%D8%A7%D8%A8%D8%A9%20%D9%81%D9%8A%20%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D8%A7%D9%84%D8%B5%D8%AD%D8%A7%D8%A8%D8%A9-part1.pdf",
+          "fileSizeBytes": 41806412,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-ibn-al-athir-1-v-2",
+          "number": "2",
+          "title": "الجزء الثاني من الملف",
+          "pdfAttachmentId": "book-ibn-al-athir-1-pdf-2",
+          "pdfFileName": "أسد الغابة في معرفة الصحابة-part2.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/%D8%A3%D8%B3%D8%AF%20%D8%A7%D9%84%D8%BA%D8%A7%D8%A8%D8%A9%20%D9%81%D9%8A%20%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D8%A7%D9%84%D8%B5%D8%AD%D8%A7%D8%A8%D8%A9-part2.pdf",
+          "fileSizeBytes": 2889448,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-athir-1-pdf-1",
+          "fileName": "أسد الغابة في معرفة الصحابة-part1.pdf",
+          "originalName": "أسد الغابة في معرفة الصحابة-part1.pdf",
+          "fileSizeBytes": 41806412,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/%D8%A3%D8%B3%D8%AF%20%D8%A7%D9%84%D8%BA%D8%A7%D8%A8%D8%A9%20%D9%81%D9%8A%20%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D8%A7%D9%84%D8%B5%D8%AD%D8%A7%D8%A8%D8%A9-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-ibn-al-athir-1-pdf-2",
+          "fileName": "أسد الغابة في معرفة الصحابة-part2.pdf",
+          "originalName": "أسد الغابة في معرفة الصحابة-part2.pdf",
+          "fileSizeBytes": 2889448,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/%D8%A3%D8%B3%D8%AF%20%D8%A7%D9%84%D8%BA%D8%A7%D8%A8%D8%A9%20%D9%81%D9%8A%20%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D8%A7%D9%84%D8%B5%D8%AD%D8%A7%D8%A8%D8%A9-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -19466,12 +19842,27 @@
         {
           "id": "book-al-mawardi-1-v-1",
           "number": "1",
-          "title": "أدب الدين والدنيا (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/138890.pdf",
+          "pdfFileName": "138890.pdf",
+          "pdfAttachmentId": "book-al-mawardi-1-pdf-1",
+          "fileSizeBytes": 22968938
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-al-mawardi-1-pdf-1",
+          "fileName": "138890.pdf",
+          "originalName": "138890.pdf",
+          "fileSizeBytes": 22968938,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/138890.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -22813,12 +23204,27 @@
         {
           "id": "book-majd-al-din-ibn-taymiyyah-1-v-1",
           "number": "1",
-          "title": "المنتقى (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/88327.pdf",
+          "pdfFileName": "88327.pdf",
+          "pdfAttachmentId": "book-majd-al-din-ibn-taymiyyah-1-pdf-1",
+          "fileSizeBytes": 22470567
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-majd-al-din-ibn-taymiyyah-1-pdf-1",
+          "fileName": "88327.pdf",
+          "originalName": "88327.pdf",
+          "fileSizeBytes": 22470567,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/88327.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -23108,12 +23514,27 @@
         {
           "id": "book-muhammad-ibn-ibrahim-3-v-1",
           "number": "1",
-          "title": "شرح ثلاثة الأصول (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/ch%203%20el%20osol.pdf",
+          "pdfFileName": "ch 3 el osol.pdf",
+          "pdfAttachmentId": "book-muhammad-ibn-ibrahim-3-pdf-1",
+          "fileSizeBytes": 37004793
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-muhammad-ibn-ibrahim-3-pdf-1",
+          "fileName": "ch 3 el osol.pdf",
+          "originalName": "ch 3 el osol.pdf",
+          "fileSizeBytes": 37004793,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/ch%203%20el%20osol.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -26199,12 +26620,27 @@
         {
           "id": "book-sulayman-ibn-abdullah-4-v-1",
           "number": "1",
-          "title": "تيسير العزيز الحميد في شرح كتاب التوحيد (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%AA%D9%8A%D8%B3%D9%8A%D8%B1%20%D8%A7%D9%84%D8%B9%D8%B2%D9%8A%D8%B2%20%D8%A7%D9%84%D8%AD%D9%85%D9%8A%D8%AF.pdf",
+          "pdfFileName": "تيسير العزيز الحميد.pdf",
+          "pdfAttachmentId": "book-sulayman-ibn-abdullah-4-pdf-1",
+          "fileSizeBytes": 27951339
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-sulayman-ibn-abdullah-4-pdf-1",
+          "fileName": "تيسير العزيز الحميد.pdf",
+          "originalName": "تيسير العزيز الحميد.pdf",
+          "fileSizeBytes": 27951339,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%AA%D9%8A%D8%B3%D9%8A%D8%B1%20%D8%A7%D9%84%D8%B9%D8%B2%D9%8A%D8%B2%20%D8%A7%D9%84%D8%AD%D9%85%D9%8A%D8%AF.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -26374,8 +26810,59 @@
           "status": "awaiting-pdf"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-al-shawkani-1-pdf-1",
+          "fileName": "Fath-Alkadir-01.pdf",
+          "originalName": "Fath-Alkadir-01.pdf",
+          "fileSizeBytes": 31849297,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/Fath-Alkadir-01.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-shawkani-1-pdf-2",
+          "fileName": "Fath-Alkadir-02.pdf",
+          "originalName": "Fath-Alkadir-02.pdf",
+          "fileSizeBytes": 28205619,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/Fath-Alkadir-02.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-shawkani-1-pdf-3",
+          "fileName": "Fath-Alkadir-03.pdf",
+          "originalName": "Fath-Alkadir-03.pdf",
+          "fileSizeBytes": 25903757,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/Fath-Alkadir-03.pdf",
+          "volumeNumber": "الجزء الثالث من الملف",
+          "volumeTitle": "الجزء الثالث من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-shawkani-1-pdf-4",
+          "fileName": "Fath-Alkadir-04.pdf",
+          "originalName": "Fath-Alkadir-04.pdf",
+          "fileSizeBytes": 29174007,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/Fath-Alkadir-04.pdf",
+          "volumeNumber": "الجزء الرابع من الملف",
+          "volumeTitle": "الجزء الرابع من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-shawkani-1-pdf-5",
+          "fileName": "Fath-Alkadir-05.pdf",
+          "originalName": "Fath-Alkadir-05.pdf",
+          "fileSizeBytes": 25404994,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/Fath-Alkadir-05.pdf",
+          "volumeNumber": "الجزء الخامس من الملف",
+          "volumeTitle": "الجزء الخامس من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -26461,12 +26948,27 @@
         {
           "id": "book-al-shawkani-4-v-1",
           "number": "1",
-          "title": "السيل الجرار (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/%D8%A7%D9%84%D8%B3%D9%8A%D9%84%20%D8%A7%D9%84%D8%AC%D8%B1%D8%A7%D8%B1.pdf",
+          "pdfFileName": "السيل الجرار.pdf",
+          "pdfAttachmentId": "book-al-shawkani-4-pdf-1",
+          "fileSizeBytes": 26173433
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-al-shawkani-4-pdf-1",
+          "fileName": "السيل الجرار.pdf",
+          "originalName": "السيل الجرار.pdf",
+          "fileSizeBytes": 26173433,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-3/main/%D8%A7%D9%84%D8%B3%D9%8A%D9%84%20%D8%A7%D9%84%D8%AC%D8%B1%D8%A7%D8%B1.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -27945,102 +28447,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-abd-al-rahman-al-dawsari-1",
-      "title": "الأجوبة المفيدة في مهمات العقيدة",
-      "alternativeTitles": [],
-      "authorId": "abd-al-rahman-al-dawsari",
-      "authorName": "الشيخ عبد الرحمن الدوسري",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «الأجوبة المفيدة في مهمات العقيدة» من مؤلفات الشيخ عبد الرحمن الدوسري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-abd-al-rahman-al-dawsari-1-v-1",
-          "number": "1",
-          "title": "الأجوبة المفيدة في مهمات العقيدة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-abd-al-rahman-al-dawsari-2",
-      "title": "الصوم مدرسة تربي الروح وتقوي الإرادة",
-      "alternativeTitles": [],
-      "authorId": "abd-al-rahman-al-dawsari",
-      "authorName": "الشيخ عبد الرحمن الدوسري",
-      "primaryCategory": "zuhd-raqaiq",
-      "secondaryCategories": [],
-      "summary": "كتاب «الصوم مدرسة تربي الروح وتقوي الإرادة» من مؤلفات الشيخ عبد الرحمن الدوسري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-abd-al-rahman-al-dawsari-2-v-1",
-          "number": "1",
-          "title": "الصوم مدرسة تربي الروح وتقوي الإرادة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-abd-al-rahman-al-dawsari-3",
-      "title": "اليهودية والماسونية",
-      "alternativeTitles": [],
-      "authorId": "abd-al-rahman-al-dawsari",
-      "authorName": "الشيخ عبد الرحمن الدوسري",
-      "primaryCategory": "rudud-munazarat",
-      "secondaryCategories": [],
-      "summary": "كتاب «اليهودية والماسونية» من مؤلفات الشيخ عبد الرحمن الدوسري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-abd-al-rahman-al-dawsari-3-v-1",
-          "number": "1",
-          "title": "اليهودية والماسونية (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-abd-al-rahman-al-dawsari-4",
-      "title": "خاتمة كشف الشبهات",
-      "alternativeTitles": [],
-      "authorId": "abd-al-rahman-al-dawsari",
-      "authorName": "الشيخ عبد الرحمن الدوسري",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «خاتمة كشف الشبهات» من مؤلفات الشيخ عبد الرحمن الدوسري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-abd-al-rahman-al-dawsari-4-v-1",
-          "number": "1",
-          "title": "خاتمة كشف الشبهات (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-hamud-al-shuaybi-1",
       "title": "مؤلفات الشيخ حمود بن عقلاء الشعيبي",
       "alternativeTitles": [
@@ -28156,29 +28562,69 @@
       "primaryCategory": "tafsir-quran",
       "secondaryCategories": [],
       "summary": "اختصار وتحقيق الشيخ أحمد شاكر لتفسير الحافظ ابن كثير — منسوب لأحمد شاكر وليس لابن كثير كما نُبّه في القائمة.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 3,
+      "volumesCountLabel": "3 مجلدات",
       "volumes": [
         {
           "id": "book-ahmad-shakir-3-v-1",
           "number": "1",
-          "title": "عمدة التفسير عن الحافظ ابن كثير (النسخة الرئيسية)",
+          "title": "المجلد الأول",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/othikk1.pdf",
+          "pdfFileName": "othikk1.pdf",
+          "pdfAttachmentId": "book-ahmad-shakir-3-pdf-1",
+          "fileSizeBytes": 22561188
+        },
+        {
+          "id": "book-ahmad-shakir-3-v-2",
+          "number": "2",
+          "title": "المجلد الثاني",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/othikk2.pdf",
+          "pdfFileName": "othikk2.pdf",
+          "pdfAttachmentId": "book-ahmad-shakir-3-pdf-2",
+          "fileSizeBytes": 22231552
+        },
+        {
+          "id": "book-ahmad-shakir-3-v-3",
+          "number": "3",
+          "title": "المجلد الثالث",
           "status": "pdf-attached",
           "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/othikk3.pdf",
           "pdfFileName": "othikk3.pdf",
-          "pdfAttachmentId": "book-ahmad-shakir-3-pdf-1",
+          "pdfAttachmentId": "book-ahmad-shakir-3-pdf-3",
           "fileSizeBytes": 19312722
         }
       ],
       "pdfAttachments": [
         {
           "id": "book-ahmad-shakir-3-pdf-1",
+          "fileName": "othikk1.pdf",
+          "originalName": "othikk1.pdf",
+          "fileSizeBytes": 22561188,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/othikk1.pdf",
+          "volumeNumber": "المجلد الأول",
+          "volumeTitle": "المجلد الأول",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-ahmad-shakir-3-pdf-2",
+          "fileName": "othikk2.pdf",
+          "originalName": "othikk2.pdf",
+          "fileSizeBytes": 22231552,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/othikk2.pdf",
+          "volumeNumber": "المجلد الثاني",
+          "volumeTitle": "المجلد الثاني",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-ahmad-shakir-3-pdf-3",
           "fileName": "othikk3.pdf",
           "originalName": "othikk3.pdf",
           "fileSizeBytes": 19312722,
           "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/othikk3.pdf",
-          "volumeNumber": "othikk3",
-          "volumeTitle": "othikk3",
+          "volumeNumber": "المجلد الثالث",
+          "volumeTitle": "المجلد الثالث",
           "uploadedAt": "2026-12-08T00:00:00.000Z"
         }
       ],
@@ -28807,18 +29253,53 @@
       "primaryCategory": "tafsir-quran",
       "secondaryCategories": [],
       "summary": "كتاب «تفسير ابن أبي حاتم» من مؤلفات الإمام الحافظ عبد الرحمن بن محمد الرازي ابن أبي حاتم، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 2,
+      "volumesCountLabel": "مجلدان",
       "volumes": [
         {
           "id": "book-ibn-abi-hatim-1-v-1",
           "number": "1",
-          "title": "تفسير ابن أبي حاتم (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الجزء الأول من الملف",
+          "pdfAttachmentId": "book-ibn-abi-hatim-1-pdf-1",
+          "pdfFileName": "34623-part1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/34623-part1.pdf",
+          "fileSizeBytes": 41927348,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-ibn-abi-hatim-1-v-2",
+          "number": "2",
+          "title": "الجزء الثاني من الملف",
+          "pdfAttachmentId": "book-ibn-abi-hatim-1-pdf-2",
+          "pdfFileName": "34623-part2.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/34623-part2.pdf",
+          "fileSizeBytes": 12061000,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-abi-hatim-1-pdf-1",
+          "fileName": "34623-part1.pdf",
+          "originalName": "34623-part1.pdf",
+          "fileSizeBytes": 41927348,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/34623-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-ibn-abi-hatim-1-pdf-2",
+          "fileName": "34623-part2.pdf",
+          "originalName": "34623-part2.pdf",
+          "fileSizeBytes": 12061000,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/34623-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -30108,12 +30589,27 @@
         {
           "id": "book-ibn-al-nahhas-4-v-1",
           "number": "1",
-          "title": "الناسخ والمنسوخ في كتاب الله واختلاف العلماء في ذلك (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D9%86%D8%A7%D8%B3%D8%AE_%D9%88%D8%A7%D9%84%D9%85%D9%86%D8%B3%D9%88%D8%AE_%D9%81%D9%8A_%D9%83%D8%AA%D8%A7%D8%A8_%D8%A7%D9%84%D9%84%D9%87_%D9%88%D8%A7%D8%AE%D8%AA%D9%84%D8%A7%D9%81.pdf",
+          "pdfFileName": "الناسخ_والمنسوخ_في_كتاب_الله_واختلاف.pdf",
+          "pdfAttachmentId": "book-ibn-al-nahhas-4-pdf-1",
+          "fileSizeBytes": 26827945
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-nahhas-4-pdf-1",
+          "fileName": "الناسخ_والمنسوخ_في_كتاب_الله_واختلاف.pdf",
+          "originalName": "الناسخ_والمنسوخ_في_كتاب_الله_واختلاف.pdf",
+          "fileSizeBytes": 26827945,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D9%86%D8%A7%D8%B3%D8%AE_%D9%88%D8%A7%D9%84%D9%85%D9%86%D8%B3%D9%88%D8%AE_%D9%81%D9%8A_%D9%83%D8%AA%D8%A7%D8%A8_%D8%A7%D9%84%D9%84%D9%87_%D9%88%D8%A7%D8%AE%D8%AA%D9%84%D8%A7%D9%81.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
     },
@@ -30487,12 +30983,27 @@
         {
           "id": "book-abu-alqasm-abd-ibn-1-v-1",
           "number": "1",
-          "title": "معجم الصحابة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D9%85%D8%B9%D8%AC%D9%85%20%D8%A7%D9%84%D8%B5%D8%AD%D8%A7%D8%A8%D8%A9%20%D9%84%D9%84%D8%A8%D8%BA%D9%88%D9%8A%20217.pdf",
+          "pdfFileName": "معجم الصحابة للبغوي 217.pdf",
+          "pdfAttachmentId": "book-abu-alqasm-abd-ibn-1-pdf-1",
+          "fileSizeBytes": 38622443
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-abu-alqasm-abd-ibn-1-pdf-1",
+          "fileName": "معجم الصحابة للبغوي 217.pdf",
+          "originalName": "معجم الصحابة للبغوي 217.pdf",
+          "fileSizeBytes": 38622443,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D9%85%D8%B9%D8%AC%D9%85%20%D8%A7%D9%84%D8%B5%D8%AD%D8%A7%D8%A8%D8%A9%20%D9%84%D9%84%D8%A8%D8%BA%D9%88%D9%8A%20217.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
     },
@@ -30554,8 +31065,29 @@
           "status": "awaiting-pdf"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-abu-nuaym-3-pdf-1",
+          "fileName": "معرفة الصحابة لأبي نعيم 430-part1.pdf",
+          "originalName": "معرفة الصحابة لأبي نعيم 430-part1.pdf",
+          "fileSizeBytes": 41924997,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D8%A7%D9%84%D8%B5%D8%AD%D8%A7%D8%A8%D8%A9%20%D9%84%D8%A3%D8%A8%D9%8A%20%D9%86%D8%B9%D9%8A%D9%85%20430-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-abu-nuaym-3-pdf-2",
+          "fileName": "معرفة الصحابة لأبي نعيم 430-part2.pdf",
+          "originalName": "معرفة الصحابة لأبي نعيم 430-part2.pdf",
+          "fileSizeBytes": 23306501,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D8%A7%D9%84%D8%B5%D8%AD%D8%A7%D8%A8%D8%A9%20%D9%84%D8%A3%D8%A8%D9%8A%20%D9%86%D8%B9%D9%8A%D9%85%20430-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
     },
@@ -32028,12 +32560,27 @@
         {
           "id": "book-abd-al-razzaq-2-v-1",
           "number": "1",
-          "title": "تفسير عبد الرزاق الصنعاني (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%AA%D9%81%D8%B3%D9%8A%D8%B1%20%D8%B9%D8%A8%D8%AF%20%D8%A7%D9%84%D8%B1%D8%B2%D8%A7%D9%82%20%D8%A7%D9%84%D8%B5%D9%86%D8%B9%D8%A7%D9%86%D9%8A.pdf",
+          "pdfFileName": "تفسير عبد الرزاق الصنعاني.pdf",
+          "pdfAttachmentId": "book-abd-al-razzaq-2-pdf-1",
+          "fileSizeBytes": 23696475
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-abd-al-razzaq-2-pdf-1",
+          "fileName": "تفسير عبد الرزاق الصنعاني.pdf",
+          "originalName": "تفسير عبد الرزاق الصنعاني.pdf",
+          "fileSizeBytes": 23696475,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%AA%D9%81%D8%B3%D9%8A%D8%B1%20%D8%B9%D8%A8%D8%AF%20%D8%A7%D9%84%D8%B1%D8%B2%D8%A7%D9%82%20%D8%A7%D9%84%D8%B5%D9%86%D8%B9%D8%A7%D9%86%D9%8A.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
     },
@@ -32091,12 +32638,27 @@
         {
           "id": "book-ibn-al-mundhir-2-v-1",
           "number": "1",
-          "title": "تفسير ابن المنذر (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%AA%D9%81%D8%B3%D9%8A%D8%B1%20%D8%A7%D8%A8%D9%86%20%D8%A7%D9%84%D9%85%D9%86%D8%B0%D8%B1.pdf",
+          "pdfFileName": "تفسير ابن المنذر.pdf",
+          "pdfAttachmentId": "book-ibn-al-mundhir-2-pdf-1",
+          "fileSizeBytes": 25484515
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-al-mundhir-2-pdf-1",
+          "fileName": "تفسير ابن المنذر.pdf",
+          "originalName": "تفسير ابن المنذر.pdf",
+          "fileSizeBytes": 25484515,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%AA%D9%81%D8%B3%D9%8A%D8%B1%20%D8%A7%D8%A8%D9%86%20%D8%A7%D9%84%D9%85%D9%86%D8%B0%D8%B1.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
     },
@@ -32310,12 +32872,27 @@
         {
           "id": "book-abu-dawd-altyalsy-1-v-1",
           "number": "1",
-          "title": "مسند أبي داود الطيالسي (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%85%D8%B3%D9%86%D8%AF%20%D8%A3%D8%A8%D9%8A%20%D8%AF%D8%A7%D9%88%D8%AF%20%D8%A7%D9%84%D8%B7%D9%8A%D8%A7%D9%84%D8%B3%D9%8A%20204.pdf",
+          "pdfFileName": "مسند أبي داود الطيالسي 204.pdf",
+          "pdfAttachmentId": "book-abu-dawd-altyalsy-1-pdf-1",
+          "fileSizeBytes": 38048154
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-abu-dawd-altyalsy-1-pdf-1",
+          "fileName": "مسند أبي داود الطيالسي 204.pdf",
+          "originalName": "مسند أبي داود الطيالسي 204.pdf",
+          "fileSizeBytes": 38048154,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%85%D8%B3%D9%86%D8%AF%20%D8%A3%D8%A8%D9%8A%20%D8%AF%D8%A7%D9%88%D8%AF%20%D8%A7%D9%84%D8%B7%D9%8A%D8%A7%D9%84%D8%B3%D9%8A%20204.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
     },
@@ -32373,12 +32950,27 @@
         {
           "id": "book-yaqwb-alfswy-1-v-1",
           "number": "1",
-          "title": "المعرفة والتاريخ لأبي يوسف يعقوب الفسوي (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D9%88%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE%20%D9%84%D9%84%D9%81%D8%B3%D9%88%D9%8A277.pdf",
+          "pdfFileName": "المعرفة والتاريخ للفسوي277.pdf",
+          "pdfAttachmentId": "book-yaqwb-alfswy-1-pdf-1",
+          "fileSizeBytes": 34396514
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-yaqwb-alfswy-1-pdf-1",
+          "fileName": "المعرفة والتاريخ للفسوي277.pdf",
+          "originalName": "المعرفة والتاريخ للفسوي277.pdf",
+          "fileSizeBytes": 34396514,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D9%88%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE%20%D9%84%D9%84%D9%81%D8%B3%D9%88%D9%8A277.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
     },
@@ -32397,12 +32989,27 @@
         {
           "id": "book-yahya-ibn-main-3-v-1",
           "number": "1",
-          "title": "تاريخ الإمام يحيى ابن معين برواية الدوري (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE%20%D8%A7%D8%A8%D9%86%20%D9%85%D8%B9%D9%8A%D9%86%20%D8%B1%D9%88%D8%A7%D9%8A%D8%A9%20%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20.pdf",
+          "pdfFileName": "تاريخ ابن معين رواية الدوري .pdf",
+          "pdfAttachmentId": "book-yahya-ibn-main-3-pdf-1",
+          "fileSizeBytes": 32250388
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-yahya-ibn-main-3-pdf-1",
+          "fileName": "تاريخ ابن معين رواية الدوري .pdf",
+          "originalName": "تاريخ ابن معين رواية الدوري .pdf",
+          "fileSizeBytes": 32250388,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE%20%D8%A7%D8%A8%D9%86%20%D9%85%D8%B9%D9%8A%D9%86%20%D8%B1%D9%88%D8%A7%D9%8A%D8%A9%20%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
     },
@@ -33830,18 +34437,53 @@
       "primaryCategory": "tafsir-quran",
       "secondaryCategories": [],
       "summary": "كتاب «تيسير الكريم الرحمن في تفسير كلام المنان» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 2,
+      "volumesCountLabel": "مجلدان",
       "volumes": [
         {
           "id": "book-unknown-8-v-1",
           "number": "1",
-          "title": "تيسير الكريم الرحمن في تفسير كلام المنان (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الجزء الأول من الملف",
+          "pdfAttachmentId": "book-unknown-8-pdf-1",
+          "pdfFileName": "51975-part1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/51975-part1.pdf",
+          "fileSizeBytes": 41842885,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-unknown-8-v-2",
+          "number": "2",
+          "title": "الجزء الثاني من الملف",
+          "pdfAttachmentId": "book-unknown-8-pdf-2",
+          "pdfFileName": "51975-part2.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/51975-part2.pdf",
+          "fileSizeBytes": 10609649,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-8-pdf-1",
+          "fileName": "51975-part1.pdf",
+          "originalName": "51975-part1.pdf",
+          "fileSizeBytes": 41842885,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/51975-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-unknown-8-pdf-2",
+          "fileName": "51975-part2.pdf",
+          "originalName": "51975-part2.pdf",
+          "fileSizeBytes": 10609649,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/51975-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "لا ملفات ولا أغلفة في الدفعة؛ التفسير معروف بيقين لا لبس فيه للسعدي، ولا يوجد بهذا العنوان في مرجع الفهرس أو الإضافات."
@@ -34147,8 +34789,29 @@
           "status": "awaiting-pdf"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-18-pdf-1",
+          "fileName": "105930-part1.pdf",
+          "originalName": "105930-part1.pdf",
+          "fileSizeBytes": 41909913,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/105930-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-unknown-18-pdf-2",
+          "fileName": "105930-part2.pdf",
+          "originalName": "105930-part2.pdf",
+          "fileSizeBytes": 19981205,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/105930-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": true,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "لا ملفات ولا صور غلاف ولا تعليقات ولا نص في الدفعة؛ العنوان رمزي (105930.pdf) فتعذر إثبات العنوان والمؤلف والقسم."
@@ -34168,12 +34831,27 @@
         {
           "id": "book-unknown-19-v-1",
           "number": "1",
-          "title": "كتاب (ملف: 63140.pdf) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/63140.pdf",
+          "pdfFileName": "63140.pdf",
+          "pdfAttachmentId": "book-unknown-19-pdf-1",
+          "fileSizeBytes": 31242102
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-19-pdf-1",
+          "fileName": "63140.pdf",
+          "originalName": "63140.pdf",
+          "fileSizeBytes": 31242102,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/63140.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": true,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "لا ملفات ولا صور غلاف ولا تعليق ولا نص في المدخلات، فتعذر إثبات العنوان والمؤلف والقسم من داخل الكتاب"
@@ -34287,18 +34965,113 @@
       "primaryCategory": "tafsir-quran",
       "secondaryCategories": [],
       "summary": "كتاب «المصباح المنير - المباركفوري» من مؤلفات المباركفوري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 5,
+      "volumesCountLabel": "5 مجلدات",
       "volumes": [
         {
           "id": "book-almbarkfwry-1-v-1",
           "number": "1",
-          "title": "المصباح المنير - المباركفوري (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الجزء الأول من الملف",
+          "pdfAttachmentId": "book-almbarkfwry-1-pdf-1",
+          "pdfFileName": "المصباح المنير - المباركفوري-part1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%B1%20-%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D9%81%D9%88%D8%B1%D9%8A-part1.pdf",
+          "fileSizeBytes": 41925625,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-almbarkfwry-1-v-2",
+          "number": "2",
+          "title": "الجزء الثاني من الملف",
+          "pdfAttachmentId": "book-almbarkfwry-1-pdf-2",
+          "pdfFileName": "المصباح المنير - المباركفوري-part2.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%B1%20-%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D9%81%D9%88%D8%B1%D9%8A-part2.pdf",
+          "fileSizeBytes": 41717710,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-almbarkfwry-1-v-3",
+          "number": "3",
+          "title": "الجزء الثالث من الملف",
+          "pdfAttachmentId": "book-almbarkfwry-1-pdf-3",
+          "pdfFileName": "المصباح المنير - المباركفوري-part3.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%B1%20-%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D9%81%D9%88%D8%B1%D9%8A-part3.pdf",
+          "fileSizeBytes": 41228111,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-almbarkfwry-1-v-4",
+          "number": "4",
+          "title": "الجزء الرابع من الملف",
+          "pdfAttachmentId": "book-almbarkfwry-1-pdf-4",
+          "pdfFileName": "المصباح المنير - المباركفوري-part4.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%B1%20-%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D9%81%D9%88%D8%B1%D9%8A-part4.pdf",
+          "fileSizeBytes": 41310664,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-almbarkfwry-1-v-5",
+          "number": "5",
+          "title": "الجزء الخامس من الملف",
+          "pdfAttachmentId": "book-almbarkfwry-1-pdf-5",
+          "pdfFileName": "المصباح المنير - المباركفوري-part5.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%B1%20-%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D9%81%D9%88%D8%B1%D9%8A-part5.pdf",
+          "fileSizeBytes": 14262752,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-almbarkfwry-1-pdf-1",
+          "fileName": "المصباح المنير - المباركفوري-part1.pdf",
+          "originalName": "المصباح المنير - المباركفوري-part1.pdf",
+          "fileSizeBytes": 41925625,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%B1%20-%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D9%81%D9%88%D8%B1%D9%8A-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-almbarkfwry-1-pdf-2",
+          "fileName": "المصباح المنير - المباركفوري-part2.pdf",
+          "originalName": "المصباح المنير - المباركفوري-part2.pdf",
+          "fileSizeBytes": 41717710,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%B1%20-%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D9%81%D9%88%D8%B1%D9%8A-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-almbarkfwry-1-pdf-3",
+          "fileName": "المصباح المنير - المباركفوري-part3.pdf",
+          "originalName": "المصباح المنير - المباركفوري-part3.pdf",
+          "fileSizeBytes": 41228111,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%B1%20-%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D9%81%D9%88%D8%B1%D9%8A-part3.pdf",
+          "volumeNumber": "الجزء الثالث من الملف",
+          "volumeTitle": "الجزء الثالث من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-almbarkfwry-1-pdf-4",
+          "fileName": "المصباح المنير - المباركفوري-part4.pdf",
+          "originalName": "المصباح المنير - المباركفوري-part4.pdf",
+          "fileSizeBytes": 41310664,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%B1%20-%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D9%81%D9%88%D8%B1%D9%8A-part4.pdf",
+          "volumeNumber": "الجزء الرابع من الملف",
+          "volumeTitle": "الجزء الرابع من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-almbarkfwry-1-pdf-5",
+          "fileName": "المصباح المنير - المباركفوري-part5.pdf",
+          "originalName": "المصباح المنير - المباركفوري-part5.pdf",
+          "fileSizeBytes": 14262752,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B5%D8%A8%D8%A7%D8%AD%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%B1%20-%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D9%81%D9%88%D8%B1%D9%8A-part5.pdf",
+          "volumeNumber": "الجزء الخامس من الملف",
+          "volumeTitle": "الجزء الخامس من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
     },
@@ -36512,18 +37285,53 @@
       "primaryCategory": "aqeedah-tawheed",
       "secondaryCategories": [],
       "summary": "كتاب «كتاب (ملف: 37904.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 2,
+      "volumesCountLabel": "مجلدان",
       "volumes": [
         {
           "id": "book-unknown-81-v-1",
           "number": "1",
-          "title": "كتاب (ملف: 37904.pdf) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الجزء الأول من الملف",
+          "pdfAttachmentId": "book-unknown-81-pdf-1",
+          "pdfFileName": "37904-part1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part1.pdf",
+          "fileSizeBytes": 41838740,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-unknown-81-v-2",
+          "number": "2",
+          "title": "الجزء الثاني من الملف",
+          "pdfAttachmentId": "book-unknown-81-pdf-2",
+          "pdfFileName": "37904-part2.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part2.pdf",
+          "fileSizeBytes": 923589,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-81-pdf-1",
+          "fileName": "37904-part1.pdf",
+          "originalName": "37904-part1.pdf",
+          "fileSizeBytes": 41838740,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-unknown-81-pdf-2",
+          "fileName": "37904-part2.pdf",
+          "originalName": "37904-part2.pdf",
+          "fileSizeBytes": 923589,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": true,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "لا ملف مرفق ولا غلاف ولا تعليق ولا نص؛ اسم الملف رقمي (37904.pdf) فلا يمكن إثبات العنوان أو المؤلف أو القسم"
@@ -36543,12 +37351,27 @@
         {
           "id": "book-unknown-82-v-1",
           "number": "1",
-          "title": "كتاب (ملف: 61667.pdf) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/61667.pdf",
+          "pdfFileName": "61667.pdf",
+          "pdfAttachmentId": "book-unknown-82-pdf-1",
+          "fileSizeBytes": 21783276
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-82-pdf-1",
+          "fileName": "61667.pdf",
+          "originalName": "61667.pdf",
+          "fileSizeBytes": 21783276,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/61667.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": true,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "لا ملف ولا غلاف ولا تعليق ولا نص؛ العنوان والمؤلف والقسم كلها غير مثبتة."
@@ -36568,12 +37391,27 @@
         {
           "id": "book-unknown-83-v-1",
           "number": "1",
-          "title": "كتاب (ملف: 45891.pdf) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/45891.pdf",
+          "pdfFileName": "45891.pdf",
+          "pdfAttachmentId": "book-unknown-83-pdf-1",
+          "fileSizeBytes": 34468845
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-83-pdf-1",
+          "fileName": "45891.pdf",
+          "originalName": "45891.pdf",
+          "fileSizeBytes": 34468845,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/45891.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": true,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "لا ملفات ولا صور غلاف ولا نص ولا تعليق؛ اسم الملف رقمي فقط، فلا يمكن إثبات العنوان أو المؤلف أو القسم"
@@ -37348,12 +38186,27 @@
         {
           "id": "book-unknown-138-v-1",
           "number": "1",
-          "title": "مجموع الفتاوى والرسائل (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%85%D8%AC%D9%85%D9%88%D8%B9%20%D8%A7%D9%84%D9%81%D8%AA%D8%A7%D9%88%D9%89%20%D9%88%D8%A7%D9%84%D8%B1%D8%B3%D8%A7%D8%A6%D9%84.pdf",
+          "pdfFileName": "مجموع الفتاوى والرسائل.pdf",
+          "pdfAttachmentId": "book-unknown-138-pdf-1",
+          "fileSizeBytes": 25336873
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-138-pdf-1",
+          "fileName": "مجموع الفتاوى والرسائل.pdf",
+          "originalName": "مجموع الفتاوى والرسائل.pdf",
+          "fileSizeBytes": 25336873,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%85%D8%AC%D9%85%D9%88%D8%B9%20%D8%A7%D9%84%D9%81%D8%AA%D8%A7%D9%88%D9%89%20%D9%88%D8%A7%D9%84%D8%B1%D8%B3%D8%A7%D8%A6%D9%84.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": true,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "لا ملفات ولا صور غلاف ولا تعليقات في الدفعة، والعنوان عام؛ يوجد في الفهرس كتاب بنفس العنوان لعبد الله بن عبد الرحمن أبا بطين لكن لا دليل أن هذه النسخة له، فيلزم فحص الملف أو الغلاف لتحديد المؤلف."
@@ -37526,18 +38379,53 @@
       "primaryCategory": "aqeedah-tawheed",
       "secondaryCategories": [],
       "summary": "كتاب «كتاب (ملف: frfes.compressed.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 2,
+      "volumesCountLabel": "مجلدان",
       "volumes": [
         {
           "id": "book-unknown-155-v-1",
           "number": "1",
-          "title": "كتاب (ملف: frfes.compressed.pdf) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الجزء الأول من الملف",
+          "pdfAttachmentId": "book-unknown-155-pdf-1",
+          "pdfFileName": "frfes.compressed-part1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/frfes.compressed-part1.pdf",
+          "fileSizeBytes": 41815873,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-unknown-155-v-2",
+          "number": "2",
+          "title": "الجزء الثاني من الملف",
+          "pdfAttachmentId": "book-unknown-155-pdf-2",
+          "pdfFileName": "frfes.compressed-part2.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/frfes.compressed-part2.pdf",
+          "fileSizeBytes": 31147336,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-155-pdf-1",
+          "fileName": "frfes.compressed-part1.pdf",
+          "originalName": "frfes.compressed-part1.pdf",
+          "fileSizeBytes": 41815873,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/frfes.compressed-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-unknown-155-pdf-2",
+          "fileName": "frfes.compressed-part2.pdf",
+          "originalName": "frfes.compressed-part2.pdf",
+          "fileSizeBytes": 31147336,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/frfes.compressed-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": true,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "لا ملف ولا غلاف ولا نص ولا تعليق في المدخلات (files فارغة) — تعذّر إثبات العنوان والمؤلف والقسم"
@@ -37675,12 +38563,27 @@
         {
           "id": "book-unknown-175-v-1",
           "number": "1",
-          "title": "الفصول في الأصول إلزاما لذوي البدع (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%A7%D9%84%D9%81%D8%B5%D9%88%D9%84_%D9%81%D9%8A_%D8%A7%D9%84%D8%A3%D8%B5%D9%88%D9%84_%D8%A5%D9%84%D8%B2%D8%A7%D9%85%D8%A7_%D9%84%D8%B0%D9%88%D9%8A_%D8%A7%D9%84%D8%A8%D8%AF%D8%B9.pdf",
+          "pdfFileName": "الفصول_في_الأصول_إلزاما_لذوي_البدع.pdf",
+          "pdfAttachmentId": "book-unknown-175-pdf-1",
+          "fileSizeBytes": 40039727
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-175-pdf-1",
+          "fileName": "الفصول_في_الأصول_إلزاما_لذوي_البدع.pdf",
+          "originalName": "الفصول_في_الأصول_إلزاما_لذوي_البدع.pdf",
+          "fileSizeBytes": 40039727,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%A7%D9%84%D9%81%D8%B5%D9%88%D9%84_%D9%81%D9%8A_%D8%A7%D9%84%D8%A3%D8%B5%D9%88%D9%84_%D8%A5%D9%84%D8%B2%D8%A7%D9%85%D8%A7_%D9%84%D8%B0%D9%88%D9%8A_%D8%A7%D9%84%D8%A8%D8%AF%D8%B9.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": true,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "لا ملف ولا غلاف ولا تعليق؛ المؤلف غير مثبت."
@@ -37997,12 +38900,27 @@
         {
           "id": "book-unknown-181-v-1",
           "number": "1",
-          "title": "الجامع في عقائد ورسائل اهل السنة والأثر (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "status": "pdf-attached",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%A7%D9%84%D8%AC%D8%A7%D9%85%D8%B9_%D9%81%D9%8A_%D8%B9%D9%82%D8%A7%D8%A6%D8%AF_%D9%88%D8%B1%D8%B3%D8%A7%D8%A6%D9%84_%D8%A3%D9%87%D9%84_%D8%A7%D9%84%D8%B3%D9%86%D8%A9.pdf",
+          "pdfFileName": "الجامع_في_عقائد_ورسائل_أهل_السنة.pdf",
+          "pdfAttachmentId": "book-unknown-181-pdf-1",
+          "fileSizeBytes": 28553252
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-181-pdf-1",
+          "fileName": "الجامع_في_عقائد_ورسائل_أهل_السنة.pdf",
+          "originalName": "الجامع_في_عقائد_ورسائل_أهل_السنة.pdf",
+          "fileSizeBytes": 28553252,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%A7%D9%84%D8%AC%D8%A7%D9%85%D8%B9_%D9%81%D9%8A_%D8%B9%D9%82%D8%A7%D8%A6%D8%AF_%D9%88%D8%B1%D8%B3%D8%A7%D8%A6%D9%84_%D8%A3%D9%87%D9%84_%D8%A7%D9%84%D8%B3%D9%86%D8%A9.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": true,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "لا ملفات ولا صور غلاف ولا تعليقات ولا نص في الدفعة؛ تعذر إثبات المؤلف (والعنوان والقسم من الاسم الحالي فقط)."
@@ -39447,18 +40365,6 @@
       "cardColorHex": "#1C3D7A"
     },
     {
-      "id": "abd-al-rahman-al-dawsari",
-      "name": "الشيخ عبد الرحمن الدوسري",
-      "shortName": "عبد الرحمن الدوسري",
-      "deathYear": "ت 1399هـ",
-      "specialties": [
-        "العقيدة والتوحيد",
-        "الردود والمناظرات"
-      ],
-      "bio": "الداعية المفسر صاحب الأجوبة المفيدة في مهمات العقيدة.",
-      "cardColorHex": "#0D6E5B"
-    },
-    {
       "id": "hamud-al-shuaybi",
       "name": "الشيخ حمود بن عقلاء الشعيبي",
       "shortName": "حمود بن عقلاء الشعيبي",
@@ -40485,5 +41391,5 @@
       "updatedAt": "2026-12-08T12:32:04.901Z"
     }
   },
-  "patchesVersion": 3
+  "patchesVersion": 5
 }

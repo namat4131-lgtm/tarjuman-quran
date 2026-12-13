@@ -57,7 +57,7 @@ interface UploadSessionMeta {
 }
 
 const DB_SCHEMA_VERSION = 2;
-const LIBRARY_PATCHES_VERSION = 3;
+const LIBRARY_PATCHES_VERSION = 5;
 const DATA_ROOT = path.resolve(process.cwd(), 'data');
 const LIBRARY_DB_FILE = path.join(DATA_ROOT, 'islamicLibrary.json');
 const LIBRARY_PDF_DIR = path.join(DATA_ROOT, 'library-pdfs');
@@ -86,11 +86,34 @@ const AUTHOR_PALETTE = [
 ];
 const CATEGORY_MAP = new Map(LIBRARY_CATEGORIES.map((c) => [c.id, c]));
 
+const PERMANENTLY_REMOVED_AUTHOR_IDS = new Set([
+  'abu-hamzah-al-muhajir',
+  'abd-al-rahman-al-dawsari'
+]);
+
+const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
+  'book-muhammad-ibn-abd-al-wahhab-5',
+  'book-muhammad-ibn-abd-al-wahhab-27',
+  'book-muhammad-ibn-abd-al-wahhab-28',
+  'book-abd-al-rahman-al-dawsari-1',
+  'book-abd-al-rahman-al-dawsari-2',
+  'book-abd-al-rahman-al-dawsari-3',
+  'book-abd-al-rahman-al-dawsari-4'
+]);
+
+const REMOVED_WAHHAB_NORM_TITLES = new Set([
+  normalizeLibraryArabic('مختصر السيرة النبوية'),
+  normalizeLibraryArabic('كشف الشبهات'),
+  normalizeLibraryArabic('الأصول الثلاثة والأصول الستة والقواعد الأربع')
+]);
+
 // Permanently deleted books that must never reappear after reload, restart, or re-import
-function isPermanentlyRemovedBook(title: string, authorId?: string): boolean {
+function isPermanentlyRemovedBook(title: string, authorId?: string, bookId?: string): boolean {
+  if (bookId && PERMANENTLY_REMOVED_BOOK_IDS.has(bookId)) return true;
+  if (authorId && PERMANENTLY_REMOVED_AUTHOR_IDS.has(authorId)) return true;
   const normTitle = normalizeLibraryArabic(title || '');
   if (normTitle.includes('هموم والام') || normTitle.includes('هموم الام')) return true;
-  if (authorId === 'abu-hamzah-al-muhajir') return true;
+  if (authorId === 'muhammad-ibn-abd-al-wahhab' && REMOVED_WAHHAB_NORM_TITLES.has(normTitle)) return true;
   return false;
 }
 
@@ -161,7 +184,7 @@ function purgePermanentlyRemovedBooks(db: PersistedLibraryDb): boolean {
   const removedBookIds = new Set<string>();
 
   const nextBooks = db.books.filter((book) => {
-    if (isPermanentlyRemovedBook(book.title, book.authorId)) {
+    if (isPermanentlyRemovedBook(book.title, book.authorId, book.id)) {
       removedBookIds.add(book.id);
       modified = true;
       return false;
@@ -181,10 +204,10 @@ function purgePermanentlyRemovedBooks(db: PersistedLibraryDb): boolean {
     }
   }
 
-  // Remove orphaned author if their sole book was permanently deleted
+  // Remove orphaned author if their books were permanently deleted
   const activeAuthorIds = new Set(db.books.map((b) => b.authorId));
   const nextAuthors = db.authors.filter((a) => {
-    if (a.id === 'abu-hamzah-al-muhajir' && !activeAuthorIds.has(a.id)) {
+    if (PERMANENTLY_REMOVED_AUTHOR_IDS.has(a.id) && !activeAuthorIds.has(a.id)) {
       modified = true;
       return false;
     }
@@ -461,12 +484,12 @@ function loadOrSeedLibraryDb(): PersistedLibraryDb {
       version: DB_SCHEMA_VERSION,
       patchesVersion: LIBRARY_PATCHES_VERSION,
       updatedAt: new Date().toISOString(),
-      books: LIBRARY_BOOKS_SEED.filter((b) => !isPermanentlyRemovedBook(b.title, b.authorId)).map((b) => ({
+      books: LIBRARY_BOOKS_SEED.filter((b) => !isPermanentlyRemovedBook(b.title, b.authorId, b.id)).map((b) => ({
         ...b,
         volumes: b.volumes.map((v) => ({ ...v })),
         pdfAttachments: [...b.pdfAttachments]
       })),
-      authors: LIBRARY_AUTHORS_SEED.filter((a) => a.id !== 'abu-hamzah-al-muhajir').map((a) => ({
+      authors: LIBRARY_AUTHORS_SEED.filter((a) => !PERMANENTLY_REMOVED_AUTHOR_IDS.has(a.id)).map((a) => ({
         ...a,
         specialties: [...a.specialties]
       })),
@@ -494,7 +517,7 @@ function loadOrSeedLibraryDb(): PersistedLibraryDb {
   }
   const authorIds = new Set(existing.authors.map((a) => a.id));
   for (const seedAuthor of LIBRARY_AUTHORS_SEED) {
-    if (seedAuthor.id === 'abu-hamzah-al-muhajir') continue;
+    if (PERMANENTLY_REMOVED_AUTHOR_IDS.has(seedAuthor.id)) continue;
     if (!authorIds.has(seedAuthor.id)) {
       existing.authors.push({ ...seedAuthor, specialties: [...seedAuthor.specialties] });
       changed = true;
@@ -502,7 +525,7 @@ function loadOrSeedLibraryDb(): PersistedLibraryDb {
   }
   const bookIds = new Set(existing.books.map((b) => b.id));
   for (const seedBook of LIBRARY_BOOKS_SEED) {
-    if (isPermanentlyRemovedBook(seedBook.title, seedBook.authorId)) continue;
+    if (isPermanentlyRemovedBook(seedBook.title, seedBook.authorId, seedBook.id)) continue;
     if (!bookIds.has(seedBook.id)) {
       existing.books.push({
         ...seedBook,
@@ -576,7 +599,7 @@ function finalizeLibraryDbInMemory(db: PersistedLibraryDb): PersistedLibraryDb {
   }
   const authorIds = new Set(db.authors.map((a) => a.id));
   for (const seedAuthor of LIBRARY_AUTHORS_SEED) {
-    if (seedAuthor.id === 'abu-hamzah-al-muhajir') continue;
+    if (PERMANENTLY_REMOVED_AUTHOR_IDS.has(seedAuthor.id)) continue;
     if (!authorIds.has(seedAuthor.id)) {
       db.authors.push({ ...seedAuthor, specialties: [...seedAuthor.specialties] });
       authorIds.add(seedAuthor.id);
@@ -584,7 +607,7 @@ function finalizeLibraryDbInMemory(db: PersistedLibraryDb): PersistedLibraryDb {
   }
   const bookIds = new Set(db.books.map((b) => b.id));
   for (const seedBook of LIBRARY_BOOKS_SEED) {
-    if (isPermanentlyRemovedBook(seedBook.title, seedBook.authorId)) continue;
+    if (isPermanentlyRemovedBook(seedBook.title, seedBook.authorId, seedBook.id)) continue;
     if (!bookIds.has(seedBook.id)) {
       db.books.push({
         ...seedBook,
@@ -618,7 +641,7 @@ function applyRemoteLibraryPatches(
   for (const srcAuthors of [additions?.authors, reviewUpdates?.newAuthors]) {
     if (!Array.isArray(srcAuthors)) continue;
     for (const a of srcAuthors) {
-      if (!a?.id || a.id === 'abu-hamzah-al-muhajir' || authorById.has(a.id)) continue;
+      if (!a?.id || PERMANENTLY_REMOVED_AUTHOR_IDS.has(a.id) || authorById.has(a.id)) continue;
       const authorRecord: LibraryAuthorRecord = {
         ...a,
         specialties: Array.isArray(a.specialties) && a.specialties.length > 0 ? [...a.specialties] : ['العلوم الشرعية'],
@@ -634,7 +657,7 @@ function applyRemoteLibraryPatches(
   const transientlyAddedIds = new Set<string>();
   if (Array.isArray(additions?.books)) {
     for (const b of additions.books) {
-      if (!b?.id || isPermanentlyRemovedBook(b.title, b.authorId)) continue;
+      if (!b?.id || isPermanentlyRemovedBook(b.title, b.authorId, b.id)) continue;
       const existing = bookById.get(b.id);
       if (existing) {
         if (!Array.isArray(existing.pdfAttachments)) existing.pdfAttachments = [];

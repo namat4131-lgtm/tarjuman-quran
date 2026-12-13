@@ -34,11 +34,7 @@ import {
   getShuffledOptionsForSession,
   getCategoryTitle,
   getDifficultyTitle,
-  loadLeaderboardEntries,
   upsertLeaderboardScore,
-  getCurrentWeekKey,
-  getCurrentMonthKey,
-  getRankTitle,
   areQuestionsSemanticallySimilar,
   mapImportedRecordToQuizQuestion
 } from '../data/quizData';
@@ -227,51 +223,6 @@ export const QuizView: React.FC<QuizViewProps> = ({ theme = 'dark', onBack }) =>
     [userId, activeQuestionPool, soloCategory, soloDifficulty, soloCount, repRevision]
   );
 
-  // Leaderboard State
-  const [leaderboardPeriod, setLeaderboardPeriod] = useState<'all' | 'week' | 'month'>('all');
-  const [leaderboardRows, setLeaderboardRows] = useState(() => loadLeaderboardEntries());
-
-  const rankedLeaderboard = useMemo(() => {
-    const wk = getCurrentWeekKey();
-    const mk = getCurrentMonthKey();
-
-    return leaderboardRows
-      .map((row) => {
-        const pts =
-          leaderboardPeriod === 'week'
-            ? row.weekKey === wk
-              ? row.weekPoints
-              : 0
-            : leaderboardPeriod === 'month'
-            ? row.monthKey === mk
-              ? row.monthPoints
-              : 0
-            : row.total;
-        return { ...row, points: pts };
-      })
-      .filter((r) => r.points > 0)
-      .sort(
-        (a, b) =>
-          b.points - a.points ||
-          String(a.updatedAt || '').localeCompare(String(b.updatedAt || ''))
-      )
-      .map((r, idx) => ({
-        ...r,
-        rank: idx + 1,
-        title: getRankTitle(idx + 1)
-      }));
-  }, [leaderboardRows, leaderboardPeriod]);
-
-  const currentUserRankRow = useMemo(() => {
-    const cleanCurrentName = trimOuterSpaces(playerName);
-    const byId = rankedLeaderboard.find((r) => r.userId === userId);
-    if (byId) return byId;
-    if (cleanCurrentName) {
-      return rankedLeaderboard.find((r) => trimOuterSpaces(r.name) === cleanCurrentName);
-    }
-    return rankedLeaderboard[0];
-  }, [rankedLeaderboard, userId, playerName]);
-
   // Solo Timer Effect
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
@@ -312,7 +263,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ theme = 'dark', onBack }) =>
     scoredSessionRef.current = soloSession.sessionId;
 
     const cleanName = resolveEnteredPlayerName() || 'لاعب';
-    const updated = upsertLeaderboardScore({
+    upsertLeaderboardScore({
       userId,
       name: cleanName,
       points: soloSession.score,
@@ -321,7 +272,6 @@ export const QuizView: React.FC<QuizViewProps> = ({ theme = 'dark', onBack }) =>
       sessionId: soloSession.sessionId,
       source: 'solo'
     });
-    setLeaderboardRows(updated);
     setRepRevision((r) => r + 1);
   }, [soloSession, userId, playerName]);
 
@@ -664,7 +614,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ theme = 'dark', onBack }) =>
     if (activeRoom.index + 1 >= activeRoom.questions.length) {
       const me = activeRoom.players.find((p) => p.playerKey === userId) || activeRoom.players[0];
       if (me) {
-        const nextLb = upsertLeaderboardScore({
+        upsertLeaderboardScore({
           userId,
           name: me.name || resolveEnteredPlayerName() || 'لاعب',
           points: me.points,
@@ -673,7 +623,6 @@ export const QuizView: React.FC<QuizViewProps> = ({ theme = 'dark', onBack }) =>
           sessionId: `room-${activeRoom.code}`,
           source: 'room'
         });
-        setLeaderboardRows(nextLb);
       }
       const updated: CustomRoom = { ...activeRoom, status: 'finished' };
       saveRooms(rooms.map((r) => (r.code === activeRoom.code ? updated : r)));
@@ -1423,7 +1372,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ theme = 'dark', onBack }) =>
         </div>
       ) : (
         /* =====================================================================
-           3. MAIN QUIZ LOBBY (Player Name + 3 Mode Tabs + Leaderboard)
+           3. MAIN QUIZ LOBBY (Player Name + 3 Mode Tabs)
            ===================================================================== */
         <div className="space-y-4">
           {/* Player Name Input Card */}
@@ -2231,134 +2180,11 @@ export const QuizView: React.FC<QuizViewProps> = ({ theme = 'dark', onBack }) =>
             </div>
           )}
 
-          {/* Note above Leaderboard */}
+          {/* General Quiz Note */}
           <p className={`text-[11px] leading-relaxed pt-1 px-1 ${mutedText}`}>
             كل سؤال مرفق بمرجعه الشرعي وشرحه. النقاط للتنافس المعرفي فقط، وليست رهانًا
             ماليًا ولا قابلة للتحويل إلى مال.
           </p>
-
-          {/* =================================================================
-              لوحة المتصدرين (Leaderboard Card)
-             ================================================================= */}
-          <section className={`rounded-[24px] border p-4 ${cardSurface}`}>
-            <div className="flex items-center gap-2 mb-3">
-              <Trophy className={`w-4 h-4 ${accentGoldText}`} />
-              <h2 className={`font-display text-lg font-bold ${sectionTitleText}`}>
-                🏆 لوحة المتصدرين
-              </h2>
-            </div>
-
-            <div className="flex gap-1.5 mb-3">
-              {[
-                { id: 'all' as const, label: 'الترتيب العام' },
-                { id: 'week' as const, label: 'هذا الأسبوع' },
-                { id: 'month' as const, label: 'هذا الشهر' }
-              ].map((period) => (
-                <button
-                  key={period.id}
-                  type="button"
-                  onClick={() => setLeaderboardPeriod(period.id)}
-                  className={`flex-1 py-2 rounded-xl text-[11.5px] font-bold border transition cursor-pointer ${
-                    leaderboardPeriod === period.id
-                      ? isLight
-                        ? 'bg-[#3d7259] border-[#325c49] text-white'
-                        : 'bg-[#1e382b] border-[#559472]/55 text-[#d8f3e5]'
-                      : isLight
-                      ? 'bg-stone-100 border-stone-200 text-stone-700 hover:bg-stone-200/70'
-                      : 'bg-white/[0.03] border-white/10 text-white/50 hover:text-white/75'
-                  }`}
-                >
-                  {period.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-2">
-              {rankedLeaderboard.slice(0, 30).map((row) => {
-                const cleanCurrentName = trimOuterSpaces(playerName);
-                const isMe =
-                  row.userId === userId ||
-                  (cleanCurrentName && trimOuterSpaces(row.name) === cleanCurrentName) ||
-                  (!cleanCurrentName && row.rank === 1);
-                const firstChar = (row.name || '؟').trim().charAt(0);
-
-                return (
-                  <div
-                    key={row.id}
-                    className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border ${
-                      isMe
-                        ? isLight
-                          ? 'bg-amber-50 border-amber-400'
-                          : 'bg-[#d4b483]/10 border-[#d4b483]/40'
-                        : subCardSurface
-                    }`}
-                  >
-                    <span
-                      className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-xs font-bold tabular-nums border ${
-                        row.rank === 1
-                          ? isLight
-                            ? 'bg-amber-200 text-amber-950 border-amber-500'
-                            : 'bg-[#d4b483]/20 text-[#ffe9b8] border-[#d4b483]/50'
-                          : row.rank <= 3
-                          ? isLight
-                            ? 'bg-stone-200 text-stone-800 border-stone-300'
-                            : 'bg-white/10 text-white/80 border-white/20'
-                          : isLight
-                          ? 'bg-stone-100 text-stone-600 border-stone-200'
-                          : 'bg-white/[0.04] text-white/50 border-white/10'
-                      }`}
-                    >
-                      {row.rank === 1 ? <Crown className="w-3.5 h-3.5" /> : row.rank}
-                    </span>
-
-                    <span
-                      className={`w-8 h-8 shrink-0 rounded-full border flex items-center justify-center text-xs font-bold ${
-                        isLight
-                          ? 'bg-[#e6f0eb] border-[#4d8464]/40 text-[#1f6b45]'
-                          : 'bg-[#1c2b23] border-[#559472]/35 text-[#8bc4a3]'
-                      }`}
-                    >
-                      {firstChar}
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <p className={`text-[13px] font-bold truncate ${headingText}`}>
-                        {row.name}
-                        {isMe && (
-                          <span className={`text-[10.5px] font-normal ${accentGoldText}`}>
-                            {' '}
-                            · أنت
-                          </span>
-                        )}
-                      </p>
-                      <p className={`text-[10.5px] truncate ${mutedText}`}>
-                        {row.title} · {row.correct} إجابة صحيحة
-                      </p>
-                    </div>
-
-                    <span
-                      data-no-dom-translate="true"
-                      className={`text-[13.5px] font-bold tabular-nums font-mono shrink-0 ${accentGoldText}`}
-                    >
-                      {row.points}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            {currentUserRankRow && (
-              <p className={`text-[11px] mt-3 leading-relaxed ${mutedText}`}>
-                ترتيبك الحالي: {currentUserRankRow.rank} من {rankedLeaderboard.length} —{' '}
-                {currentUserRankRow.title} · {currentUserRankRow.points} نقطة.
-              </p>
-            )}
-
-            <p className={`text-[10.5px] mt-2 leading-relaxed ${mutedText}`}>
-              الترتيب تنازلي بالنقاط، وعند التساوي يتقدم من سجّل نقاطه أولًا. لا تُحتسب
-              النقاط مرتين، ولا يستطيع المستخدم تعديل نقاطه من الواجهة.
-            </p>
-          </section>
         </div>
       )}
 

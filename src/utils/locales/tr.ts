@@ -600,8 +600,6 @@ export const TR_LOCALE_PACK: LocalePack = {
     'عرض النتيجة النهائية': 'Nihai Sonucu Gör',
     'عرض النتيجة النهائية للغرفة': 'Oda Nihai Sonuçlarını Gör',
     'السؤال التالي': 'Sonraki Soru',
-    'لوحة المتصدرين': 'Liderlik Tablosu',
-    'الترتيب العام': 'Genel Sıralama',
     'هذا الأسبوع': 'Bu Hafta',
     'هذا الشهر': 'Bu Ay',
     'خروج من الغرفة': 'Odadan Çık',

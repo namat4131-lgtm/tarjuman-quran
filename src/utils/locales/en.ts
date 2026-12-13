@@ -600,8 +600,6 @@ export const EN_LOCALE_PACK: LocalePack = {
     'عرض النتيجة النهائية': 'View Final Score',
     'عرض النتيجة النهائية للغرفة': 'View Room Final Results',
     'السؤال التالي': 'Next Question',
-    'لوحة المتصدرين': 'Leaderboard',
-    'الترتيب العام': 'Overall Ranking',
     'هذا الأسبوع': 'This Week',
     'هذا الشهر': 'This Month',
     'خروج من الغرفة': 'Leave Room',

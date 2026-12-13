@@ -44,6 +44,21 @@ function makeSlugId(authorId: string, index: number): string {
   return `book-${authorId}-${index + 1}`;
 }
 
+const PERMANENTLY_REMOVED_SEED_AUTHOR_IDS = new Set([
+  'abu-hamzah-al-muhajir',
+  'abd-al-rahman-al-dawsari'
+]);
+
+const PERMANENTLY_REMOVED_SEED_BOOK_IDS = new Set([
+  'book-muhammad-ibn-abd-al-wahhab-5',
+  'book-muhammad-ibn-abd-al-wahhab-27',
+  'book-muhammad-ibn-abd-al-wahhab-28',
+  'book-abd-al-rahman-al-dawsari-1',
+  'book-abd-al-rahman-al-dawsari-2',
+  'book-abd-al-rahman-al-dawsari-3',
+  'book-abd-al-rahman-al-dawsari-4'
+]);
+
 function buildSeedData(): {
   authors: LibraryAuthorRecord[];
   books: LibraryBookRecord[];
@@ -53,6 +68,10 @@ function buildSeedData(): {
   const books: LibraryBookRecord[] = [];
 
   for (const group of ALL_AUTHOR_GROUPS) {
+    if (PERMANENTLY_REMOVED_SEED_AUTHOR_IDS.has(group.id)) {
+      continue;
+    }
+
     authors.push({
       id: group.id,
       name: group.name,
@@ -65,6 +84,9 @@ function buildSeedData(): {
 
     group.books.forEach((b, idx) => {
       const bookId = makeSlugId(group.id, idx);
+      if (PERMANENTLY_REMOVED_SEED_BOOK_IDS.has(bookId)) {
+        return;
+      }
       const status: BookFileStatus = b.needsReview ? 'needs-review' : 'awaiting-pdf';
       const volumes: LibraryVolumeItem[] =
         b.volumes && b.volumes.length > 0
