@@ -309,24 +309,6 @@
       "pending_files": []
     },
     {
-      "book_id": "book-muhammad-ibn-abd-al-wahhab-13",
-      "title": "مفيد المستفيد في كفر تارك التوحيد",
-      "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",
-      "repo": "tarjuman-library-2",
-      "status": "fully_linked",
-      "files": [
-        {
-          "part_label": "مفيد_المستفيد_في_كفر_تارك_التوحيد",
-          "file_name": "مفيد_المستفيد_في_كفر_تارك_التوحيد.pdf",
-          "uploaded_path": "مفيد_المستفيد_في_كفر_تارك_التوحيد.pdf",
-          "size_bytes": 11793696,
-          "post_id": "623",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/%D9%85%D9%81%D9%8A%D8%AF_%D8%A7%D9%84%D9%85%D8%B3%D8%AA%D9%81%D9%8A%D8%AF_%D9%81%D9%8A_%D9%83%D9%81%D8%B1_%D8%AA%D8%A7%D8%B1%D9%83_%D8%A7%D9%84%D8%AA%D9%88%D8%AD%D9%8A%D8%AF.pdf"
-        }
-      ],
-      "pending_files": []
-    },
-    {
       "book_id": "book-muhammad-ibn-abd-al-wahhab-15",
       "title": "رسالة في الرد على الرافضة",
       "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",

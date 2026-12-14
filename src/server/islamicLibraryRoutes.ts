@@ -57,7 +57,7 @@ interface UploadSessionMeta {
 }
 
 const DB_SCHEMA_VERSION = 2;
-const LIBRARY_PATCHES_VERSION = 8;
+const LIBRARY_PATCHES_VERSION = 9;
 const DATA_ROOT = path.resolve(process.cwd(), 'data');
 const LIBRARY_DB_FILE = path.join(DATA_ROOT, 'islamicLibrary.json');
 const LIBRARY_PDF_DIR = path.join(DATA_ROOT, 'library-pdfs');
@@ -88,25 +88,31 @@ const CATEGORY_MAP = new Map(LIBRARY_CATEGORIES.map((c) => [c.id, c]));
 
 const PERMANENTLY_REMOVED_AUTHOR_IDS = new Set([
   'abu-hamzah-al-muhajir',
-  'abd-al-rahman-al-dawsari'
+  'abd-al-rahman-al-dawsari',
+  'yaqwb-alfswy'
 ]);
 
 const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
   'book-muhammad-ibn-abd-al-wahhab-5',
+  'book-muhammad-ibn-abd-al-wahhab-13',
   'book-muhammad-ibn-abd-al-wahhab-27',
   'book-muhammad-ibn-abd-al-wahhab-28',
   'book-muhammad-ibn-abd-al-wahhab-30',
   'book-abd-al-rahman-al-dawsari-1',
   'book-abd-al-rahman-al-dawsari-2',
   'book-abd-al-rahman-al-dawsari-3',
-  'book-abd-al-rahman-al-dawsari-4'
+  'book-abd-al-rahman-al-dawsari-4',
+  'book-aba-butayn-3',
+  'book-yaqwb-alfswy-1',
+  'book-unknown-140'
 ]);
 
 const REMOVED_WAHHAB_NORM_TITLES = new Set([
   normalizeLibraryArabic('مختصر السيرة النبوية'),
   normalizeLibraryArabic('كشف الشبهات'),
   normalizeLibraryArabic('الأصول الثلاثة والأصول الستة والقواعد الأربع'),
-  normalizeLibraryArabic('مجموعة كتب الفقه للإمام محمد بن عبد الوهاب')
+  normalizeLibraryArabic('مجموعة كتب الفقه للإمام محمد بن عبد الوهاب'),
+  normalizeLibraryArabic('مفيد المستفيد في كفر تارك التوحيد')
 ]);
 
 // Permanently deleted books that must never reappear after reload, restart, or re-import

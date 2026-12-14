@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-13T18:05:15.086Z",
+  "updatedAt": "2026-12-14T08:29:21.118Z",
   "books": [
     {
       "id": "book-ibn-abi-yala-1",
@@ -681,45 +681,6 @@
           "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/%D9%85%D8%B3%D8%A7%D8%A6%D9%84%20%D8%A7%D9%84%D8%AC%D8%A7%D9%87%D9%84%D9%8A%D8%A9.pdf",
           "volumeNumber": "مسائل الجاهلية",
           "volumeTitle": "مسائل الجاهلية",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-muhammad-ibn-abd-al-wahhab-13",
-      "title": "مفيد المستفيد في كفر تارك التوحيد",
-      "alternativeTitles": [],
-      "authorId": "muhammad-ibn-abd-al-wahhab",
-      "authorName": "الإمام محمد بن عبد الوهاب التميمي النجدي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «مفيد المستفيد في كفر تارك التوحيد» من مؤلفات الإمام محمد بن عبد الوهاب التميمي النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-muhammad-ibn-abd-al-wahhab-13-v-1",
-          "number": "1",
-          "title": "مفيد المستفيد في كفر تارك التوحيد (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/%D9%85%D9%81%D9%8A%D8%AF_%D8%A7%D9%84%D9%85%D8%B3%D8%AA%D9%81%D9%8A%D8%AF_%D9%81%D9%8A_%D9%83%D9%81%D8%B1_%D8%AA%D8%A7%D8%B1%D9%83_%D8%A7%D9%84%D8%AA%D9%88%D8%AD%D9%8A%D8%AF.pdf",
-          "pdfFileName": "مفيد_المستفيد_في_كفر_تارك_التوحيد.pdf",
-          "pdfAttachmentId": "book-muhammad-ibn-abd-al-wahhab-13-pdf-1",
-          "fileSizeBytes": 11793696
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-muhammad-ibn-abd-al-wahhab-13-pdf-1",
-          "fileName": "مفيد_المستفيد_في_كفر_تارك_التوحيد.pdf",
-          "originalName": "مفيد_المستفيد_في_كفر_تارك_التوحيد.pdf",
-          "fileSizeBytes": 11793696,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-2/main/%D9%85%D9%81%D9%8A%D8%AF_%D8%A7%D9%84%D9%85%D8%B3%D8%AA%D9%81%D9%8A%D8%AF_%D9%81%D9%8A_%D9%83%D9%81%D8%B1_%D8%AA%D8%A7%D8%B1%D9%83_%D8%A7%D9%84%D8%AA%D9%88%D8%AD%D9%8A%D8%AF.pdf",
-          "volumeNumber": "مفيد_المستفيد_في_كفر_تارك_التوحيد",
-          "volumeTitle": "مفيد_المستفيد_في_كفر_تارك_التوحيد",
           "uploadedAt": "2026-12-08T00:00:00.000Z"
         }
       ],
@@ -25925,49 +25886,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-aba-butayn-3",
-      "title": "الانتصار لحزب الله الموحدين والرد على من جادل عن المشركين",
-      "alternativeTitles": [
-        "الانتصار لحزب الله الموحدين والرد على المجادل عن المشركين"
-      ],
-      "authorId": "aba-butayn",
-      "authorName": "الشيخ عبد الله بن عبد الرحمن أبا بطين النجدي",
-      "primaryCategory": "rudud-munazarat",
-      "secondaryCategories": [
-        "aqeedah-tawheed"
-      ],
-      "summary": "كتاب «الانتصار لحزب الله الموحدين والرد على من جادل عن المشركين» من مؤلفات الشيخ عبد الله بن عبد الرحمن أبا بطين النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-aba-butayn-3-v-1",
-          "number": "1",
-          "title": "الانتصار لحزب الله الموحدين والرد على من جادل عن المشركين",
-          "pdfAttachmentId": "book-unknown-140-pdf-1",
-          "pdfFileName": "كتاب الانتصار لحزب الله الموحدين .pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%83%D8%AA%D8%A7%D8%A8%20%D8%A7%D9%84%D8%A7%D9%86%D8%AA%D8%B5%D8%A7%D8%B1%20%D9%84%D8%AD%D8%B2%D8%A8%20%D8%A7%D9%84%D9%84%D9%87%20%D8%A7%D9%84%D9%85%D9%88%D8%AD%D8%AF%D9%8A%D9%86%20.pdf",
-          "fileSizeBytes": 5423793,
-          "status": "pdf-attached"
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-140-pdf-1",
-          "fileName": "كتاب الانتصار لحزب الله الموحدين .pdf",
-          "originalName": "كتاب الانتصار لحزب الله الموحدين .pdf",
-          "fileSizeBytes": 5423793,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%83%D8%AA%D8%A7%D8%A8%20%D8%A7%D9%84%D8%A7%D9%86%D8%AA%D8%B5%D8%A7%D8%B1%20%D9%84%D8%AD%D8%B2%D8%A8%20%D8%A7%D9%84%D9%84%D9%87%20%D8%A7%D9%84%D9%85%D9%88%D8%AD%D8%AF%D9%8A%D9%86%20.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-aba-butayn-4",
       "title": "الرد على البردة",
       "alternativeTitles": [],
@@ -32690,45 +32608,6 @@
           "volumeNumber": "",
           "volumeTitle": "",
           "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-12-08T00:00:00.000Z"
-    },
-    {
-      "id": "book-yaqwb-alfswy-1",
-      "title": "المعرفة والتاريخ لأبي يوسف يعقوب الفسوي",
-      "alternativeTitles": [],
-      "authorId": "yaqwb-alfswy",
-      "authorName": "يعقوب الفسوي",
-      "primaryCategory": "history-tarajim",
-      "secondaryCategories": [],
-      "summary": "كتاب «المعرفة والتاريخ لأبي يوسف يعقوب الفسوي» من مؤلفات يعقوب الفسوي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-yaqwb-alfswy-1-v-1",
-          "number": "1",
-          "title": "الملف الكامل",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D9%88%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE%20%D9%84%D9%84%D9%81%D8%B3%D9%88%D9%8A277.pdf",
-          "pdfFileName": "المعرفة والتاريخ للفسوي277.pdf",
-          "pdfAttachmentId": "book-yaqwb-alfswy-1-pdf-1",
-          "fileSizeBytes": 34396514
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-yaqwb-alfswy-1-pdf-1",
-          "fileName": "المعرفة والتاريخ للفسوي277.pdf",
-          "originalName": "المعرفة والتاريخ للفسوي277.pdf",
-          "fileSizeBytes": 34396514,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D9%88%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE%20%D9%84%D9%84%D9%81%D8%B3%D9%88%D9%8A277.pdf",
-          "volumeNumber": "الملف الكامل",
-          "volumeTitle": "الملف الكامل",
-          "uploadedAt": "2026-12-13T00:00:00.000Z"
         }
       ],
       "status": "pdf-attached",
@@ -40727,17 +40606,6 @@
       "cardColorHex": "#733B87"
     },
     {
-      "id": "yaqwb-alfswy",
-      "name": "يعقوب الفسوي",
-      "shortName": "يعقوب الفسوي",
-      "deathYear": "",
-      "specialties": [
-        "التاريخ والتراجم"
-      ],
-      "bio": "",
-      "cardColorHex": "#7F2944"
-    },
-    {
       "id": "alshmy",
       "name": "السهمي",
       "shortName": "السهمي",
@@ -41130,5 +40998,5 @@
       "updatedAt": "2026-12-08T12:32:04.901Z"
     }
   },
-  "patchesVersion": 6
+  "patchesVersion": 9
 }

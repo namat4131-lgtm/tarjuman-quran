@@ -1445,6 +1445,213 @@ export function createApiRouter() {
     res.json({ ok: true, page: rawPage, source: result.source, ayahs: result.ayahs });
   });
 
+  const ALLOWED_SHARE_AUDIO_FOLDERS = new Set<string>([
+    'Alafasy_128kbps',
+    'Husary_128kbps',
+    'Minshawy_Murattal_128kbps',
+    'Maher_AlMuaiqly_64kbps',
+    'Abdul_Basit_Murattal_192kbps',
+    'Abdurrahmaan_As-Sudais_192kbps',
+    'Saood_ash-Shuraym_128kbps',
+    'Yasser_Ad-Dussary_128kbps',
+    'Abu_Bakr_Ash-Shaatree_128kbps',
+    'Ghamadi_40kbps',
+    'Hudhaify_128kbps',
+    'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net',
+    'Nasser_Alqatami_128kbps',
+    'Fares_Abbad_64kbps',
+    'Ali_Jaber_64kbps',
+    'Muhammad_Ayyoub_128kbps',
+    'Hani_Rifai_192kbps',
+    'Salaah_AbdulRahman_Bukhatir_128kbps',
+    'Abdullaah_3awwaad_Al-Juhaynee_128kbps',
+    'Mohammad_al_Tablaway_128kbps'
+  ]);
+
+  const SHARE_AUDIO_CACHE = new Map<string, { buf: Buffer; cachedAt: number }>();
+  const MAX_SHARE_AUDIO_CACHE_ITEMS = 32;
+
+  function stripMp3Id3Tags(raw: Buffer): Buffer {
+    let start = 0;
+    let end = raw.length;
+    if (
+      raw.length >= 10 &&
+      raw[0] === 0x49 &&
+      raw[1] === 0x44 &&
+      raw[2] === 0x33
+    ) {
+      const flags = raw[5];
+      const tagSize =
+        ((raw[6] & 0x7f) << 21) |
+        ((raw[7] & 0x7f) << 14) |
+        ((raw[8] & 0x7f) << 7) |
+        (raw[9] & 0x7f);
+      const footerSize = (flags & 0x10) !== 0 ? 10 : 0;
+      const candidateStart = 10 + tagSize + footerSize;
+      if (candidateStart < end) {
+        start = candidateStart;
+      }
+    }
+    if (
+      end - start >= 128 &&
+      raw[end - 128] === 0x54 &&
+      raw[end - 127] === 0x41 &&
+      raw[end - 126] === 0x47
+    ) {
+      end -= 128;
+    }
+    return raw.subarray(start, end);
+  }
+
+  async function fetchSingleAyahMp3(
+    folder: string,
+    surah: number,
+    ayah: number
+  ): Promise<Buffer> {
+    const sss = String(surah).padStart(3, '0');
+    const aaa = String(ayah).padStart(3, '0');
+    const foldersToTry =
+      folder === 'Alafasy_128kbps' ? [folder] : [folder, 'Alafasy_128kbps'];
+
+    let lastError = 'Upstream audio unavailable';
+    for (const candidateFolder of foldersToTry) {
+      if (!ALLOWED_SHARE_AUDIO_FOLDERS.has(candidateFolder)) continue;
+      const upstreamUrl = `https://everyayah.com/data/${candidateFolder}/${sss}${aaa}.mp3`;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const upstreamRes = await fetch(upstreamUrl, {
+          signal: controller.signal,
+          headers: { 'User-Agent': 'TarjumanAlQuran/1.0' }
+        });
+        if (!upstreamRes.ok) {
+          lastError = `HTTP ${upstreamRes.status}`;
+          continue;
+        }
+        const ab = await upstreamRes.arrayBuffer();
+        const buf = Buffer.from(ab);
+        if (buf.length < 512) {
+          lastError = 'Empty audio payload';
+          continue;
+        }
+        return buf;
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : 'Fetch error';
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    throw new Error(lastError);
+  }
+
+  router.get('/quran/share-audio', async (req, res) => {
+    const surah = Number(req.query.surah);
+    const from = Number(req.query.from);
+    const to = req.query.to !== undefined ? Number(req.query.to) : from;
+    const rawReciter = typeof req.query.reciter === 'string' ? req.query.reciter.trim() : '';
+    const folder = ALLOWED_SHARE_AUDIO_FOLDERS.has(rawReciter)
+      ? rawReciter
+      : 'Alafasy_128kbps';
+    const asDownload = req.query.download === '1' || req.query.download === 'true';
+
+    if (
+      !Number.isInteger(surah) ||
+      surah < 1 ||
+      surah > 114 ||
+      !Number.isInteger(from) ||
+      from < 1 ||
+      from > 286 ||
+      !Number.isInteger(to) ||
+      to < from ||
+      to > 286 ||
+      to - from > 19
+    ) {
+      res.status(400).json({
+        ok: false,
+        error: 'Invalid surah or ayah range (max 20 ayahs per audio share)'
+      });
+      return;
+    }
+
+    const cacheKey = `${folder}:${surah}:${from}-${to}`;
+    let combinedBuffer: Buffer | undefined = SHARE_AUDIO_CACHE.get(cacheKey)?.buf;
+
+    if (!combinedBuffer) {
+      try {
+        const ayahNumbers: number[] = [];
+        for (let a = from; a <= to; a++) ayahNumbers.push(a);
+
+        // Fetch ayahs with bounded concurrency (4 at a time)
+        const rawParts: Buffer[] = new Array(ayahNumbers.length);
+        const concurrency = 4;
+        for (let i = 0; i < ayahNumbers.length; i += concurrency) {
+          const batch = ayahNumbers.slice(i, i + concurrency);
+          const batchResults = await Promise.all(
+            batch.map((ayahNum) => fetchSingleAyahMp3(folder, surah, ayahNum))
+          );
+          batchResults.forEach((buf, idx) => {
+            rawParts[i + idx] = buf;
+          });
+        }
+
+        const cleanedParts =
+          rawParts.length === 1
+            ? rawParts
+            : rawParts.map((part) => stripMp3Id3Tags(part));
+        combinedBuffer = Buffer.concat(cleanedParts);
+
+        if (SHARE_AUDIO_CACHE.size >= MAX_SHARE_AUDIO_CACHE_ITEMS) {
+          const oldestKey = SHARE_AUDIO_CACHE.keys().next().value;
+          if (oldestKey) SHARE_AUDIO_CACHE.delete(oldestKey);
+        }
+        SHARE_AUDIO_CACHE.set(cacheKey, { buf: combinedBuffer, cachedAt: Date.now() });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error:
+            err instanceof Error
+              ? `Could not build Quran audio recitation: ${err.message}`
+              : 'Could not build Quran audio recitation'
+        });
+        return;
+      }
+    }
+
+    const fileName = `tarjuman-quran-s${surah}-a${from}${to !== from ? `-${to}` : ''}.mp3`;
+    const totalLength = combinedBuffer.length;
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader(
+      'Content-Disposition',
+      `${asDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
+    );
+
+    const rangeHeader = req.headers.range;
+    if (rangeHeader && typeof rangeHeader === 'string' && rangeHeader.startsWith('bytes=')) {
+      const [startStr, endStr] = rangeHeader.replace(/^bytes=/, '').split('-');
+      const start = startStr ? parseInt(startStr, 10) : 0;
+      const end = endStr ? Math.min(parseInt(endStr, 10), totalLength - 1) : totalLength - 1;
+      if (
+        !Number.isNaN(start) &&
+        !Number.isNaN(end) &&
+        start >= 0 &&
+        end >= start &&
+        start < totalLength
+      ) {
+        const chunk = combinedBuffer.subarray(start, end + 1);
+        res.status(206);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${totalLength}`);
+        res.setHeader('Content-Length', String(chunk.length));
+        res.send(chunk);
+        return;
+      }
+    }
+
+    res.setHeader('Content-Length', String(totalLength));
+    res.send(combinedBuffer);
+  });
+
   router.use('/hadith', createHadithApiRouter());
   router.use('/kids-encyclopedia', createKidsEncyclopediaRouter(verifyOwnerAuthToken));
   router.use('/library', createIslamicLibraryRouter(verifyOwnerAuthToken));

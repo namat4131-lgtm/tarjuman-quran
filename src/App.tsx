@@ -137,6 +137,14 @@ export default function App() {
     setCurrentViewState(fallbackView);
   }, []);
 
+  const handleBackFromQuran = React.useCallback(() => {
+    const prev = previousViewRef.current;
+    const fallbackView: ViewType =
+      prev && prev !== 'quran' && prev !== 'quran-mushaf' ? prev : 'home';
+    currentViewRef.current = fallbackView;
+    setCurrentViewState(fallbackView);
+  }, []);
+
   // Sync with phone hardware Back button (popstate) & Escape key
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -551,6 +559,7 @@ export default function App() {
             isControlsVisible={isMushafControlsVisible}
             onToggleControlsVisibility={(vis) => setIsMushafControlsVisible(vis)}
             onViewModeChange={(mode) => setQuranViewMode(mode)}
+            onBack={handleBackFromQuran}
             theme={theme}
           />
         )}

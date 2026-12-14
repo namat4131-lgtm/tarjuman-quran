@@ -1238,19 +1238,6 @@
       "duplicateOf": "book-unknown-15"
     },
     {
-      "id": "book-unknown-140",
-      "needsReview": false,
-      "evidence": {
-        "title": "cover",
-        "author": "cover",
-        "category": "current"
-      },
-      "notes": "صفحة العنوان: الانتصار لحزب الله الموحدين والرد على المجادل عن المشركين للشيخ عبد الله أبا بطين (ت1282هـ)، ويؤكده نص المقدمة. مكرر لمدخل الفهرس بنفس العمل لعبد الله بن عبد الرحمن أبا بطين (اختلاف صياغة: على من جادل/على المجادل).",
-      "title": "الانتصار لحزب الله الموحدين والرد على المجادل عن المشركين",
-      "authorName": "عبد الله أبا بطين",
-      "duplicateOf": "book-aba-butayn-3"
-    },
-    {
       "id": "book-unknown-141",
       "needsReview": false,
       "evidence": {

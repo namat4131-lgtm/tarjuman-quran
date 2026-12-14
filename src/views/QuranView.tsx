@@ -42,6 +42,7 @@ interface QuranViewProps {
   isControlsVisible?: boolean;
   onToggleControlsVisibility?: (visible: boolean) => void;
   onViewModeChange?: (mode: 'mushaf' | 'surahs') => void;
+  onBack?: () => void;
   theme?: Theme;
 }
 
@@ -55,6 +56,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   isControlsVisible,
   onToggleControlsVisibility,
   onViewModeChange,
+  onBack,
   theme = 'dark'
 }) => {
   const isLight = theme === 'light';
@@ -324,6 +326,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
       <MushafView
         initialPage={mushafPage}
         onBackToSurahList={handleBackToSurahList}
+        onBack={onBack}
         onPageChange={handleMushafPageChange}
         onPlaySurahAudio={onPlaySurahAudio}
         isControlsVisible={isControlsVisible}

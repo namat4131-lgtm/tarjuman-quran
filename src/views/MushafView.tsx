@@ -23,7 +23,8 @@ import {
   CornerDownLeft,
   Repeat,
   Mic,
-  MicOff
+  MicOff,
+  ArrowRight
 } from 'lucide-react';
 import {
   IslamicOrnament,
@@ -60,7 +61,7 @@ import {
 } from '../data/recitersData';
 import { Reciter, RiwayahItem, Theme } from '../types';
 import { sanitizeQuranText, sanitizeIslamicText } from '../utils/arabicTextSanitizer';
-import { AyahImageCardModal, SharedAyahItem } from '../components/AyahImageCardModal';
+import { AyahImageCardModal } from '../components/AyahImageCardModal';
 import { QiraatTreeModal } from '../components/QiraatTreeModal';
 import { AudioRecitersBottomSheet } from '../components/AudioRecitersBottomSheet';
 import { SurahScholarlyModal } from '../components/SurahScholarlyModal';
@@ -150,6 +151,7 @@ export interface AyahLineSegment {
 interface MushafViewProps {
   initialPage?: number;
   onBackToSurahList?: () => void;
+  onBack?: () => void;
   onPageChange?: (page: number) => void;
   onPlaySurahAudio?: (
     surahNumber: number,
@@ -1658,6 +1660,7 @@ export function findAyahInSegments(
 export const MushafView: React.FC<MushafViewProps> = ({
   initialPage = 504,
   onBackToSurahList,
+  onBack,
   onPageChange,
   isControlsVisible: externalControlsVisible,
   onToggleControls,
@@ -1744,19 +1747,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const sheetStartExpandedRef = useRef<boolean>(false);
 
   // Sub-modals / Sub-sheets triggered from the Ayah Bottom Sheet
-  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [isBookmarksSheetOpen, setIsBookmarksSheetOpen] = useState(false);
   const [isPlayUntilOpen, setIsPlayUntilOpen] = useState(false);
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [isNotesOpen, setIsNotesOpen] = useState(false);
   const [isFavoritesModalOpen, setIsFavoritesModalOpen] = useState(false);
 
-  // Share Dialog State (مطابق للفيديو 00:09 - 00:14)
-  const [shareFromAyahNum, setShareFromAyahNum] = useState<number>(1);
-  const [shareToAyahNum, setShareToAyahNum] = useState<number>(1);
-  const [shareFormat, setShareFormat] = useState<'image' | 'text_tashkeel' | 'text_plain'>('image');
-  const [shareIncludeAppAttribution, setShareIncludeAppAttribution] = useState<boolean>(false);
-  const [sharedImageAyahsList, setSharedImageAyahsList] = useState<SharedAyahItem[]>([]);
+  // Unified Verse Share Modal (صورة | نص | مسموعة)
   const [isImageCardModalOpen, setIsImageCardModalOpen] = useState(false);
 
   // Play Until (تشغيل إلى آية محددة) State
@@ -2695,84 +2692,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
     );
   };
 
-  // Open Share Dialog (نافذة المشاركة كما في الفيديو 00:09 - 00:14)
+  // Open Unified Verse Share Modal (صورة | نص | مسموعة مع معاينة فورية)
   const handleOpenShareDialog = () => {
     if (!selectedAyah) return;
-    setShareFromAyahNum(selectedAyah.numberInSurah);
-    setShareToAyahNum(selectedAyah.numberInSurah);
-    setShareFormat('image');
-    setIsShareDialogOpen(true);
-  };
-
-  // Execute Share from the Share Dialog
-  const handleExecuteShare = async () => {
-    if (!selectedAyah) return;
-    const minNum = Math.min(shareFromAyahNum, shareToAyahNum);
-    const maxNum = Math.max(shareFromAyahNum, shareToAyahNum);
-
-    const rangeAyahs = pageAyahs.filter(
-      (a) =>
-        a.surah.number === selectedAyah.surah.number &&
-        a.numberInSurah >= minNum &&
-        a.numberInSurah <= maxNum
-    );
-    const listToShare = rangeAyahs.length > 0 ? rangeAyahs : [selectedAyah];
-
-    if (shareFormat === 'image') {
-      setSharedImageAyahsList(
-        listToShare.map((a) => ({
-          numberInSurah: a.numberInSurah,
-          text: a.text
-        }))
-      );
-      setIsShareDialogOpen(false);
-      setIsImageCardModalOpen(true);
-      return;
-    }
-
-    const withTashkeel = shareFormat === 'text_tashkeel';
-    const versesBody = listToShare
-      .map((a) => {
-        const t = withTashkeel ? a.text : stripArabicTashkeel(a.text);
-        return `${t} (${toArabicDigits(a.numberInSurah)})`;
-      })
-      .join(' ');
-
-    const rangeRef =
-      minNum === maxNum
-        ? `[سورة ${selectedAyah.surah.name}: ${toArabicDigits(minNum)}]`
-        : `[سورة ${selectedAyah.surah.name}: ${toArabicDigits(minNum)} - ${toArabicDigits(maxNum)}]`;
-
-    const attribution = shareIncludeAppAttribution ? '\n\nبواسطة تطبيق ترجمان القرآن' : '';
-    const fullShareText = `﴿ ${versesBody} ﴾\n${rangeRef}${attribution}`;
-
-    if (navigator.clipboard) {
-      try {
-        await navigator.clipboard.writeText(fullShareText);
-      } catch {
-        // ignore
-      }
-    }
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: `سورة ${selectedAyah.surah.name}`,
-          text: fullShareText
-        });
-        setIsShareDialogOpen(false);
-        return;
-      } catch {
-        // fallback to clipboard toast
-      }
-    }
-
-    setIsShareDialogOpen(false);
-    showToast(
-      withTashkeel
-        ? 'تم تجهيز ونسخ نص الآيات بالتشكيل للمشاركة'
-        : 'تم تجهيز ونسخ نص الآيات بدون تشكيل للمشاركة'
-    );
+    setIsImageCardModalOpen(true);
   };
 
   // ============================================================================
@@ -2845,7 +2768,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     isSurahModalOpen,
     isJuzModalOpen,
     isJumpModalOpen,
-    isShareDialogOpen,
+    isImageCardModalOpen,
     isPlayUntilOpen,
     isNotesOpen
   ]);
@@ -3882,44 +3805,71 @@ export const MushafView: React.FC<MushafViewProps> = ({
           data-no-page-tap="true"
           className="relative w-full max-w-[568px] mx-auto pt-1 pb-2 flex items-center justify-center px-4 z-20 shrink-0"
         >
-          {/* Free Tarteel Voice Recitation Training Button (Bottom-Right beside Page Number, never covering ayahs) */}
-          <button
-            type="button"
-            data-testid="tarteel-mic-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (!isTarteelMode) {
-                if (isControlsVisible) toggleControls(false);
-                setIsAyahSheetOpen(false);
-                setSelectedAyah(null);
+          {/* Back Arrow + Free Tarteel Voice Recitation Training Button (Bottom-Right beside Page Number, never covering ayahs) */}
+          <div className="absolute right-2.5 sm:right-5 flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="mushaf-back-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isTarteelMode) {
+                  setIsTarteelMode(false);
+                }
+                if (onBack) {
+                  onBack();
+                } else if (onBackToSurahList) {
+                  onBackToSurahList();
+                }
+              }}
+              title="رجوع للقائمة السابقة"
+              aria-label="رجوع للقائمة السابقة"
+              className={`relative w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-full border flex items-center justify-center transition-all cursor-pointer select-none active:scale-95 after:content-[''] after:absolute after:-inset-1.5 ${
+                isDark
+                  ? 'bg-[#1c1914] border-[#b99b66] text-[#e6cf9e] hover:border-[#d8bc86] shadow-[inset_0_0_0_1.5px_rgba(185,155,102,0.28)]'
+                  : 'bg-[#f6efe0] border-[#b39868] text-[#4a381d] hover:border-[#8c734b] shadow-[inset_0_0_0_1.5px_rgba(179,152,104,0.32)]'
+              }`}
+            >
+              <ArrowRight className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              data-testid="tarteel-mic-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!isTarteelMode) {
+                  if (isControlsVisible) toggleControls(false);
+                  setIsAyahSheetOpen(false);
+                  setSelectedAyah(null);
+                }
+                setIsTarteelMode((prev) => !prev);
+              }}
+              title={
+                isTarteelMode
+                  ? 'إيقاف تدريب الترتيل والعودة للصفحة'
+                  : 'تدريب على الترتيل (تسميع صوتي مجاني)'
               }
-              setIsTarteelMode((prev) => !prev);
-            }}
-            title={
-              isTarteelMode
-                ? 'إيقاف تدريب الترتيل والعودة للصفحة'
-                : 'تدريب على الترتيل (تسميع صوتي مجاني)'
-            }
-            aria-label={
-              isTarteelMode
-                ? 'إيقاف تدريب الترتيل'
-                : 'بدء تدريب على الترتيل'
-            }
-            aria-pressed={isTarteelMode}
-            className={`absolute right-3 sm:right-5 w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-full border flex items-center justify-center transition-all cursor-pointer select-none ${
-              isTarteelMode
-                ? 'bg-emerald-600 border-emerald-400 text-white shadow-md ring-4 ring-emerald-500/25'
-                : isDark
-                ? 'bg-[#1c1914] border-[#b99b66] text-[#e6cf9e] hover:border-[#d8bc86] shadow-[inset_0_0_0_1.5px_rgba(185,155,102,0.28)]'
-                : 'bg-[#f6efe0] border-[#b39868] text-[#4a381d] hover:border-[#8c734b] shadow-[inset_0_0_0_1.5px_rgba(179,152,104,0.32)]'
-            }`}
-          >
-            {isTarteelMode ? (
-              <MicOff className="w-4 h-4" />
-            ) : (
-              <Mic className="w-4 h-4" />
-            )}
-          </button>
+              aria-label={
+                isTarteelMode
+                  ? 'إيقاف تدريب الترتيل'
+                  : 'بدء تدريب على الترتيل'
+              }
+              aria-pressed={isTarteelMode}
+              className={`relative w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-full border flex items-center justify-center transition-all cursor-pointer select-none after:content-[''] after:absolute after:-inset-1.5 ${
+                isTarteelMode
+                  ? 'bg-emerald-600 border-emerald-400 text-white shadow-md ring-4 ring-emerald-500/25'
+                  : isDark
+                  ? 'bg-[#1c1914] border-[#b99b66] text-[#e6cf9e] hover:border-[#d8bc86] shadow-[inset_0_0_0_1.5px_rgba(185,155,102,0.28)]'
+                  : 'bg-[#f6efe0] border-[#b39868] text-[#4a381d] hover:border-[#8c734b] shadow-[inset_0_0_0_1.5px_rgba(179,152,104,0.32)]'
+              }`}
+            >
+              {isTarteelMode ? (
+                <MicOff className="w-4 h-4" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
+            </button>
+          </div>
 
           {/* Centered Page Number Frame (منتصف أسفل صفحة المصحف تماماً — 1..604 Western Arabic Numerals) */}
           <MushafPageNumberBadge
@@ -4433,130 +4383,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         </div>
       )}
 
-      {/* =====================================================================
-          SHARE DIALOG (نافذة المشاركة كما في الفيديو 00:09 - 00:14 بالضبط)
-         ===================================================================== */}
-      {isShareDialogOpen && selectedAyah && (
-        <div
-          onClick={() => setIsShareDialogOpen(false)}
-          className="fixed inset-0 z-[60] bg-black/45 flex items-center justify-center p-4 animate-fade-in"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[350px] bg-[#f4f3ee] text-[#1f2421] rounded-[24px] p-5 shadow-2xl space-y-4"
-          >
-            <h3 className="text-center text-[18px] font-bold text-[#1f2421]">مشاركة</h3>
-
-            {/* Range Selector: من / إلى */}
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div className="text-center space-y-1">
-                <label className="block text-xs text-[#6e716c] font-medium">من</label>
-                <div className="relative">
-                  <select
-                    value={shareFromAyahNum}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setShareFromAyahNum(val);
-                      if (shareToAyahNum < val) setShareToAyahNum(val);
-                    }}
-                    className="w-full appearance-none bg-transparent border-b border-[#d5d3cb] py-1.5 pr-2 pl-6 text-center text-[15px] font-bold text-[#1f2421] focus:outline-none cursor-pointer"
-                  >
-                    {currentSurahAyahsOnPage.map((a) => (
-                      <option key={a.number} value={a.numberInSurah}>
-                        {a.surah.name}: {toArabicDigits(a.numberInSurah)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#7a7d78] absolute left-1.5 top-2.5 pointer-events-none" />
-                </div>
-              </div>
-
-              <div className="text-center space-y-1">
-                <label className="block text-xs text-[#6e716c] font-medium">إلى</label>
-                <div className="relative">
-                  <select
-                    value={shareToAyahNum}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setShareToAyahNum(val);
-                      if (val < shareFromAyahNum) setShareFromAyahNum(val);
-                    }}
-                    className="w-full appearance-none bg-transparent border-b border-[#d5d3cb] py-1.5 pr-2 pl-6 text-center text-[15px] font-bold text-[#1f2421] focus:outline-none cursor-pointer"
-                  >
-                    {currentSurahAyahsOnPage.map((a) => (
-                      <option key={a.number} value={a.numberInSurah}>
-                        {a.surah.name}: {toArabicDigits(a.numberInSurah)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#7a7d78] absolute left-1.5 top-2.5 pointer-events-none" />
-                </div>
-              </div>
-            </div>
-
-            {/* Radio Options: مشاركة صورة / مشاركة نص / نص بدون تشكيل */}
-            <div className="border-t border-b border-[#e2e0d8] py-2 space-y-1">
-              {[
-                { id: 'image' as const, label: 'مشاركة صورة' },
-                { id: 'text_tashkeel' as const, label: 'مشاركة نص' },
-                { id: 'text_plain' as const, label: 'نص بدون تشكيل' }
-              ].map((opt) => {
-                const isSelected = shareFormat === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setShareFormat(opt.id)}
-                    className="w-full py-2 px-1 flex items-center gap-3 text-right cursor-pointer"
-                  >
-                    <span
-                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
-                        isSelected ? 'border-[#1b8a4e]' : 'border-[#8c8e89]'
-                      }`}
-                    >
-                      {isSelected && <span className="w-2.5 h-2.5 rounded-full bg-[#1b8a4e]" />}
-                    </span>
-                    <span className="text-[15px] font-medium text-[#1f2421]">{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* App Attribution Toggle Row */}
-            <div className="flex items-center justify-between gap-3 py-1">
-              <div className="text-right">
-                <div className="text-[13.5px] font-medium text-[#1f2421]">
-                  إضافة &quot;بواسطة تطبيق ترجمان القرآن&quot;
-                </div>
-                <div className="text-[11.5px] text-[#8a8d88]">ساعدنا في نشر التطبيق.</div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShareIncludeAppAttribution((v) => !v)}
-                className={`w-11 h-6 rounded-full relative transition-colors cursor-pointer shrink-0 ${
-                  shareIncludeAppAttribution ? 'bg-[#1b8a4e]' : 'bg-[#d0cec7]'
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${
-                    shareIncludeAppAttribution ? 'left-0.5' : 'right-0.5'
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* Primary Share Action Button */}
-            <button
-              type="button"
-              onClick={handleExecuteShare}
-              className="w-full py-3 rounded-xl bg-white hover:bg-[#faf9f5] active:scale-[0.99] text-[#1b8a4e] font-bold text-[16px] shadow-sm border border-[#e5e3dc] transition-all cursor-pointer"
-            >
-              مشاركة
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Unified Verse Share Modal is mounted below via AyahImageCardModal */}
 
       {/* =====================================================================
           COLORED BOOKMARKS MANAGER (نظام الفواصل الملونة الثلاثة المستقلة + فاصل آخر)
@@ -5497,26 +5324,23 @@ export const MushafView: React.FC<MushafViewProps> = ({
         }}
       />
 
-      {/* Ayah Image Card Modal (مشاركة صورة الآية بالرسم العثماني الأصلي) */}
+      {/* Unified Verse Share Modal (صورة | نص | مسموعة مع ٥ ألوان ومعاينة فورية) */}
       {selectedAyah && (
         <AyahImageCardModal
           isOpen={isImageCardModalOpen}
           onClose={() => setIsImageCardModalOpen(false)}
           ayahText={selectedAyah.text}
+          surahNumber={selectedAyah.surah.number}
           surahName={selectedAyah.surah.name}
-          ayahNumber={
-            sharedImageAyahsList.length > 0
-              ? sharedImageAyahsList[0].numberInSurah
-              : selectedAyah.numberInSurah
-          }
-          endAyahNumber={
-            sharedImageAyahsList.length > 0
-              ? sharedImageAyahsList[sharedImageAyahsList.length - 1].numberInSurah
-              : selectedAyah.numberInSurah
-          }
-          ayahsList={sharedImageAyahsList}
+          ayahNumber={selectedAyah.numberInSurah}
+          endAyahNumber={selectedAyah.numberInSurah}
+          availableAyahs={currentSurahAyahsOnPage.map((a) => ({
+            numberInSurah: a.numberInSurah,
+            text: a.text
+          }))}
           pageNumber={currentPage}
-          includeAppAttribution={shareIncludeAppAttribution}
+          initialReciterFolder={selectedReciter.everyAyahFolder}
+          onToast={showToast}
         />
       )}
 

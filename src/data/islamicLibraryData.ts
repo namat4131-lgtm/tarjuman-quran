@@ -51,13 +51,15 @@ const PERMANENTLY_REMOVED_SEED_AUTHOR_IDS = new Set([
 
 const PERMANENTLY_REMOVED_SEED_BOOK_IDS = new Set([
   'book-muhammad-ibn-abd-al-wahhab-5',
+  'book-muhammad-ibn-abd-al-wahhab-13',
   'book-muhammad-ibn-abd-al-wahhab-27',
   'book-muhammad-ibn-abd-al-wahhab-28',
   'book-muhammad-ibn-abd-al-wahhab-30',
   'book-abd-al-rahman-al-dawsari-1',
   'book-abd-al-rahman-al-dawsari-2',
   'book-abd-al-rahman-al-dawsari-3',
-  'book-abd-al-rahman-al-dawsari-4'
+  'book-abd-al-rahman-al-dawsari-4',
+  'book-aba-butayn-3'
 ]);
 
 const MERGED_DUPLICATE_SEED_BOOK_IDS = new Set([
