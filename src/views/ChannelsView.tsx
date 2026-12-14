@@ -455,7 +455,15 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
               }`}
             >
               <Square className="w-3.5 h-3.5 fill-current" />
-              <span>إيقاف البث نهائياً</span>
+              <span>
+                {language === 'en'
+                  ? 'Stop Broadcast'
+                  : language === 'tr'
+                  ? 'Yayını Durdur'
+                  : language === 'ku'
+                  ? 'ڕاگرتنی پەخش'
+                  : 'إيقاف البث نهائياً'}
+              </span>
             </button>
           )}
         </div>
@@ -466,7 +474,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             type="button"
             onClick={() => handleSelectServiceTab('islamic-channels')}
             data-testid="munawaat-tab-channels"
-            className={`p-3.5 rounded-2xl border text-right flex items-center gap-3 transition-all cursor-pointer ${
+            className={`p-3.5 rounded-2xl border ${language === 'en' || language === 'tr' ? 'text-left' : 'text-right'} flex items-center gap-3 transition-all cursor-pointer ${
               activeService === 'islamic-channels'
                 ? 'bg-amber-600 text-white border-amber-500 shadow-md'
                 : isDark
@@ -477,10 +485,22 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             <Tv className="w-5 h-5 shrink-0" />
             <div>
               <div className="text-xs sm:text-sm font-extrabold">
-                ١. القنوات الإسلامية
+                {language === 'en'
+                  ? '1. Islamic Channels'
+                  : language === 'tr'
+                  ? '1. İslami Kanallar'
+                  : language === 'ku'
+                  ? '١. کەناڵە ئیسلامییەکان'
+                  : '١. القنوات الإسلامية'}
               </div>
               <div className="text-[11px] opacity-80">
-                قناة مكة وقناة المدينة مباشر
+                {language === 'en'
+                  ? 'Makkah & Madinah Live Channels'
+                  : language === 'tr'
+                  ? 'Mekke ve Medine Canlı Yayınları'
+                  : language === 'ku'
+                  ? 'پەخشی ڕاستەوخۆی مەککە و مەدینە'
+                  : 'قناة مكة وقناة المدينة مباشر'}
               </div>
             </div>
           </button>
@@ -489,7 +509,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             type="button"
             onClick={() => handleSelectServiceTab('zakat-calculator')}
             data-testid="munawaat-tab-zakat"
-            className={`p-3.5 rounded-2xl border text-right flex items-center gap-3 transition-all cursor-pointer ${
+            className={`p-3.5 rounded-2xl border ${language === 'en' || language === 'tr' ? 'text-left' : 'text-right'} flex items-center gap-3 transition-all cursor-pointer ${
               activeService === 'zakat-calculator'
                 ? 'bg-amber-600 text-white border-amber-500 shadow-md'
                 : isDark
@@ -500,10 +520,22 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             <Scale className="w-5 h-5 shrink-0" />
             <div>
               <div className="text-xs sm:text-sm font-extrabold">
-                ٢. حاسبة الزكاة
+                {language === 'en'
+                  ? '2. Zakat Calculator'
+                  : language === 'tr'
+                  ? '2. Zekât Hesaplayıcı'
+                  : language === 'ku'
+                  ? '٢. حاسیبەی زەکات'
+                  : '٢. حاسبة الزكاة'}
               </div>
               <div className="text-[11px] opacity-80">
-                على المذاهب الفقهية الأربعة
+                {language === 'en'
+                  ? 'Across the 4 Jurisprudential Madhhabs'
+                  : language === 'tr'
+                  ? 'Dört Fıkıh Mezhebine Göre'
+                  : language === 'ku'
+                  ? 'لەسەر هەر چوار مەزهەبە فیقهییەکە'
+                  : 'على المذاهب الفقهية الأربعة'}
               </div>
             </div>
           </button>
@@ -512,7 +544,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             type="button"
             onClick={() => handleSelectServiceTab('al-bayan')}
             data-testid="munawaat-tab-bayan"
-            className={`p-3 rounded-2xl border text-right flex items-center gap-3 transition-all cursor-pointer ${
+            className={`p-3 rounded-2xl border ${language === 'en' || language === 'tr' ? 'text-left' : 'text-right'} flex items-center gap-3 transition-all cursor-pointer ${
               activeService === 'al-bayan'
                 ? 'bg-[#245A4B] text-white border-[#52A78F] shadow-md'
                 : isDark
@@ -523,10 +555,22 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             <AlBayanLogo size="sm" />
             <div>
               <div className="text-xs sm:text-sm font-extrabold">
-                ٣. البيان
+                {language === 'en'
+                  ? '3. Al-Bayan'
+                  : language === 'tr'
+                  ? '3. El-Beyan'
+                  : language === 'ku'
+                  ? '٣. بەیان'
+                  : '٣. البيان'}
               </div>
               <div className="text-[11px] opacity-80">
-                الإجابة عن الأسئلة الشرعية بالدليل والمصدر
+                {language === 'en'
+                  ? 'Islamic verdicts with proof & citations'
+                  : language === 'tr'
+                  ? 'Delil ve kaynakla şer’i sorulara cevaplar'
+                  : language === 'ku'
+                  ? 'وەڵامدانەوەی پرسیارە شەرعییەکان بە بەڵگە و سەرچاوە'
+                  : 'الإجابة عن الأسئلة الشرعية بالدليل والمصدر'}
               </div>
             </div>
           </button>
@@ -538,7 +582,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             type="button"
             onClick={() => handleSelectServiceTab('sunnah-100')}
             data-testid="munawaat-tab-sunnah-100"
-            className={`p-3.5 rounded-2xl border text-right flex items-center gap-3 transition-all cursor-pointer ${
+            className={`p-3.5 rounded-2xl border ${language === 'en' || language === 'tr' ? 'text-left' : 'text-right'} flex items-center gap-3 transition-all cursor-pointer ${
               activeService === 'sunnah-100'
                 ? 'bg-emerald-800 text-white border-emerald-600 shadow-md'
                 : isDark
@@ -559,10 +603,22 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-extrabold">
-                ٤. 100 سُنّة نبوية مهجورة
+                {language === 'en'
+                  ? '4. 100 Revived Sunnahs'
+                  : language === 'tr'
+                  ? '4. 100 İhya Edilen Sünnet'
+                  : language === 'ku'
+                  ? '٤. ١٠٠ سوننەتی پێغەمبەر'
+                  : '٤. 100 سُنّة نبوية مهجورة'}
               </div>
               <div className="text-[11px] opacity-80 line-clamp-1">
-                ١٠٠ سُنّة موثقة بالأدلة الصحيحة مع سجل التطبيق
+                {language === 'en'
+                  ? '100 authentic Sunnahs with practice tracker'
+                  : language === 'tr'
+                  ? 'Uygulama takipçisiyle 100 sahih sünnet'
+                  : language === 'ku'
+                  ? '١٠٠ سوننەتی بەڵگەدار لەگەڵ تۆماری جێبەجێکردن'
+                  : '١٠٠ سُنّة موثقة بالأدلة الصحيحة مع سجل التطبيق'}
               </div>
             </div>
           </button>
@@ -571,7 +627,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             type="button"
             onClick={() => handleSelectServiceTab('bidah-100')}
             data-testid="munawaat-tab-bidah-100"
-            className={`p-3.5 rounded-2xl border text-right flex items-center gap-3 transition-all cursor-pointer ${
+            className={`p-3.5 rounded-2xl border ${language === 'en' || language === 'tr' ? 'text-left' : 'text-right'} flex items-center gap-3 transition-all cursor-pointer ${
               activeService === 'bidah-100'
                 ? 'bg-rose-900 text-white border-rose-700 shadow-md'
                 : isDark
@@ -592,10 +648,22 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-extrabold">
-                ٥. 100 بدعة ومحذور شرعي
+                {language === 'en'
+                  ? '5. 100 Religious Innovations'
+                  : language === 'tr'
+                  ? '5. Sakınılması Gereken 100 Bid’at'
+                  : language === 'ku'
+                  ? '٥. ١٠٠ بیدعە و قەدەغەکراوی شەرعی'
+                  : '٥. 100 بدعة ومحذور شرعي'}
               </div>
               <div className="text-[11px] opacity-80 line-clamp-1">
-                ١٠٠ مسألة موثقة بالكتاب والسنة والبديل المشروع
+                {language === 'en'
+                  ? '100 documented matters with lawful alternatives'
+                  : language === 'tr'
+                  ? 'Kitap ve Sünnetten delillerle meşru alternatifler'
+                  : language === 'ku'
+                  ? '١٠٠ بابەتی بەڵگەدار لەگەڵ جێگرەوەی شەرعی'
+                  : '١٠٠ مسألة موثقة بالكتاب والسنة والبديل المشروع'}
               </div>
             </div>
           </button>
@@ -604,7 +672,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             type="button"
             onClick={() => handleSelectServiceTab('asma-sifat')}
             data-testid="munawaat-tab-asma-sifat"
-            className={`p-3.5 rounded-2xl border text-right flex items-center gap-3 transition-all cursor-pointer ${
+            className={`p-3.5 rounded-2xl border ${language === 'en' || language === 'tr' ? 'text-left' : 'text-right'} flex items-center gap-3 transition-all cursor-pointer ${
               activeService === 'asma-sifat'
                 ? 'bg-[#06684E] text-white border-[#0a8766] shadow-md'
                 : isDark
@@ -625,10 +693,22 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-extrabold">
-                ٦. أسماء الله الحسنى وصفاته العُلى
+                {language === 'en'
+                  ? '6. Names & Attributes of Allah'
+                  : language === 'tr'
+                  ? '6. Esmâ-i Hüsnâ ve Yüce Sıfatlar'
+                  : language === 'ku'
+                  ? '٦. ناوە جوانەکانی خودا و سیفەتە بەرزەکانی'
+                  : '٦. أسماء الله الحسنى وصفاته العُلى'}
               </div>
               <div className="text-[11px] opacity-80 line-clamp-1">
-                موسوعة علمية بالبطاقات على منهج أهل السنة والجماعة
+                {language === 'en'
+                  ? 'Scholarly cards encyclopedia following Ahlus Sunnah'
+                  : language === 'tr'
+                  ? 'Ehl-i Sünnet vel-Cemaat metoduna uygun kartlı ansiklopedi'
+                  : language === 'ku'
+                  ? 'ئینسایکڵۆپیدیای زانستی بە کارت لەسەر ڕێبازی ئەهلی سوننە'
+                  : 'موسوعة علمية بالبطاقات على منهج أهل السنة والجماعة'}
               </div>
             </div>
           </button>
@@ -651,7 +731,13 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
               <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
                 <WifiOff className="w-5 h-5 text-rose-500 shrink-0" />
                 <span>
-                  لا يوجد اتصال بالإنترنت حالياً. يتطلب البث المباشر اتصالاً بالشبكة.
+                  {language === 'en'
+                    ? 'No internet connection. Live streaming requires network access.'
+                    : language === 'tr'
+                    ? 'Şu anda internet bağlantısı yok. Canlı yayın için ağ bağlantısı gereklidir.'
+                    : language === 'ku'
+                    ? 'هیچ پەیوەندییەکی ئینتەرنێت نییە. پەخشی ڕاستەوخۆ پێویستی بە تۆڕە.'
+                    : 'لا يوجد اتصال بالإنترنت حالياً. يتطلب البث المباشر اتصالاً بالشبكة.'}
                 </span>
               </div>
             </div>
@@ -697,7 +783,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                       type="button"
                       onClick={handleToggleMute}
                       data-testid="channel-mute-btn"
-                      title={isMuted ? 'إلغاء كتم الصوت' : 'كتم الصوت'}
+                      title={isMuted ? (language === 'en' ? 'Unmute' : language === 'tr' ? 'Sesi Aç' : language === 'ku' ? 'لادانی بێدەنگی' : 'إلغاء كتم الصوت') : (language === 'en' ? 'Mute' : language === 'tr' ? 'Sesi Kapat' : language === 'ku' ? 'بێدەنگکردن' : 'كتم الصوت')}
                       className="cursor-pointer text-amber-500"
                     >
                       {isMuted ? (
@@ -730,14 +816,30 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                         ? 'bg-white/5 border-white/10 text-amber-300 hover:bg-white/10'
                         : 'bg-white border-stone-300 text-amber-900 hover:bg-stone-100'
                     }`}
-                    title="تكبير الشاشة"
+                    title={isFullscreen ? (language === 'en' ? 'Exit Fullscreen' : language === 'tr' ? 'Tam Ekrandan Çık' : language === 'ku' ? 'دەرچوون لە شاشەی تەواو' : 'تصغير الشاشة') : (language === 'en' ? 'Fullscreen' : language === 'tr' ? 'Tam Ekran' : language === 'ku' ? 'شاشەی تەواو' : 'تكبير الشاشة')}
                   >
                     {isFullscreen ? (
                       <Minimize2 className="w-3.5 h-3.5" />
                     ) : (
                       <Maximize2 className="w-3.5 h-3.5" />
                     )}
-                    <span>{isFullscreen ? 'تصغير الشاشة' : 'تكبير الشاشة'}</span>
+                    <span>
+                      {isFullscreen
+                        ? language === 'en'
+                          ? 'Exit Fullscreen'
+                          : language === 'tr'
+                          ? 'Tam Ekrandan Çık'
+                          : language === 'ku'
+                          ? 'دەرچوون لە شاشەی تەواو'
+                          : 'تصغير الشاشة'
+                        : language === 'en'
+                        ? 'Fullscreen'
+                        : language === 'tr'
+                        ? 'Tam Ekran'
+                        : language === 'ku'
+                        ? 'شاشەی تەواو'
+                        : 'تكبير الشاشة'}
+                    </span>
                   </button>
 
                   <button
@@ -754,7 +856,15 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                         isLoadingStream ? 'animate-spin' : ''
                       }`}
                     />
-                    <span>إعادة المحاولة</span>
+                    <span>
+                      {language === 'en'
+                        ? 'Retry'
+                        : language === 'tr'
+                        ? 'Tekrar Dene'
+                        : language === 'ku'
+                        ? 'دووبارە هەوڵبدەرەوە'
+                        : 'إعادة المحاولة'}
+                    </span>
                   </button>
 
                   {playbackMode !== 'audio-only' && (
@@ -768,7 +878,15 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                       }`}
                     >
                       <Video className="w-3.5 h-3.5" />
-                      <span>تبديل مصدر البث</span>
+                      <span>
+                        {language === 'en'
+                          ? 'Switch Source'
+                          : language === 'tr'
+                          ? 'Kaynağı Değiştir'
+                          : language === 'ku'
+                          ? 'گۆڕینی سەرچاوە'
+                          : 'تبديل مصدر البث'}
+                      </span>
                     </button>
                   )}
 
@@ -783,7 +901,15 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                     }`}
                   >
                     <Square className="w-3 h-3 fill-current" />
-                    <span>إيقاف</span>
+                    <span>
+                      {language === 'en'
+                        ? 'Stop'
+                        : language === 'tr'
+                        ? 'Durdur'
+                        : language === 'ku'
+                        ? 'ڕاگرتن'
+                        : 'إيقاف'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -973,7 +1099,23 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                               : 'bg-amber-500'
                           }`}
                         />
-                        <span>{isThisActive ? 'يعمل الآن' : 'بث رسمي 24/7'}</span>
+                        <span>
+                          {isThisActive
+                            ? language === 'en'
+                              ? 'Live Now'
+                              : language === 'tr'
+                              ? 'Canlı Yayında'
+                              : language === 'ku'
+                              ? 'ئێستا کاردەکات'
+                              : 'يعمل الآن'
+                            : language === 'en'
+                            ? 'Official 24/7'
+                            : language === 'tr'
+                            ? 'Resmi 7/24'
+                            : language === 'ku'
+                            ? 'فەرمی ٢٤/٧'
+                            : 'بث رسمي 24/7'}
+                        </span>
                       </span>
                     </div>
 
@@ -1004,13 +1146,27 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                       <div className="flex items-center gap-1.5 font-bold">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                         <span>
-                          بث مباشر مرئي وصوتي مرخّص مع تحكم كامل بالصوت وتكبير الشاشة
+                          {language === 'en'
+                            ? 'Licensed live video & audio stream with volume & fullscreen control'
+                            : language === 'tr'
+                            ? 'Ses ve tam ekran kontrollü lisanslı canlı video ve ses yayını'
+                            : language === 'ku'
+                            ? 'پەخشی ڕاستەوخۆی دەنگ و ڕەنگی مۆڵەتپێدراو بە کۆنترۆڵی دەنگ و شاشە'
+                            : 'بث مباشر مرئي وصوتي مرخّص مع تحكم كامل بالصوت وتكبير الشاشة'}
                         </span>
                       </div>
                       {canPlayIndependentAudio && (
                         <div className="flex items-center gap-1.5 font-semibold">
                           <Radio className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                          <span>وضع الصوت المستقل متاح ({ch.audioSourceNameAr})</span>
+                          <span>
+                            {language === 'en'
+                              ? `Independent audio mode available (${ch.audioSourceNameAr})`
+                              : language === 'tr'
+                              ? `Bağımsız ses modu mevcut (${ch.audioSourceNameAr})`
+                              : language === 'ku'
+                              ? `دۆخی دەنگیی سەربەخۆ بەردەستە (${ch.audioSourceNameAr})`
+                              : `وضع الصوت المستقل متاح (${ch.audioSourceNameAr})`}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -1034,7 +1190,15 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                         }`}
                       >
                         <Play className="w-4 h-4 fill-current" />
-                        <span>تشغيل البث (صوت وصورة)</span>
+                        <span>
+                          {language === 'en'
+                            ? 'Play Live Stream (Video & Audio)'
+                            : language === 'tr'
+                            ? 'Canlı Yayını Başlat (Görüntü ve Ses)'
+                            : language === 'ku'
+                            ? 'دەستپێکردنی پەخش (دەنگ و ڕەنگ)'
+                            : 'تشغيل البث (صوت وصورة)'}
+                        </span>
                       </button>
 
                       {canPlayIndependentAudio && (
@@ -1053,7 +1217,15 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                           }`}
                         >
                           <Volume2 className="w-4 h-4" />
-                          <span>وضع الصوت فقط</span>
+                          <span>
+                            {language === 'en'
+                              ? 'Audio-Only Stream (Data Saver)'
+                              : language === 'tr'
+                              ? 'Yalnızca Ses Yayını (Düşük Veri)'
+                              : language === 'ku'
+                              ? 'پەخشی دەنگیی سەربەخۆ (داتای کەمتر)'
+                              : 'وضع الصوت فقط'}
+                          </span>
                         </button>
                       )}
                     </div>
@@ -1070,7 +1242,15 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                           }`}
                         >
                           <Video className="w-3.5 h-3.5 text-amber-500" />
-                          <span>المشغل المباشر البديل (HLS)</span>
+                          <span>
+                            {language === 'en'
+                              ? 'Alternative Direct Player (HLS)'
+                              : language === 'tr'
+                              ? 'Alternatif Doğrudan Oynatıcı (HLS)'
+                              : language === 'ku'
+                              ? 'پێدەری ڕاستەوخۆی جێگرەوە (HLS)'
+                              : 'المشغل المباشر البديل (HLS)'}
+                          </span>
                         </button>
                       )}
 
@@ -1085,7 +1265,15 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                               : 'bg-stone-100 border-stone-200 text-amber-900 hover:bg-stone-200'
                           }`}
                         >
-                          <span>الصفحة الرسمية للقناة</span>
+                          <span>
+                            {language === 'en'
+                              ? 'Official Channel Page'
+                              : language === 'tr'
+                              ? 'Resmi Kanal Sayfası'
+                              : language === 'ku'
+                              ? 'پەڕەی فەرمیی کەناڵ'
+                              : 'الصفحة الرسمية للقناة'}
+                          </span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
@@ -1106,7 +1294,13 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
               <span>
-                يتم التشغيل عبر الروابط الرسمية المرخصة دون تخزين أي ملفات فيديو داخل التطبيق، ويتوقف البث تلقائياً عند الخروج أو الانتقال لقسم آخر.
+                {language === 'en'
+                  ? 'Streaming via official licensed feeds without storing video files on device. Playback stops automatically when leaving.'
+                  : language === 'tr'
+                  ? 'Cihazda video dosyası depolanmadan resmi lisanslı bağlantılar üzerinden oynatılır. Bölümden çıkıldığında yayın otomatik olarak durur.'
+                  : language === 'ku'
+                  ? 'لەڕێگەی بەستەرە فەرمییە مۆڵەتپێدراوەکانەوە پەخش دەکرێت بەبێ هەڵگرتنی فایلی ڤیدیۆ لە ناو بەرنامە، و لە کاتی دەرچوون خۆکارانە دەوەستێت.'
+                  : 'يتم التشغيل عبر الروابط الرسمية المرخصة دون تخزين أي ملفات فيديو داخل التطبيق، ويتوقف البث تلقائياً عند الخروج أو الانتقال لقسم آخر.'}
               </span>
             </div>
           </div>
@@ -1186,11 +1380,17 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
         <React.Suspense
           fallback={
             <div className="p-8 text-center text-xs font-bold opacity-75">
-              جاري تحميل موسوعة أسماء الله الحسنى وصفاته العُلى...
+              {language === 'en'
+                ? 'Loading Encyclopedia of Allah’s Names & Attributes...'
+                : language === 'tr'
+                ? 'Esmâ-i Hüsnâ ve Yüce Sıfatlar Ansiklopedisi yükleniyor...'
+                : language === 'ku'
+                ? 'ئینسکلۆپیدیای ناوە جوانەکانی خودا و سیفەتە بەرزەکانی باردەکرێت...'
+                : 'جاري تحميل موسوعة أسماء الله الحسنى وصفاته العُلى...'}
             </div>
           }
         >
-          <AsmaWaSifatSection theme={theme} />
+          <AsmaWaSifatSection theme={theme} language={language} />
         </React.Suspense>
       )}
     </div>

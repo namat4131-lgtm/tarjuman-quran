@@ -13,8 +13,7 @@ import {
 } from 'lucide-react';
 import {
   CityLocation,
-  DEFAULT_APP_CITY,
-  findNearestMainCity,
+  buildGpsCityLocation,
   normalizeToMainCity
 } from '../data/geoDatabase';
 import { Theme } from '../types';
@@ -22,7 +21,7 @@ import { Language } from '../utils/i18n';
 import { getLocalizedCityName, getLocalizedCountryName } from '../utils/locationI18n';
 
 export interface QiblaViewProps {
-  selectedCity?: CityLocation;
+  selectedCity?: CityLocation | null;
   onSelectCity?: (city: CityLocation) => void;
   onOpenCitySelector?: () => void;
   onBack?: () => void;
@@ -174,39 +173,47 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
   onSelectCity,
   onOpenCitySelector,
   onBack,
-  theme = 'dark',
+  theme = 'light',
   language = 'ar'
 }) => {
-  const isDark = theme !== 'light';
+  const isDark = theme === 'dark';
   const activeCity = useMemo(
-    () => normalizeToMainCity(selectedCity || DEFAULT_APP_CITY),
+    () => (selectedCity ? normalizeToMainCity(selectedCity) : null),
     [selectedCity]
   );
-  const localizedCityName = getLocalizedCityName(activeCity, language);
-  const localizedCountryName = getLocalizedCountryName(activeCity, language);
+  const localizedCityName = activeCity ? getLocalizedCityName(activeCity, language) : '';
+  const localizedCountryName = activeCity ? getLocalizedCountryName(activeCity, language) : '';
 
-  // Geographic coordinates (GPS overrides selectedCity coordinates for precision)
-  const [coords, setCoords] = useState<{ lat: number; lng: number; source: 'city' | 'gps' }>({
-    lat: activeCity.lat,
-    lng: activeCity.lng,
-    source: activeCity.id.startsWith('gps-') ? 'gps' : 'city'
-  });
+  // Geographic coordinates (strictly from chosen city or user-triggered GPS — never hardcoded Baghdad)
+  const [coords, setCoords] = useState<{ lat: number; lng: number; source: 'city' | 'gps' } | null>(
+    activeCity
+      ? {
+          lat: activeCity.lat,
+          lng: activeCity.lng,
+          source: activeCity.selectionMethod === 'gps' || activeCity.id.startsWith('gps-') ? 'gps' : 'city'
+        }
+      : null
+  );
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsStatusMsg, setGpsStatusMsg] = useState<string | null>(null);
 
   // Sync coordinates when user chooses a different main city from the modal
   useEffect(() => {
-    setCoords({
-      lat: activeCity.lat,
-      lng: activeCity.lng,
-      source: activeCity.id.startsWith('gps-') ? 'gps' : 'city'
-    });
-  }, [activeCity.id, activeCity.lat, activeCity.lng]);
+    if (activeCity) {
+      setCoords({
+        lat: activeCity.lat,
+        lng: activeCity.lng,
+        source: activeCity.selectionMethod === 'gps' || activeCity.id.startsWith('gps-') ? 'gps' : 'city'
+      });
+    } else {
+      setCoords(null);
+    }
+  }, [activeCity?.id, activeCity?.lat, activeCity?.lng, activeCity?.selectionMethod]);
 
-  // Exact Qibla geographic bearing & distance
+  // Exact Qibla geographic bearing & distance (0,0 placeholder only unused when coords is null)
   const qiblaData = useMemo(
-    () => calculateExactQibla(coords.lat, coords.lng),
-    [coords.lat, coords.lng]
+    () => (coords ? calculateExactQibla(coords.lat, coords.lng) : { bearing: 0, distanceKm: 0 }),
+    [coords]
   );
 
   // Live sensor state vs interactive 360° test state
@@ -422,10 +429,18 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [mode, isAutoSweeping]);
 
-  // GPS precision location update (strictly resolves to main city name)
+  // GPS precision location update (requested strictly on click)
   const handleRefreshGPS = () => {
     if (!navigator.geolocation) {
-      setGpsStatusMsg('خدمة GPS غير متوفرة في هذا المتصفح.');
+      setGpsStatusMsg(
+        language === 'en'
+          ? 'GPS is not available in this browser. Please select your city manually.'
+          : language === 'tr'
+          ? 'Bu tarayıcıda GPS kullanılamıyor. Lütfen şehrinizi manuel olarak seçin.'
+          : language === 'ku'
+          ? 'GPS لەم وێبگەڕەدا بەردەست نییە. تکایە شارەکەت بە دەستی هەڵبژێرە.'
+          : 'خدمة GPS غير متوفرة في هذا المتصفح. يرجى اختيار مدينتك يدوياً.'
+      );
       return;
     }
 
@@ -438,24 +453,44 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         const tz = -new Date().getTimezoneOffset() / 60;
-        const nearestMain = findNearestMainCity(lat, lng);
+        const gpsCity = buildGpsCityLocation(lat, lng, tz);
 
-        setCoords({ lat, lng, source: 'gps' });
-        setGpsStatusMsg(`تم تحديث الموقع بدقة GPS — ${nearestMain.name}`);
+        setCoords({ lat: gpsCity.lat, lng: gpsCity.lng, source: 'gps' });
+        const displayName = getLocalizedCityName(gpsCity, language);
+        setGpsStatusMsg(
+          language === 'en'
+            ? `Location updated via GPS — ${displayName}`
+            : language === 'tr'
+            ? `Konum GPS ile güncellendi — ${displayName}`
+            : language === 'ku'
+            ? `شوێن بە GPS نوێکرایەوە — ${displayName}`
+            : `تم تحديث الموقع بدقة GPS — ${displayName}`
+        );
 
         if (onSelectCity) {
-          onSelectCity({
-            ...nearestMain,
-            id: `gps-${nearestMain.id}`,
-            lat: parseFloat(lat.toFixed(4)),
-            lng: parseFloat(lng.toFixed(4)),
-            timezone: tz
-          });
+          onSelectCity(gpsCity);
         }
       },
-      () => {
+      (err) => {
         setGpsLoading(false);
-        setGpsStatusMsg('تعذر تحديد GPS. يتم الحساب حالياً بناءً على مدينتك المختارة.');
+        const isDenied = err && err.code === 1;
+        setGpsStatusMsg(
+          isDenied
+            ? language === 'en'
+              ? 'Location permission was denied. Please choose your city manually.'
+              : language === 'tr'
+              ? 'Konum izni reddedildi. Lütfen şehrinizi manuel olarak seçin.'
+              : language === 'ku'
+              ? 'مۆڵەتی شوێن ڕەتکرایەوە. تکایە شارەکەت بە دەستی هەڵبژێرە.'
+              : 'تم رفض إذن الموقع الجغرافي. يرجى اختيار مدينتك يدوياً.'
+            : language === 'en'
+            ? 'Could not determine GPS location. Please choose your city manually.'
+            : language === 'tr'
+            ? 'GPS konumu belirlenemedi. Lütfen şehrinizi manuel olarak seçin.'
+            : language === 'ku'
+            ? 'نەتوانرا شوێنی GPS دیاری بکرێت. تکایە شارەکەت بە دەستی هەڵبژێرە.'
+            : 'تعذر تحديد GPS. يرجى اختيار مدينتك يدوياً.'
+        );
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -501,6 +536,104 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
       return { deg, isCardinal, isMajor };
     });
   }, []);
+
+  if (!coords) {
+    return (
+      <div className="pb-28 pt-2 space-y-5">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="رجوع"
+            className={`min-h-[44px] px-4 py-2 rounded-2xl border font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors active:scale-95 cursor-pointer whitespace-nowrap shrink-0 ${
+              isDark
+                ? 'bg-[#1e1c19] hover:bg-[#27241f] border-white/10 text-neutral-100'
+                : 'bg-white hover:bg-stone-100 border-stone-300 text-stone-900'
+            }`}
+          >
+            <ArrowRight className="w-4 h-4 text-amber-500" />
+            <span>رجوع</span>
+          </button>
+        </div>
+
+        <div
+          className={`rounded-3xl border p-6 sm:p-8 text-center space-y-5 shadow-xl ${
+            isDark
+              ? 'bg-[#1a1815] border-amber-500/25 text-neutral-100'
+              : 'bg-white border-amber-300/80 text-stone-900'
+          }`}
+        >
+          <div className="w-14 h-14 mx-auto rounded-2xl border border-amber-500/30 bg-amber-500/15 text-amber-500 flex items-center justify-center">
+            <Compass className="w-7 h-7" />
+          </div>
+          <div className="space-y-2 max-w-md mx-auto">
+            <h2 className="text-lg sm:text-xl font-extrabold">
+              {language === 'en'
+                ? 'Select Your Location for Qibla Direction'
+                : language === 'tr'
+                ? 'Kıble Yönü İçin Konumunuzu Seçin'
+                : language === 'ku'
+                ? 'شوێنەکەت هەڵبژێرە بۆ ئاراستەی قیبلە'
+                : 'اختر موقعك لتحديد اتجاه القبلة'}
+            </h2>
+            <p className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-neutral-400' : 'text-stone-600'}`}>
+              {language === 'en'
+                ? 'Use GPS or select your city manually to calculate the exact Qibla bearing from your real location.'
+                : language === 'tr'
+                ? 'Gerçek konumunuzdan kesin kıble açısını hesaplamak için GPS kullanın veya şehrinizi manuel olarak seçin.'
+                : language === 'ku'
+                ? 'GPS بەکاربهێنە یان شارەکەت بە دەستی هەڵبژێرە بۆ هەژمارکردنی گۆشەی وردی قیبلە لە شوێنی ڕاستەقینەتەوە.'
+                : 'استخدم GPS أو اختر مدينتك يدوياً لحساب زاوية القبلة بدقة من موقعك الحقيقي.'}
+            </p>
+          </div>
+          {gpsStatusMsg && (
+            <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/25 rounded-2xl px-4 py-2 max-w-md mx-auto font-medium">
+              {gpsStatusMsg}
+            </p>
+          )}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto">
+            <button
+              type="button"
+              onClick={handleRefreshGPS}
+              disabled={gpsLoading}
+              className="w-full sm:flex-1 py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <Navigation className={`w-4 h-4 ${gpsLoading ? 'animate-spin' : ''}`} />
+              <span>
+                {language === 'en'
+                  ? 'Use my GPS location'
+                  : language === 'tr'
+                  ? 'GPS Konumumu Kullan'
+                  : language === 'ku'
+                  ? 'بەکارهێنانی شوێنەکەم (GPS)'
+                  : 'استخدام موقعي GPS'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenCitySelector}
+              className={`w-full sm:flex-1 py-3 px-4 rounded-2xl border font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer ${
+                isDark
+                  ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-200'
+                  : 'bg-amber-50 hover:bg-amber-100 border-amber-400 text-amber-950'
+              }`}
+            >
+              <MapPin className="w-4 h-4" />
+              <span>
+                {language === 'en'
+                  ? 'Choose City Manually'
+                  : language === 'tr'
+                  ? 'Şehri Manuel Seç'
+                  : language === 'ku'
+                  ? 'هەڵبژاردنی شار بە دەستی'
+                  : 'اختيار المدينة يدوياً'}
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div dir="rtl" lang="ar" className="pb-28 pt-1 space-y-5">

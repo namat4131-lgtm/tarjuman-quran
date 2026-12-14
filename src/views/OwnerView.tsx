@@ -65,6 +65,8 @@ import {
   loadAllSurahScholarlyRecords,
   saveAllSurahScholarlyRecords
 } from '../data/surahVirtuesAndReasonsDb';
+import { getLanguageDir, isRtlLanguage } from '../utils/i18n';
+import { OWNER_I18N, formatOwnerNumber } from '../utils/ownerI18n';
 
 interface OwnerViewProps {
   theme?: Theme;
@@ -180,11 +182,16 @@ function toQuizQuestionView(rec: ImportedQuestionRecord): QuizQuestion {
 
 export const OwnerView: React.FC<OwnerViewProps> = ({
   theme = 'dark',
+  language = 'ar',
   authUser,
   onAuthUserChange,
   setCurrentView
 }) => {
   const isLight = theme === 'light';
+  const isRtl = isRtlLanguage(language);
+  const dir = getLanguageDir(language);
+  const t = OWNER_I18N[language] || OWNER_I18N.ar;
+
 
   // Owner Login & Password Recovery State (Always starts empty, never pre-fills or exposes owner email)
   const [authSubMode, setAuthSubMode] = useState<OwnerAuthSubMode>(() => {
@@ -504,9 +511,9 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
       });
 
       if (!result.ok || !result.user) {
-        setVerifyError(result.message || 'البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+        setVerifyError(result.message && language === 'ar' ? result.message : t.invalidCredentialsError);
       } else {
-        setVerifySuccess('تم تسجيل دخول المالك بنجاح.');
+        setVerifySuccess(t.loginSuccessMessage);
         onAuthUserChange(result.user);
         setOwnerEmailInput('');
         setOwnerPasswordInput('');
@@ -571,7 +578,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
         window.setTimeout(() => {
           setAuthSubMode('login');
           setRecoveryStatus(null);
-          setVerifySuccess('تم تحديث كلمة المرور بنجاح. يمكنك الآن تسجيل دخول المالك.');
+          setVerifySuccess(t.passwordUpdatedSuccessMessage);
         }, 1400);
       }
     } finally {
@@ -779,7 +786,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
         // ignore
       }
     }
-    showToast('success', 'تم إنشاء نسخة احتياطية كاملة وفورية لقاعدة البيانات والحسابات.');
+    showToast('success', t.instantBackupSuccessMessage);
   };
 
   const handleDownloadFullDatabaseJson = () => {
@@ -842,7 +849,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
   // ============================================================================
   if (!isOwnerVerified) {
     return (
-      <div className="pb-28 pt-2 max-w-xl mx-auto" dir="rtl">
+      <div className="pb-28 pt-2 max-w-xl mx-auto" dir={dir}>
         <div
           className={`rounded-3xl border p-6 sm:p-8 shadow-xl transition-all ${
             isLight
@@ -858,12 +865,12 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
               </div>
               <div>
                 <h1 className="text-xl sm:text-2xl font-bold font-serif">
-                  {authSubMode === 'login' ? 'تسجيل دخول المالك' : 'استعادة كلمة مرور المالك'}
+                  {authSubMode === 'login' ? t.loginTitle : t.recoveryRequestTitle}
                 </h1>
                 <p className={`text-xs mt-0.5 ${isLight ? 'text-stone-600' : 'text-neutral-400'}`}>
                   {authSubMode === 'login'
-                    ? 'أدخل البريد الإلكتروني وكلمة المرور للوصول إلى لوحة الإدارة'
-                    : 'إثبات ملكية الحساب وإعادة تعيين كلمة المرور بأمان'}
+                    ? t.loginSubtitle
+                    : t.recoveryRequestSubtitle}
                 </p>
               </div>
             </div>
@@ -883,9 +890,9 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                   ? 'border-stone-200 hover:bg-stone-100 text-stone-700'
                   : 'border-white/10 hover:bg-white/5 text-neutral-300'
               }`}
-              title="رجوع"
+              title={t.backTooltip}
             >
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRight className={`w-5 h-5 ${isRtl ? '' : 'rotate-180'}`} />
             </button>
           </div>
 
@@ -921,7 +928,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
               <form onSubmit={handleVerifyOwnerSubmit} className="space-y-4" autoComplete="off">
                 <div>
                   <label className="block text-xs font-bold mb-1.5 opacity-85">
-                    البريد الإلكتروني
+                    {t.emailLabel}
                   </label>
                   <input
                     type="email"
@@ -930,7 +937,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                     autoComplete="off"
                     value={ownerEmailInput}
                     onChange={(e) => setOwnerEmailInput(e.target.value)}
-                    placeholder="أدخل البريد الإلكتروني"
+                    placeholder={t.emailPlaceholder}
                     className={`w-full rounded-xl border px-4 py-3 text-sm focus:outline-none transition-colors ${
                       isLight
                         ? 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600'
@@ -941,7 +948,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-bold mb-1.5 opacity-85">
-                    كلمة المرور
+                    {t.passwordLabel}
                   </label>
                   <div className="relative">
                     <input
@@ -951,8 +958,8 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                       autoComplete="new-password"
                       value={ownerPasswordInput}
                       onChange={(e) => setOwnerPasswordInput(e.target.value)}
-                      placeholder="أدخل كلمة المرور"
-                      className={`w-full rounded-xl border px-4 py-3 pl-11 text-sm focus:outline-none transition-colors ${
+                      placeholder={t.passwordPlaceholder}
+                      className={`w-full rounded-xl border px-4 py-3 ${isRtl ? 'pl-11 pr-4' : 'pr-11 pl-4'} text-sm focus:outline-none transition-colors ${
                         isLight
                           ? 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600'
                           : 'bg-black/40 border-white/15 text-white focus:border-amber-400'
@@ -961,13 +968,13 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-amber-500 cursor-pointer"
+                      className={`absolute ${isRtl ? 'left-3' : 'right-3'} top-1/2 -translate-y-1/2 text-neutral-400 hover:text-amber-500 cursor-pointer`}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
 
-                  {/* Directly below password field: clear "نسيت كلمة المرور؟" link */}
+                  {/* Directly below password field: clear "Forgot Password?" link */}
                   <div className="mt-2.5 flex justify-start">
                     <button
                       type="button"
@@ -984,7 +991,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                           : 'text-amber-400 hover:text-amber-300'
                       }`}
                     >
-                      نسيت كلمة المرور؟
+                      {t.forgotPasswordLink}
                     </button>
                   </div>
                 </div>
@@ -995,7 +1002,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                   className="w-full py-3.5 rounded-xl bg-[#3d7259] hover:bg-[#325c49] text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Lock className="w-4 h-4" />
-                  <span>{isVerifying ? 'جاري التحقق...' : 'تسجيل دخول المالك'}</span>
+                  <span>{isVerifying ? t.verifyingButton : t.loginButton}</span>
                 </button>
               </form>
             </>
@@ -1005,7 +1012,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
           {authSubMode === 'forgot-request' && (
             <div className="space-y-4">
               <p className={`text-xs leading-relaxed ${isLight ? 'text-stone-600' : 'text-neutral-300'}`}>
-                أدخل البريد الإلكتروني المعتمد للمالك لإرسال رابط استعادة آمن ومحدود الصلاحية (٣٠ دقيقة).
+                {t.recoveryRequestDesc}
               </p>
 
               {recoveryStatus && (
@@ -1032,7 +1039,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
               <form onSubmit={handleRequestOwnerReset} className="space-y-4" autoComplete="off">
                 <div>
                   <label className="block text-xs font-bold mb-1.5 opacity-85">
-                    البريد الإلكتروني للمالك
+                    {t.recoveryEmailLabel}
                   </label>
                   <div className="relative">
                     <input
@@ -1042,7 +1049,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                       autoComplete="off"
                       value={recoveryEmailInput}
                       onChange={(e) => setRecoveryEmailInput(e.target.value)}
-                      placeholder="أدخل البريد الإلكتروني المعتمد"
+                      placeholder={t.recoveryEmailPlaceholder}
                       className={`w-full rounded-xl border px-4 py-3 text-sm focus:outline-none transition-colors ${
                         isLight
                           ? 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600'
@@ -1060,8 +1067,8 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                   <Mail className="w-4 h-4" />
                   <span>
                     {isRecoveryLoading
-                      ? 'جاري إرسال رابط الاستعادة...'
-                      : 'إرسال رابط استعادة كلمة المرور'}
+                      ? t.sendingRecoveryButton
+                      : t.sendRecoveryButton}
                   </span>
                 </button>
               </form>
@@ -1076,7 +1083,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                 >
                   <div className="font-bold flex items-center gap-1.5">
                     <KeyRound className="w-4 h-4 text-emerald-500" />
-                    <span>تم التحقق من البريد وإصدار رابط الاستعادة المؤقت (صالح لمدة ٣٠ دقيقة)</span>
+                    <span>{t.recoveryGeneratedBadge}</span>
                   </div>
                   <button
                     type="button"
@@ -1086,7 +1093,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                     }}
                     className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500 transition cursor-pointer"
                   >
-                    فتح رابط استعادة وتعيين كلمة المرور الجديدة
+                    {t.openRecoveryLinkButton}
                   </button>
                 </div>
               )}
@@ -1102,7 +1109,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                     isLight ? 'text-stone-600 hover:text-stone-900' : 'text-neutral-400 hover:text-white'
                   }`}
                 >
-                  العودة إلى تسجيل دخول المالك
+                  {t.backToLoginLink}
                 </button>
               </div>
             </div>
@@ -1112,7 +1119,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
           {authSubMode === 'forgot-reset' && (
             <div className="space-y-4">
               <p className={`text-xs leading-relaxed ${isLight ? 'text-stone-600' : 'text-neutral-300'}`}>
-                أدخل كلمة المرور الجديدة لحساب المالك بعد التحقق من صلاحية رابط الاستعادة.
+                {t.recoveryResetDesc}
               </p>
 
               {recoveryStatus && (
@@ -1139,7 +1146,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
               <form onSubmit={handleCompleteOwnerReset} className="space-y-4" autoComplete="off">
                 <div>
                   <label className="block text-xs font-bold mb-1.5 opacity-85">
-                    كلمة المرور الجديدة
+                    {t.newPasswordLabel}
                   </label>
                   <input
                     type="password"
@@ -1147,7 +1154,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                     required
                     value={newResetPassword}
                     onChange={(e) => setNewResetPassword(e.target.value)}
-                    placeholder="أدخل كلمة المرور الجديدة (٦ أحرف على الأقل)"
+                    placeholder={t.newPasswordPlaceholder}
                     className={`w-full rounded-xl border px-4 py-3 text-sm focus:outline-none transition-colors ${
                       isLight
                         ? 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600'
@@ -1158,7 +1165,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-bold mb-1.5 opacity-85">
-                    تأكيد كلمة المرور الجديدة
+                    {t.confirmPasswordLabel}
                   </label>
                   <input
                     type="password"
@@ -1166,7 +1173,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                     required
                     value={confirmResetPassword}
                     onChange={(e) => setConfirmResetPassword(e.target.value)}
-                    placeholder="أعد كتابة كلمة المرور الجديدة"
+                    placeholder={t.confirmPasswordPlaceholder}
                     className={`w-full rounded-xl border px-4 py-3 text-sm focus:outline-none transition-colors ${
                       isLight
                         ? 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600'
@@ -1182,7 +1189,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
-                    {isRecoveryLoading ? 'جاري حفظ كلمة المرور...' : 'حفظ كلمة المرور الجديدة'}
+                    {isRecoveryLoading ? t.savingNewPasswordButton : t.saveNewPasswordButton}
                   </span>
                 </button>
               </form>
@@ -1198,7 +1205,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                     isLight ? 'text-stone-600 hover:text-stone-900' : 'text-neutral-400 hover:text-white'
                   }`}
                 >
-                  العودة إلى تسجيل دخول المالك
+                  {t.backToLoginLink}
                 </button>
               </div>
             </div>
@@ -1212,22 +1219,22 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
   // RENDER 2: VERIFIED OWNER FULL CONTROL DASHBOARD (100% CONTROL)
   // ============================================================================
   const ownerTabs: Array<{ id: OwnerTab; label: string; icon: React.ReactNode }> = [
-    { id: 'overview', label: 'نظرة عامة والإحصائيات', icon: <Activity className="w-4 h-4" /> },
-    { id: 'sections', label: 'أقسام التطبيق', icon: <Layers className="w-4 h-4" /> },
-    { id: 'questions', label: 'الأسئلة والأذكار', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'hadith-encyclopedia', label: 'إدارة موسوعة الحديث', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'islamic-library', label: 'إدارة المكتبة الإسلامية', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'kids-encyclopedias', label: 'موسوعتا الملائكة والصحابة', icon: <Users className="w-4 h-4" /> },
-    { id: 'sunnah-bidah', label: 'إدارة ١٠٠ سُنّة و١٠٠ بدعة', icon: <ShieldAlert className="w-4 h-4" /> },
-    { id: 'translations', label: 'إدارة الترجمات واللغات', icon: <Globe className="w-4 h-4" /> },
-    { id: 'competitions', label: 'المسابقات والذكر الجماعي', icon: <Trophy className="w-4 h-4" /> },
-    { id: 'users', label: 'المستخدمون والصلاحيات', icon: <Users className="w-4 h-4" /> },
-    { id: 'broadcasts', label: 'الإشعارات والإعدادات', icon: <Bell className="w-4 h-4" /> },
-    { id: 'database', label: 'قاعدة البيانات والنسخ', icon: <Database className="w-4 h-4" /> }
+    { id: 'overview', label: t.tabOverview, icon: <Activity className="w-4 h-4" /> },
+    { id: 'sections', label: t.tabSections, icon: <Layers className="w-4 h-4" /> },
+    { id: 'questions', label: t.tabQuestions, icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'hadith-encyclopedia', label: t.tabHadith, icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'islamic-library', label: t.tabLibrary, icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'kids-encyclopedias', label: t.tabKids, icon: <Users className="w-4 h-4" /> },
+    { id: 'sunnah-bidah', label: t.tabSunnahBidah, icon: <ShieldAlert className="w-4 h-4" /> },
+    { id: 'translations', label: t.tabTranslations, icon: <Globe className="w-4 h-4" /> },
+    { id: 'competitions', label: t.tabCompetitions, icon: <Trophy className="w-4 h-4" /> },
+    { id: 'users', label: t.tabUsers, icon: <Users className="w-4 h-4" /> },
+    { id: 'broadcasts', label: t.tabBroadcasts, icon: <Bell className="w-4 h-4" /> },
+    { id: 'database', label: t.tabDatabase, icon: <Database className="w-4 h-4" /> }
   ];
 
   return (
-    <div className="pb-28 pt-2 space-y-5" dir="rtl">
+    <div className="pb-28 pt-2 space-y-5" dir={dir}>
       {/* Top Banner */}
       <div
         className={`rounded-3xl border p-5 sm:p-6 relative overflow-hidden ${
@@ -1245,14 +1252,14 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" />
-                  لوحة إدارة المالك الكاملة ١٠٠٪
+                  {t.bannerBadge}
                 </span>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold font-serif mt-1">
-                مركز القيادة والتحكم — مالك تطبيق «ترجمان القرآن»
+                {t.bannerTitle}
               </h1>
               <p className="text-xs opacity-75 mt-0.5">
-                تحكم شامل في جميع الأقسام، بنك الأسئلة، الأذكار، المسابقات، المستخدمين، الإشعارات، وقاعدة البيانات.
+                {t.bannerSubtitle}
               </p>
             </div>
           </div>
@@ -1264,7 +1271,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
               className="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600/30 transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>نسخة احتياطية فورية</span>
+              <span>{t.instantBackupButton}</span>
             </button>
             <button
               type="button"
@@ -1275,7 +1282,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                   : 'border-white/15 bg-white/5 hover:bg-white/10 text-neutral-200'
               }`}
             >
-              تسجيل الخروج
+              {t.logoutButton}
             </button>
           </div>
         </div>
@@ -1343,12 +1350,12 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                 isLight ? 'bg-[#fdfcf8] border-stone-200' : 'bg-[#161b18] border-white/[0.08]'
               }`}
             >
-              <div className="text-[11px] opacity-70 mb-1">إجمالي بنك الأسئلة الموحد</div>
+              <div className="text-[11px] opacity-70 mb-1">{t.cardTotalQuestionsTitle}</div>
               <div className="text-2xl font-bold text-amber-500 font-mono">
-                {ALL_DATABASE_QUESTIONS.length + customQuestions.length}
+                {formatOwnerNumber(ALL_DATABASE_QUESTIONS.length + customQuestions.length, language)}
               </div>
               <div className="text-[11px] text-emerald-500 mt-1">
-                {deduplicatedPool.length} سؤال فريد بعد الفلترة الذكية
+                {t.cardTotalQuestionsSub(formatOwnerNumber(deduplicatedPool.length, language))}
               </div>
             </div>
 
@@ -1357,12 +1364,12 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                 isLight ? 'bg-[#fdfcf8] border-stone-200' : 'bg-[#161b18] border-white/[0.08]'
               }`}
             >
-              <div className="text-[11px] opacity-70 mb-1">الأسئلة الذكية الجديدة (المسابقات)</div>
+              <div className="text-[11px] opacity-70 mb-1">{t.cardSmartQuestionsTitle}</div>
               <div className="text-2xl font-bold text-emerald-500 font-mono">
-                {SMART_200_QUIZ_QUESTIONS_DB.length}
+                {formatOwnerNumber(SMART_200_QUIZ_QUESTIONS_DB.length, language)}
               </div>
               <div className="text-[11px] opacity-75 mt-1">
-                ٤ خيارات متقاربة وموزونة الطول
+                {t.cardSmartQuestionsSub}
               </div>
             </div>
 
@@ -1371,12 +1378,12 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                 isLight ? 'bg-[#fdfcf8] border-stone-200' : 'bg-[#161b18] border-white/[0.08]'
               }`}
             >
-              <div className="text-[11px] opacity-70 mb-1">أسئلة تعليم الأطفال الجديدة</div>
+              <div className="text-[11px] opacity-70 mb-1">{t.cardKidsQuestionsTitle}</div>
               <div className="text-2xl font-bold text-amber-500 font-mono">
-                {KIDS_200_NEW_QUESTIONS_DB.length}
+                {formatOwnerNumber(KIDS_200_NEW_QUESTIONS_DB.length, language)}
               </div>
               <div className="text-[11px] opacity-75 mt-1">
-                موزعة على ٧ مجالات (٤٠٪ سهل / ٤٠٪ متوسط / ٢٠٪ متقدم)
+                {t.cardKidsQuestionsSub}
               </div>
             </div>
 
@@ -1385,12 +1392,12 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                 isLight ? 'bg-[#fdfcf8] border-stone-200' : 'bg-[#161b18] border-white/[0.08]'
               }`}
             >
-              <div className="text-[11px] opacity-70 mb-1">الحسابات والنسخ الاحتياطية</div>
+              <div className="text-[11px] opacity-70 mb-1">{t.cardAccountsTitle}</div>
               <div className="text-2xl font-bold text-emerald-500 font-mono">
-                {serverStats?.totalUsers ?? usersList.length}
+                {formatOwnerNumber(serverStats?.totalUsers ?? usersList.length, language)}
               </div>
               <div className="text-[11px] opacity-75 mt-1">
-                {serverStats?.totalBackups ?? localBackups.length} نسخة احتياطية محفوظة
+                {t.cardAccountsSub(formatOwnerNumber(serverStats?.totalBackups ?? localBackups.length, language))}
               </div>
             </div>
           </div>
@@ -1403,25 +1410,25 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
           >
             <h3 className="text-base font-bold mb-3 flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-emerald-500" />
-              <span>نظام التسلسل الهرمي وصلاحيات الإدارة</span>
+              <span>{t.hierarchyTitle}</span>
             </h3>
             <div className="grid sm:grid-cols-3 gap-3 text-xs">
               <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5">
-                <div className="font-bold text-amber-500 mb-1">١. مالك التطبيق (Owner)</div>
+                <div className="font-bold text-amber-500 mb-1">{t.hierarchyItem1Title}</div>
                 <p className="opacity-85 leading-relaxed">
-                  أعلى صلاحية مطلقة في النظام. لا يمكن لأي مشرف أو مستخدم تعديل صلاحياته أو تعطيل حسابه.
+                  {t.hierarchyItem1Desc}
                 </p>
               </div>
               <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
-                <div className="font-bold text-emerald-500 mb-1">٢. المشرفون (Moderators)</div>
+                <div className="font-bold text-emerald-500 mb-1">{t.hierarchyItem2Title}</div>
                 <p className="opacity-85 leading-relaxed">
-                  يتم تعيينهم أو سحب صلاحياتهم بواسطة مالك التطبيق فقط، ولا يملكون أي صلاحية على حساب المالك.
+                  {t.hierarchyItem2Desc}
                 </p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
-                <div className="font-bold mb-1">٣. المستخدمون (Users)</div>
+                <div className="font-bold mb-1">{t.hierarchyItem3Title}</div>
                 <p className="opacity-85 leading-relaxed">
-                  تُحفظ بياناتهم وتقدمهم وأذكارهم ونقاطهم مع نسخ احتياطي تلقائي قبل أي تحديث.
+                  {t.hierarchyItem3Desc}
                 </p>
               </div>
             </div>
@@ -2653,7 +2660,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
         <React.Suspense
           fallback={<div className="p-6 text-center text-xs">جاري تحميل نظام إدارة الترجمات واللغات...</div>}
         >
-          <OwnerTranslationAdminManager theme={theme} />
+          <OwnerTranslationAdminManager theme={theme} activeLanguage={language} />
         </React.Suspense>
       )}
     </div>

@@ -12,6 +12,7 @@ export interface CityLocation {
   governorate?: string;
   governorateEn?: string;
   defaultMethod?: 'IraqSunni' | 'UmmAlQura' | 'Egypt' | 'MWL' | 'Karachi' | 'ISNA' | 'Kuwait' | 'Turkey';
+  selectionMethod?: 'gps' | 'manual';
 }
 
 export const CITIES_LIST: CityLocation[] = [

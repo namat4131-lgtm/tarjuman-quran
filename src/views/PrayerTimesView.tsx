@@ -11,13 +11,14 @@ import {
   Moon,
   ChevronDown,
   Sliders,
-  Settings2
+  Settings2,
+  Navigation
 } from 'lucide-react';
 import { NightTimesCard } from '../components/NightTimesCard';
-import { CityLocation } from '../data/geoDatabase';
+import { CityLocation, buildGpsCityLocation } from '../data/geoDatabase';
 import { 
   calculatePrecisePrayerTimes, 
-  formatDateTo12HourArabic, 
+  getCityCalendarDate,
   PrayerCalculationSettings, 
   DEFAULT_PRAYER_SETTINGS,
   CALCULATION_METHODS
@@ -32,7 +33,7 @@ import {
 import { getLocalizedCityName, getLocalizedCountryName } from '../utils/locationI18n';
 
 interface PrayerTimesViewProps {
-  selectedCity: CityLocation;
+  selectedCity: CityLocation | null;
   onSelectCity: (city: CityLocation) => void;
   setCurrentView: (view: ViewType) => void;
   onOpenCitySelector?: () => void;
@@ -43,10 +44,11 @@ interface PrayerTimesViewProps {
 
 export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
   selectedCity,
+  onSelectCity,
   setCurrentView,
   onOpenCitySelector,
   prayerSettings = DEFAULT_PRAYER_SETTINGS,
-  theme = 'dark',
+  theme = 'light',
   language = 'ar'
 }) => {
   const isLight = theme === 'light';
@@ -54,6 +56,8 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
   const isRtl = isRtlLanguage(language);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isAdhanEnabled, setIsAdhanEnabled] = useState(true);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
 
   // Update clock every second
   useEffect(() => {
@@ -61,12 +65,166 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
     return () => clearInterval(timer);
   }, []);
 
+  const handleDirectGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsError(
+        language === 'en'
+          ? 'Location services (GPS) are not supported in this browser. Please choose your city manually.'
+          : language === 'tr'
+          ? 'Bu tarayıcıda GPS desteklenmiyor. Lütfen şehrinizi manuel olarak seçin.'
+          : language === 'ku'
+          ? 'لەم وێبگەڕەدا GPS پشتگیری ناکرێت. تکایە شارەکەت بە دەستی هەڵبژێرە.'
+          : 'خاصية تحديد الموقع (GPS) غير مدعومة في هذا المتصفح. يرجى اختيار مدينتك يدوياً.'
+      );
+      return;
+    }
+    setGpsLoading(true);
+    setGpsError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGpsLoading(false);
+        const tz = -new Date().getTimezoneOffset() / 60;
+        onSelectCity(buildGpsCityLocation(pos.coords.latitude, pos.coords.longitude, tz));
+      },
+      (err) => {
+        setGpsLoading(false);
+        const isDenied = err && err.code === 1;
+        setGpsError(
+          isDenied
+            ? language === 'en'
+              ? 'Location permission was denied. Please choose your city manually.'
+              : language === 'tr'
+              ? 'Konum izni reddedildi. Lütfen şehrinizi manuel olarak seçin.'
+              : language === 'ku'
+              ? 'مۆڵەتی شوێن ڕەتکرایەوە. تکایە شارەکەت بە دەستی هەڵبژێرە.'
+              : 'تم رفض إذن الموقع الجغرافي. يرجى اختيار مدينتك يدوياً.'
+            : language === 'en'
+            ? 'Could not determine your GPS location. Please choose your city manually.'
+            : language === 'tr'
+            ? 'GPS konumunuz belirlenemedi. Lütfen şehrinizi manuel olarak seçin.'
+            : language === 'ku'
+            ? 'نەتوانرا شوێنی GPS دیاری بکرێت. تکایە شارەکەت بە دەستی هەڵبژێرە.'
+            : 'تعذر تحديد موقعك عبر GPS. يرجى اختيار مدينتك يدوياً.'
+        );
+      },
+      { timeout: 10000, enableHighAccuracy: true }
+    );
+  };
+
+  if (!selectedCity) {
+    return (
+      <div className="space-y-4 pb-28 pt-2" dir={dir} data-testid="prayer-location-prompt">
+        <div
+          className={`rounded-3xl border p-6 sm:p-8 text-center space-y-5 shadow-xl ${
+            isLight
+              ? 'bg-gradient-to-br from-[#fffdf9] via-[#f8f3e6] to-[#f1e8d4] border-amber-300/80 text-stone-900'
+              : 'bg-gradient-to-br from-[#18201c] via-[#141a17] to-[#111513] border-amber-500/25 text-neutral-100'
+          }`}
+        >
+          <div
+            className={`w-14 h-14 mx-auto rounded-2xl border flex items-center justify-center ${
+              isLight
+                ? 'bg-amber-100 border-amber-300 text-amber-800'
+                : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+            }`}
+          >
+            <MapPin className="w-7 h-7" />
+          </div>
+
+          <div className="space-y-2 max-w-md mx-auto">
+            <h2 className="text-xl sm:text-2xl font-extrabold">
+              {language === 'en'
+                ? 'Choose Your Location'
+                : language === 'tr'
+                ? 'Konumunuzu Seçin'
+                : language === 'ku'
+                ? 'شوێنەکەت هەڵبژێرە'
+                : 'اختر موقعك لعرض مواقيت الصلاة'}
+            </h2>
+            <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-stone-600' : 'text-neutral-300'}`}>
+              {language === 'en'
+                ? 'Prayer times, countdowns, and night times are calculated accurately from your selected city or GPS coordinates. Please select your location to continue.'
+                : language === 'tr'
+                ? 'Namaz vakitleri, geri sayımlar ve gece vakitleri seçtiğiniz şehir veya GPS koordinatlarınıza göre hassas biçimde hesaplanır. Devam etmek için konumunuzu seçin.'
+                : language === 'ku'
+                ? 'کاتەکانی نوێژ و کاتژمێری ماوە و کاتەکانی شەو بە وردی بەپێی شاری هەڵبژێردراو یان GPS هەژمار دەکرێن. تکایە شوێنەکەت هەڵبژێرە.'
+                : 'تُحسب مواقيت الصلاة والعد التنازلي وأوقات الليل بدقة من إحداثيات مدينتك المختارة أو موقعك عبر GPS. يرجى اختيار موقعك للمتابعة.'}
+            </p>
+          </div>
+
+          {gpsError && (
+            <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/25 rounded-2xl px-4 py-2.5 max-w-md mx-auto font-medium">
+              {gpsError}
+            </p>
+          )}
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto pt-1">
+            <button
+              type="button"
+              data-testid="prayer-gps-btn"
+              onClick={handleDirectGps}
+              disabled={gpsLoading}
+              className="w-full sm:flex-1 py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60"
+            >
+              <Navigation className={`w-4 h-4 ${gpsLoading ? 'animate-spin' : ''}`} />
+              <span>
+                {gpsLoading
+                  ? language === 'en'
+                    ? 'Detecting GPS...'
+                    : language === 'tr'
+                    ? 'GPS belirleniyor...'
+                    : language === 'ku'
+                    ? 'دیاریکردنی GPS...'
+                    : 'جاري تحديد موقعك...'
+                  : language === 'en'
+                  ? 'Use my GPS location'
+                  : language === 'tr'
+                  ? 'GPS Konumumu Kullan'
+                  : language === 'ku'
+                  ? 'بەکارهێنانی شوێنەکەم (GPS)'
+                  : 'استخدام موقعي GPS'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="prayer-choose-city-btn"
+              onClick={onOpenCitySelector}
+              className={`w-full sm:flex-1 py-3 px-4 rounded-2xl border font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer ${
+                isLight
+                  ? 'bg-white hover:bg-amber-50 border-amber-400 text-amber-950'
+                  : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-200'
+              }`}
+            >
+              <MapPin className="w-4 h-4" />
+              <span>
+                {language === 'en'
+                  ? 'Choose City Manually'
+                  : language === 'tr'
+                  ? 'Şehri Manuel Seç'
+                  : language === 'ku'
+                  ? 'هەڵبژاردنی شار بە دەستی'
+                  : 'اختيار المدينة يدوياً'}
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const prayerData = calculatePrecisePrayerTimes(selectedCity, currentTime, prayerSettings);
-  const hijriFormatted = formatLocalizedHijriDate(currentTime, language);
-  const currentMethodConfig = CALCULATION_METHODS[prayerSettings.method] || CALCULATION_METHODS.Egypt;
+  const cityCalendarDate = getCityCalendarDate(currentTime, prayerData.timezoneOffset);
+  const hijriFormatted = formatLocalizedHijriDate(cityCalendarDate, language);
+  const effectiveMethodKey =
+    prayerSettings.hasCustomMethod && prayerSettings.method
+      ? prayerSettings.method
+      : selectedCity.defaultMethod || prayerSettings.method || DEFAULT_PRAYER_SETTINGS.method;
+  const currentMethodConfig = CALCULATION_METHODS[effectiveMethodKey] || CALCULATION_METHODS.MWL;
   const t = TRANSLATIONS[language];
   const localizedCityName = getLocalizedCityName(selectedCity, language);
   const localizedCountryName = getLocalizedCountryName(selectedCity, language);
+  const isGpsSelected = selectedCity.selectionMethod === 'gps' || selectedCity.id.startsWith('gps-');
 
   const localizePrayerName = (arName: string): string => {
     if (arName.includes('الفجر')) return t.fajr;
@@ -173,8 +331,13 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
           >
             <MapPin className={`w-3.5 h-3.5 ${isLight ? 'text-amber-700' : 'text-amber-400'}`} />
             <span>
-              {localizedCityName} · {localizedCountryName}
+              {localizedCountryName ? `${localizedCityName} · ${localizedCountryName}` : localizedCityName}
             </span>
+            {isGpsSelected && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono">
+                GPS
+              </span>
+            )}
             <ChevronDown className={`w-3.5 h-3.5 ${isLight ? 'text-stone-500' : 'text-neutral-400'}`} />
           </button>
 
@@ -273,12 +436,12 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
             <Clock className={`w-3.5 h-3.5 ${isLight ? 'text-amber-700' : 'text-amber-400'}`} />
             <span>
               {language === 'en'
-                ? `Current Time: ${localizeTimeString(formatDateTo12HourArabic(currentTime), language)}`
+                ? `Current Time: ${localizeTimeString(prayerData.cityCurrentTime, language)}`
                 : language === 'tr'
-                ? `Şu Anki Saat: ${localizeTimeString(formatDateTo12HourArabic(currentTime), language)}`
+                ? `Şu Anki Saat: ${localizeTimeString(prayerData.cityCurrentTime, language)}`
                 : language === 'ku'
-                ? `کاتی ئێستا: ${localizeTimeString(formatDateTo12HourArabic(currentTime), language)}`
-                : `الوقت الآن: ${localizeTimeString(formatDateTo12HourArabic(currentTime), language)}`}
+                ? `کاتی ئێستا: ${localizeTimeString(prayerData.cityCurrentTime, language)}`
+                : `الوقت الآن: ${localizeTimeString(prayerData.cityCurrentTime, language)}`}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -303,7 +466,10 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
           </span>
         </div>
         <div className={`font-mono text-[11px] ${isLight ? 'text-amber-800 font-semibold' : 'text-amber-300/80'}`}>
-          {selectedCity.lat.toFixed(4)}°N, {selectedCity.lng.toFixed(4)}°E (UTC+{selectedCity.timezone})
+          {Math.abs(selectedCity.lat).toFixed(4)}°{selectedCity.lat >= 0 ? 'N' : 'S'},{' '}
+          {Math.abs(selectedCity.lng).toFixed(4)}°{selectedCity.lng >= 0 ? 'E' : 'W'} (UTC
+          {prayerData.timezoneOffset >= 0 ? '+' : ''}
+          {prayerData.timezoneOffset})
         </div>
       </div>
 

@@ -1579,7 +1579,7 @@ const BOOK_LOAD_ORDER = [
 ];
 
 function buildCompactEntriesFromPersistedBooks(): CompactEncyclopediaIndexEntry[] {
-  const startMs = Date.now();
+  const startMs = Date.now(); let detailRecordCount = 0;
   const entries: CompactEncyclopediaIndexEntry[] = [];
   if (!fs.existsSync(ISNAD_DATA_DIR)) return entries;
 
@@ -1606,7 +1606,7 @@ function buildCompactEntriesFromPersistedBooks(): CompactEncyclopediaIndexEntry[
     const bookTitleAr = persisted.bookTitleAr || FALLBACK_BOOK_TITLES[bookId] || bookId;
     const bookAlias = COMPACT_BOOK_ALIASES[bookId] || '';
 
-    const sortedRecs = Object.values(persisted.recordsByIdInBook).sort(
+    detailRecordCount += Object.keys(persisted.recordsByIdInBook).length; const sortedRecs = Object.values(persisted.recordsByIdInBook).sort(
       (a, b) => a.idInBook - b.idInBook
     );
     for (const rec of sortedRecs) {
@@ -1621,7 +1621,7 @@ function buildCompactEntriesFromPersistedBooks(): CompactEncyclopediaIndexEntry[
         rec.scholarRulings && rec.scholarRulings.length > 0
           ? rec.scholarRulings
               .slice(0, 2)
-              .map((r) => `${r.scholar}: ${r.rulingAr.slice(0, 48)}`)
+              .map((r, i) => `${r.scholar}: ${r.rulingAr.length > 48 ? `${r.rulingAr.slice(0, 48).trimEnd()}…` : r.rulingAr}${i === 1 && rec.scholarRulings && rec.scholarRulings.length > 2 ? ` · +${rec.scholarRulings.length - 2}` : ''}`)
               .join(' · ')
           : undefined;
 
@@ -1665,7 +1665,7 @@ function buildCompactEntriesFromPersistedBooks(): CompactEncyclopediaIndexEntry[
   }
 
   console.log(
-    `[HadithIndex] Built in-memory encyclopedia search index (${entries.length} hadiths across ${orderedBookIds.length} books) in ${Date.now() - startMs}ms`
+    `[HadithIndex] index/detail counts ${entries.length}/${detailRecordCount} equal=${entries.length === detailRecordCount} Built in-memory encyclopedia search index (${entries.length} hadiths across ${orderedBookIds.length} books) in ${Date.now() - startMs}ms`
   );
   return entries;
 }
@@ -1983,7 +1983,7 @@ export function rebuildCoverageSummaryAndNarratorIndex(
   let insufficientSahihCount = 0;
   let totalSahihRoutes = 0;
 
-  for (const src of allSources) {
+  let detailRecordCount = 0; for (const src of allSources) {
     const isSahihain = src.bookId === 'bukhari' || src.bookId === 'muslim';
     const persisted = loadPersistedBook(src.bookId);
 
@@ -2006,7 +2006,7 @@ export function rebuildCoverageSummaryAndNarratorIndex(
     };
 
     if (persisted) {
-      const sortedRecs = Object.values(persisted.recordsByIdInBook).sort(
+      detailRecordCount += Object.keys(persisted.recordsByIdInBook).length; const sortedRecs = Object.values(persisted.recordsByIdInBook).sort(
         (a, b) => a.idInBook - b.idInBook
       );
       for (const rec of sortedRecs) {
@@ -2032,7 +2032,7 @@ export function rebuildCoverageSummaryAndNarratorIndex(
           rec.scholarRulings && rec.scholarRulings.length > 0
             ? rec.scholarRulings
                 .slice(0, 2)
-                .map((r) => `${r.scholar}: ${r.rulingAr.slice(0, 48)}`)
+                .map((r, i) => `${r.scholar}: ${r.rulingAr.length > 48 ? `${r.rulingAr.slice(0, 48).trimEnd()}…` : r.rulingAr}${i === 1 && rec.scholarRulings && rec.scholarRulings.length > 2 ? ` · +${rec.scholarRulings.length - 2}` : ''}`)
                 .join(' · ')
             : undefined;
 
@@ -2424,7 +2424,7 @@ function hydrateCoverageStatusFromDiskSummary(
     }
   }
 
-  for (const src of allSources) {
+  let detailRecordCount = 0; for (const src of allSources) {
     const isSahihain = src.bookId === 'bukhari' || src.bookId === 'muslim';
     const compactBook = booksMap[src.bookId];
     const st = perBookStats.get(src.bookId);
@@ -3231,7 +3231,7 @@ function findCanonicalNarratorsMatchingQuery(normQ: string): NarratorRecord[] {
  * Searches Matn, Companion, ALL Isnad narrators (via canonical ID + text), Teachers/Students,
  * Book titles, Hadith numbers, and Hadith Grades/Terminology seamlessly.
  */
-export function browseEncyclopediaHadiths(opts: {
+function truncateExcerptAtWordBoundary(text: string, max = 420): { excerpt: string; excerptTruncated: boolean } { const t = text || ''; if (t.length <= max) return { excerpt: t, excerptTruncated: false }; const cut = t.slice(0, max); const idx = cut.lastIndexOf(' '); return { excerpt: `${(idx > 0 ? cut.slice(0, idx) : cut).trimEnd()}…`, excerptTruncated: true }; } export function browseEncyclopediaHadiths(opts: {
   grade: HadithSectionFilterKey;
   bookId?: string;
   q?: string;
@@ -3251,7 +3251,7 @@ export function browseEncyclopediaHadiths(opts: {
       ? getBookEncyclopediaIndexShard(opts.bookId) || getEncyclopediaIndex()
       : getEncyclopediaIndex();
   const safeLimit = Math.max(1, Math.min(40, opts.limit || 20));
-  const safePage = Math.max(1, Math.min(5000, opts.page || 1));
+  const safePage = Math.max(1, Math.trunc(opts.page || 1));
 
   // Precompute narrator IDs matching a specific Jarh wa Ta'dil grade filter if requested
   let narratorGradeMatchSet: Set<string> | null = null;
@@ -3320,7 +3320,7 @@ export function browseEncyclopediaHadiths(opts: {
     const e = entries[i];
 
     // 1. Primary Grade OR Overlapping Attribute Section Filter
-    const requestedGrade: HadithSectionFilterKey = opts.grade || 'all';
+    const requestedGrade: HadithSectionFilterKey = (opts.grade as string) === 'ungraded' ? 'unverified' : (opts.grade as string) === 'missing' ? 'all' : opts.grade || 'all'; const requestedIsnadStatus = (opts.isnadStatus as string) === 'missing' || (opts.grade as string) === 'missing' ? 'insufficient' : opts.isnadStatus;
     const effectiveGrade =
       requestedGrade !== 'all' ? requestedGrade : impliedGradeFromQuery || 'all';
     if (effectiveGrade !== 'all') {
@@ -3343,7 +3343,7 @@ export function browseEncyclopediaHadiths(opts: {
     if (opts.defect && opts.defect !== 'all' && !e.a.includes(opts.defect)) continue;
 
     // 4. Isnad Status filter
-    if (opts.isnadStatus && opts.isnadStatus !== 'all' && e.st !== opts.isnadStatus) continue;
+    if (requestedIsnadStatus && requestedIsnadStatus !== 'all' && e.st !== requestedIsnadStatus) continue;
 
     // 5. Female narrators filter
     if (opts.femaleOnly && !e.f) continue;
@@ -3468,7 +3468,7 @@ export function browseEncyclopediaHadiths(opts: {
       companionId: e.ci,
       status: e.st,
       routesCount: e.rc,
-      excerpt: ftHit?.snippet || e.ex,
+      ...truncateExcerptAtWordBoundary(ftHit?.snippet || e.ex),
       hasFemaleNarrator: Boolean(e.f),
       scholarSummary: e.ss,
       matchedNarratorNames: e.mn

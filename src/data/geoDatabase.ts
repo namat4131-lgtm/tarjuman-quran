@@ -12,6 +12,7 @@ export interface CityLocation {
   lng: number;
   timezone: number; // UTC offset in hours
   defaultMethod?: 'IraqSunni' | 'UmmAlQura' | 'Egypt' | 'MWL' | 'Karachi' | 'ISNA' | 'Kuwait' | 'Turkey';
+  selectionMethod?: 'gps' | 'manual';
 }
 
 export interface RegionGroup {
@@ -1504,5 +1505,22 @@ export function findNearestMainCity(lat: number, lng: number): CityLocation {
 export function findNearestCity(lat: number, lng: number): CityLocation {
   return findNearestMainCity(lat, lng);
 }
+
+/**
+ * Builds a CityLocation object for GPS detected coordinates with nearest main city fallback
+ */
+export function buildGpsCityLocation(lat: number, lng: number, timezone?: number): CityLocation {
+  const nearest = findNearestMainCity(lat, lng);
+  const tz = typeof timezone === 'number' && !Number.isNaN(timezone) ? timezone : nearest.timezone;
+  return {
+    ...nearest,
+    id: `gps-${lat.toFixed(4)}-${lng.toFixed(4)}`,
+    lat,
+    lng,
+    timezone: tz,
+    selectionMethod: 'gps'
+  };
+}
+
 
 

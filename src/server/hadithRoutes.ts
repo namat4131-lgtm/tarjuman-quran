@@ -1100,7 +1100,7 @@ export function createHadithApiRouter(): express.Router {
     const chapterIdRaw = req.query.chapterId ? Number(req.query.chapterId) : null;
     const hadithNumberRaw = req.query.hadithNumber ? Number(req.query.hadithNumber) : null;
     const q = String(req.query.q || '').trim().slice(0, 160);
-    const page = Math.max(1, Math.min(5000, Number(req.query.page) || 1));
+    const page = Math.max(1, Math.trunc(Number(req.query.page) || 1));
     const limit = Math.max(1, Math.min(40, Number(req.query.limit) || 15));
 
     try {
@@ -1930,7 +1930,7 @@ ${groundedContext}
   ]);
 
   router.get('/encyclopedia/browse', async (req, res) => {
-    const rawGrade = String(req.query.grade || 'all').trim() as HadithSectionFilterKey;
+    const rawGrade = (String(req.query.grade || 'all').trim() === 'ungraded' ? 'unverified' : String(req.query.grade || 'all').trim()) as HadithSectionFilterKey;
     const grade: HadithSectionFilterKey = ALLOWED_SECTION_GRADES.has(rawGrade) ? rawGrade : 'all';
 
     const rawBookId = String(req.query.bookId || 'all').trim();
@@ -1948,7 +1948,7 @@ ${groundedContext}
       ? (rawNarratorGrade as JarhTadilGradeKey)
       : 'all';
 
-    const rawIsnadStatus = String(req.query.isnadStatus || 'all').trim();
+    const rawIsnadStatus = String(req.query.isnadStatus || 'all').trim() === 'missing' ? 'insufficient' : String(req.query.isnadStatus || 'all').trim();
     const isnadStatus: IsnadVerificationStatus | 'all' = ALLOWED_ISNAD_STATUSES.has(
       rawIsnadStatus as IsnadVerificationStatus
     )
@@ -1962,7 +1962,7 @@ ${groundedContext}
     const q = String(req.query.q || '').trim().slice(0, 140);
     const companion = String(req.query.companion || '').trim().slice(0, 90);
     const femaleOnly = req.query.femaleOnly === '1' || req.query.femaleOnly === 'true';
-    const page = Math.max(1, Math.min(5000, Number(req.query.page) || 1));
+    const page = Math.max(1, Math.trunc(Number(req.query.page) || 1));
     const limit = Math.max(1, Math.min(40, Number(req.query.limit) || 20));
 
     try {

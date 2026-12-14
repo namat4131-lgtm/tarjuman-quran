@@ -892,20 +892,30 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
 
             {/* City & Prayer Calculation */}
-            {selectedCity && onOpenCitySelector && (
+            {onOpenCitySelector && (
               <div className={`flex items-center justify-between p-4 rounded-2xl border ${subCardSurface}`}>
                 <div className="flex items-center gap-3">
                   <MapPin className={`w-5 h-5 ${accentAmber}`} />
                   <div>
                     <h4 className={`text-sm font-bold ${headingText}`}>المدينة ومواقيت الصلاة</h4>
                     <p className={`text-xs ${mutedText}`}>
-                      {language === 'en'
-                        ? `Current City: ${getLocalizedCityName(selectedCity, language)} (${getLocalizedCountryName(selectedCity, language)})`
+                      {selectedCity
+                        ? (() => {
+                            const cName = getLocalizedCityName(selectedCity, language);
+                            const coName = getLocalizedCountryName(selectedCity, language);
+                            const fullLabel = coName ? `${cName} (${coName})` : cName;
+                            if (language === 'en') return `Current City: ${fullLabel}`;
+                            if (language === 'tr') return `Mevcut Şehir: ${fullLabel}`;
+                            if (language === 'ku') return `شاری ئێستا: ${fullLabel}`;
+                            return `المدينة الحالية: ${fullLabel}`;
+                          })()
+                        : language === 'en'
+                        ? 'No city selected yet'
                         : language === 'tr'
-                        ? `Mevcut Şehir: ${getLocalizedCityName(selectedCity, language)} (${getLocalizedCountryName(selectedCity, language)})`
+                        ? 'Henüz şehir seçilmedi'
                         : language === 'ku'
-                        ? `شاری ئێستا: ${getLocalizedCityName(selectedCity, language)} (${getLocalizedCountryName(selectedCity, language)})`
-                        : `المدينة الحالية: ${selectedCity.name} (${selectedCity.country})`}
+                        ? 'هێشتا شار هەڵنەبژێردراوە'
+                        : 'لم يتم تحديد المدينة بعد'}
                     </p>
                   </div>
                 </div>
@@ -918,7 +928,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
                   }`}
                 >
-                  تغيير المدينة
+                  {selectedCity
+                    ? language === 'en'
+                      ? 'Change City'
+                      : language === 'tr'
+                      ? 'Şehri Değiştir'
+                      : language === 'ku'
+                      ? 'گۆڕینی شار'
+                      : 'تغيير المدينة'
+                    : language === 'en'
+                    ? 'Select City'
+                    : language === 'tr'
+                    ? 'Şehir Seç'
+                    : language === 'ku'
+                    ? 'شار هەڵبژێرە'
+                    : 'اختيار المدينة'}
                 </button>
               </div>
             )}

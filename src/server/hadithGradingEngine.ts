@@ -501,7 +501,7 @@ export function computeDocumentedHadithGrading(opts: {
   const hasRejected = buckets.some(
     (b) => b === 'daif' || b === 'daif-jiddan' || b === 'mawdu'
   );
-  const hasDisagreement = hasAccepted && hasRejected;
+  const hasDisagreement = new Set(buckets.filter((b) => b !== 'unverified')).size > 1;
   if (hasDisagreement) {
     attrSet.add('disputed');
   }
@@ -523,7 +523,7 @@ export function computeDocumentedHadithGrading(opts: {
   } else if (counts['daif-jiddan'] > 0 && counts['daif-jiddan'] >= Math.ceil(buckets.length / 2)) {
     primaryGrade = 'daif-jiddan';
   } else {
-    const order: PrimaryHadithGrade[] = ['sahih', 'hasan', 'daif', 'daif-jiddan', 'mawdu'];
+    const order: PrimaryHadithGrade[] = ['mawdu', 'daif-jiddan', 'daif', 'hasan', 'sahih']; // conservative tie-break: never upgrade on a tie
     let best: PrimaryHadithGrade = buckets[0];
     let bestScore = -1;
     for (const candidate of order) {

@@ -18,12 +18,15 @@ import {
   ArrowLeftRight,
   RotateCcw,
   ScrollText,
-  Library
+  Library,
+  MapPin,
+  Navigation
 } from 'lucide-react';
 import { IslamicArch } from '../components/IslamicIcons';
 import { NightTimesCard } from '../components/NightTimesCard';
 import { ViewType, Theme, Language } from '../types';
-import { CityLocation } from '../data/geoDatabase';
+import { CityLocation, buildGpsCityLocation } from '../data/geoDatabase';
+import { getLocalizedCityName, getLocalizedCountryName } from '../utils/locationI18n';
 import { 
   calculatePrecisePrayerTimes, 
   PrayerCalculationSettings, 
@@ -49,7 +52,8 @@ import {
 
 interface HomeViewProps {
   setCurrentView: (view: ViewType) => void;
-  selectedCity: CityLocation;
+  selectedCity: CityLocation | null;
+  onSelectCity?: (city: CityLocation) => void;
   onOpenCitySelector: () => void;
   onPlaySurah?: (surahNumber: number) => void;
   theme: Theme;
@@ -60,6 +64,8 @@ interface HomeViewProps {
 export const HomeView: React.FC<HomeViewProps> = ({
   setCurrentView,
   selectedCity,
+  onSelectCity,
+  onOpenCitySelector,
   theme,
   language,
   prayerSettings = DEFAULT_PRAYER_SETTINGS
@@ -67,6 +73,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const t = TRANSLATIONS[language];
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
   const [hourlyVerse, setHourlyVerse] = useState<HourlyVerseItem>(() => getCurrentHourlyVerse(new Date()));
+  const [homeGpsLoading, setHomeGpsLoading] = useState(false);
+  const [homeGpsError, setHomeGpsError] = useState<string | null>(null);
 
   // Hijri & Gregorian side-by-side display & converter state
   const [primaryCalendar, setPrimaryCalendar] = useState<'hijri' | 'gregorian'>('hijri');
@@ -170,10 +178,59 @@ export const HomeView: React.FC<HomeViewProps> = ({
     };
   }, []);
 
-  const prayerData = calculatePrecisePrayerTimes(selectedCity, currentDate, prayerSettings);
+  const prayerData = selectedCity
+    ? calculatePrecisePrayerTimes(selectedCity, currentDate, prayerSettings)
+    : null;
   const now = currentDate;
   const isMorning = now.getHours() >= 4 && now.getHours() < 12;
   const isEvening = now.getHours() >= 16 && now.getHours() < 22;
+
+  const handleHomeGpsDetect = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setHomeGpsError(
+        language === 'en'
+          ? 'GPS is not supported in this browser. Please select your city manually.'
+          : language === 'tr'
+          ? 'Bu tarayıcıda GPS desteklenmiyor. Lütfen şehrinizi manuel olarak seçin.'
+          : language === 'ku'
+          ? 'لەم وێبگەڕەدا GPS پشتگیری ناکرێت. تکایە شارەکەت بە دەستی هەڵبژێرە.'
+          : 'خاصية تحديد الموقع (GPS) غير مدعومة في هذا المتصفح. يرجى اختيار مدينتك يدوياً.'
+      );
+      return;
+    }
+    setHomeGpsLoading(true);
+    setHomeGpsError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setHomeGpsLoading(false);
+        const tz = -new Date().getTimezoneOffset() / 60;
+        const gpsCity = buildGpsCityLocation(pos.coords.latitude, pos.coords.longitude, tz);
+        if (onSelectCity) onSelectCity(gpsCity);
+      },
+      (err) => {
+        setHomeGpsLoading(false);
+        const isDenied = err && err.code === 1;
+        setHomeGpsError(
+          isDenied
+            ? language === 'en'
+              ? 'Location permission was denied. Please choose your city manually.'
+              : language === 'tr'
+              ? 'Konum izni reddedildi. Lütfen şehrinizi manuel olarak seçin.'
+              : language === 'ku'
+              ? 'مۆڵەتی شوێن ڕەتکرایەوە. تکایە شارەکەت بە دەستی هەڵبژێرە.'
+              : 'تم رفض إذن الموقع الجغرافي. يمكنك اختيار مدينتك يدوياً.'
+            : language === 'en'
+            ? 'Could not detect your GPS location. Please choose your city manually.'
+            : language === 'tr'
+            ? 'GPS konumunuz belirlenemedi. Lütfen şehrinizi manuel olarak seçin.'
+            : language === 'ku'
+            ? 'نەتوانرا شوێنی GPS دیاری بکرێت. تکایە شارەکەت بە دەستی هەڵبژێرە.'
+            : 'تعذر تحديد موقعك عبر GPS. يرجى اختيار مدينتك يدوياً.'
+        );
+      },
+      { timeout: 10000, enableHighAccuracy: true }
+    );
+  };
 
   const dir = getLanguageDir(language);
   const isRtl = isRtlLanguage(language);
@@ -636,92 +693,214 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
-      {/* Next Prayer Card Widget + Compact Collapsible Night Times Bar */}
-      <div className="space-y-2.5">
-        <div 
-          onClick={() => setCurrentView('prayer')}
-          className={`cursor-pointer group relative overflow-hidden rounded-3xl border p-5 transition-all duration-300 shadow-xl ${
-            theme === 'dark'
-              ? 'bg-neutral-900/80 hover:bg-neutral-900 border-amber-500/20'
-              : 'bg-white hover:bg-amber-50/50 border-amber-900/15'
-          }`}
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2.5">
-              <div className={`p-2 rounded-xl border ${
-                theme === 'dark' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-amber-100 text-amber-900 border-amber-300'
-              }`}>
-                <Clock className="w-5 h-5" />
+      {/* Next Prayer Card Widget + Compact Collapsible Night Times Bar OR Location Prompt */}
+      {selectedCity && prayerData ? (
+        <div className="space-y-2.5">
+          <div
+            onClick={() => setCurrentView('prayer')}
+            className={`cursor-pointer group relative overflow-hidden rounded-3xl border p-5 transition-all duration-300 shadow-xl ${
+              theme === 'dark'
+                ? 'bg-neutral-900/80 hover:bg-neutral-900 border-amber-500/20'
+                : 'bg-white hover:bg-amber-50/50 border-amber-900/15'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className={`p-2 rounded-xl border ${
+                  theme === 'dark' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-amber-100 text-amber-900 border-amber-300'
+                }`}>
+                  <Clock className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className={`text-sm font-bold ${theme === 'dark' ? 'text-neutral-200' : 'text-stone-900'}`}>
+                    {t.nextPrayer}: <span className={`${theme === 'dark' ? 'text-amber-300 font-extrabold' : 'text-amber-800 font-black'}`}>{localizePrayerName(prayerData.nextPrayer)}</span>
+                    <span className="font-mono text-xs opacity-75 ms-2">({localizeTimeString(prayerData.nextPrayerTime, language)})</span>
+                  </h3>
+                  <p className={`text-xs ${theme === 'dark' ? 'text-neutral-400' : 'text-stone-500'}`}>
+                    {t.timeRemainingPrefix}{localizeDurationString(prayerData.timeRemaining, language)}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className={`text-sm font-bold ${theme === 'dark' ? 'text-neutral-200' : 'text-stone-900'}`}>
-                  {t.nextPrayer}: <span className={`${theme === 'dark' ? 'text-amber-300 font-extrabold' : 'text-amber-800 font-black'}`}>{localizePrayerName(prayerData.nextPrayer)}</span>
-                  <span className="font-mono text-xs opacity-75 ms-2">({localizeTimeString(prayerData.nextPrayerTime, language)})</span>
-                </h3>
-                <p className={`text-xs ${theme === 'dark' ? 'text-neutral-400' : 'text-stone-500'}`}>
-                  {t.timeRemainingPrefix}{localizeDurationString(prayerData.timeRemaining, language)}
-                </p>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenCitySelector();
+                  }}
+                  className={`text-xs px-2.5 py-1 rounded-full border transition-colors flex items-center gap-1 cursor-pointer ${
+                    theme === 'dark'
+                      ? 'bg-amber-500/10 text-amber-200 border-amber-500/30 hover:bg-amber-500/20'
+                      : 'bg-amber-50 text-amber-900 border-amber-300/80 hover:bg-amber-100'
+                  }`}
+                >
+                  <MapPin className="w-3 h-3 shrink-0" />
+                  <span className="font-bold max-w-[120px] truncate">
+                    {(() => {
+                      const cName = getLocalizedCityName(selectedCity, language);
+                      const coName = getLocalizedCountryName(selectedCity, language);
+                      return coName ? `${cName} · ${coName}` : cName;
+                    })()}
+                  </span>
+                </button>
+
+                <span className={`text-xs px-2.5 py-1 rounded-full border transition-colors flex items-center gap-1 ${
+                  theme === 'dark'
+                    ? 'bg-white/5 text-amber-200 border-white/10 group-hover:border-amber-500/40'
+                    : 'bg-stone-100 text-amber-950 border-stone-200 group-hover:border-amber-400'
+                }`}>
+                  <span>{t.prayer}</span>
+                  <ChevronLeft className={`w-3.5 h-3.5 ${!isRtl ? 'rotate-180' : ''}`} />
+                </span>
               </div>
             </div>
 
-            <span className={`text-xs px-2.5 py-1 rounded-full border transition-colors flex items-center gap-1 ${
-              theme === 'dark'
-                ? 'bg-white/5 text-amber-200 border-white/10 group-hover:border-amber-500/40'
-                : 'bg-stone-100 text-amber-950 border-stone-200 group-hover:border-amber-400'
-            }`}>
-              <span>{t.prayer}</span>
-              <ChevronLeft className={`w-3.5 h-3.5 ${!isRtl ? 'rotate-180' : ''}`} />
-            </span>
+            {/* Mini Prayer Times Grid in 12-Hour Format (6 Daily Times: الفجر، الشروق، الظهر، العصر، المغرب، العشاء) */}
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2 text-center pt-1">
+              {[
+                { name: t.fajr, arName: 'الفجر', time: prayerData.fajr, isSunrise: false },
+                { name: t.sunrise || 'الشروق', arName: 'الشروق', time: prayerData.sunrise, isSunrise: true },
+                { name: t.dhuhr, arName: 'الظهر', time: prayerData.dhuhr, isSunrise: false },
+                { name: t.asr, arName: 'العصر', time: prayerData.asr, isSunrise: false },
+                { name: t.maghrib, arName: 'المغرب', time: prayerData.maghrib, isSunrise: false },
+                { name: t.isha, arName: 'العشاء', time: prayerData.isha, isSunrise: false },
+              ].map((item) => {
+                const isTarget = prayerData.nextPrayer === item.arName || prayerData.nextPrayer.includes(item.arName);
+                return (
+                  <div
+                    key={item.arName}
+                    className={`py-2 px-1 rounded-xl border transition-all ${
+                      isTarget
+                        ? theme === 'dark'
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-200 font-bold shadow-md shadow-amber-500/10'
+                          : 'bg-amber-100 border-amber-500 text-amber-950 font-black shadow-sm'
+                        : item.isSunrise
+                          ? theme === 'dark'
+                            ? 'bg-amber-950/25 border-amber-500/25 text-amber-200/90'
+                            : 'bg-amber-50/70 border-amber-300/70 text-amber-900'
+                          : theme === 'dark'
+                            ? 'bg-black/40 border-white/5 text-neutral-400'
+                            : 'bg-stone-50 border-stone-200 text-stone-600'
+                    }`}
+                  >
+                    <div className="text-[11px] mb-0.5 flex items-center justify-center gap-1">
+                      <span>{item.name}</span>
+                    </div>
+                    <div className="text-[11px] sm:text-xs font-bold tracking-tight font-mono">{localizeTimeString(item.time, language)}</div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Mini Prayer Times Grid in 12-Hour Format (6 Daily Times: الفجر، الشروق، الظهر، العصر، المغرب، العشاء) */}
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2 text-center pt-1">
-            {[
-              { name: t.fajr, arName: 'الفجر', time: prayerData.fajr, isSunrise: false },
-              { name: t.sunrise || 'الشروق', arName: 'الشروق', time: prayerData.sunrise, isSunrise: true },
-              { name: t.dhuhr, arName: 'الظهر', time: prayerData.dhuhr, isSunrise: false },
-              { name: t.asr, arName: 'العصر', time: prayerData.asr, isSunrise: false },
-              { name: t.maghrib, arName: 'المغرب', time: prayerData.maghrib, isSunrise: false },
-              { name: t.isha, arName: 'العشاء', time: prayerData.isha, isSunrise: false },
-            ].map((item) => {
-              const isTarget = prayerData.nextPrayer === item.arName || prayerData.nextPrayer.includes(item.arName);
-              return (
-                <div 
-                  key={item.arName} 
-                  className={`py-2 px-1 rounded-xl border transition-all ${
-                    isTarget 
-                      ? theme === 'dark'
-                        ? 'bg-amber-500/20 border-amber-400 text-amber-200 font-bold shadow-md shadow-amber-500/10'
-                        : 'bg-amber-100 border-amber-500 text-amber-950 font-black shadow-sm'
-                      : item.isSunrise
-                        ? theme === 'dark'
-                          ? 'bg-amber-950/25 border-amber-500/25 text-amber-200/90'
-                          : 'bg-amber-50/70 border-amber-300/70 text-amber-900'
-                        : theme === 'dark'
-                          ? 'bg-black/40 border-white/5 text-neutral-400'
-                          : 'bg-stone-50 border-stone-200 text-stone-600'
-                  }`}
-                >
-                  <div className="text-[11px] mb-0.5 flex items-center justify-center gap-1">
-                    <span>{item.name}</span>
-                  </div>
-                  <div className="text-[11px] sm:text-xs font-bold tracking-tight font-mono">{localizeTimeString(item.time, language)}</div>
-                </div>
-              );
-            })}
+          {/* Compact Full-Width Collapsible Night Times Bar directly beneath Prayer Times */}
+          <NightTimesCard
+            selectedCity={selectedCity}
+            prayerSettings={prayerSettings}
+            theme={theme}
+            language={language}
+            currentTime={currentDate}
+            compact
+          />
+        </div>
+      ) : (
+        <div
+          data-testid="home-location-prompt-card"
+          className={`rounded-3xl border p-5 sm:p-6 shadow-lg space-y-3.5 ${
+            theme === 'dark'
+              ? 'bg-neutral-900/80 border-amber-500/25 text-neutral-100'
+              : 'bg-white border-amber-900/15 text-stone-900'
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <div className={`p-2.5 rounded-2xl border shrink-0 ${
+              theme === 'dark'
+                ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                : 'bg-amber-50 border-amber-300 text-amber-800'
+            }`}>
+              <MapPin className="w-5 h-5" />
+            </div>
+            <div className="space-y-1 min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold">
+                {language === 'en'
+                  ? 'Select Your City for Prayer Times'
+                  : language === 'tr'
+                  ? 'Namaz Vakitleri İçin Şehrinizi Seçin'
+                  : language === 'ku'
+                  ? 'شارەکەت هەڵبژێرە بۆ کاتەکانی نوێژ'
+                  : 'اختر مدينتك لعرض مواقيت الصلاة'}
+              </h3>
+              <p className={`text-xs leading-relaxed ${theme === 'dark' ? 'text-neutral-400' : 'text-stone-600'}`}>
+                {language === 'en'
+                  ? 'No city has been selected yet. Use GPS or pick your city manually to calculate accurate prayer times, countdown, and night times for your location.'
+                  : language === 'tr'
+                  ? 'Henüz bir şehir seçilmedi. Konumunuza özel namaz vakitleri, geri sayım ve gece vakitleri için GPS kullanın veya şehrinizi manuel olarak seçin.'
+                  : language === 'ku'
+                  ? 'هێشتا هیچ شارێک هەڵنەبژێردراوە. GPS بەکاربهێنە یان شارەکەت بە دەستی هەڵبژێرە بۆ هەژمارکردنی وردی کاتەکانی نوێژ و کاتەکانی شەو.'
+                  : 'لم يتم اختيار مدينة بعد. حدّد موقعك عبر GPS أو اختر مدينتك يدوياً لحساب مواقيت الصلاة والعد التنازلي وأوقات الليل بدقة لموقعك.'}
+              </p>
+            </div>
+          </div>
+
+          {homeGpsError && (
+            <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2 font-medium">
+              {homeGpsError}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              data-testid="home-gps-btn"
+              onClick={handleHomeGpsDetect}
+              disabled={homeGpsLoading}
+              className="flex-1 min-w-[160px] py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60"
+            >
+              <Navigation className={`w-4 h-4 ${homeGpsLoading ? 'animate-spin' : ''}`} />
+              <span>
+                {homeGpsLoading
+                  ? language === 'en'
+                    ? 'Detecting GPS...'
+                    : language === 'tr'
+                    ? 'GPS belirleniyor...'
+                    : language === 'ku'
+                    ? 'دیاریکردنی GPS...'
+                    : 'جاري تحديد موقعك...'
+                  : language === 'en'
+                  ? 'Use my GPS location'
+                  : language === 'tr'
+                  ? 'GPS Konumumu Kullan'
+                  : language === 'ku'
+                  ? 'بەکارهێنانی شوێنەکەم (GPS)'
+                  : 'استخدام موقعي GPS'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="home-choose-city-btn"
+              onClick={onOpenCitySelector}
+              className={`flex-1 min-w-[160px] py-2.5 px-4 rounded-2xl border font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer ${
+                theme === 'dark'
+                  ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-200'
+                  : 'bg-amber-50 hover:bg-amber-100 border-amber-400 text-amber-950'
+              }`}
+            >
+              <MapPin className="w-4 h-4" />
+              <span>
+                {language === 'en'
+                  ? 'Choose City Manually'
+                  : language === 'tr'
+                  ? 'Şehri Manuel Seç'
+                  : language === 'ku'
+                  ? 'هەڵبژاردنی شار بە دەستی'
+                  : 'اختيار المدينة يدوياً'}
+              </span>
+            </button>
           </div>
         </div>
-
-        {/* Compact Full-Width Collapsible Night Times Bar directly beneath Prayer Times */}
-        <NightTimesCard
-          selectedCity={selectedCity}
-          prayerSettings={prayerSettings}
-          theme={theme}
-          language={language}
-          currentTime={currentDate}
-          compact
-        />
-      </div>
+      )}
 
       {/* Hourly Quran Ayah & Reflection («آية وتدبر (تتجدد كل ساعة)» — Pure Reading & Reflection without Audio) */}
       <div className={`relative rounded-3xl border p-5 sm:p-6 shadow-lg transition-colors ${

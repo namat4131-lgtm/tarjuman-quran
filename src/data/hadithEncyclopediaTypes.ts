@@ -182,7 +182,7 @@ export interface SupplementReviewQueueItem {
   idInBook: number;
   chapterTitleAr?: string;
   companionNameAr?: string;
-  excerpt: string;
+  excerpt: string; excerptTruncated?: boolean;
   detectedGrade?: PrimaryHadithGrade;
   detectedGradeLabelAr: string;
   reasonAr: string;
@@ -254,7 +254,7 @@ export interface IndexedHadithIsnadRecord {
   matchedNarratorIds: string[];
   femaleNarratorIds: string[];
   hasFemaleNarrator: boolean;
-  excerpt: string;
+  excerpt: string; excerptTruncated?: boolean;
   unavailableMessage?: string;
   /** Real documented primary Hadith grade (1 per unique Hadith — zero double counting) */
   primaryGrade?: PrimaryHadithGrade;
@@ -354,7 +354,7 @@ export interface EncyclopediaBrowseItem {
   companionId?: string;
   status: IsnadVerificationStatus;
   routesCount: number;
-  excerpt: string;
+  excerpt: string; excerptTruncated?: boolean;
   hasFemaleNarrator: boolean;
   scholarSummary?: string;
   matchedNarratorNames?: string[];
@@ -403,7 +403,7 @@ export interface StandaloneHadithDetailResponse {
     primaryGrade: PrimaryHadithGrade;
     primaryGradeLabelAr: string;
     companionNameAr?: string;
-    excerpt: string;
+    excerpt: string; excerptTruncated?: boolean;
   }>;
 }
 
@@ -543,7 +543,7 @@ export interface AiHadithSearchResult {
     bookTitleAr: string;
     idInBook: number;
     chapterTitleAr: string;
-    excerpt: string;
+    excerpt: string; excerptTruncated?: boolean;
     gradeLabel?: string;
   }>;
   libraryBookMatches?: Array<{

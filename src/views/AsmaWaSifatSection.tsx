@@ -39,9 +39,16 @@ import {
   SCHOLARS_14_DATA
 } from '../data/asmaWaSifatScholars';
 import { AsmaWaSifatAdminPanel } from './AsmaWaSifatAdminPanel';
+import { Language, getLanguageDir, isRtlLanguage } from '../utils/i18n';
+import {
+  ASMA_I18N,
+  SECTION_LOCALIZATION,
+  formatAsmaNumber
+} from '../utils/asmaI18n';
 
 interface AsmaWaSifatSectionProps {
   theme: Theme;
+  language?: Language;
 }
 
 const FAVORITES_STORAGE_KEY = 'tarjuman_asma_sifat_favorites_v1';
@@ -64,8 +71,14 @@ const SubtleGeometricArch: React.FC = () => (
   </svg>
 );
 
-export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme }) => {
+export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({
+  theme,
+  language = 'ar'
+}) => {
   const isDark = theme === 'dark';
+  const isRtl = isRtlLanguage(language);
+  const dir = getLanguageDir(language);
+  const t = ASMA_I18N[language] || ASMA_I18N.ar;
 
   // Navigation state
   const [activeSection, setActiveSection] = useState<AsmaSectionId | null>(null);
@@ -409,6 +422,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
     return (
       <AsmaWaSifatAdminPanel
         theme={theme}
+        language={language}
         allEntries={allEntries}
         scholars={scholarsList}
         onSaveEntry={handleSaveEntry}
@@ -466,7 +480,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
     ].join('\n');
 
     return (
-      <div className="space-y-4" dir="rtl">
+      <div className="space-y-4" dir={dir}>
         {/* Colored Header Card */}
         <div
           style={{ backgroundColor: selectedEntry.cardColor }}
@@ -476,7 +490,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
           <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-xs text-white/80 font-medium">
-                {selectedEntry.categoryLabel} · موثقة وفق منهج أهل السنة والجماعة
+                {selectedEntry.categoryLabel} · {language === 'en' ? 'Ahl us-Sunnah methodology' : language === 'tr' ? 'Ehl-i Sünnet metoduna uygun' : language === 'ku' ? 'بەپێی ڕێبازی ئەهلی سوننە' : 'موثقة وفق منهج أهل السنة والجماعة'}
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold mt-1.5 leading-snug">
                 {selectedEntry.title}
@@ -497,8 +511,8 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
               }}
               className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <ArrowRight className="w-4 h-4" />
-              <span>الرجوع إلى القائمة</span>
+              <ArrowRight className={`w-4 h-4 ${isRtl ? '' : 'rotate-180'}`} />
+              <span>{t.backToList}</span>
             </button>
           </div>
         </div>
@@ -507,7 +521,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
         <div className={`rounded-2xl border p-3 flex flex-wrap items-center gap-2 ${panelSurface}`}>
           <button
             type="button"
-            onClick={() => copyToClipboard(fullCopyText, 'تم نسخ النص الكامل بنجاح')}
+            onClick={() => copyToClipboard(fullCopyText, t.copyFullSuccess)}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer transition-colors ${
               isDark
                 ? 'border-white/15 bg-white/5 hover:bg-white/10 text-stone-100'
@@ -515,12 +529,12 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
             }`}
           >
             <Copy className="w-3.5 h-3.5" />
-            <span>نسخ النص</span>
+            <span>{t.copyText}</span>
           </button>
 
           <button
             type="button"
-            onClick={() => copyToClipboard(evidenceCopyText, 'تم نسخ الأدلة الشرعية بنجاح')}
+            onClick={() => copyToClipboard(evidenceCopyText, t.copyEvidenceSuccess)}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer transition-colors ${
               isDark
                 ? 'border-white/15 bg-white/5 hover:bg-white/10 text-stone-100'
@@ -528,7 +542,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>نسخ الدليل</span>
+            <span>{t.copyEvidence}</span>
           </button>
 
           <button
@@ -543,7 +557,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
-            <span>عرض المصدر</span>
+            <span>{t.sourcesDoc}</span>
           </button>
 
           <button
@@ -558,7 +572,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
             }`}
           >
             <Bookmark className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
-            <span>{isFav ? 'محفوظ في المفضلة' : 'إضافة إلى المفضلة'}</span>
+            <span>{isFav ? t.inFavorites : t.addToFavorites}</span>
           </button>
 
           <button
@@ -567,14 +581,14 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
               setSelectedEntryId(null);
               setShowSourcesDrawer(false);
             }}
-            className={`mr-auto px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer transition-colors ${
+            className={`ms-auto px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer transition-colors ${
               isDark
                 ? 'border-white/15 hover:bg-white/10 text-stone-300'
                 : 'border-stone-300 hover:bg-stone-100 text-stone-700'
             }`}
           >
-            <ArrowRight className="w-3.5 h-3.5" />
-            <span>الرجوع إلى القائمة</span>
+            <ArrowRight className={`w-3.5 h-3.5 ${isRtl ? '' : 'rotate-180'}`} />
+            <span>{t.backToList}</span>
           </button>
         </div>
 
@@ -778,7 +792,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
   // =========================================================================
   if (selectedScholar) {
     return (
-      <div className="space-y-4" dir="rtl">
+      <div className="space-y-4" dir={dir}>
         <div
           style={{ backgroundColor: selectedScholar.cardColor }}
           className="relative overflow-hidden rounded-[24px] p-5 sm:p-6 text-white shadow-sm"
@@ -787,7 +801,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
           <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-xs text-white/80">
-                أئمة وعلماء أهل السنة والجماعة · {selectedScholar.deathHijri}
+                {language === 'en' ? `Ahl us-Sunnah Imams · ${formatAsmaNumber(selectedScholar.deathHijri, 'en')}` : language === 'tr' ? `Ehl-i Sünnet İmamları · ${formatAsmaNumber(selectedScholar.deathHijri, 'tr')}` : language === 'ku' ? `پێشەوایانی ئەهلی سوننە · ${selectedScholar.deathHijri}` : `أئمة وعلماء أهل السنة والجماعة · ${selectedScholar.deathHijri}`}
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold mt-1">
                 {selectedScholar.fullName}
@@ -801,8 +815,8 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
               onClick={() => setSelectedScholarId(null)}
               className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <ArrowRight className="w-4 h-4" />
-              <span>الرجوع إلى قائمة العلماء</span>
+              <ArrowRight className={`w-4 h-4 ${isRtl ? '' : 'rotate-180'}`} />
+              <span>{t.backToScholars}</span>
             </button>
           </div>
         </div>
@@ -905,7 +919,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
     ].join('\n\n');
 
     return (
-      <div className="space-y-4" dir="rtl">
+      <div className="space-y-4" dir={dir}>
         <div
           style={{ backgroundColor: selectedShubhah.cardColor }}
           className="relative overflow-hidden rounded-[24px] p-5 sm:p-6 text-white shadow-sm"
@@ -914,7 +928,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
           <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-xs text-white/80">
-                الرد العلمي الرصين على الشبهات · {selectedShubhah.categoryLabel}
+                {language === 'en' ? `Scholarly Refutation · ${selectedShubhah.categoryLabel}` : language === 'tr' ? `Şüphelere İlmî Reddiye · ${selectedShubhah.categoryLabel}` : language === 'ku' ? `وەڵامی زانستی بۆ گومانەکان · ${selectedShubhah.categoryLabel}` : `الرد العلمي الرصين على الشبهات · ${selectedShubhah.categoryLabel}`}
               </div>
               <h2 className="text-xl sm:text-2xl font-extrabold mt-1.5 leading-snug">
                 {selectedShubhah.title}
@@ -925,8 +939,8 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
               onClick={() => setSelectedShubhahId(null)}
               className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <ArrowRight className="w-4 h-4" />
-              <span>الرجوع إلى الشبهات</span>
+              <ArrowRight className={`w-4 h-4 ${isRtl ? '' : 'rotate-180'}`} />
+              <span>{t.backToShubuhat}</span>
             </button>
           </div>
         </div>
@@ -1045,7 +1059,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
     const sectionMeta = MAIN_SECTION_CARDS.find((c) => c.id === activeSection)!;
 
     return (
-      <div className="space-y-4" dir="rtl">
+      <div className="space-y-4" dir={dir}>
         {/* Section Banner */}
         <div
           style={{ backgroundColor: sectionMeta.cardColor }}
@@ -1055,13 +1069,13 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
           <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-xs text-white/80">
-                موسوعة أسماء الله الحسنى وصفاته العُلى · القسم {sectionMeta.numberLabel}
+                {t.heroTitle} · {language === 'en' ? `Section ${formatAsmaNumber(sectionMeta.numberLabel, 'en')}` : language === 'tr' ? `${formatAsmaNumber(sectionMeta.numberLabel, 'tr')}. Bölüm` : language === 'ku' ? `بەشی ${sectionMeta.numberLabel}` : `القسم ${sectionMeta.numberLabel}`}
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold mt-1">
-                {sectionMeta.title}
+                {SECTION_LOCALIZATION[sectionMeta.id]?.[language]?.title || sectionMeta.title}
               </h2>
               <p className="text-xs sm:text-sm text-white/85 mt-1.5 max-w-2xl leading-relaxed">
-                {sectionMeta.shortDesc}
+                {SECTION_LOCALIZATION[sectionMeta.id]?.[language]?.shortDesc || sectionMeta.shortDesc}
               </p>
             </div>
 
@@ -1074,8 +1088,8 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
               }}
               className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <ArrowRight className="w-4 h-4" />
-              <span>العودة للرئيسية</span>
+              <ArrowRight className={`w-4 h-4 ${isRtl ? '' : 'rotate-180'}`} />
+              <span>{t.backToOverview}</span>
             </button>
           </div>
         </div>
@@ -1343,19 +1357,19 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
   // 6. الواجهة الرئيسية للموسوعة — البطاقات التسع الملونة + البحث الشامل
   // =========================================================================
   return (
-    <div className="space-y-5" dir="rtl">
+    <div className="space-y-5" dir={dir}>
       {/* Main Hero & Creed Identity Header */}
       <div className={`rounded-3xl border p-5 sm:p-6 ${panelSurface}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
             <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              موسوعة أسماء الله الحسنى وصفاته العُلى
+              {t.heroTitle}
             </h2>
             <p className={`text-sm sm:text-base font-bold ${isDark ? 'text-emerald-300' : 'text-emerald-800'}`}>
-              ﴿لَيْسَ كَمِثْلِهِ شَيْءٌ وَهُوَ السَّمِيعُ الْبَصِيرُ﴾
+              {t.heroAyah}
             </p>
             <p className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-stone-400' : 'text-stone-600'}`}>
-              موسوعة علمية موثقة وفق منهج أهل السنة والجماعة: إثبات ما أثبته الله لنفسه أو أثبته له رسوله ﷺ، وتنزيه الله عما نفاه عن نفسه، من غير تحريف ولا تعطيل، ومن غير تكييف ولا تمثيل.
+              {t.heroDesc}
             </p>
           </div>
 
@@ -1371,7 +1385,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
               }`}
             >
               <Settings2 className="w-4 h-4" />
-              <span>لوحة إدارة المحتوى</span>
+              <span>{t.adminBtn}</span>
             </button>
           </div>
         </div>
@@ -1383,39 +1397,47 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
           }`}
         >
           <span>
-            <strong className="font-extrabold">{sectionCounts.names}</strong> اسماً ثابتاً
+            <strong className="font-extrabold">{formatAsmaNumber(sectionCounts.names, language)}</strong>{' '}
+            {t.metricNames}
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            <strong className="font-extrabold">{sectionCounts.ithbat}</strong> صفة إثبات موثقة
+            <strong className="font-extrabold">{formatAsmaNumber(sectionCounts.ithbat, language)}</strong>{' '}
+            {t.metricIthbat}
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            <strong className="font-extrabold">{sectionCounts.nafiy}</strong> أصل تنزيه ونفي
+            <strong className="font-extrabold">{formatAsmaNumber(sectionCounts.nafiy, language)}</strong>{' '}
+            {t.metricNafiy}
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            <strong className="font-extrabold">{sectionCounts.rules}</strong> قواعد أصولية
+            <strong className="font-extrabold">{formatAsmaNumber(sectionCounts.rules, language)}</strong>{' '}
+            {t.metricRules}
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            <strong className="font-extrabold">{sectionCounts.scholars}</strong> عالماً وإماماً محققاً
+            <strong className="font-extrabold">{formatAsmaNumber(sectionCounts.scholars, language)}</strong>{' '}
+            {t.metricScholars}
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            <strong className="font-extrabold">{favoriteIds.length}</strong> في المفضلة
+            <strong className="font-extrabold">{formatAsmaNumber(favoriteIds.length, language)}</strong>{' '}
+            {t.metricFavorites}
           </span>
         </div>
 
         {/* Global Instant Search */}
         <div className="relative mt-4">
-          <Search className="w-4 h-4 absolute right-3.5 top-3.5 opacity-50" />
+          <Search className={`w-4 h-4 absolute top-3.5 opacity-50 ${isRtl ? 'right-3.5' : 'left-3.5'}`} />
           <input
             type="text"
             value={globalSearch}
             onChange={(e) => setGlobalSearch(e.target.value)}
-            placeholder="ابحث في أسماء الله، الصفات، القواعد، الشبهات، أو أقوال العلماء الـ ١٤..."
-            className={`w-full rounded-2xl border pr-10 pl-10 py-3 text-sm focus:outline-none ${
+            placeholder={t.searchPlaceholder}
+            className={`w-full rounded-2xl border py-3 text-sm focus:outline-none ${
+              isRtl ? 'pr-10 pl-10' : 'pl-10 pr-10'
+            } ${
               isDark
                 ? 'border-white/15 bg-black/35 text-stone-100 placeholder:text-stone-500 focus:border-emerald-500'
                 : 'border-stone-300 bg-stone-50 text-stone-900 placeholder:text-stone-400 focus:border-emerald-700'
@@ -1425,8 +1447,10 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
             <button
               type="button"
               onClick={() => setGlobalSearch('')}
-              className="absolute left-3 top-3 p-1 rounded-lg opacity-65 hover:opacity-100 cursor-pointer"
-              title="مسح البحث"
+              className={`absolute top-3 p-1 rounded-lg opacity-65 hover:opacity-100 cursor-pointer ${
+                isRtl ? 'left-3' : 'right-3'
+              }`}
+              title={language === 'en' ? 'Clear search' : language === 'tr' ? 'Aramayı temizle' : language === 'ku' ? 'سڕینەوەی گەڕان' : 'مسح البحث'}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1438,9 +1462,10 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
       {globalSearchResults ? (
         <div className="space-y-4">
           <div className="text-xs font-bold opacity-80">
-            نتائج البحث الشامل: {globalSearchResults.matchedEntries.length} اسم وصفة وقاعدة ·{' '}
-            {globalSearchResults.matchedScholars.length} عالم ·{' '}
-            {globalSearchResults.matchedShubuhat.length} رد على شبهة
+            {t.searchSummaryPrefix}{' '}
+            {formatAsmaNumber(globalSearchResults.matchedEntries.length, language)} {t.searchSummaryEntries} ·{' '}
+            {formatAsmaNumber(globalSearchResults.matchedScholars.length, language)} {t.searchSummaryScholars} ·{' '}
+            {formatAsmaNumber(globalSearchResults.matchedShubuhat.length, language)} {t.searchSummaryShubuhat}
           </div>
 
           {globalSearchResults.matchedEntries.length > 0 && (
@@ -1451,7 +1476,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
                   type="button"
                   onClick={() => setSelectedEntryId(entry.id)}
                   style={{ backgroundColor: entry.cardColor }}
-                  className="relative overflow-hidden rounded-[24px] p-5 text-right text-white min-h-[152px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
+                  className="relative overflow-hidden rounded-[24px] p-5 text-start text-white min-h-[152px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
                 >
                   <SubtleGeometricArch />
                   <div className="relative z-10">
@@ -1461,7 +1486,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
                       {entry.shariahMeaning}
                     </p>
                   </div>
-                  <div className="relative z-10 pt-3 text-xs font-bold">عرض المعلومات ←</div>
+                  <div className="relative z-10 pt-3 text-xs font-bold">{t.viewDetails}</div>
                 </button>
               ))}
             </div>
@@ -1475,15 +1500,17 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
                   type="button"
                   onClick={() => setSelectedScholarId(sc.id)}
                   style={{ backgroundColor: sc.cardColor }}
-                  className="relative overflow-hidden rounded-[24px] p-5 text-right text-white min-h-[152px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
+                  className="relative overflow-hidden rounded-[24px] p-5 text-start text-white min-h-[152px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
                 >
                   <SubtleGeometricArch />
                   <div className="relative z-10">
-                    <div className="text-[11px] text-white/75">أئمة أهل السنة · {sc.deathHijri}</div>
+                    <div className="text-[11px] text-white/75">
+                      {language === 'en' ? `Sunnah Imams · ${formatAsmaNumber(sc.deathHijri, 'en')}` : language === 'tr' ? `Sünnet İmamları · ${formatAsmaNumber(sc.deathHijri, 'tr')}` : language === 'ku' ? `پێشەوایانی سوننەت · ${sc.deathHijri}` : `أئمة أهل السنة · ${sc.deathHijri}`}
+                    </div>
                     <h3 className="text-xl font-extrabold mt-1">{sc.shortName}</h3>
                     <p className="text-xs text-white/85 mt-1.5">{sc.fields}</p>
                   </div>
-                  <div className="relative z-10 pt-3 text-xs font-bold">عرض المؤلفات ←</div>
+                  <div className="relative z-10 pt-3 text-xs font-bold">{t.viewWorks}</div>
                 </button>
               ))}
             </div>
@@ -1497,14 +1524,16 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
                   type="button"
                   onClick={() => setSelectedShubhahId(sh.id)}
                   style={{ backgroundColor: sh.cardColor }}
-                  className="relative overflow-hidden rounded-[24px] p-5 text-right text-white min-h-[152px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
+                  className="relative overflow-hidden rounded-[24px] p-5 text-start text-white min-h-[152px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
                 >
                   <SubtleGeometricArch />
                   <div className="relative z-10">
-                    <div className="text-[11px] text-white/75">الرد على الشبهات</div>
+                    <div className="text-[11px] text-white/75">
+                      {language === 'en' ? 'Refutation of Doubts' : language === 'tr' ? 'Şüphelere Cevap' : language === 'ku' ? 'وەڵامی گومانەکان' : 'الرد على الشبهات'}
+                    </div>
                     <h3 className="text-lg font-extrabold mt-1">{sh.title}</h3>
                   </div>
-                  <div className="relative z-10 pt-3 text-xs font-bold">عرض المعلومات ←</div>
+                  <div className="relative z-10 pt-3 text-xs font-bold">{t.viewDetails}</div>
                 </button>
               ))}
             </div>
@@ -1514,7 +1543,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
             globalSearchResults.matchedScholars.length === 0 &&
             globalSearchResults.matchedShubuhat.length === 0 && (
               <div className={`rounded-3xl border p-10 text-center text-sm opacity-75 ${panelSurface}`}>
-                لم يتم العثور على نتائج مطابقة لعبارة «{globalSearch}».
+                {t.noResultsFound}
               </div>
             )}
         </div>
@@ -1522,48 +1551,96 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
         <>
           {/* THE 9 MAIN RECTANGULAR COLORED CARDS (MATCHING REFERENCE IMAGE) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {MAIN_SECTION_CARDS.map((card) => (
-              <button
-                key={card.id}
-                type="button"
-                data-testid={`asma-main-card-${card.id}`}
-                onClick={() => {
-                  setActiveSection(card.id);
-                  setSectionSearch('');
-                }}
-                style={{ backgroundColor: card.cardColor }}
-                className="group relative overflow-hidden rounded-[24px] p-6 text-right text-white min-h-[188px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.99] cursor-pointer shadow-sm"
-              >
-                <SubtleGeometricArch />
-                <div className="relative z-10">
-                  <div className="flex items-center justify-between text-xs text-white/75 mb-1.5">
-                    <span>القسم {card.numberLabel}</span>
-                    <span className="tabular-nums font-bold">
-                      {sectionCounts[card.id]}{' '}
-                      {card.id === 'scholars'
-                        ? 'عالماً'
-                        : card.id === 'names'
-                        ? 'اسماً'
-                        : card.id === 'rules'
-                        ? 'قواعد'
-                        : card.id === 'shubuhat'
-                        ? 'مسائل'
-                        : 'مادة'}
-                    </span>
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-extrabold leading-snug">
-                    {card.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-white/85 mt-2 leading-relaxed line-clamp-2">
-                    {card.shortDesc}
-                  </p>
-                </div>
+            {MAIN_SECTION_CARDS.map((card) => {
+              const localizedCard = SECTION_LOCALIZATION[card.id]?.[language] || {
+                title: card.title,
+                shortDesc: card.shortDesc
+              };
+              const sectionNumberText =
+                language === 'en'
+                  ? `Section ${formatAsmaNumber(card.numberLabel, 'en')}`
+                  : language === 'tr'
+                  ? `${formatAsmaNumber(card.numberLabel, 'tr')}. Bölüm`
+                  : language === 'ku'
+                  ? `بەشی ${card.numberLabel}`
+                  : `القسم ${card.numberLabel}`;
 
-                <div className="relative z-10 pt-4 text-sm font-bold text-white/95">
-                  {card.ctaLabel}
-                </div>
-              </button>
-            ))}
+              const countFormatted = formatAsmaNumber(sectionCounts[card.id], language);
+              const countLabel =
+                language === 'en'
+                  ? card.id === 'scholars'
+                    ? 'scholars'
+                    : card.id === 'names'
+                    ? 'names'
+                    : card.id === 'rules'
+                    ? 'principles'
+                    : card.id === 'shubuhat'
+                    ? 'matters'
+                    : 'entries'
+                  : language === 'tr'
+                  ? card.id === 'scholars'
+                    ? 'âlim'
+                    : card.id === 'names'
+                    ? 'isim'
+                    : card.id === 'rules'
+                    ? 'kaide'
+                    : card.id === 'shubuhat'
+                    ? 'mesele'
+                    : 'madde'
+                  : language === 'ku'
+                  ? card.id === 'scholars'
+                    ? 'زانا'
+                    : card.id === 'names'
+                    ? 'ناو'
+                    : card.id === 'rules'
+                    ? 'ڕێسا'
+                    : card.id === 'shubuhat'
+                    ? 'بابەت'
+                    : 'بابەت'
+                  : card.id === 'scholars'
+                  ? 'عالماً'
+                  : card.id === 'names'
+                  ? 'اسماً'
+                  : card.id === 'rules'
+                  ? 'قواعد'
+                  : card.id === 'shubuhat'
+                  ? 'مسائل'
+                  : 'مادة';
+
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  data-testid={`asma-main-card-${card.id}`}
+                  onClick={() => {
+                    setActiveSection(card.id);
+                    setSectionSearch('');
+                  }}
+                  style={{ backgroundColor: card.cardColor }}
+                  className="group relative overflow-hidden rounded-[24px] p-6 text-start text-white min-h-[188px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.99] cursor-pointer shadow-sm"
+                >
+                  <SubtleGeometricArch />
+                  <div className="relative z-10">
+                    <div className="flex items-center justify-between text-xs text-white/75 mb-1.5">
+                      <span>{sectionNumberText}</span>
+                      <span className="tabular-nums font-bold">
+                        {countFormatted} {countLabel}
+                      </span>
+                    </div>
+                    <h3 className="text-xl sm:text-2xl font-extrabold leading-snug">
+                      {localizedCard.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-white/85 mt-2 leading-relaxed line-clamp-2">
+                      {localizedCard.shortDesc}
+                    </p>
+                  </div>
+
+                  <div className="relative z-10 pt-4 text-sm font-bold text-white/95">
+                    {t.viewDetails}
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
           {/* Highlighted Quick Preview of the 14 Scholars (Reference Image Card Row) */}
@@ -1573,10 +1650,10 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
                 <Users className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
                 <div>
                   <h3 className="text-base sm:text-lg font-extrabold">
-                    العلماء المعتمدون في الشرح والنقل (١٤ إماماً وعالماً)
+                    {t.scholarsPreviewTitle}
                   </h3>
                   <p className={`text-xs ${isDark ? 'text-stone-400' : 'text-stone-600'}`}>
-                    اضغط على بطاقة أي عالم لعرض مؤلفاته في باب الأسماء والصفات والنقول الموثقة من كتبه
+                    {t.scholarsPreviewDesc}
                   </p>
                 </div>
               </div>
@@ -1585,7 +1662,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
                 onClick={() => setActiveSection('scholars')}
                 className="text-xs sm:text-sm font-extrabold text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer"
               >
-                عرض جميع العلماء الـ ١٤ ←
+                {t.viewAll14Scholars}
               </button>
             </div>
 
@@ -1596,7 +1673,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
                   type="button"
                   onClick={() => setSelectedScholarId(scholar.id)}
                   style={{ backgroundColor: scholar.cardColor }}
-                  className="relative overflow-hidden rounded-[22px] p-5 text-right text-white min-h-[146px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer shadow-sm"
+                  className="relative overflow-hidden rounded-[22px] p-5 text-start text-white min-h-[146px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer shadow-sm"
                 >
                   <SubtleGeometricArch />
                   <div className="relative z-10">
@@ -1608,7 +1685,7 @@ export const AsmaWaSifatSection: React.FC<AsmaWaSifatSectionProps> = ({ theme })
                     </p>
                   </div>
                   <div className="relative z-10 pt-3 text-xs font-bold text-white/95">
-                    عرض المؤلفات ←
+                    {t.viewWorks}
                   </div>
                 </button>
               ))}

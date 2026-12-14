@@ -26,6 +26,7 @@ export interface PrayerCalculationSettings {
     maghrib: number;
     isha: number;
   };
+  hasCustomMethod?: boolean;
 }
 
 export const DEFAULT_PRAYER_SETTINGS: PrayerCalculationSettings = {
@@ -120,7 +121,18 @@ export interface CalculatedPrayerTimes {
   nextPrayerTime: string;
   timeRemaining: string;
   timeRemainingSeconds: number;
+  cityCurrentTime: string;
+  timezoneOffset: number;
 }
+
+/**
+ * Returns a new Date object representing the calendar date in the target city's timezone
+ */
+export function getCityCalendarDate(date: Date = new Date(), tzOffsetHours: number = 3): Date {
+  const utcMillis = date.getTime() + date.getTimezoneOffset() * 60000;
+  return new Date(utcMillis + tzOffsetHours * 3600000);
+}
+
 
 /**
  * Converts decimal hours (0.0 to 24.0) into strictly formatted 12-hour Arabic string:
@@ -325,6 +337,9 @@ export function calculatePrecisePrayerTimes(
     timeRemainingStr = `${remMinutes} دقيقة`;
   }
 
+  const cityDate = getCityCalendarDate(date, city.timezone);
+  const cityCurrentTime = formatDateTo12HourArabic(cityDate);
+
   return {
     fajr: formatTo12HourArabic(finalFajr),
     sunrise: formatTo12HourArabic(finalSunrise),
@@ -337,7 +352,9 @@ export function calculatePrecisePrayerTimes(
     nextPrayer: nextP.name,
     nextPrayerTime: formatDateTo12HourArabic(nextP.date),
     timeRemaining: timeRemainingStr,
-    timeRemainingSeconds: diffSec
+    timeRemainingSeconds: diffSec,
+    cityCurrentTime,
+    timezoneOffset: city.timezone
   };
 }
 

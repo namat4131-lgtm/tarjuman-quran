@@ -24,9 +24,12 @@ import {
   VerificationStatus,
   normalizeAsmaArabic
 } from '../data/asmaWaSifatTypes';
+import { Language, getLanguageDir, isRtlLanguage } from '../utils/i18n';
+import { ADMIN_PANEL_I18N, formatAsmaNumber } from '../utils/asmaI18n';
 
 interface AsmaWaSifatAdminPanelProps {
   theme: Theme;
+  language?: Language;
   allEntries: AsmaEntry[];
   scholars: ScholarProfile[];
   onSaveEntry: (entry: AsmaEntry) => void;
@@ -79,6 +82,7 @@ const LICENSING_OPTIONS: LicensingStatusOption[] = [
 
 export const AsmaWaSifatAdminPanel: React.FC<AsmaWaSifatAdminPanelProps> = ({
   theme,
+  language = 'ar',
   allEntries,
   scholars,
   onSaveEntry,
@@ -88,6 +92,9 @@ export const AsmaWaSifatAdminPanel: React.FC<AsmaWaSifatAdminPanelProps> = ({
   onClose
 }) => {
   const isDark = theme === 'dark';
+  const isRtl = isRtlLanguage(language);
+  const dir = getLanguageDir(language);
+  const tAdmin = ADMIN_PANEL_I18N[language] || ADMIN_PANEL_I18N.ar;
 
   const [activeAdminTab, setActiveAdminTab] = useState<
     'entries' | 'editor' | 'scholar-contrib'
@@ -483,7 +490,7 @@ export const AsmaWaSifatAdminPanel: React.FC<AsmaWaSifatAdminPanelProps> = ({
     : 'w-full rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-emerald-700';
 
   return (
-    <div className="space-y-5" dir="rtl">
+    <div className="space-y-5" dir={dir}>
       {/* Admin Header */}
       <div className={`rounded-3xl border p-5 ${surfaceCls}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -496,16 +503,16 @@ export const AsmaWaSifatAdminPanel: React.FC<AsmaWaSifatAdminPanelProps> = ({
                   ? 'border-white/15 bg-white/5 hover:bg-white/10 text-stone-200'
                   : 'border-stone-200 bg-stone-100 hover:bg-stone-200 text-stone-800'
               }`}
-              title="العودة إلى الموسوعة"
+              title={tAdmin.returnToEncyclopedia}
             >
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRight className={`w-5 h-5 ${isRtl ? '' : 'rotate-180'}`} />
             </button>
             <div>
               <h2 className="text-lg sm:text-xl font-extrabold">
-                لوحة إدارة وتوثيق محتوى الموسوعة
+                {tAdmin.title}
               </h2>
               <p className={`text-xs mt-0.5 ${isDark ? 'text-stone-400' : 'text-stone-600'}`}>
-                إضافة وتعديل الأسماء والصفات والأدلة ونقول العلماء · مراجعة صحة الأحاديث وحقوق النشر · منع التكرار
+                {tAdmin.desc}
               </p>
             </div>
           </div>
@@ -521,7 +528,7 @@ export const AsmaWaSifatAdminPanel: React.FC<AsmaWaSifatAdminPanelProps> = ({
             className="px-4 py-2.5 rounded-xl text-white text-xs sm:text-sm font-bold flex items-center gap-2 hover:opacity-95 transition-opacity cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>إضافة اسم أو صفة جديدة</span>
+            <span>{tAdmin.addNew}</span>
           </button>
         </div>
 
@@ -532,25 +539,25 @@ export const AsmaWaSifatAdminPanel: React.FC<AsmaWaSifatAdminPanelProps> = ({
           }`}
         >
           <span>
-            موثقة وجاهزة للنشر: <strong className="font-extrabold">{statusCounts.published}</strong>
+            {tAdmin.published}: <strong className="font-extrabold">{formatAsmaNumber(statusCounts.published, language)}</strong>
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            قيد الإعداد: <strong className="font-extrabold">{statusCounts.draft}</strong>
+            {tAdmin.draft}: <strong className="font-extrabold">{formatAsmaNumber(statusCounts.draft, language)}</strong>
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            قيد المراجعة العلمية:{' '}
-            <strong className="font-extrabold">{statusCounts['scientific-review']}</strong>
+            {tAdmin.sciReview}:{' '}
+            <strong className="font-extrabold">{formatAsmaNumber(statusCounts['scientific-review'], language)}</strong>
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            قيد مراجعة حقوق النشر:{' '}
-            <strong className="font-extrabold">{statusCounts['copyright-review']}</strong>
+            {tAdmin.copyReview}:{' '}
+            <strong className="font-extrabold">{formatAsmaNumber(statusCounts['copyright-review'], language)}</strong>
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            غير مكتملة: <strong className="font-extrabold">{statusCounts.incomplete}</strong>
+            {tAdmin.incomplete}: <strong className="font-extrabold">{formatAsmaNumber(statusCounts.incomplete, language)}</strong>
           </span>
         </div>
 
@@ -567,7 +574,7 @@ export const AsmaWaSifatAdminPanel: React.FC<AsmaWaSifatAdminPanelProps> = ({
                 : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
             }`}
           >
-            سجل المواد وحالات التوثيق ({allEntries.length})
+            {tAdmin.tabEntries} ({formatAsmaNumber(allEntries.length, language)})
           </button>
           <button
             type="button"
@@ -580,7 +587,9 @@ export const AsmaWaSifatAdminPanel: React.FC<AsmaWaSifatAdminPanelProps> = ({
                 : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
             }`}
           >
-            {editingId ? 'تعديل مادة محددة' : 'محرر إضافة مادة جديدة'}
+            {editingId
+              ? (language === 'en' ? 'Edit Selected Entry' : language === 'tr' ? 'Seçili Maddeyi Düzenle' : language === 'ku' ? 'دەستکاریکردنی بابەتی دیاریکراو' : 'تعديل مادة محددة')
+              : tAdmin.tabEditor}
           </button>
           <button
             type="button"
@@ -593,7 +602,7 @@ export const AsmaWaSifatAdminPanel: React.FC<AsmaWaSifatAdminPanelProps> = ({
                 : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
             }`}
           >
-            إضافة أقوال العلماء والكتب والمصادر
+            {tAdmin.tabScholars}
           </button>
         </div>
       </div>

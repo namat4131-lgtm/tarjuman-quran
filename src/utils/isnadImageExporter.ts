@@ -3,15 +3,13 @@
  *
  * Uses the exact same tidy-tree layout model (`isnadTreeLayout.ts`) as the interactive screen view,
  * always rendering the FULL uncollapsed tree (every node and route) into a crisp 2x PNG card
- * (logical width 1240–1600px, dynamic height) with the permanent «ترجمان القرآن» footer stamp.
+ * (logical width 1240–1600px, dynamic height) with the permanent «تطبيق ترجمان القرآن» footer stamp.
  */
 
 import { OFFICIAL_APP_LOGO_URL } from './i18n';
 import { buildSmoothBranchPath, drawSmoothBranchEdgeOnCanvas } from './isnadTreeLayout';
 
-export const APP_BRAND_NAME_AR = 'ترجمان القرآن';
-export const APP_BRAND_TAGLINE_AR = 'القرآن · الأذكار · المواقيت';
-export const APP_BRAND_DOMAIN = 'turjumanquran-1448.ai.studio';
+export const APP_STAMP_TEXT_AR = 'تطبيق ترجمان القرآن';
 
 export interface ExportTreeNode {
   key: string;
@@ -92,7 +90,6 @@ export type ShareOrDownloadOutcome =
   | { status: 'error'; message: string };
 
 const FONT_FAMILY = '"Cairo", "Tajawal", "Noto Sans Arabic", system-ui, sans-serif';
-const LATIN_FONT_FAMILY = '"Noto Sans", "Segoe UI", system-ui, sans-serif';
 
 /**
  * Waits for web fonts (`Cairo` / `Tajawal` / `Noto Sans Arabic`) to be fully loaded
@@ -443,7 +440,7 @@ function drawBrandedTreeNode(
  * - Loads same-origin app logo without CORS taint.
  * - Logical width 1240–1600px, dynamic height, scale 2x.
  * - Full tree fits with zero clipping & zero overlap.
- * - Permanent bottom brand stamp («ترجمان القرآن» + logo + tagline + domain) NEVER clipped.
+ * - Permanent bottom brand stamp (official logo + «تطبيق ترجمان القرآن» only) NEVER clipped.
  */
 export async function renderBrandedIsnadCardCanvas(
   input: ExportIsnadCardInput
@@ -739,9 +736,18 @@ export async function renderBrandedIsnadCardCanvas(
   ctx.closePath();
   ctx.fill();
 
-  // Right side (RTL anchor): Official App Logo + «ترجمان القرآن» + «القرآن · الأذكار · المواقيت»
-  const logoSize = 62;
-  const logoX = footerBandX + footerBandW - 28 - logoSize;
+  // Centered RTL Brand Lockup: Official App Logo + literal «تطبيق ترجمان القرآن» ONLY
+  const logoSize = 58;
+  const lockupGap = 18;
+  const maxStampTextW = footerBandW - logoSize - lockupGap - 64;
+
+  ctx.direction = 'rtl';
+  ctx.font = `800 26px ${FONT_FAMILY}`;
+  const measuredStampW = Math.min(ctx.measureText(APP_STAMP_TEXT_AR).width, maxStampTextW);
+  const totalLockupW = logoSize + lockupGap + measuredStampW;
+  const lockupRightX = cardW / 2 + totalLockupW / 2;
+
+  const logoX = lockupRightX - logoSize;
   const logoY = footerBandY + (footerBandH - logoSize) / 2;
 
   // Gold-framed rounded logo emblem container
@@ -765,42 +771,19 @@ export async function renderBrandedIsnadCardCanvas(
     ctx.fillStyle = '#0B4434';
     ctx.font = `800 24px ${FONT_FAMILY}`;
     ctx.textAlign = 'center';
-    ctx.fillText('ت', logoX + logoSize / 2, logoY + logoSize / 2 + 9);
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ت', logoX + logoSize / 2, logoY + logoSize / 2 + 1);
   }
 
-  // Brand title & subtitle next to logo (to the left of the logo in RTL)
-  const brandTextRightX = logoX - 18;
+  // Exact literal stamp text to the left of the logo in RTL, vertically centered
+  const stampTextRightX = logoX - lockupGap;
+  const stampCenterY = footerBandY + footerBandH / 2 + 1;
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
   ctx.fillStyle = '#F7DF9C';
-  ctx.font = `800 25px ${FONT_FAMILY}`;
-  ctx.fillText(APP_BRAND_NAME_AR, brandTextRightX, footerBandY + footerBandH / 2 - 2);
-
-  ctx.fillStyle = '#B8D4C7';
-  ctx.font = `600 14.5px ${FONT_FAMILY}`;
-  ctx.fillText(APP_BRAND_TAGLINE_AR, brandTextRightX, footerBandY + footerBandH / 2 + 24);
-
-  // Left side (LTR domain stamp): turjumanquran-1448.ai.studio
-  const domainX = footerBandX + 30;
-  const domainMidY = footerBandY + footerBandH / 2;
-
-  ctx.direction = 'ltr';
-  ctx.textAlign = 'left';
-  ctx.font = `700 16px ${LATIN_FONT_FAMILY}`;
-  const domainTextW = ctx.measureText(APP_BRAND_DOMAIN).width;
-  const domainBoxW = domainTextW + 30;
-  const domainBoxH = 38;
-
-  ctx.fillStyle = 'rgba(212, 175, 55, 0.11)';
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.roundRect(domainX, domainMidY - domainBoxH / 2, domainBoxW, domainBoxH, 10);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#F2D68A';
-  ctx.fillText(APP_BRAND_DOMAIN, domainX + 15, domainMidY + 5.5);
+  ctx.font = `800 26px ${FONT_FAMILY}`;
+  ctx.fillText(APP_STAMP_TEXT_AR, stampTextRightX, stampCenterY, maxStampTextW);
 
   ctx.restore();
 
