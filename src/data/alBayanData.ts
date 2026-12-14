@@ -11,8 +11,14 @@ export type BayanCategory =
 
 export interface BayanSourceLink {
   title: string;
-  siteName: 'الدرر السنية' | 'إسلام ويب' | 'موقع ابن باز' | 'الإسلام سؤال وجواب';
+  siteName: string;
   url: string;
+  bookId?: string;
+  authorName?: string;
+  cardPath?: string;
+  license?: string;
+  attribution?: string;
+  kind?: 'library-book' | 'hadith' | 'quran-tanzil' | 'bayan-qa' | 'external';
 }
 
 export interface BayanAnswerItem {
@@ -25,6 +31,9 @@ export interface BayanAnswerItem {
   scholarlyDifference?: string;
   sources: BayanSourceLink[];
   hasReliableAnswer: boolean;
+  isPersonalFatwa?: boolean;
+  fatwaDisclaimer?: string;
+  providerModel?: string;
   askedAt?: string;
 }
 
@@ -464,14 +473,87 @@ export const VERIFIED_BAYAN_QA_BANK: BayanAnswerItem[] = [
 
 function normalizeArabicForSearch(text: string): string {
   return text
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ة/g, 'ه')
     .replace(/ى/g, 'ي')
-    .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, ' ')
+    .replace(/[^\u0621-\u063A\u0641-\u064Aa-zA-Z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
+}
+
+const BAYAN_MATCH_STOPWORDS = new Set([
+  'ما',
+  'من',
+  'في',
+  'عن',
+  'علي',
+  'الي',
+  'هل',
+  'كيف',
+  'متي',
+  'لماذا',
+  'اين',
+  'ان',
+  'او',
+  'مع',
+  'بين',
+  'عند',
+  'هذا',
+  'هذه',
+  'ذلك',
+  'تلك',
+  'التي',
+  'الذي',
+  'هو',
+  'هي',
+  'هم',
+  'كان',
+  'يكون',
+  'فقط',
+  'اذكر',
+  'مصدر',
+  'مصدره',
+  'درجه',
+  'درجته',
+  'حديث',
+  'الحديث',
+  'صحه',
+  'حكم',
+  'معني',
+  'تفسير',
+  'شروط',
+  'فضل',
+  'اقسام',
+  'انواع',
+  'اسس',
+  'حقوق',
+  'المصادر',
+  'المعتمده',
+  'وجد',
+  'وجدا',
+  'الاسلام',
+  'الاسلاميه',
+  'القران',
+  'الكريم',
+  'النبي',
+  'رسول',
+  'الله',
+  'تعالي',
+  'قوله',
+  'وما',
+  'فيها',
+  'فيه',
+  'له',
+  'لها'
+]);
+
+function extractMeaningfulBayanTokens(normalizedText: string): string[] {
+  return normalizedText
+    .split(' ')
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 2 && !BAYAN_MATCH_STOPWORDS.has(w));
 }
 
 export function findVerifiedBayanMatch(
@@ -481,36 +563,77 @@ export function findVerifiedBayanMatch(
   const normQuery = normalizeArabicForSearch(query);
   if (!normQuery || normQuery.length < 3) return null;
 
-  const queryTokens = normQuery.split(' ').filter((w) => w.length >= 2);
+  const queryAllTokens = normQuery.split(' ').filter((w) => w.length >= 2);
+  const queryContentTokens = extractMeaningfulBayanTokens(normQuery);
+  if (queryContentTokens.length === 0) return null;
+
   let bestItem: BayanAnswerItem | null = null;
   let bestScore = 0;
 
   for (const item of VERIFIED_BAYAN_QA_BANK) {
     const normQuestion = normalizeArabicForSearch(item.question);
-    const normKeywords = item.keywords.map(normalizeArabicForSearch);
+    const normKeywords = item.keywords
+      .map(normalizeArabicForSearch)
+      .filter((kw) => kw && kw !== 'صحه الحديث');
 
-    let score = 0;
+    // 1. Exact question match -> immediate strong match
     if (normQuestion === normQuery) {
-      score += 100;
-    } else if (normQuestion.includes(normQuery) || normQuery.includes(normQuestion)) {
-      score += 65;
+      return {
+        ...item,
+        shortAnswer: sanitizeIslamicText(item.shortAnswer),
+        evidence: item.evidence ? sanitizeIslamicText(item.evidence) : item.evidence,
+        scholarlyDifference: item.scholarlyDifference
+          ? sanitizeIslamicText(item.scholarlyDifference)
+          : item.scholarlyDifference
+      };
     }
 
+    const itemTokenSet = new Set<string>([
+      ...extractMeaningfulBayanTokens(normQuestion),
+      ...normKeywords.flatMap((kw) => extractMeaningfulBayanTokens(kw))
+    ]);
+
+    if (itemTokenSet.size === 0) continue;
+
+    // Count exact whole-word content token overlaps (never substring matches like "ما" inside "إنما")
+    let matchedContentTokens = 0;
+    for (const tok of queryContentTokens) {
+      if (itemTokenSet.has(tok)) {
+        matchedContentTokens += 1;
+      }
+    }
+
+    const queryCoverage = matchedContentTokens / queryContentTokens.length;
+    const itemContentTokens = extractMeaningfulBayanTokens(normQuestion);
+    const itemCoverage =
+      itemContentTokens.length > 0 ? matchedContentTokens / itemContentTokens.length : 0;
+
+    // Check exact multi-word keyword phrase match (bounded by word boundaries / spaces)
+    const paddedQuery = ` ${normQuery} `;
+    let matchedMultiWordKw = false;
     for (const kw of normKeywords) {
-      if (kw && normQuery.includes(kw)) {
-        score += 30;
+      const kwWords = kw.split(' ').filter(Boolean);
+      if (kwWords.length >= 2 && paddedQuery.includes(` ${kw} `)) {
+        matchedMultiWordKw = true;
+        break;
       }
     }
 
-    for (const token of queryTokens) {
-      if (normQuestion.includes(token)) {
-        score += 8;
-      }
-      if (normKeywords.some((k) => k.includes(token))) {
-        score += 10;
-      }
-    }
+    // Strict precision gate:
+    // - Must cover at least 60% of the user's meaningful content words (so unrelated questions with
+    //   new subject terms like "كوكب المريخ" NEVER match an unrelated curated card!)
+    // - AND either match a multi-word keyword phrase OR match at least 2 meaningful content tokens
+    //   with strong question overlap.
+    const passesStrictGate =
+      queryCoverage >= 0.6 &&
+      (matchedMultiWordKw ||
+        (matchedContentTokens >= 2 && (itemCoverage >= 0.5 || queryAllTokens.length <= 5)));
 
+    if (!passesStrictGate) continue;
+
+    let score = Math.round(queryCoverage * 60 + itemCoverage * 30);
+    if (matchedMultiWordKw) score += 25;
+    if (normQuestion.includes(normQuery) || normQuery.includes(normQuestion)) score += 20;
     if (preferredCategory && preferredCategory !== 'all' && item.category === preferredCategory) {
       score += 5;
     }
@@ -521,7 +644,7 @@ export function findVerifiedBayanMatch(
     }
   }
 
-  if (bestScore < 24 || !bestItem) return null;
+  if (bestScore < 55 || !bestItem) return null;
   return {
     ...bestItem,
     shortAnswer: sanitizeIslamicText(bestItem.shortAnswer),

@@ -93,14 +93,28 @@ import {
 export default function App() {
   const [currentView, setCurrentViewState] = useState<ViewType>(() => {
     if (typeof window !== 'undefined') {
-      if (window.location.search.includes('owner_reset_token=')) {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('owner_reset_token')) {
         return 'owner';
       }
-      if (window.location.search.includes('reset_token=')) {
+      if (params.get('reset_token')) {
         return 'auth';
       }
+      const viewParam = params.get('view');
+      if (viewParam === 'islamic-library') return 'islamic-library';
+      if (viewParam === 'hadith') return 'hadith-encyclopedia';
+      if (viewParam === 'channels') return 'channels';
     }
     return 'home';
+  });
+
+  const [pendingLibraryBookId, setPendingLibraryBookId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const bid = params.get('bookId');
+      return bid ? bid.trim() : null;
+    }
+    return null;
   });
 
   const previousViewRef = useRef<ViewType>('home');
@@ -667,6 +681,10 @@ export default function App() {
               theme={theme}
               language={language}
               onBack={() => setCurrentView('home')}
+              onOpenLibraryBook={(bookId) => {
+                setPendingLibraryBookId(bookId);
+                setCurrentView('islamic-library');
+              }}
             />
           </React.Suspense>
         )}
@@ -676,6 +694,10 @@ export default function App() {
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onBack={() => setCurrentView('home')}
+            onOpenLibraryBook={(bookId) => {
+              setPendingLibraryBookId(bookId);
+              setCurrentView('islamic-library');
+            }}
           />
         )}
 
@@ -683,6 +705,8 @@ export default function App() {
           <IslamicLibraryView
             theme={theme}
             ownerToken={authUser?.ownerToken}
+            initialBookId={pendingLibraryBookId}
+            onClearInitialBookId={() => setPendingLibraryBookId(null)}
             onBack={() => setCurrentView('home')}
           />
         )}

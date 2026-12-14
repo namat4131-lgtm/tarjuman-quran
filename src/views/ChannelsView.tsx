@@ -66,6 +66,7 @@ interface ChannelsViewProps {
   theme: Theme;
   language?: Language;
   onBack: () => void;
+  onOpenLibraryBook?: (bookId: string) => void;
 }
 
 type MunawaatServiceTab =
@@ -85,7 +86,8 @@ type PlaybackMode =
 export const ChannelsView: React.FC<ChannelsViewProps> = ({
   theme,
   language = 'ar',
-  onBack
+  onBack,
+  onOpenLibraryBook
 }) => {
   const isDark = theme === 'dark';
 
@@ -1137,7 +1139,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             </div>
           }
         >
-          <AlBayanSection theme={theme} />
+          <AlBayanSection theme={theme} onOpenLibraryBook={onOpenLibraryBook} />
         </React.Suspense>
       )}
 

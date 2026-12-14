@@ -136,6 +136,7 @@ interface HadithEncyclopediaViewProps {
   onBack?: () => void;
   onToggleTheme?: () => void;
   initialTab?: 'browse' | 'books' | 'narrators' | 'admin' | 'sciences' | 'ai-search';
+  onOpenLibraryBook?: (bookId: string) => void;
 }
 
 type EncyclopediaPage =
@@ -195,7 +196,8 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
   theme,
   onBack,
   onToggleTheme,
-  initialTab
+  initialTab,
+  onOpenLibraryBook
 }) => {
   const isDark = theme === 'dark';
 
@@ -220,6 +222,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
   const [browseInitialGrade, setBrowseInitialGrade] = useState<HadithSectionFilterKey>('all');
   const [browseInitialBookId, setBrowseInitialBookId] = useState<string>('all');
   const [browseInitialQuery, setBrowseInitialQuery] = useState<string>('');
+  const [aiSearchInitialQuery, setAiSearchInitialQuery] = useState<string>('');
   const [browseInitialNarratorId, setBrowseInitialNarratorId] = useState<string>('all');
   const [browseInitialDefect, setBrowseInitialDefect] = useState<HadithAttributeTag | 'all'>('all');
   const [browserSavedState, setBrowserSavedState] = useState<EncyclopediaBrowserSavedState | null>(
@@ -1724,6 +1727,23 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                 className="min-h-[52px] px-7 py-3 rounded-2xl bg-[var(--he-primary)] hover:bg-[var(--he-primary-dark)] text-white text-sm sm:text-base font-black transition-colors cursor-pointer whitespace-nowrap"
               >
                 بحث في الموسوعة الكاملة
+              </button>
+              <button
+                type="button"
+                data-testid="hadith-home-smart-search-btn"
+                onClick={() => {
+                  setAiSearchInitialQuery(homeSearchInput.trim());
+                  setPage('ai-search');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`min-h-[52px] px-5 py-3 rounded-2xl border text-sm font-black transition-colors cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-2 ${
+                  isDark
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-200 hover:bg-amber-500/25'
+                    : 'bg-amber-50 border-amber-400 text-amber-950 hover:bg-amber-100'
+                }`}
+              >
+                <Brain className="w-4 h-4 shrink-0" />
+                <span>البحث الذكي</span>
               </button>
             </form>
           </section>
@@ -4512,7 +4532,9 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
           theme={theme}
           fontScale={fontScale}
           isOnline={isOnline}
+          initialQuery={aiSearchInitialQuery}
           onOpenBook={(bookId) => openBookReader(bookId)}
+          onOpenLibraryBook={onOpenLibraryBook}
         />
       )}
 

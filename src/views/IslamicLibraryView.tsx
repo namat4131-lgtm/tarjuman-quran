@@ -21,7 +21,10 @@ import {
   ArrowUpDown,
   Download,
   WifiOff,
-  RotateCw
+  RotateCw,
+  Sparkles,
+  ExternalLink,
+  Loader2
 } from 'lucide-react';
 import {
   LIBRARY_CATEGORIES,
@@ -64,9 +67,54 @@ interface IslamicLibraryViewProps {
   theme: 'dark' | 'light';
   onBack: () => void;
   ownerToken?: string;
+  initialBookId?: string | null;
+  onClearInitialBookId?: () => void;
 }
 
-type LibraryMainTab = 'categories' | 'authors' | 'books' | 'report' | 'admin';
+type LibraryMainTab = 'categories' | 'authors' | 'books' | 'smart-search' | 'report' | 'admin';
+
+interface LibrarySmartSearchResult {
+  query: string;
+  totalMatches: number;
+  durationMs?: number;
+  emptyMessageAr?: string;
+  suggestions?: string[];
+  libraryMatches: Array<{
+    id: string;
+    title: string;
+    authorName: string;
+    categoryLabelAr: string;
+    summary: string;
+    status: string;
+    pdfCount: number;
+    volumesCount: number;
+    cardPath: string;
+  }>;
+  hadithMatches: Array<{
+    bookId: string;
+    bookTitleAr: string;
+    idInBook: number;
+    chapterTitleAr: string;
+    excerpt: string;
+    gradeLabel?: string;
+  }>;
+  quranMatches: Array<{
+    surahNumber: number;
+    surahNameAr: string;
+    ayahNumber: number;
+    textUthmani: string;
+    url: string;
+    attribution: string;
+  }>;
+}
+
+const LIBRARY_SMART_SEARCH_SAMPLES = [
+  'شرح الأربعين النووية',
+  'ابن تيمية',
+  'كتاب التوحيد',
+  'إنما الأعمال بالنيات',
+  'آية الكرسي'
+];
 
 interface AuthorWithCount extends LibraryAuthorRecord {
   booksCount: number;
@@ -241,7 +289,9 @@ function buildFallbackAuthors(books: LibraryBookRecord[]): AuthorWithCount[] {
 export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
   theme,
   onBack,
-  ownerToken: propOwnerToken
+  ownerToken: propOwnerToken,
+  initialBookId,
+  onClearInitialBookId
 }) => {
   const isLight = theme === 'light';
   const [sessionOwnerToken, setSessionOwnerToken] = useState<string | undefined>(propOwnerToken);
@@ -304,6 +354,13 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
   const filtersInitializedRef = useRef(false);
   const booksFetchSeqRef = useRef(0);
 
+  // Smart Search (البحث الذكي — wired to /api/library/smart-search -> search_local_books engine)
+  const [smartSearchQuery, setSmartSearchQuery] = useState('');
+  const [smartSearchLoading, setSmartSearchLoading] = useState(false);
+  const [smartSearchError, setSmartSearchError] = useState<string | null>(null);
+  const [smartSearchResult, setSmartSearchResult] = useState<LibrarySmartSearchResult | null>(null);
+  const smartSearchAbortRef = useRef<AbortController | null>(null);
+
   // Modals & Book Detail
   const [showAddBookModal, setShowAddBookModal] = useState(false);
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
@@ -351,8 +408,68 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     refreshOfflineBooks();
     return () => {
       Object.values(downloadAbortRefs.current).forEach((ctrl) => ctrl.abort());
+      smartSearchAbortRef.current?.abort();
     };
   }, [refreshOfflineBooks]);
+
+  const runLibrarySmartSearch = useCallback(async (overrideQuery?: string) => {
+    const q = (overrideQuery ?? smartSearchQuery).trim();
+    if (q.length < 2) {
+      setSmartSearchError('يرجى إدخال كلمة بحث واحدة على الأقل (حرفين فأكثر).');
+      return;
+    }
+
+    if (smartSearchAbortRef.current) {
+      smartSearchAbortRef.current.abort();
+      smartSearchAbortRef.current = null;
+    }
+
+    setSmartSearchQuery(q);
+    setActiveTab('smart-search');
+    setSmartSearchLoading(true);
+    setSmartSearchError(null);
+    setSmartSearchResult(null);
+
+    const controller = new AbortController();
+    smartSearchAbortRef.current = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), 20_000);
+
+    try {
+      const res = await fetch(
+        apiUrl(`/api/library/smart-search?q=${encodeURIComponent(q)}`),
+        { signal: controller.signal }
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        setSmartSearchError(
+          data?.error || 'تعذّر إتمام البحث الذكي حالياً، يرجى المحاولة مرة أخرى.'
+        );
+        return;
+      }
+      setSmartSearchResult({
+        query: data.query || q,
+        totalMatches: Number(data.totalMatches) || 0,
+        durationMs: typeof data.durationMs === 'number' ? data.durationMs : undefined,
+        emptyMessageAr: data.emptyMessageAr,
+        suggestions: Array.isArray(data.suggestions) ? data.suggestions : LIBRARY_SMART_SEARCH_SAMPLES,
+        libraryMatches: Array.isArray(data.libraryMatches) ? data.libraryMatches : [],
+        hadithMatches: Array.isArray(data.hadithMatches) ? data.hadithMatches : [],
+        quranMatches: Array.isArray(data.quranMatches) ? data.quranMatches : []
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setSmartSearchError('انتهت مهلة البحث الذكي أو تم إلغاؤه. يمكنك إعادة المحاولة.');
+      } else {
+        setSmartSearchError('تعذّر الاتصال بخدمة البحث الذكي حالياً، يرجى المحاولة مرة أخرى.');
+      }
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (smartSearchAbortRef.current === controller) {
+        smartSearchAbortRef.current = null;
+      }
+      setSmartSearchLoading(false);
+    }
+  }, [smartSearchQuery]);
 
   // Reset fallback pagination when filters change
   useEffect(() => {
@@ -847,6 +964,18 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  useEffect(() => {
+    if (!initialBookId) return;
+    setSelectedBookId(initialBookId);
+    setVolumeSearch('');
+    setDetailUploadError(null);
+    setDetailUploadStatus(null);
+    if (!bookDetailsById[initialBookId]) {
+      loadFullBookDetail(initialBookId);
+    }
+    onClearInitialBookId?.();
+  }, [initialBookId]);
 
   const statusBadge = (status: BookFileStatus) => {
     switch (status) {
@@ -1566,32 +1695,58 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
           </div>
         </div>
 
-        {/* Instant Global Search */}
-        <div className="mt-5 relative">
-          <Search className="w-5 h-5 absolute right-4 top-1/2 -translate-y-1/2 text-white/70" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              if (e.target.value.trim() && activeTab !== 'books') {
-                setActiveTab('books');
+        {/* Instant Global Search + Smart Search Trigger */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (searchQuery.trim().length >= 2) {
+              runLibrarySmartSearch(searchQuery.trim());
+            }
+          }}
+          className="mt-5 flex flex-col sm:flex-row gap-2.5"
+        >
+          <div className="relative flex-1">
+            <Search className="w-5 h-5 absolute right-4 top-1/2 -translate-y-1/2 text-white/70 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (e.target.value.trim() && activeTab !== 'books' && activeTab !== 'smart-search') {
+                  setActiveTab('books');
+                }
+              }}
+              placeholder="ابحث عن أي كتاب أو مؤلف أو تخصص أو جزء من مجلد (اضغط Enter للبحث الذكي)..."
+              className="w-full rounded-2xl bg-white/15 border border-white/25 pr-12 pl-10 py-3 text-sm text-white placeholder:text-white/75 outline-none focus:bg-white/20 focus:border-white/50"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-white/15 cursor-pointer"
+                aria-label="مسح البحث"
+              >
+                <X className="w-4 h-4 text-white" />
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            data-testid="library-hero-smart-search-btn"
+            onClick={(e) => {
+              e.preventDefault();
+              if (searchQuery.trim().length >= 2) {
+                runLibrarySmartSearch(searchQuery.trim());
+              } else {
+                setActiveTab('smart-search');
               }
             }}
-            placeholder="ابحث عن أي كتاب أو مؤلف أو تخصص أو جزء من مجلد..."
-            className="w-full rounded-2xl bg-white/15 border border-white/25 pr-12 pl-10 py-3 text-sm text-white placeholder:text-white/75 outline-none focus:bg-white/20 focus:border-white/50"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-white/15"
-              aria-label="مسح البحث"
-            >
-              <X className="w-4 h-4 text-white" />
-            </button>
-          )}
-        </div>
+            className="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md transition cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>البحث الذكي</span>
+          </button>
+        </form>
       </div>
 
       {/* Loading / Final Error Notice with Retry */}
@@ -1630,6 +1785,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
             { id: 'categories' as LibraryMainTab, label: 'التصنيفات الـ ١٥', icon: <Layers className="w-4 h-4" /> },
             { id: 'authors' as LibraryMainTab, label: `المؤلفون (${authors.length})`, icon: <Users className="w-4 h-4" /> },
             { id: 'books' as LibraryMainTab, label: `فهرس الكتب (${totalActiveBooks})`, icon: <BookOpen className="w-4 h-4" /> },
+            { id: 'smart-search' as LibraryMainTab, label: 'البحث الذكي', icon: <Sparkles className="w-4 h-4" /> },
             { id: 'report' as LibraryMainTab, label: 'تقرير الإنجاز الحقيقي', icon: <BarChart3 className="w-4 h-4" /> },
             { id: 'admin' as LibraryMainTab, label: 'إدارة المكتبة', icon: <Settings className="w-4 h-4" /> }
           ].map((tab) => (
@@ -2094,6 +2250,268 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                           return `عرض المزيد من الكتب (${Math.min(24, remaining)} من أصل ${remaining} متبقٍ)`;
                         })()}
                   </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 3B: SMART SEARCH (البحث الذكي — /api/library/smart-search)       */}
+      {/* =================================================================== */}
+      {activeTab === 'smart-search' && (
+        <div className="space-y-4" data-testid="library-smart-search-panel">
+          <div className={`rounded-3xl border p-5 sm:p-6 space-y-4 ${surfaceCard}`}>
+            <div>
+              <h2 className="text-lg font-extrabold flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-amber-500" />
+                <span>البحث الذكي في المكتبة الإسلامية والمصادر المعتمدة</span>
+              </h2>
+              <p className="text-xs opacity-75 mt-1 leading-relaxed">
+                يبحث مباشرة في جميع كتب المكتبة المحلية ({totalActiveBooks} كتاباً) بالتطبيع العربي الدقيق ومطابقة العناوين والمؤلفين والملخصات، مع عرض الأحاديث والآيات القرآنية المرتبطة من المصادر المفتوحة المعتمدة.
+              </p>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                runLibrarySmartSearch();
+              }}
+              className="space-y-3"
+            >
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 opacity-60 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={smartSearchQuery}
+                    onChange={(e) => setSmartSearchQuery(e.target.value)}
+                    data-testid="library-smart-search-input"
+                    placeholder="مثال: شرح الأربعين النووية، ابن تيمية، كتاب التوحيد، آية الكرسي..."
+                    className={`w-full rounded-2xl border pr-10 pl-4 py-3 text-sm font-semibold outline-none ${inputStyle}`}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={smartSearchLoading || smartSearchQuery.trim().length < 2}
+                  data-testid="library-smart-search-submit"
+                  className="px-6 py-3 rounded-2xl bg-[#06684E] hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {smartSearchLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>جارٍ البحث الذكي...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Search className="w-4 h-4" />
+                      <span>بحث ذكي</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold opacity-70">أمثلة سريعة:</span>
+                {LIBRARY_SMART_SEARCH_SAMPLES.map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    disabled={smartSearchLoading}
+                    onClick={() => runLibrarySmartSearch(sample)}
+                    className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer transition ${
+                      isLight
+                        ? 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-emerald-50 hover:border-emerald-300'
+                        : 'bg-white/5 border-white/10 text-neutral-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {sample}
+                  </button>
+                ))}
+              </div>
+            </form>
+          </div>
+
+          {smartSearchLoading && (
+            <div className={`rounded-3xl border p-8 text-center flex flex-col items-center justify-center gap-3 ${surfaceCard}`}>
+              <Loader2 className="w-8 h-8 animate-spin text-emerald-600 dark:text-emerald-400" />
+              <div className="text-sm font-extrabold">جارٍ فحص فهرس المكتبة المحلية والمصادر المعتمدة...</div>
+            </div>
+          )}
+
+          {!smartSearchLoading && smartSearchError && (
+            <div
+              role="alert"
+              data-testid="library-smart-search-error"
+              className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-300 flex flex-wrap items-center justify-between gap-3"
+            >
+              <span className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{smartSearchError}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => runLibrarySmartSearch()}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>إعادة المحاولة</span>
+              </button>
+            </div>
+          )}
+
+          {!smartSearchLoading && smartSearchResult && (
+            <div className="space-y-4" data-testid="library-smart-search-results">
+              {smartSearchResult.libraryMatches.length > 0 && (
+                <div className={`rounded-3xl border p-5 space-y-3 ${surfaceCard}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-base font-extrabold flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+                      <Library className="w-5 h-5" />
+                      <span>كتب مطابقة في المكتبة الإسلامية ({smartSearchResult.libraryMatches.length})</span>
+                    </h3>
+                    <span className="text-xs opacity-70">نتائج لعبارة «{smartSearchResult.query}»</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {smartSearchResult.libraryMatches.map((b) => (
+                      <div
+                        key={b.id}
+                        data-testid={`smart-search-book-${b.id}`}
+                        className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 transition ${
+                          isLight
+                            ? 'bg-stone-50/80 border-stone-200 hover:border-emerald-400'
+                            : 'bg-[#101512] border-white/10 hover:border-emerald-500/40'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
+                            <span className="px-2.5 py-0.5 rounded-lg bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">
+                              {b.categoryLabelAr}
+                            </span>
+                            <span className="opacity-75">
+                              {b.pdfCount > 0 ? `${b.pdfCount} ملف PDF` : `${b.volumesCount} مجلد`}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openBookDetail(b.id)}
+                            className="text-right block w-full cursor-pointer"
+                          >
+                            <h4 className="text-sm sm:text-base font-extrabold leading-snug hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+                              {b.title}
+                            </h4>
+                          </button>
+                          <div className="text-xs font-bold opacity-80">المؤلف: {b.authorName}</div>
+                          {b.summary && (
+                            <p className="text-xs opacity-75 leading-relaxed line-clamp-2">{b.summary}</p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-current/10">
+                          <button
+                            type="button"
+                            onClick={() => openBookDetail(b.id)}
+                            className="px-4 py-2 rounded-xl bg-[#06684E] hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                            <span>فتح بطاقة الكتاب والملفات</span>
+                          </button>
+                          <a
+                            href={b.cardPath}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              openBookDetail(b.id);
+                            }}
+                            className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                          >
+                            <span>رابط البطاقة</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {smartSearchResult.quranMatches.length > 0 && (
+                <div className={`rounded-3xl border p-5 space-y-3 ${surfaceCard}`}>
+                  <h3 className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400">
+                    آيات قرآنية مطابقة (مشروع تنزيل Tanzil.net — CC BY 3.0)
+                  </h3>
+                  <div className="space-y-2">
+                    {smartSearchResult.quranMatches.map((q) => (
+                      <a
+                        key={`${q.surahNumber}:${q.ayahNumber}`}
+                        href={q.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`block p-3.5 rounded-2xl border text-xs space-y-1 ${
+                          isLight
+                            ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                            : 'bg-emerald-950/25 border-emerald-500/30 text-emerald-100'
+                        }`}
+                      >
+                        <div className="font-extrabold flex items-center justify-between gap-2">
+                          <span>{q.surahNameAr} — الآية {q.ayahNumber}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </div>
+                        <p data-quran-preserve="true" className="leading-loose text-sm">
+                          ﴿ {q.textUthmani} ﴾
+                        </p>
+                        <div className="text-[10px] opacity-80">{q.attribution}</div>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {smartSearchResult.hadithMatches.length > 0 && (
+                <div className={`rounded-3xl border p-5 space-y-3 ${surfaceCard}`}>
+                  <h3 className="text-sm font-extrabold text-amber-700 dark:text-amber-400">
+                    مطابقات من موسوعة الحديث النبوي ({smartSearchResult.hadithMatches.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {smartSearchResult.hadithMatches.map((h, i) => (
+                      <div
+                        key={`${h.bookId}-${h.idInBook}-${i}`}
+                        className={`p-3.5 rounded-2xl border text-xs space-y-1 ${
+                          isLight ? 'bg-stone-50 border-stone-200' : 'bg-[#101512] border-white/10'
+                        }`}
+                      >
+                        <div className="font-extrabold text-amber-600 dark:text-amber-400">
+                          {h.bookTitleAr} — حديث {h.idInBook} ({h.chapterTitleAr})
+                          {h.gradeLabel ? ` · ${h.gradeLabel}` : ''}
+                        </div>
+                        <p className="leading-relaxed">{h.excerpt}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {smartSearchResult.totalMatches === 0 && (
+                <div className={`rounded-3xl border p-8 text-center space-y-3 ${surfaceCard}`}>
+                  <BookOpen className="w-9 h-9 mx-auto opacity-40" />
+                  <div className="font-extrabold text-sm">
+                    {smartSearchResult.emptyMessageAr ||
+                      'لم يُعثر على نتائج مطابقة في المكتبة المحلية وموسوعة الحديث.'}
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+                    {(smartSearchResult.suggestions || LIBRARY_SMART_SEARCH_SAMPLES).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => runLibrarySmartSearch(s)}
+                        className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                          isLight
+                            ? 'bg-stone-50 border-stone-200 hover:border-emerald-400'
+                            : 'bg-white/5 border-white/10 hover:border-emerald-500/40'
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

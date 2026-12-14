@@ -544,7 +544,28 @@ export interface AiHadithSearchResult {
     idInBook: number;
     chapterTitleAr: string;
     excerpt: string;
+    gradeLabel?: string;
   }>;
+  libraryBookMatches?: Array<{
+    id: string;
+    title: string;
+    authorName: string;
+    categoryLabelAr: string;
+    summary: string;
+    pdfCount: number;
+    volumesCount: number;
+    cardPath: string;
+    apiPath: string;
+  }>;
+  quranMatches?: Array<{
+    surahNumber: number;
+    surahNameAr: string;
+    ayahNumber: number;
+    textUthmani: string;
+    url: string;
+    attribution: string;
+  }>;
+  suggestions?: string[];
   provider: string;
   analyzedAt: string;
 }

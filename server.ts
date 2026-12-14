@@ -4,18 +4,31 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import { createHadithApiRouter } from './src/server/hadithRoutes.ts';
 import { createKidsEncyclopediaRouter } from './src/server/kidsEncyclopediaRoutes.ts';
 import { createIslamicLibraryRouter } from './src/server/islamicLibraryRoutes.ts';
 import {
-  AI_ERROR_USER_MESSAGE_AR,
   AI_REQUEST_TIMEOUT_MS,
-  AI_TIMEOUT_ERROR_CODE,
-  GEMINI_FLASH_MODEL,
+  classifyGeminiError,
+  createServerGeminiClient,
+  getConfiguredGeminiModel,
+  logAiServerTelemetry
+} from './src/server/aiConfig.ts';
+import {
   LOCAL_BOOKS_NOT_FOUND_AR,
-  runGeminiWithLocalBooksTool
+  runDeterministicLocalSearch,
+  runGeminiWithLocalBooksTool,
+  type DeterministicLocalSearchBundle,
+  type LocalBookSearchResult
 } from './src/server/localBooksSearchTool.ts';
+import {
+  NOT_FOUND_IN_APPROVED_SOURCES_AR,
+  PERSONAL_FATWA_DISCLAIMER_AR,
+  TANZIL_ATTRIBUTION_AR,
+  VERIFIED_SOURCE_REGISTRY,
+  detectPersonalFatwaQuery
+} from './src/data/sourceRegistry.ts';
 
 function resolveServerPort(): number {
   const portFlagIdx = process.argv.indexOf('--port');
@@ -1155,58 +1168,243 @@ export function createApiRouter() {
   });
 
   // ============================================================================
+  // VERIFIED OPEN-LICENSED SOURCE REGISTRY & DETERMINISTIC LOCAL SMART SEARCH
+  // ============================================================================
+  router.get('/sources/registry', (_req, res) => {
+    res.json({
+      ok: true,
+      sources: VERIFIED_SOURCE_REGISTRY
+    });
+  });
+
+  const handleLibrarySmartSearch = async (req: express.Request, res: express.Response) => {
+    const rawQuery = String(req.query.q ?? req.body?.query ?? '').trim();
+    if (!rawQuery || rawQuery.length < 2) {
+      res.status(400).json({
+        ok: false,
+        error: 'يرجى إدخال كلمة بحث واحدة على الأقل (حرفين فأكثر).',
+        suggestions: [
+          'شرح الأربعين النووية',
+          'ابن تيمية',
+          'إنما الأعمال بالنيات',
+          'آية الكرسي',
+          'كتاب التوحيد'
+        ]
+      });
+      return;
+    }
+
+    const startedAt = Date.now();
+    try {
+      const includeTanzil = req.query.includeTanzil !== '0' && req.body?.includeTanzil !== false;
+      const bundle = await runDeterministicLocalSearch(rawQuery, 'library', { includeTanzil });
+      const totalMatches =
+        bundle.libraryMatches.length +
+        bundle.hadithMatches.length +
+        bundle.quranMatches.length +
+        bundle.bayanQaMatches.length;
+
+      res.json({
+        ok: true,
+        query: bundle.query,
+        normalizedQuery: bundle.normalizedQuery,
+        totalMatches,
+        durationMs: Date.now() - startedAt,
+        libraryMatches: bundle.libraryMatches,
+        hadithMatches: bundle.hadithMatches,
+        quranMatches: bundle.quranMatches,
+        bayanQaMatches: bundle.bayanQaMatches,
+        suggestions: bundle.suggestions,
+        emptyMessageAr:
+          totalMatches === 0
+            ? 'لم يُعثر على نتائج مطابقة في المكتبة المحلية وموسوعة الحديث. جرّب إحدى الكلمات المقترحة أدناه أو صيغة أبسط.'
+            : undefined
+      });
+    } catch (err) {
+      console.error('[LibrarySmartSearch] Local search error:', err instanceof Error ? err.message : 'UNKNOWN');
+      res.status(500).json({
+        ok: false,
+        error: 'تعذّر إتمام البحث المحلي حالياً، يرجى المحاولة مرة أخرى.'
+      });
+    }
+  };
+
+  router.get('/library/smart-search', handleLibrarySmartSearch);
+  router.post('/library/smart-search', handleLibrarySmartSearch);
+
+  // ============================================================================
   // AL-BAYAN (البيان — مساعد الإجابة عن الأسئلة الشرعية) SERVER-SIDE GEMINI API
   // ============================================================================
+  type BuiltBayanSource = {
+    title: string;
+    siteName: string;
+    url: string;
+    bookId?: string;
+    authorName?: string;
+    cardPath?: string;
+    license?: string;
+    attribution?: string;
+    kind: 'library-book' | 'hadith' | 'quran-tanzil' | 'bayan-qa';
+  };
+
+  function buildVerifiedSourcesFromResults(
+    bundle: DeterministicLocalSearchBundle,
+    collected?: LocalBookSearchResult[]
+  ): BuiltBayanSource[] {
+    const sources: BuiltBayanSource[] = [];
+    const seen = new Set<string>();
+    const pushUnique = (item: BuiltBayanSource) => {
+      const key = `${item.kind}:${item.bookId || item.url}:${item.title}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      sources.push(item);
+    };
+
+    for (const qm of bundle.quranMatches) {
+      pushUnique({
+        title: `القرآن الكريم — ${qm.surahNameAr} (آية ${qm.ayahNumber})`,
+        siteName: 'مشروع تنزيل (Tanzil.net)',
+        url: qm.url,
+        kind: 'quran-tanzil',
+        license: 'CC BY 3.0',
+        attribution: qm.attribution
+      });
+    }
+
+    for (const h of bundle.hadithMatches.slice(0, 4)) {
+      pushUnique({
+        title: `${h.bookTitleAr} — حديث رقم ${h.idInBook}${h.gradeLabel ? ` (${h.gradeLabel})` : ''}`,
+        siteName: 'موسوعة الحديث النبوي المحلية',
+        url: '/?view=hadith',
+        kind: 'hadith',
+        license: 'MIT / Open Source',
+        attribution: h.sourceAttribution
+      });
+    }
+
+    for (const b of bundle.libraryMatches.slice(0, 5)) {
+      pushUnique({
+        title: `${b.title} — ${b.authorName}`,
+        siteName: 'المكتبة الإسلامية (ترجمان القرآن)',
+        url: b.cardPath,
+        bookId: b.id,
+        authorName: b.authorName,
+        cardPath: b.cardPath,
+        kind: 'library-book',
+        license: 'فهرس داخلي موثّق'
+      });
+    }
+
+    for (const qa of bundle.bayanQaMatches.slice(0, 2)) {
+      pushUnique({
+        title: `مسألة موثّقة: ${qa.question.slice(0, 72)}`,
+        siteName: 'قاعدة البيان الموثّقة (ترجمان القرآن)',
+        url: '/?view=channels',
+        kind: 'bayan-qa',
+        license: 'محتوى محلي مراجع'
+      });
+    }
+
+    // Also include any additional grounded results discovered by tool call
+    for (const r of collected || []) {
+      if (r.sourceType === 'quran-tanzil') {
+        pushUnique({
+          title: `القرآن الكريم — ${r.chapterOrBab}`,
+          siteName: 'مشروع تنزيل (Tanzil.net)',
+          url: r.externalUrl || 'https://tanzil.net',
+          kind: 'quran-tanzil',
+          license: 'CC BY 3.0',
+          attribution: r.attribution || TANZIL_ATTRIBUTION_AR
+        });
+      } else if (r.sourceType === 'islamic-library') {
+        pushUnique({
+          title: r.authorName ? `${r.bookName} — ${r.authorName}` : r.bookName,
+          siteName: 'المكتبة الإسلامية (ترجمان القرآن)',
+          url: r.cardPath || `/?view=islamic-library&bookId=${encodeURIComponent(r.numberOrId)}`,
+          bookId: r.numberOrId,
+          authorName: r.authorName,
+          cardPath: r.cardPath || `/?view=islamic-library&bookId=${encodeURIComponent(r.numberOrId)}`,
+          kind: 'library-book',
+          license: 'فهرس داخلي موثّق'
+        });
+      } else if (r.sourceType === 'hadith') {
+        pushUnique({
+          title: `${r.bookName} — حديث رقم ${r.numberOrId}${r.gradeLabel ? ` (${r.gradeLabel})` : ''}`,
+          siteName: 'موسوعة الحديث النبوي المحلية',
+          url: '/?view=hadith',
+          kind: 'hadith',
+          license: 'MIT / Open Source',
+          attribution: r.attribution
+        });
+      }
+    }
+
+    return sources.slice(0, 8);
+  }
+
   router.post('/bayan/ask', async (req, res) => {
+    const startedAt = Date.now();
     const { question, category } = req.body || {};
     const cleanQuestion = String(question || '').trim();
 
     if (!cleanQuestion || cleanQuestion.length < 3) {
       res.status(400).json({
         ok: false,
+        error: 'يرجى كتابة السؤال الشرعي بوضوح.',
         message: 'يرجى كتابة السؤال الشرعي بوضوح.'
       });
       return;
     }
 
-    const encodedQuery = encodeURIComponent(cleanQuestion.slice(0, 60));
-    const defaultTrustedSources = [
-      {
-        title: `البحث في الموسوعات العلمية — الدرر السنية (${cleanQuestion.slice(0, 35)})`,
-        siteName: 'الدرر السنية',
-        url: `https://dorar.net/site/search?st=w&q=${encodedQuery}`
-      },
-      {
-        title: `البحث في مركز الفتوى — إسلام ويب (${cleanQuestion.slice(0, 35)})`,
-        siteName: 'إسلام ويب',
-        url: `https://www.islamweb.net/ar/search?q=${encodedQuery}`
-      }
-    ];
+    const model = getConfiguredGeminiModel();
+    const detectedFatwa = detectPersonalFatwaQuery(cleanQuestion);
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      console.error('[Bayan] GEMINI_API_KEY is not configured in environment.');
-      res.status(503).json({
+    // Step 1: ALWAYS run deterministic local + Tanzil open-licensed search first
+    // so local results remain available even if AI is unavailable, timed out, or unconfigured.
+    const localBundle = await runDeterministicLocalSearch(cleanQuestion, 'bayan');
+    const localSources = buildVerifiedSourcesFromResults(localBundle);
+
+    const ai = createServerGeminiClient();
+    if (!ai) {
+      const classified = classifyGeminiError(new Error('MISSING_API_KEY'));
+      const durationMs = Date.now() - startedAt;
+      logAiServerTelemetry({
+        route: '/api/bayan/ask',
+        model,
+        httpStatus: classified.httpStatus,
+        durationMs,
+        errorCode: classified.errorCode
+      });
+      res.status(classified.httpStatus).json({
         ok: false,
-        error: AI_ERROR_USER_MESSAGE_AR
+        degraded: true,
+        timedOut: false,
+        errorCode: classified.errorCode,
+        error: classified.userMessageAr,
+        provider: model,
+        durationMs,
+        localResults: localBundle,
+        sources: localSources,
+        isPersonalFatwa: detectedFatwa,
+        fatwaDisclaimer: detectedFatwa ? PERSONAL_FATWA_DISCLAIMER_AR : undefined
       });
       return;
     }
 
     try {
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-      });
-
       const bayanSystemInstruction = `أنت «البيان»، مساعد علمي مؤصل للإجابة عن الأسئلة الشرعية في تطبيق «ترجمان القرآن».
 التزم التزاماً صارماً بالقواعد التالية:
 1. صَنّف السؤال ضمن أحد التصنيفات السبعة فقط: (العقيدة، الفقه، الحديث، التفسير، السيرة النبوية، الأسرة والتربية، الأخلاق والآداب).
-2. قسّم الإجابة بدقة إلى:
-   - shortAnswer (الجواب المختصر): إجابة واضحة ومباشرة وموجزة بأسلوب علمي رصين دون نسخ حرفي من المواقع.
-   - evidence (الدليل): آية قرآنية مضبوطة مع اسم السورة ورقم الآية، أو حديث نبوي صحيح فقط مع ذكر مخرّجه (مثل رواه البخاري أو مسلم). إياك واختلاق الأحاديث أو الاستدلال بأحاديث ضعيفة أو موضوعة.
-   - scholarlyDifference (الخلاف المعتبر): إذا كان في المسألة خلاف معتبر بين المذاهب الفقهية أو العلماء، اذكره باختصار وبلغة واضحة ومحايدة دون مطالبة المستخدم باختيار مذهب. وإذا كانت المسألة محل إجماع فاجعل هذا الحقل فارغاً.
-3. إذا كان السؤال لا تتوفر له إجابة شرعية موثوقة أو يدخل في الغيبيات أو الأمور غير الموثقة، اجعل hasReliableAnswer: false وصرّح بوضوح بأن النظام لا يخمّن في المسائل الشرعية.`;
+2. اعتمد حصراً على المصادر الموثّقة المرفقة من كتب المكتبة المحلية وموسوعة الحديث ونص القرآن الكريم من مشروع تنزيل (Tanzil.net — CC BY 3.0).
+3. قسّم الإجابة بدقة إلى:
+   - shortAnswer (الجواب المختصر): إجابة علمية واضحة ومباشرة وموجزة مستندة فقط إلى المصادر المرفقة.
+   - evidence (الدليل): اذكر المصدر الفعلي من النتائج المرفقة:
+     * للآيات القرآنية: نص الآية واسم السورة ورقم الآية وإسناد مشروع تنزيل (Tanzil.net — CC BY 3.0).
+     * للأحاديث النبوية: اسم الكتاب ورقم الحديث من النتائج المرفقة، ولا تذكر درجة للحديث (صحيح/حسن/ضعيف) إلا إذا وردت صراحة في حقل «الدرجة المسجلة في المصدر». إياك واختراع حديث أو اختراع درجة.
+     * لكتب المكتبة: عنوان الكتاب واسم المؤلف كما ورد في النتائج.
+   - scholarlyDifference (الخلاف المعتبر): اذكره باختصار فقط إذا ورد في المصادر المرفقة، وإلا اجعله فارغاً.
+   - isPersonalFatwa (سؤال فتوى شخصية): اجعله true إذا كان السؤال يتعلق بحالة شخصية معينة (مثل طلاق أو يمين أو كفارة أو ميراث أو حكم حالة خاصة بالسائل). في هذه الحالة لا تُصدر فتوى شخصية ملزمة أبداً، بل قدّم معلومات عامة موثّقة فقط مع التنبيه الواضح بأنها ليست فتوى وضرورة الرجوع إلى عالم مؤهل.
+4. إذا كان السؤال عن حديث غير موجود أو مختلق أو مسألة غير موجودة في المصادر المرفقة، اجعل hasReliableAnswer: false واجعل shortAnswer بالضبط: «${NOT_FOUND_IN_APPROVED_SOURCES_AR}» دون اختراع أي حديث أو درجة أو فتوى.`;
 
       const bayanResponseSchema = {
         type: Type.OBJECT,
@@ -1218,76 +1416,154 @@ export function createApiRouter() {
           },
           shortAnswer: {
             type: Type.STRING,
-            description: 'الجواب المختصر الواضح والمباشر'
+            description: 'الجواب المختصر الواضح والمباشر المستند فقط إلى المصادر المرفقة'
           },
           evidence: {
             type: Type.STRING,
-            description: 'الدليل من القرآن الكريم أو الحديث الصحيح مع التخريج'
+            description: 'الدليل الفعلي المذكور في المصادر المرفقة مع اسم السورة والآية أو الكتاب ورقم الحديث دون اختراع درجة'
           },
           scholarlyDifference: {
             type: Type.STRING,
-            description: 'بيان الخلاف المعتبر باختصار ووضوح دون مطالبة المستخدم باختيار مذهب (اختياري)'
+            description: 'بيان الخلاف المعتبر باختصار إذا ورد في المصادر المرفقة (اختياري)'
           },
           hasReliableAnswer: {
             type: Type.BOOLEAN,
-            description: 'هل تتوفر إجابة شرعية موثوقة ومحققة؟'
+            description: 'هل وُجدت إجابة موثقة فعلياً في المصادر المعتمدة المرفقة؟'
+          },
+          isPersonalFatwa: {
+            type: Type.BOOLEAN,
+            description: 'هل السؤال فتوى شخصية تتعلق بحالة خاصة (كالطلاق واليمين والكفارة والميراث)؟'
           }
         },
-        required: ['category', 'shortAnswer', 'evidence', 'hasReliableAnswer']
+        required: ['category', 'shortAnswer', 'evidence', 'hasReliableAnswer', 'isPersonalFatwa']
       };
 
       const toolRun = await runGeminiWithLocalBooksTool({
         ai,
-        model: GEMINI_FLASH_MODEL,
+        model,
         systemInstruction: bayanSystemInstruction,
         userPrompt: `السؤال الشرعي: "${cleanQuestion}"
-التصنيف المختار (إن وجد): "${category || 'غير محدد'}"`,
+التصنيف المختار (إن وجد): "${category || 'غير محدد'}"
+ملاحظة تصنيف أولية: ${detectedFatwa ? 'يبدو أن السؤال فتوى شخصية خاصة — التزم بتقديم معلومات عامة فقط دون إصدار فتوى شخصية مع تنبيه الرجوع لعالم مؤهل.' : 'سؤال معرفي/شرعي عام.'}`,
         rawQuery: cleanQuestion,
         responseSchema: bayanResponseSchema,
         preferScope: 'bayan',
+        preCollectedBundle: localBundle,
         timeoutMs: AI_REQUEST_TIMEOUT_MS
       });
 
+      const durationMs = Date.now() - startedAt;
+      const usedModel = toolRun.usedModel || model;
+
       if (!toolRun.foundAnyResults) {
+        logAiServerTelemetry({
+          route: '/api/bayan/ask',
+          model: usedModel,
+          httpStatus: 200,
+          durationMs
+        });
         res.json({
           ok: true,
-          provider: GEMINI_FLASH_MODEL,
+          provider: usedModel,
+          durationMs,
+          localResults: localBundle,
           answer: {
             category: category || 'الفقه',
-            shortAnswer: LOCAL_BOOKS_NOT_FOUND_AR,
+            shortAnswer: detectedFatwa
+              ? `${PERSONAL_FATWA_DISCLAIMER_AR} ${NOT_FOUND_IN_APPROVED_SOURCES_AR}`
+              : LOCAL_BOOKS_NOT_FOUND_AR,
             evidence: LOCAL_BOOKS_NOT_FOUND_AR,
-            sources: defaultTrustedSources,
-            hasReliableAnswer: false
+            sources: [],
+            hasReliableAnswer: false,
+            isPersonalFatwa: detectedFatwa,
+            fatwaDisclaimer: detectedFatwa ? PERSONAL_FATWA_DISCLAIMER_AR : undefined,
+            providerModel: usedModel
           }
         });
         return;
       }
 
-      const parsed = JSON.parse(toolRun.responseText || '{}');
+      let parsed: Record<string, unknown> = {};
+      try {
+        parsed = JSON.parse(toolRun.responseText || '{}');
+      } catch {
+        parsed = {};
+      }
+
+      const isPersonalFatwa = Boolean(detectedFatwa || parsed.isPersonalFatwa);
+      const hasReliable = Boolean(parsed.hasReliableAnswer);
+      const verifiedSources = hasReliable
+        ? buildVerifiedSourcesFromResults(localBundle, toolRun.collectedResults)
+        : [];
+
+      let shortAnswer = String(parsed.shortAnswer || '').trim();
+      let evidence = String(parsed.evidence || '').trim();
+
+      if (!hasReliable) {
+        shortAnswer = isPersonalFatwa
+          ? `${PERSONAL_FATWA_DISCLAIMER_AR} ${NOT_FOUND_IN_APPROVED_SOURCES_AR}`
+          : NOT_FOUND_IN_APPROVED_SOURCES_AR;
+        evidence = NOT_FOUND_IN_APPROVED_SOURCES_AR;
+      } else {
+        if (!shortAnswer) shortAnswer = NOT_FOUND_IN_APPROVED_SOURCES_AR;
+        if (!evidence) evidence = 'تُراجع المصادر المرفقة أدناه للتوثيق الكامل.';
+        if (
+          localBundle.quranMatches.length > 0 &&
+          !/tanzil|تنزيل|cc\s*by/i.test(evidence)
+        ) {
+          evidence = `${evidence}\n(${TANZIL_ATTRIBUTION_AR})`;
+        }
+      }
+
+      logAiServerTelemetry({
+        route: '/api/bayan/ask',
+        model: usedModel,
+        httpStatus: 200,
+        durationMs
+      });
+
       res.json({
         ok: true,
-        provider: toolRun.usedModel || GEMINI_FLASH_MODEL,
+        provider: usedModel,
+        durationMs,
+        localResults: localBundle,
         answer: {
-          category: parsed.category || category || 'الفقه',
-          shortAnswer:
-            parsed.shortAnswer ||
-            'لا تتوفر إجابة موثقة لهذا السؤال حالياً، والنظام لا يخمّن في المسائل الشرعية.',
-          evidence:
-            parsed.evidence ||
-            'قال الله تعالى: ﴿ فَاسْأَلُوا أَهْلَ الذِّكْرِ إِن كُنتُمْ لَا تَعْلَمُونَ ﴾ [النحل: 43].',
-          scholarlyDifference: parsed.scholarlyDifference || undefined,
-          sources: defaultTrustedSources,
-          hasReliableAnswer: Boolean(parsed.hasReliableAnswer)
+          category: String(parsed.category || category || 'الفقه'),
+          shortAnswer,
+          evidence,
+          scholarlyDifference:
+            hasReliable && typeof parsed.scholarlyDifference === 'string' && parsed.scholarlyDifference.trim()
+              ? parsed.scholarlyDifference.trim()
+              : undefined,
+          sources: verifiedSources,
+          hasReliableAnswer: hasReliable,
+          isPersonalFatwa,
+          fatwaDisclaimer: isPersonalFatwa ? PERSONAL_FATWA_DISCLAIMER_AR : undefined,
+          providerModel: usedModel
         }
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const isTimeout = msg === AI_TIMEOUT_ERROR_CODE || msg.includes('abort');
-      console.error(`[AlBayan] Gemini request failed (timeout=${isTimeout}):`, err);
-      res.status(isTimeout ? 504 : 502).json({
+      const classified = classifyGeminiError(err);
+      const durationMs = Date.now() - startedAt;
+      logAiServerTelemetry({
+        route: '/api/bayan/ask',
+        model,
+        httpStatus: classified.httpStatus,
+        durationMs,
+        errorCode: classified.errorCode
+      });
+      res.status(classified.httpStatus).json({
         ok: false,
-        timedOut: isTimeout,
-        error: AI_ERROR_USER_MESSAGE_AR
+        degraded: true,
+        timedOut: classified.timedOut,
+        errorCode: classified.errorCode,
+        error: classified.userMessageAr,
+        provider: model,
+        durationMs,
+        localResults: localBundle,
+        sources: localSources,
+        isPersonalFatwa: detectedFatwa,
+        fatwaDisclaimer: detectedFatwa ? PERSONAL_FATWA_DISCLAIMER_AR : undefined
       });
     }
   });

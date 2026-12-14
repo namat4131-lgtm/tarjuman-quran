@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import express from 'express';
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import {
   browseAllNarrators,
   browseEncyclopediaHadiths,
@@ -50,13 +50,18 @@ import {
   invalidateNarratorFullStatsCache
 } from './hadithNarratorStatsEngine.ts';
 import {
-  AI_ERROR_USER_MESSAGE_AR,
   AI_REQUEST_TIMEOUT_MS,
-  AI_TIMEOUT_ERROR_CODE,
-  GEMINI_FLASH_MODEL,
+  classifyGeminiError,
+  createServerGeminiClient,
+  getConfiguredGeminiModel,
+  logAiServerTelemetry
+} from './aiConfig.ts';
+import {
   LOCAL_BOOKS_NOT_FOUND_AR,
+  runDeterministicLocalSearch,
   runGeminiWithLocalBooksTool
 } from './localBooksSearchTool.ts';
+import { NOT_FOUND_IN_APPROVED_SOURCES_AR } from '../data/sourceRegistry.ts';
 
 interface OpenBookSourceConfig {
   bookId: string;
@@ -1307,103 +1312,118 @@ export function createHadithApiRouter(): express.Router {
     });
   });
 
-  // 6. AI Smart Hadith Search & Verification (Section 7 — Strict Scholarly Guardrails)
+  // 6. AI Smart Hadith & Library Search (Section 7 — Strict Scholarly Guardrails + Local Deterministic Fallback)
   router.post('/ai-search', async (req, res) => {
+    const startedAt = Date.now();
     const rawQuery = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
-    if (rawQuery.length < 3 || rawQuery.length > 650) {
+    if (rawQuery.length < 2 || rawQuery.length > 650) {
       res.status(400).json({
         ok: false,
-        error: 'يرجى إدخال نص حديث أو جملة منه (بين 3 و 650 حرفاً) للبحث والتحقق.'
+        error: 'يرجى إدخال نص حديث أو عنوان كتاب أو اسم مؤلف (بين حرفين و 650 حرفاً) للبحث والتحقق.'
       });
       return;
     }
 
-    // Step 1: Fast local-only search in the indexed encyclopedia (zero blocking external network fetches!)
-    const directLibraryMatches: Array<{
-      bookId: string;
-      bookTitleAr: string;
-      idInBook: number;
-      chapterTitleAr: string;
-      excerpt: string;
-    }> = [];
+    const model = getConfiguredGeminiModel();
 
-    try {
-      const localHits = browseEncyclopediaHadiths({
-        grade: 'all',
-        bookId: 'all',
-        q: rawQuery,
-        page: 1,
-        limit: 6
+    // Step 1: Deterministic local search across ALL 571 Islamic Library books, Hadith encyclopedia, and Tanzil Quran
+    const localBundle = await runDeterministicLocalSearch(rawQuery, 'hadith');
+    const directLibraryMatches = localBundle.hadithMatches.map((h) => ({
+      bookId: h.bookId,
+      bookTitleAr: h.bookTitleAr,
+      idInBook: h.idInBook,
+      chapterTitleAr: h.chapterTitleAr || 'أبواب الكتاب',
+      excerpt: h.excerpt,
+      gradeLabel: h.gradeLabel
+    }));
+    const libraryBookMatches = localBundle.libraryMatches;
+    const quranMatches = localBundle.quranMatches;
+
+    const ai = createServerGeminiClient();
+    if (!ai) {
+      const classified = classifyGeminiError(new Error('MISSING_API_KEY'));
+      const durationMs = Date.now() - startedAt;
+      logAiServerTelemetry({
+        route: '/api/hadith/ai-search',
+        model,
+        httpStatus: classified.httpStatus,
+        durationMs,
+        errorCode: classified.errorCode
       });
-      for (const h of localHits.items || []) {
-        directLibraryMatches.push({
-          bookId: h.bookId,
-          bookTitleAr: h.bookTitleAr,
-          idInBook: h.idInBook,
-          chapterTitleAr: h.chapterTitleAr || 'أبواب الكتاب',
-          excerpt: h.excerpt.slice(0, 260)
-        });
-      }
-    } catch (localErr) {
-      console.warn('[HadithAiSearch] Local encyclopedia quick-match failed:', localErr);
-    }
-
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      console.error('[HadithAiSearch] GEMINI_API_KEY is missing from environment variables.');
-      res.status(503).json({
+      res.status(classified.httpStatus).json({
         ok: false,
-        error: AI_ERROR_USER_MESSAGE_AR,
-        directLibraryMatches
+        degraded: true,
+        timedOut: false,
+        errorCode: classified.errorCode,
+        error: classified.userMessageAr,
+        provider: model,
+        durationMs,
+        directLibraryMatches,
+        libraryBookMatches,
+        quranMatches,
+        suggestions: localBundle.suggestions
       });
       return;
     }
 
     try {
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-      });
-
-      const groundedContext =
-        directLibraryMatches.length > 0
-          ? directLibraryMatches
+      const groundedContextParts: string[] = [];
+      if (directLibraryMatches.length > 0) {
+        groundedContextParts.push(
+          'مطابقات موسوعة الحديث المحلية:\n' +
+            directLibraryMatches
               .map(
                 (m, i) =>
-                  `${i + 1}) ${m.bookTitleAr} — رقم ${m.idInBook} (${m.chapterTitleAr}): ${m.excerpt}`
+                  `${i + 1}) ${m.bookTitleAr} — رقم ${m.idInBook} (${m.chapterTitleAr})${m.gradeLabel ? ` [الدرجة المسجلة: ${m.gradeLabel}]` : ' [الدرجة المسجلة: غير مذكورة في البيانات]'}: ${m.excerpt}`
               )
               .join('\n')
-          : 'لم يُعثر على مطابقة نصية مباشرة في النسخة المفهرسة حالياً من الصحيحين.';
+        );
+      }
+      if (libraryBookMatches.length > 0) {
+        groundedContextParts.push(
+          'مطابقات المكتبة الإسلامية المحلية (571 كتاباً):\n' +
+            libraryBookMatches
+              .slice(0, 6)
+              .map(
+                (b, i) =>
+                  `${i + 1}) كتاب «${b.title}» — المؤلف: ${b.authorName} — التصنيف: ${b.categoryLabelAr} (${b.id})`
+              )
+              .join('\n')
+        );
+      }
+      if (quranMatches.length > 0) {
+        groundedContextParts.push(
+          'مطابقات القرآن الكريم (مشروع تنزيل Tanzil.net — CC BY 3.0):\n' +
+            quranMatches
+              .map((q, i) => `${i + 1}) ${q.surahNameAr} آية ${q.ayahNumber}: ﴿ ${q.textUthmani} ﴾`)
+              .join('\n')
+        );
+      }
 
-      const systemInstruction = `أنت باحث متخصص في علم الحديث الشريف والتخريج والجرح والتعديل.
+      const groundedContext =
+        groundedContextParts.length > 0
+          ? groundedContextParts.join('\n\n')
+          : 'لم يُعثر على مطابقة نصية مباشرة في المصادر المحلية المعتمدة حالياً.';
+
+      const systemInstruction = `أنت باحث متخصص في علم الحديث الشريف والمصادر الإسلامية الموثّقة داخل تطبيق «ترجمان القرآن».
 تلتزم التزاماً صارماً مطلقاً بهذه الضوابط العلمية:
-1. لا يجوز أبداً الحكم على أي نص بأنه «مكذوب» أو «موضوع» لمجرد عدم العثور عليه في المصادر المفهرسة.
-2. فرّق بدقة بين:
-   - «لم يُعثر عليه في المصادر المفهرسة» (حين لا يظهر في المصادر المتاحة ولا يوجد دليل قاطع على وضعه).
-   - «موضوع» أو «مكذوب» (فقط إذا نص أئمة الحديث المعتبرون كابن الجوزي والذهبي والسيوطي وابن حجر والألباني على وضعه أو أنه لا أصل له مع ذكر المصدر).
-   - «لا تتوفر معلومات كافية للحكم على الحديث» (إذا كان النص مبهماً أو لم تتوفر معطيات موثقة).
-3. انسب كل حكم إلى العالم والمصدر بدقة، ولا تخترع أرقام أحاديث أو أسماء علماء أو أحكاماً من خيالك. إذا لم تكن متأكداً من رقم حديث فاذكر «يُراجع الرقم في الطبعة المحققة» بدلاً من تخمين رقم.
-4. يجب أن تكون قيمة verdictStatus واحدة بالضبط من هذه القائمة الحصرية:
+1. لا يجوز أبداً اختراع حديث أو اختراع درجة حديث (صحيح/حسن/ضعيف) أو اختراع أقوال علماء أو أرقام أحاديث غير واردة في المصادر المرفقة.
+2. لا يجوز أبداً الحكم على أي نص بأنه «مكذوب» أو «موضوع» لمجرد عدم العثور عليه في المصادر المفهرسة.
+3. إذا كانت الدرجة غير مذكورة صراحة في حقل «الدرجة المسجلة» للحديث في النتائج المرفقة، فاختر:
+   "لا تتوفر معلومات كافية للحكم على الحديث" ووضّح أن الدرجة غير مسجلة في البيانات المفهرسة دون اختراع حكم.
+4. إذا لم يُعثر على الحديث أو النص المطلوب فعلياً في المصادر المرفقة، اجعل foundInIndexedSources: false واختر:
+   "لم يُعثر عليه في المصادر المفهرسة" واكتب في presenceSummary بالضبط: «${NOT_FOUND_IN_APPROVED_SOURCES_AR}» واجعل booksCited وscholarsRulings فارغين تماماً.
+5. يجب أن تكون قيمة verdictStatus واحدة بالضبط من هذه القائمة الحصرية:
    "صحيح" | "حسن" | "ضعيف" | "ضعيف جداً" | "موضوع" | "مكذوب" | "لم يُعثر عليه في المصادر المفهرسة" | "مختلف في صحته" | "لا تتوفر معلومات كافية للحكم على الحديث".
-5. لا تستخدم أي رموز نجوم أو زخارف تشتت القارئ في الإجابة.
-6. أجب بلغة عربية علمية رصينة وواضحة ومختصرة.`;
+6. لا تستخدم أي رموز نجوم أو زخارف تشتت القارئ في الإجابة، وأجب بلغة عربية علمية رصينة ومختصرة.`;
 
-      const prompt = `سؤال الباحث أو نص الحديث المطلوب فحصه:
+      const prompt = `سؤال الباحث أو نص الحديث أو عنوان الكتاب المطلوب فحصه:
 "${rawQuery}"
 
-نتائج الفحص المباشر في الفهرس المفتوح (البخاري ومسلم وما تم تحميله):
+نتائج الفحص المباشر في المصادر المعتمدة المتاحة داخل التطبيق:
 ${groundedContext}
 
-أجب بدقة وفق البنية المحددة لتغطية جميع الأسئلة التسعة:
-1. هل الحديث موجود في المصادر المعتمدة والمفهرسة؟
-2. أين ورد؟
-3. ما هي الكتب التي أخرجته؟
-4. ما أرقامه الموثقة (دون تخمين)؟
-5. ما طرقه وأسانيده المشهورة؟
-6. ما درجته؟
-7. من العلماء الذين صححوه أو ضعفوه أو حكموا عليه؟
-8. هل له روايات بألفاظ مختلفة؟
-9. هل له شواهد أو متابعات؟`;
+أجب بدقة وفق البنية المحددة اعتماداً حصراً على المصادر المرفقة أعلاه دون أي إضافة أو تخمين من الذاكرة.`;
 
       const hadithResponseSchema = {
         type: Type.OBJECT,
@@ -1458,19 +1478,29 @@ ${groundedContext}
 
       const toolRun = await runGeminiWithLocalBooksTool({
         ai,
-        model: GEMINI_FLASH_MODEL,
+        model,
         systemInstruction,
         userPrompt: prompt,
         rawQuery,
         responseSchema: hadithResponseSchema,
         preferScope: 'hadith',
-        temperature: 0.15,
+        preCollectedBundle: localBundle,
         timeoutMs: AI_REQUEST_TIMEOUT_MS
       });
 
+      const durationMs = Date.now() - startedAt;
+      const usedModel = toolRun.usedModel || model;
+
       if (!toolRun.foundAnyResults) {
+        logAiServerTelemetry({
+          route: '/api/hadith/ai-search',
+          model: usedModel,
+          httpStatus: 200,
+          durationMs
+        });
         res.json({
           ok: true,
+          durationMs,
           result: {
             query: rawQuery,
             foundInIndexedSources: false,
@@ -1484,51 +1514,114 @@ ${groundedContext}
             shawahidAndMutabaat: LOCAL_BOOKS_NOT_FOUND_AR,
             cautionNote: LOCAL_BOOKS_NOT_FOUND_AR,
             directLibraryMatches,
-            provider: GEMINI_FLASH_MODEL,
+            libraryBookMatches,
+            quranMatches,
+            suggestions: localBundle.suggestions,
+            provider: usedModel,
             analyzedAt: new Date().toISOString()
           }
         });
         return;
       }
 
-      const parsed = JSON.parse(toolRun.responseText || '{}');
+      let parsed: Record<string, unknown> = {};
+      try {
+        parsed = JSON.parse(toolRun.responseText || '{}');
+      } catch {
+        parsed = {};
+      }
+
+      const foundInSources = Boolean(parsed.foundInIndexedSources);
+      const hasAnyLocalHadithGrade = directLibraryMatches.some((m) => Boolean(m.gradeLabel));
       const rawVerdict = String(parsed.verdictStatus || '').trim();
-      const safeVerdict = ALLOWED_AI_VERDICTS.has(rawVerdict)
-        ? rawVerdict
-        : directLibraryMatches.length > 0
-        ? 'لا تتوفر معلومات كافية للحكم على الحديث'
-        : 'لم يُعثر عليه في المصادر المفهرسة';
+
+      let safeVerdict: string;
+      if (!foundInSources) {
+        safeVerdict = 'لم يُعثر عليه في المصادر المفهرسة';
+      } else if (
+        !hasAnyLocalHadithGrade &&
+        ['صحيح', 'حسن', 'ضعيف', 'ضعيف جداً', 'موضوع', 'مكذوب'].includes(rawVerdict)
+      ) {
+        // Hard anti-fabrication guard: NEVER claim a grade when the local data has no recorded grade
+        safeVerdict = 'لا تتوفر معلومات كافية للحكم على الحديث';
+      } else if (ALLOWED_AI_VERDICTS.has(rawVerdict)) {
+        safeVerdict = rawVerdict;
+      } else if (directLibraryMatches.length > 0 || libraryBookMatches.length > 0) {
+        safeVerdict = 'لا تتوفر معلومات كافية للحكم على الحديث';
+      } else {
+        safeVerdict = 'لم يُعثر عليه في المصادر المفهرسة';
+      }
+
+      logAiServerTelemetry({
+        route: '/api/hadith/ai-search',
+        model: usedModel,
+        httpStatus: 200,
+        durationMs
+      });
 
       res.json({
         ok: true,
+        durationMs,
         result: {
           query: rawQuery,
-          foundInIndexedSources: Boolean(parsed.foundInIndexedSources || directLibraryMatches.length > 0),
+          foundInIndexedSources: foundInSources,
           verdictStatus: safeVerdict,
-          presenceSummary: String(parsed.presenceSummary || 'لم تتوفر خلاصة كافية.'),
-          booksCited: Array.isArray(parsed.booksCited) ? parsed.booksCited.slice(0, 12) : [],
-          chainsSummary: String(parsed.chainsSummary || 'تُراجع الأسانيد التفصيلية في المصادر الأصلية المذكورة.'),
-          gradeExplanation: String(parsed.gradeExplanation || ''),
-          scholarsRulings: Array.isArray(parsed.scholarsRulings) ? parsed.scholarsRulings.slice(0, 8) : [],
-          wordingDifferences: String(parsed.wordingDifferences || 'لم تُرصد فروق لفظية بارزة ضمن البيانات المتاحة.'),
-          shawahidAndMutabaat: String(parsed.shawahidAndMutabaat || 'تُراجع كتب التخريج والزوائد للتحقق من الشواهد والمتابعات.'),
+          presenceSummary: foundInSources
+            ? String(parsed.presenceSummary || 'تم العثور على مطابقات في المصادر المحلية المعتمدة.')
+            : NOT_FOUND_IN_APPROVED_SOURCES_AR,
+          booksCited:
+            foundInSources && Array.isArray(parsed.booksCited) ? parsed.booksCited.slice(0, 12) : [],
+          chainsSummary: foundInSources
+            ? String(parsed.chainsSummary || 'تُراجع الأسانيد التفصيلية في المصادر الأصلية المذكورة.')
+            : NOT_FOUND_IN_APPROVED_SOURCES_AR,
+          gradeExplanation: foundInSources
+            ? !hasAnyLocalHadithGrade && directLibraryMatches.length > 0
+              ? 'الدرجة غير مسجلة صراحة في الفهرس المحلي لهذا الموضع، ولا يخترع النظام حكماً غير موثّق في البيانات.'
+              : String(parsed.gradeExplanation || '')
+            : NOT_FOUND_IN_APPROVED_SOURCES_AR,
+          scholarsRulings:
+            foundInSources && hasAnyLocalHadithGrade && Array.isArray(parsed.scholarsRulings)
+              ? parsed.scholarsRulings.slice(0, 8)
+              : [],
+          wordingDifferences: foundInSources
+            ? String(parsed.wordingDifferences || 'لم تُرصد فروق لفظية بارزة ضمن البيانات المتاحة.')
+            : NOT_FOUND_IN_APPROVED_SOURCES_AR,
+          shawahidAndMutabaat: foundInSources
+            ? String(parsed.shawahidAndMutabaat || 'تُراجع كتب التخريج والزوائد للتحقق من الشواهد والمتابعات.')
+            : NOT_FOUND_IN_APPROVED_SOURCES_AR,
           cautionNote:
             String(parsed.cautionNote || '') ||
-            'تنبيه علمي: التحليل الذكي أداة بحث مساعدة ولا يُغني عن مراجعة المصادر المحققة وأقوال أئمة النقد، كما أن تكرار الحديث في عدة كتب ليس دليلاً تلقائياً على صحته.',
+            'تنبيه علمي: البحث الذكي يستند حصراً إلى المصادر المعتمدة داخل التطبيق ولا يخترع حديثاً أو درجة غير مسجلة.',
           directLibraryMatches,
-          provider: toolRun.usedModel || GEMINI_FLASH_MODEL,
+          libraryBookMatches,
+          quranMatches,
+          suggestions: localBundle.suggestions,
+          provider: usedModel,
           analyzedAt: new Date().toISOString()
         }
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'UNKNOWN_ERROR';
-      const isTimeout = msg === AI_TIMEOUT_ERROR_CODE || msg.includes('abort');
-      console.error(`[HadithAiSearch] Gemini request failed (timeout=${isTimeout}):`, err);
-      res.status(isTimeout ? 504 : 502).json({
+      const classified = classifyGeminiError(err);
+      const durationMs = Date.now() - startedAt;
+      logAiServerTelemetry({
+        route: '/api/hadith/ai-search',
+        model,
+        httpStatus: classified.httpStatus,
+        durationMs,
+        errorCode: classified.errorCode
+      });
+      res.status(classified.httpStatus).json({
         ok: false,
-        timedOut: isTimeout,
-        error: AI_ERROR_USER_MESSAGE_AR,
-        directLibraryMatches
+        degraded: true,
+        timedOut: classified.timedOut,
+        errorCode: classified.errorCode,
+        error: classified.userMessageAr,
+        provider: model,
+        durationMs,
+        directLibraryMatches,
+        libraryBookMatches,
+        quranMatches,
+        suggestions: localBundle.suggestions
       });
     }
   });

@@ -3,14 +3,17 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  ExternalLink,
   GitBranch,
+  Library,
   Loader2,
   Scale,
   Search,
   ShieldAlert,
   ShieldCheck,
   WifiOff,
-  X
+  X,
+  RotateCcw
 } from 'lucide-react';
 import { Theme } from '../types';
 import { AiHadithSearchResult, AiHadithVerdictStatus } from '../data/hadithEncyclopediaTypes';
@@ -21,15 +24,17 @@ interface HadithAiSearchTabProps {
   theme: Theme;
   fontScale: number;
   isOnline: boolean;
+  initialQuery?: string;
   onOpenBook?: (bookId: string) => void;
+  onOpenLibraryBook?: (bookId: string) => void;
 }
 
 const SAMPLE_QUERIES = [
-  'إنما الأعمال بالنيات وإنما لكل امرئ ما نوى',
-  'من كذب علي متعمدا فليتبوأ مقعده من النار',
-  'من حسن إسلام المرء تركه ما لا يعنيه',
-  'اطلبوا العلم ولو بالصين',
-  'لا ضرر ولا ضرار'
+  'إنما الأعمال بالنيات',
+  'شرح الأربعين النووية',
+  'ابن تيمية',
+  'من كذب علي متعمدا',
+  'آية الكرسي'
 ];
 
 function getVerdictStyle(status: AiHadithVerdictStatus): {
@@ -63,17 +68,37 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
   theme,
   fontScale,
   isOnline,
-  onOpenBook
+  initialQuery,
+  onOpenBook,
+  onOpenLibraryBook
 }) => {
   const isDark = theme === 'dark';
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery || '');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<AiHadithSearchResult | null>(null);
   const [fallbackMatches, setFallbackMatches] = useState<
     AiHadithSearchResult['directLibraryMatches']
   >([]);
+  const [fallbackLibraryBooks, setFallbackLibraryBooks] = useState<
+    NonNullable<AiHadithSearchResult['libraryBookMatches']>
+  >([]);
+  const [fallbackQuranMatches, setFallbackQuranMatches] = useState<
+    NonNullable<AiHadithSearchResult['quranMatches']>
+  >([]);
+  const [fallbackSuggestions, setFallbackSuggestions] = useState<string[]>([]);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  const autoRanInitialRef = useRef<string>('');
+
+  useEffect(() => {
+    const cleanInit = (initialQuery || '').trim();
+    if (cleanInit.length >= 2 && autoRanInitialRef.current !== cleanInit) {
+      autoRanInitialRef.current = cleanInit;
+      setQuery(cleanInit);
+      void runSearch(cleanInit);
+    }
+  }, [initialQuery]);
 
   useEffect(() => {
     return () => {
@@ -89,16 +114,18 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
     setLoading(false);
   };
 
+  const openLibraryBookCard = (bookId: string, cardPath: string) => {
+    if (onOpenLibraryBook) {
+      onOpenLibraryBook(bookId);
+    } else {
+      window.location.assign(cardPath);
+    }
+  };
+
   const runSearch = async (targetQuery?: string) => {
     const q = (targetQuery ?? query).trim();
-    if (q.length < 3) {
-      setErrorMsg('يرجى كتابة نص الحديث أو جملة واضحة منه (٣ أحرف على الأقل).');
-      return;
-    }
-    if (!isOnline) {
-      setErrorMsg(
-        'البحث الذكي بالذكاء الاصطناعي والتحليل السحابي يتطلبان اتصالاً بالإنترنت. يمكنك تصفح الكتب المحمّلة محلياً أو الأحاديث المشجّرة دون إنترنت.'
-      );
+    if (q.length < 2) {
+      setErrorMsg('يرجى كتابة نص حديث أو عنوان كتاب أو اسم مؤلف (حرفين على الأقل).');
       return;
     }
 
@@ -110,7 +137,11 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
     setQuery(q);
     setLoading(true);
     setErrorMsg(null);
+    setResult(null);
     setFallbackMatches([]);
+    setFallbackLibraryBooks([]);
+    setFallbackQuranMatches([]);
+    setFallbackSuggestions([]);
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -118,7 +149,7 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
     const timeoutId = setTimeout(() => {
       timedOutLocally = true;
       controller.abort();
-    }, 32_000);
+    }, 50_000);
 
     try {
       const res = await fetch(apiUrl('/api/hadith/ai-search'), {
@@ -129,9 +160,21 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
-        setErrorMsg(data?.error || 'تعذّر الرد الآن، حاول مرة أخرى');
+        setErrorMsg(
+          data?.error ||
+            'الشرح الذكي غير متاح مؤقتاً، حاول مجدداً بعد قليل. تم عرض النتائج المحلية المتاحة أدناه.'
+        );
         if (Array.isArray(data?.directLibraryMatches)) {
           setFallbackMatches(data.directLibraryMatches);
+        }
+        if (Array.isArray(data?.libraryBookMatches)) {
+          setFallbackLibraryBooks(data.libraryBookMatches);
+        }
+        if (Array.isArray(data?.quranMatches)) {
+          setFallbackQuranMatches(data.quranMatches);
+        }
+        if (Array.isArray(data?.suggestions)) {
+          setFallbackSuggestions(data.suggestions);
         }
         setResult(null);
         return;
@@ -142,7 +185,26 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
       if (isAbort && !timedOutLocally) {
         return;
       }
-      setErrorMsg('تعذّر الرد الآن، حاول مرة أخرى');
+      setErrorMsg(
+        timedOutLocally
+          ? 'انتهت مهلة الرد من خدمة الذكاء الاصطناعي، حاول مجدداً. تم عرض النتائج المحلية المتاحة أدناه.'
+          : 'تعذّر الاتصال بخدمة الشرح الذكي حالياً؛ تم عرض النتائج المحلية المتاحة أدناه.'
+      );
+      setResult(null);
+      try {
+        const localRes = await fetch(
+          apiUrl(`/api/library/smart-search?q=${encodeURIComponent(q)}`)
+        );
+        const localData = await localRes.json().catch(() => null);
+        if (localRes.ok && localData?.ok) {
+          setFallbackMatches(localData.hadithMatches || []);
+          setFallbackLibraryBooks(localData.libraryMatches || []);
+          setFallbackQuranMatches(localData.quranMatches || []);
+          setFallbackSuggestions(localData.suggestions || SAMPLE_QUERIES);
+        }
+      } catch {
+        setFallbackSuggestions(SAMPLE_QUERIES);
+      }
     } finally {
       clearTimeout(timeoutId);
       if (abortControllerRef.current === controller) {
@@ -200,7 +262,15 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
             rows={3}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="مثال: اكتب نص الحديث كاملاً أو جملة منه مثل «إنما الأعمال بالنيات» أو «من كذب علي متعمداً»..."
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!loading && query.trim().length >= 2) {
+                  runSearch();
+                }
+              }
+            }}
+            placeholder="مثال: اكتب نص الحديث كاملاً أو جملة منه مثل «إنما الأعمال بالنيات» أو «شرح الأربعين النووية»..."
             className={`w-full p-3.5 rounded-xl border text-sm leading-relaxed outline-none resize-y ${
               isDark
                 ? 'bg-[#12110f] border-white/15 text-white placeholder:text-neutral-500 focus:border-amber-500'
@@ -231,7 +301,7 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="submit"
-                disabled={loading || !isOnline}
+                disabled={loading}
                 className="px-6 py-2.5 rounded-xl text-sm font-black bg-[var(--he-primary)] text-white hover:bg-[var(--he-primary-dark)] disabled:opacity-50 transition-colors flex items-center gap-2 cursor-pointer"
               >
                 {loading ? (
@@ -273,7 +343,7 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
             >
               <div className="flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin shrink-0 text-amber-500" />
-                <span>جارٍ البحث داخل كتب الحديث في التطبيق والتحقق من النص (بحد أقصى ٣٠ ثانية)...</span>
+                <span>جارٍ البحث داخل المكتبة المحلية (571 كتاباً) وموسوعة الحديث ومشروع تنزيل (بحد أقصى ٤٨ ثانية)...</span>
               </div>
               <button
                 type="button"
@@ -301,45 +371,154 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
         </div>
       </div>
 
-      {/* Error Message */}
+      {/* Error Message with Retry */}
       {errorMsg && (
         <div
-          className={`rounded-2xl border p-4 text-sm flex items-start gap-2.5 ${
+          role="alert"
+          className={`rounded-2xl border p-4 text-sm flex flex-wrap items-center justify-between gap-3 ${
             isDark
               ? 'bg-rose-950/40 border-rose-500/40 text-rose-200'
               : 'bg-rose-50 border-rose-200 text-rose-900'
           }`}
         >
-          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
-          <span>{errorMsg}</span>
+          <div className="flex items-start gap-2.5 flex-1 min-w-0">
+            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+            <span>{errorMsg}</span>
+          </div>
+          {query.trim().length >= 2 && (
+            <button
+              type="button"
+              onClick={() => runSearch()}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>إعادة المحاولة</span>
+            </button>
+          )}
         </div>
       )}
 
-      {/* Direct Library Matches Fallback if AI errored */}
-      {!result && fallbackMatches.length > 0 && (
-        <div
-          className={`rounded-2xl border p-4 space-y-3 ${
-            isDark ? 'bg-[#1a1815] border-white/10' : 'bg-white border-stone-200'
-          }`}
-        >
-          <h3 className="text-sm font-black">مطابقات نصية مباشرة من الفهرس المفتوح</h3>
-          <div className="space-y-2">
-            {fallbackMatches.map((m, idx) => (
-              <div
-                key={`${m.bookId}-${m.idInBook}-${idx}`}
-                className={`p-3 rounded-xl border text-xs space-y-1 ${
-                  isDark ? 'bg-[#141210] border-white/10' : 'bg-[#fbf8f2] border-stone-200'
-                }`}
-              >
-                <div className="font-extrabold text-amber-600 dark:text-amber-400">
-                  {m.bookTitleAr} — حديث {m.idInBook} ({m.chapterTitleAr})
+      {/* Deterministic Local Matches Fallback if AI errored/degraded */}
+      {!result &&
+        (fallbackLibraryBooks.length > 0 ||
+          fallbackMatches.length > 0 ||
+          fallbackQuranMatches.length > 0 ||
+          fallbackSuggestions.length > 0) && (
+          <div
+            className={`rounded-2xl border p-4 space-y-4 ${
+              isDark ? 'bg-[#1a1815] border-white/10' : 'bg-white border-stone-200'
+            }`}
+          >
+            {fallbackLibraryBooks.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-black flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                  <Library className="w-4 h-4" />
+                  <span>كتب مطابقة في المكتبة الإسلامية ({fallbackLibraryBooks.length})</span>
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {fallbackLibraryBooks.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => openLibraryBookCard(b.id, b.cardPath)}
+                      className={`p-3 rounded-xl border text-xs text-right space-y-1 transition-colors cursor-pointer ${
+                        isDark
+                          ? 'bg-[#141210] border-white/10 hover:border-amber-500/40'
+                          : 'bg-[#fbf8f2] border-stone-200 hover:border-amber-400'
+                      }`}
+                    >
+                      <div className="font-extrabold">{b.title}</div>
+                      <div className="text-[11px] opacity-80">
+                        المؤلف: {b.authorName} · {b.categoryLabelAr}
+                      </div>
+                      <div className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                        فتح بطاقة الكتاب ←
+                      </div>
+                    </button>
+                  ))}
                 </div>
-                <p className="leading-relaxed">{m.excerpt}</p>
               </div>
-            ))}
+            )}
+
+            {fallbackMatches.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-black">مطابقات نصية مباشرة من موسوعة الحديث المحلية</h3>
+                <div className="space-y-2">
+                  {fallbackMatches.map((m, idx) => (
+                    <div
+                      key={`${m.bookId}-${m.idInBook}-${idx}`}
+                      className={`p-3 rounded-xl border text-xs space-y-1 ${
+                        isDark ? 'bg-[#141210] border-white/10' : 'bg-[#fbf8f2] border-stone-200'
+                      }`}
+                    >
+                      <div className="font-extrabold text-amber-600 dark:text-amber-400">
+                        {m.bookTitleAr} — حديث {m.idInBook} ({m.chapterTitleAr})
+                        {m.gradeLabel ? ` · ${m.gradeLabel}` : ''}
+                      </div>
+                      <p className="leading-relaxed">{m.excerpt}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {fallbackQuranMatches.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-black text-emerald-700 dark:text-emerald-400">
+                  آيات قرآنية مطابقة (مشروع تنزيل — CC BY 3.0)
+                </h3>
+                {fallbackQuranMatches.map((q) => (
+                  <a
+                    key={`${q.surahNumber}:${q.ayahNumber}`}
+                    href={q.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`block p-3 rounded-xl border text-xs space-y-1 ${
+                      isDark
+                        ? 'bg-emerald-950/25 border-emerald-500/30 text-emerald-100'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                    }`}
+                  >
+                    <div className="font-extrabold flex items-center justify-between gap-2">
+                      <span>
+                        {q.surahNameAr} — الآية {q.ayahNumber}
+                      </span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </div>
+                    <p className="leading-loose">﴿ {q.textUthmani} ﴾</p>
+                    <div className="text-[10px] opacity-80">{q.attribution}</div>
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {fallbackLibraryBooks.length === 0 &&
+              fallbackMatches.length === 0 &&
+              fallbackQuranMatches.length === 0 && (
+                <div className="space-y-2.5 text-xs">
+                  <p className="font-bold opacity-85">
+                    لم يُعثر على نتائج مطابقة في المصادر المحلية. جرّب أحد المقترحات التالية:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(fallbackSuggestions.length > 0 ? fallbackSuggestions : SAMPLE_QUERIES).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => runSearch(s)}
+                        className={`px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer ${
+                          isDark
+                            ? 'bg-white/5 border-white/15 hover:border-amber-500/40'
+                            : 'bg-stone-50 border-stone-300 hover:border-amber-400'
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
           </div>
-        </div>
-      )}
+        )}
 
       {/* Structured 9-Point AI Analysis Result */}
       {result && (
@@ -483,13 +662,78 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
                     </div>
                   </div>
 
-                  {/* Direct Grounded Matches from Open-Licensed Library */}
+                  {/* Islamic Library Book Matches (571 Books) */}
+                  {result.libraryBookMatches && result.libraryBookMatches.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+                        <Library className="w-4 h-4 shrink-0" />
+                        <span className="text-xs font-black">
+                          كتب مطابقة من المكتبة الإسلامية المحلية ({result.libraryBookMatches.length})
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {result.libraryBookMatches.map((b) => (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() => openLibraryBookCard(b.id, b.cardPath)}
+                            className={`p-3 rounded-xl border text-xs text-right space-y-1 transition-colors cursor-pointer ${
+                              isDark
+                                ? 'bg-[#141210] border-white/10 hover:border-amber-500/40'
+                                : 'bg-[#fbf7ef] border-amber-200/80 hover:border-amber-400'
+                            }`}
+                          >
+                            <div className="font-extrabold">{b.title}</div>
+                            <div className="text-[11px] opacity-80">
+                              المؤلف: {b.authorName} · {b.categoryLabelAr}
+                            </div>
+                            <div className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                              فتح بطاقة الكتاب ←
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tanzil Quran Matches (CC BY 3.0) */}
+                  {result.quranMatches && result.quranMatches.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <div className="text-xs font-black text-emerald-700 dark:text-emerald-400">
+                        آيات قرآنية مطابقة (مشروع تنزيل Tanzil.net — CC BY 3.0)
+                      </div>
+                      {result.quranMatches.map((q) => (
+                        <a
+                          key={`${q.surahNumber}:${q.ayahNumber}`}
+                          href={q.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`block p-3 rounded-xl border text-xs space-y-1 ${
+                            isDark
+                              ? 'bg-emerald-950/25 border-emerald-500/30 text-emerald-100'
+                              : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                          }`}
+                        >
+                          <div className="font-extrabold flex items-center justify-between gap-2">
+                            <span>
+                              {q.surahNameAr} — الآية {q.ayahNumber}
+                            </span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </div>
+                          <p className="leading-loose">﴿ {q.textUthmani} ﴾</p>
+                          <div className="text-[10px] opacity-80">{q.attribution}</div>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Direct Grounded Matches from Open-Licensed Hadith Library */}
                   {result.directLibraryMatches.length > 0 && (
                     <div className="space-y-2 pt-1">
                       <div className="flex items-center gap-2 opacity-75">
                         <IslamicOrnament className="w-4 h-4 text-amber-500" />
                         <span className="text-xs font-black">
-                          مطابقات مباشرة من الفهرس المفتوح (AhmedBaset/hadith-json)
+                          مطابقات مباشرة من موسوعة الحديث المفتوحة (AhmedBaset/hadith-json)
                         </span>
                       </div>
                       <div className="space-y-2">
@@ -505,6 +749,7 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-extrabold text-amber-600 dark:text-amber-400">
                                 {m.bookTitleAr} — حديث {m.idInBook} ({m.chapterTitleAr})
+                                {m.gradeLabel ? ` · ${m.gradeLabel}` : ''}
                               </span>
                               {onOpenBook && (
                                 <button
@@ -522,6 +767,43 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
                       </div>
                     </div>
                   )}
+
+                  {/* Clear Empty State with Search Suggestions when nothing matched */}
+                  {!result.foundInIndexedSources &&
+                    result.directLibraryMatches.length === 0 &&
+                    (!result.libraryBookMatches || result.libraryBookMatches.length === 0) &&
+                    (!result.quranMatches || result.quranMatches.length === 0) && (
+                      <div
+                        className={`p-3.5 rounded-xl border text-xs space-y-2.5 ${
+                          isDark
+                            ? 'bg-black/35 border-white/10 text-neutral-200'
+                            : 'bg-stone-50 border-stone-200 text-stone-800'
+                        }`}
+                      >
+                        <div className="font-extrabold">
+                          لم يُعثر على نتائج مطابقة في المصادر المعتمدة المتاحة هنا. جرّب أحد المقترحات التالية:
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(result.suggestions && result.suggestions.length > 0
+                            ? result.suggestions
+                            : SAMPLE_QUERIES
+                          ).map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => runSearch(s)}
+                              className={`px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer ${
+                                isDark
+                                  ? 'bg-white/5 border-white/15 hover:border-amber-500/40'
+                                  : 'bg-white border-stone-300 hover:border-amber-400'
+                              }`}
+                            >
+                              {s}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                   {/* Caution Note */}
                   <div
