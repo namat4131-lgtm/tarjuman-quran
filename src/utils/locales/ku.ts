@@ -1,8 +1,13 @@
 import type { LocalePack } from './types';
+import type { LocaleExactKey } from './ar';
+import {
+  SUPPLEMENT_SUBPHRASES,
+  SUPPLEMENT_TRANSLATIONS,
+  extractSupplementExact,
+} from './supplement';
 
-export const KU_LOCALE_PACK: LocalePack = {
-  language: 'ku',
-  exact: {
+const KU_EXACT: Record<LocaleExactKey, string> = {
+  ...({
     // App identity, Navbar & General Actions (Kurdish Sorani - RTL)
     'ترجمان القرآن': 'تەرجومانی قورئان',
     'شعار ترجمان القرآن': 'لۆگۆی تەرجومانی قورئان',
@@ -1054,8 +1059,15 @@ export const KU_LOCALE_PACK: LocalePack = {
     'نسخة احتياطية فورية': 'پاشەکەوتی خێرا',
     'لوحة إدارة المالك الكاملة ١٠٠٪': 'داشبۆردی تەواوی خاوەنی بەرنامە ١٠٠٪',
     'مركز القيادة والتحكم — مالك تطبيق «ترجمان القرآن»': 'سەنتەری کۆنترۆڵ و بەڕێوەبردن — خاوەنی تەرجومانی قورئان'
-  },
+  }),
+  ...(extractSupplementExact('ku') as Record<keyof typeof SUPPLEMENT_TRANSLATIONS, string>),
+};
+
+export const KU_LOCALE_PACK: LocalePack = {
+  language: 'ku',
+  exact: KU_EXACT,
   subphrases: [
+    ...SUPPLEMENT_SUBPHRASES.ku,
     ['العودة للرئيسية', 'گەڕانەوە بۆ دەستپێک'],
     ['المكتبة الإسلامية الشاملة', 'کتێبخانەی گشتگیری ئیسلامی'],
     ['موسوعة الحديث النبوي', 'ئینسکلۆپیدیای فەرموودە'],
@@ -1077,19 +1089,6 @@ export const KU_LOCALE_PACK: LocalePack = {
     ['الوقت الآن:', 'کاتی ئێستا:'],
     ['بقي على الثلث الأخير:', 'ماوە بۆ سێیەکی کۆتایی:'],
     ['الثلث الأخير:', 'سێیەکی کۆتایی:'],
-    ['النتيجة الموافقة', 'بەرواری هاوتا'],
-    ['مجلدات', 'بەرگ'],
-    ['مجلداً', 'بەرگ'],
-    ['مجلد', 'بەرگ'],
-    ['أجزاء', 'بەش'],
-    ['جزء', 'بەش'],
-    ['كتاباً', 'کتێب'],
-    ['كتاب', 'کتێب'],
-    ['مؤلفاً', 'نووسەر'],
-    ['مؤلف', 'نووسەر'],
-    ['حديثاً', 'فەرموودە'],
-    ['حديث', 'فەرموودە'],
-    ['رواة', 'ڕاوی'],
-    ['راوٍ', 'ڕاوی']
+    ['النتيجة الموافقة', 'بەرواری هاوتا']
   ]
 };

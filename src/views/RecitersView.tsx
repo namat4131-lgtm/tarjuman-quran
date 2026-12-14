@@ -32,7 +32,15 @@ import {
   syncRecitersFromMp3QuranApi
 } from '../data/recitersData';
 import { SURAHS_LIST } from '../data/quranData';
-import { SurahMeta, Theme } from '../types';
+import { SurahMeta, Theme, Language } from '../types';
+import { getLanguageDir, isRtlLanguage } from '../utils/i18n';
+import { formatLocalizedSurahLabel } from '../utils/surahNamesI18n';
+import {
+  getLocalizedReciterCountry,
+  getLocalizedReciterName,
+  getLocalizedReciterStatus,
+  getLocalizedRiwayahName
+} from '../utils/reciterNamesI18n';
 
 interface RecitersViewProps {
   onPlaySurahAudio: (surahNumber: number, surahName: string, reciterName: string, audioUrl: string) => void;
@@ -44,6 +52,7 @@ interface RecitersViewProps {
   onTogglePlay?: () => void;
   onRetryAudio?: () => void;
   theme?: Theme;
+  language?: Language;
 }
 
 interface FavoriteTrackItem {
@@ -76,9 +85,11 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
   audioError = null,
   onTogglePlay,
   onRetryAudio,
-  theme = 'dark'
+  theme = 'dark',
+  language = 'ar'
 }) => {
   const isLight = theme === 'light';
+  const isRtl = isRtlLanguage(language);
   // Catalog & Audit Report State (supports live sync with official Mp3Quran API)
   const [recitersCatalog, setRecitersCatalog] = useState<FullReciterItem[]>(FULL_RECITERS_CATALOG);
   const [auditReport, setAuditReport] = useState<LibraryAuditReport>(LIBRARY_AUDIT_REPORT);
@@ -159,16 +170,22 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
         if (!matchesRiwayah) return false;
       }
       if (q) {
-        const inName = rec.name.toLowerCase().includes(q) || rec.normalizedName.includes(q);
-        const inCountry = rec.country.toLowerCase().includes(q);
+        const locName = getLocalizedReciterName(rec.name, language, rec.mushafs[0]?.server).toLowerCase();
+        const locCountry = getLocalizedReciterCountry(rec.country, language).toLowerCase();
+        const inName = rec.name.toLowerCase().includes(q) || rec.normalizedName.includes(q) || locName.includes(q);
+        const inCountry = rec.country.toLowerCase().includes(q) || locCountry.includes(q);
         const inRiwayah = rec.mushafs.some(
-          m => m.name.toLowerCase().includes(q) || m.imamName.toLowerCase().includes(q) || m.rawiName.toLowerCase().includes(q)
+          m =>
+            m.name.toLowerCase().includes(q) ||
+            m.imamName.toLowerCase().includes(q) ||
+            m.rawiName.toLowerCase().includes(q) ||
+            getLocalizedRiwayahName(m.name, language).toLowerCase().includes(q)
         );
         return inName || inCountry || inRiwayah;
       }
       return true;
     });
-  }, [recitersCatalog, activeTab, selectedImamId, selectedRawiFilter, searchQuery]);
+  }, [recitersCatalog, activeTab, selectedImamId, selectedRawiFilter, searchQuery, language]);
 
   // Filtered Surahs for Stage 3
   const filteredSurahs = useMemo(() => {
@@ -383,7 +400,7 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
               }`}
               title="العودة للقائمة السابقة"
             >
-              <ChevronRight className="w-5 h-5" />
+              {isRtl ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
             </button>
           )}
           <div className="min-w-0">
@@ -816,9 +833,11 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
                 >
                   <Play className={`w-3.5 h-3.5 fill-current shrink-0 ${isLight ? 'text-amber-700' : 'text-amber-400'}`} />
                   <div>
-                    <div className={`font-bold ${isLight ? 'text-stone-900' : 'text-amber-100'}`}>سورة {fav.surahName}</div>
+                    <div className={`font-bold ${isLight ? 'text-stone-900' : 'text-amber-100'}`}>
+                      {formatLocalizedSurahLabel(fav.surahNumber, language)}
+                    </div>
                     <div className={`text-[10px] ${isLight ? 'text-stone-600' : 'text-neutral-400'}`}>
-                      {fav.reciterName} · {fav.mushafName}
+                      {getLocalizedReciterName(fav.reciterName, language)} · {getLocalizedRiwayahName(fav.mushafName, language)}
                     </div>
                   </div>
                 </button>
@@ -892,13 +911,17 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
                     : 'text-neutral-300 hover:text-amber-200'
                 }`}
               >
-                {selectedReciter.name}
+                {getLocalizedReciterName(selectedReciter.name, language, selectedReciter.mushafs[0]?.server)}
               </button>
               {selectedMushaf && (
                 <>
-                  <ChevronLeft className={`w-3.5 h-3.5 ${isLight ? 'text-stone-400' : 'text-neutral-500'}`} />
+                  {isRtl ? (
+                    <ChevronLeft className={`w-3.5 h-3.5 ${isLight ? 'text-stone-400' : 'text-neutral-500'}`} />
+                  ) : (
+                    <ChevronRight className={`w-3.5 h-3.5 ${isLight ? 'text-stone-400' : 'text-neutral-500'}`} />
+                  )}
                   <span className={`font-extrabold ${isLight ? 'text-[#325c49]' : 'text-[#84b89c]'}`}>
-                    {selectedMushaf.name}
+                    {getLocalizedRiwayahName(selectedMushaf.name, language)}
                   </span>
                 </>
               )}
@@ -911,9 +934,9 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
         )}
 
         {/* Search Input */}
-        <div className="relative">
+        <div className="relative" dir={getLanguageDir(language)}>
           <Search
-            className={`w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+            className={`w-4 h-4 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
               isLight ? 'text-stone-400' : 'text-neutral-400'
             }`}
           />
@@ -926,7 +949,7 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
                 ? 'ابحث باسم القارئ أو الدولة أو الرواية أو السورة...'
                 : 'ابحث باسم السورة أو رقمها (مثل: الفاتحة، البقرة، الملك)...'
             }
-            className={`w-full pr-10 pl-8 py-3 rounded-2xl border text-xs sm:text-sm focus:outline-none ${
+            className={`w-full ps-10 pe-8 py-3 rounded-2xl border text-xs sm:text-sm focus:outline-none ${
               isLight
                 ? 'bg-stone-50 border-stone-300 text-stone-900 placeholder:text-stone-400 focus:border-amber-500'
                 : 'bg-black/40 border-white/10 text-neutral-100 placeholder:text-neutral-500 focus:border-amber-500/40'
@@ -936,7 +959,7 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className={`absolute left-3 top-1/2 -translate-y-1/2 cursor-pointer ${
+              className={`absolute end-3 top-1/2 -translate-y-1/2 cursor-pointer ${
                 isLight ? 'text-stone-400 hover:text-stone-800' : 'text-neutral-400 hover:text-white'
               }`}
             >
@@ -1153,25 +1176,40 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
 
             {/* Stage 1 Reciters Cards List */}
             <div className="space-y-2.5">
-              {filteredReciters.map(reciter => (
+              {filteredReciters.map(reciter => {
+                const displayName = getLocalizedReciterName(reciter.name, language, reciter.mushafs[0]?.server);
+                const displayCountry = getLocalizedReciterCountry(reciter.country, language);
+                const displayStatus = getLocalizedReciterStatus(reciter.hasCompleteMushaf, reciter.maxSurahCount, language);
+                const displayLetter = language === 'ar' || language === 'ku' ? reciter.letter : (displayName.trim()[0] || 'Q').toUpperCase();
+                return (
                 <button
                   key={reciter.id}
                   type="button"
                   onClick={() => handleSelectReciter(reciter)}
-                  className={`w-full p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 text-right group cursor-pointer ${
+                  className={`w-full p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 text-start group cursor-pointer ${
                     isLight
                       ? 'bg-[#fffdf9] hover:bg-amber-50/50 border-stone-200 hover:border-amber-400 shadow-2xs'
                       : 'bg-black/35 hover:bg-white/[0.06] border-white/10 hover:border-amber-500/30'
                   }`}
                 >
-                  {/* Left Chevron */}
-                  <ChevronLeft
-                    className={`w-4 h-4 shrink-0 transition-transform group-hover:-translate-x-0.5 ${
-                      isLight
-                        ? 'text-stone-400 group-hover:text-amber-700'
-                        : 'text-neutral-500 group-hover:text-amber-300'
-                    }`}
-                  />
+                  {/* Directional Chevron */}
+                  {isRtl ? (
+                    <ChevronLeft
+                      className={`w-4 h-4 shrink-0 transition-transform group-hover:-translate-x-0.5 ${
+                        isLight
+                          ? 'text-stone-400 group-hover:text-amber-700'
+                          : 'text-neutral-500 group-hover:text-amber-300'
+                      }`}
+                    />
+                  ) : (
+                    <ChevronRight
+                      className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
+                        isLight
+                          ? 'text-stone-400 group-hover:text-amber-700'
+                          : 'text-neutral-500 group-hover:text-amber-300'
+                      }`}
+                    />
+                  )}
 
                   {/* Center Reciter Info */}
                   <div className="flex-1 min-w-0">
@@ -1182,11 +1220,19 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
                           : 'text-neutral-100 group-hover:text-amber-200'
                       }`}
                     >
-                      {reciter.name}
+                      {displayName}
                     </h4>
                     <p className={`text-xs mt-0.5 ${isLight ? 'text-stone-600' : 'text-neutral-400'}`}>
-                      {reciter.country}
-                      {reciter.mushafs.length > 1 ? ` · ${reciter.mushafs.length} مصاحف` : ''}
+                      {displayCountry}
+                      {reciter.mushafs.length > 1
+                        ? language === 'en'
+                          ? ` · ${reciter.mushafs.length} Mushafs`
+                          : language === 'tr'
+                          ? ` · ${reciter.mushafs.length} Mushaf`
+                          : language === 'ku'
+                          ? ` · ${reciter.mushafs.length} موصحەف`
+                          : ` · ${reciter.mushafs.length} مصاحف`
+                        : ''}
                     </p>
                     <div className="mt-2 flex items-center gap-2 flex-wrap">
                       <span
@@ -1200,12 +1246,12 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
                             : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                         }`}
                       >
-                        {reciter.statusLabel}
+                        {displayStatus}
                       </span>
                     </div>
                   </div>
 
-                  {/* Right Letter Badge */}
+                  {/* Letter Badge */}
                   <div
                     className={`w-11 h-11 rounded-full border flex items-center justify-center font-extrabold text-sm shrink-0 ${
                       isLight
@@ -1213,10 +1259,11 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
                         : 'bg-amber-500/10 border-amber-500/25 text-amber-300'
                     }`}
                   >
-                    {reciter.letter}
+                    {displayLetter}
                   </div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </>
         )}

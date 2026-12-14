@@ -12,6 +12,14 @@ export interface LocalePack {
   subphrases: Array<[string, string]>;
 }
 
+export interface FullLocalePack {
+  language: Language;
+  /** Exact canonical key -> Localized string */
+  exact: Record<string, string>;
+  /** Ordered compound sub-phrase replacements (longest first) */
+  subphrases: Array<[string, string]>;
+}
+
 export interface TranslationAdminOverride {
   key: string; // Original Arabic text or structured key
   en?: string;

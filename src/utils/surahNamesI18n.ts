@@ -263,17 +263,20 @@ export function formatLocalizedDigits(value: string | number, language: Language
 }
 
 export function formatLocalizedNumber(n: number, language: Language): string {
-  const locale =
-    language === 'en' ? 'en-US' :
-    language === 'tr' ? 'tr-TR' :
-    language === 'ku' ? 'ar-IQ' :
-    'ar-EG';
-  try {
-    const formatted = new Intl.NumberFormat(locale).format(n);
-    return language === 'en' || language === 'tr' ? toLatinDigits(formatted) : formatted;
-  } catch {
-    return String(n);
+  const localeCandidates =
+    language === 'en' ? ['en-US'] :
+    language === 'tr' ? ['tr-TR'] :
+    language === 'ku' ? ['ckb', 'ar-IQ'] :
+    ['ar-EG'];
+  for (const locale of localeCandidates) {
+    try {
+      const formatted = new Intl.NumberFormat(locale).format(n);
+      return language === 'en' || language === 'tr' ? toLatinDigits(formatted) : formatted;
+    } catch {
+      // try next fallback locale
+    }
   }
+  return String(n);
 }
 
 export const WEEKDAYS_BY_LANG: Record<Language, readonly string[]> = {
@@ -345,14 +348,18 @@ export function localizeDurationString(durationStr: string, language: Language):
   if (hmMatch) {
     const h = Number(hmMatch[1]);
     const m = Number(hmMatch[2]);
-    if (language === 'en') return `${h}h ${m}m`;
+    if (language === 'en') {
+      const hUnit = h === 1 ? 'hr' : 'hrs';
+      const mUnit = m === 1 ? 'min' : 'mins';
+      return `${h} ${hUnit} ${m} ${mUnit}`;
+    }
     if (language === 'tr') return `${h} sa ${m} dk`;
     if (language === 'ku') return `${h} کاتژمێر و ${m} خولەک`;
   }
   const mOnly = latin.match(/^(\d+)\s*(?:دقيقة|دقائق|د)$/);
   if (mOnly) {
     const m = Number(mOnly[1]);
-    if (language === 'en') return `${m} min`;
+    if (language === 'en') return `${m} ${m === 1 ? 'min' : 'mins'}`;
     if (language === 'tr') return `${m} dk`;
     if (language === 'ku') return `${m} خولەک`;
   }

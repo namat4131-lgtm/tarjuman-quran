@@ -54,14 +54,16 @@ import {
   classifyGeminiError,
   createServerGeminiClient,
   getConfiguredGeminiModel,
-  logAiServerTelemetry
+  getGeminiLanguageDirective,
+  logAiServerTelemetry,
+  normalizeApiLanguage
 } from './aiConfig.ts';
 import {
   LOCAL_BOOKS_NOT_FOUND_AR,
   runDeterministicLocalSearch,
   runGeminiWithLocalBooksTool
 } from './localBooksSearchTool.ts';
-import { NOT_FOUND_IN_APPROVED_SOURCES_AR } from '../data/sourceRegistry.ts';
+import { getNotFoundMessage } from '../data/sourceRegistry.ts';
 
 interface OpenBookSourceConfig {
   bookId: string;
@@ -1317,13 +1319,24 @@ export function createHadithApiRouter(): express.Router {
     const startedAt = Date.now();
     const rawQuery = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
     if (rawQuery.length < 2 || rawQuery.length > 650) {
+      const language = normalizeApiLanguage(req.body?.language ?? req.query?.lang);
+      const validationMsg =
+        language === 'en'
+          ? 'Please enter a Hadith text, book title, or author name (2 to 650 characters) to search and verify.'
+          : language === 'tr'
+          ? 'Lütfen arama ve doğrulama için bir hadis metni, kitap adı veya müellif adı girin (2–650 karakter).'
+          : language === 'ku'
+          ? 'تکایە دەقی فەرموودە یان ناوی کتێب یان ناوی نووسەر بنووسە (لە نێوان ٢ بۆ ٦٥٠ پیت) بۆ گەڕان و پشتڕاستکردنەوە.'
+          : 'يرجى إدخال نص حديث أو عنوان كتاب أو اسم مؤلف (بين حرفين و 650 حرفاً) للبحث والتحقق.';
       res.status(400).json({
         ok: false,
-        error: 'يرجى إدخال نص حديث أو عنوان كتاب أو اسم مؤلف (بين حرفين و 650 حرفاً) للبحث والتحقق.'
+        error: validationMsg
       });
       return;
     }
 
+    const language = normalizeApiLanguage(req.body?.language ?? req.query?.lang);
+    const notFoundText = getNotFoundMessage(language);
     const model = getConfiguredGeminiModel();
 
     // Step 1: Deterministic local search across ALL 571 Islamic Library books, Hadith encyclopedia, and Tanzil Quran
@@ -1341,7 +1354,7 @@ export function createHadithApiRouter(): express.Router {
 
     const ai = createServerGeminiClient();
     if (!ai) {
-      const classified = classifyGeminiError(new Error('MISSING_API_KEY'));
+      const classified = classifyGeminiError(new Error('MISSING_API_KEY'), false, language);
       const durationMs = Date.now() - startedAt;
       logAiServerTelemetry({
         route: '/api/hadith/ai-search',
@@ -1355,7 +1368,7 @@ export function createHadithApiRouter(): express.Router {
         degraded: true,
         timedOut: false,
         errorCode: classified.errorCode,
-        error: classified.userMessageAr,
+        error: classified.userMessage,
         provider: model,
         durationMs,
         directLibraryMatches,
@@ -1412,13 +1425,14 @@ export function createHadithApiRouter(): express.Router {
 3. إذا كانت الدرجة غير مذكورة صراحة في حقل «الدرجة المسجلة» للحديث في النتائج المرفقة، فاختر:
    "لا تتوفر معلومات كافية للحكم على الحديث" ووضّح أن الدرجة غير مسجلة في البيانات المفهرسة دون اختراع حكم.
 4. إذا لم يُعثر على الحديث أو النص المطلوب فعلياً في المصادر المرفقة، اجعل foundInIndexedSources: false واختر:
-   "لم يُعثر عليه في المصادر المفهرسة" واكتب في presenceSummary بالضبط: «${NOT_FOUND_IN_APPROVED_SOURCES_AR}» واجعل booksCited وscholarsRulings فارغين تماماً.
-5. يجب أن تكون قيمة verdictStatus واحدة بالضبط من هذه القائمة الحصرية:
+   "لم يُعثر عليه في المصادر المفهرسة" واكتب في presenceSummary بالضبط: «${notFoundText}» واجعل booksCited وscholarsRulings فارغين تماماً.
+5. يجب أن تكون قيمة verdictStatus واحدة بالضبط من هذه القائمة الحصرية (بالعربية كما هي تماماً لترجمتها في الواجهة):
    "صحيح" | "حسن" | "ضعيف" | "ضعيف جداً" | "موضوع" | "مكذوب" | "لم يُعثر عليه في المصادر المفهرسة" | "مختلف في صحته" | "لا تتوفر معلومات كافية للحكم على الحديث".
-6. لا تستخدم أي رموز نجوم أو زخارف تشتت القارئ في الإجابة، وأجب بلغة عربية علمية رصينة ومختصرة.`;
+6. لا تستخدم أي رموز نجوم أو زخارف تشتت القارئ في الإجابة.${getGeminiLanguageDirective(language)}`;
 
       const prompt = `سؤال الباحث أو نص الحديث أو عنوان الكتاب المطلوب فحصه:
 "${rawQuery}"
+لغة الإجابة المطلوبة: "${language}"
 
 نتائج الفحص المباشر في المصادر المعتمدة المتاحة داخل التطبيق:
 ${groundedContext}
@@ -1492,6 +1506,7 @@ ${groundedContext}
       const usedModel = toolRun.usedModel || model;
 
       if (!toolRun.foundAnyResults) {
+        const nf = language === 'ar' ? LOCAL_BOOKS_NOT_FOUND_AR : notFoundText;
         logAiServerTelemetry({
           route: '/api/hadith/ai-search',
           model: usedModel,
@@ -1500,19 +1515,20 @@ ${groundedContext}
         });
         res.json({
           ok: true,
+          language,
           durationMs,
           result: {
             query: rawQuery,
             foundInIndexedSources: false,
             verdictStatus: 'لم يُعثر عليه في المصادر المفهرسة',
-            presenceSummary: LOCAL_BOOKS_NOT_FOUND_AR,
+            presenceSummary: nf,
             booksCited: [],
-            chainsSummary: LOCAL_BOOKS_NOT_FOUND_AR,
-            gradeExplanation: LOCAL_BOOKS_NOT_FOUND_AR,
+            chainsSummary: nf,
+            gradeExplanation: nf,
             scholarsRulings: [],
-            wordingDifferences: LOCAL_BOOKS_NOT_FOUND_AR,
-            shawahidAndMutabaat: LOCAL_BOOKS_NOT_FOUND_AR,
-            cautionNote: LOCAL_BOOKS_NOT_FOUND_AR,
+            wordingDifferences: nf,
+            shawahidAndMutabaat: nf,
+            cautionNote: nf,
             directLibraryMatches,
             libraryBookMatches,
             quranMatches,
@@ -1552,6 +1568,57 @@ ${groundedContext}
         safeVerdict = 'لم يُعثر عليه في المصادر المفهرسة';
       }
 
+      const defaultTexts = {
+        found:
+          language === 'en'
+            ? 'Matching records were found in the verified local sources.'
+            : language === 'tr'
+            ? 'Doğrulanmış yerel kaynaklarda eşleşen kayıtlar bulundu.'
+            : language === 'ku'
+            ? 'لە سەرچاوە ناوخۆییە باوەڕپێکراوەکاندا ئەنجامی هاوتا دۆزرایەوە.'
+            : 'تم العثور على مطابقات في المصادر المحلية المعتمدة.',
+        chains:
+          language === 'en'
+            ? 'Consult the cited primary collections for detailed Isnad chains.'
+            : language === 'tr'
+            ? 'Ayrıntılı isnad zincirleri için zikredilen ana kaynaklara başvurunuz.'
+            : language === 'ku'
+            ? 'بۆ وردەکاریی سەنەدەکان سەیری سەرچاوە سەرەکییە ئاماژەپێکراوەکان بکە.'
+            : 'تُراجع الأسانيد التفصيلية في المصادر الأصلية المذكورة.',
+        ungraded:
+          language === 'en'
+            ? 'No explicit Hadith grade is recorded in the local index for this entry; the system never fabricates an undocumented grade.'
+            : language === 'tr'
+            ? 'Bu kayıt için yerel fihristte açık bir hadis derecesi kaydedilmemiştir; sistem belgelenmemiş bir hüküm uydurmaz.'
+            : language === 'ku'
+            ? 'پلەی ئەم فەرموودەیە بە ڕاشکاوی لە پێرستی ناوخۆییدا تۆمار نەکراوە و سیستەم هیچ حوکمێکی نابەڵگەنامەکراو دروست ناکات.'
+            : 'الدرجة غير مسجلة صراحة في الفهرس المحلي لهذا الموضع، ولا يخترع النظام حكماً غير موثّق في البيانات.',
+        wording:
+          language === 'en'
+            ? 'No notable wording differences were detected in the available records.'
+            : language === 'tr'
+            ? 'Mevcut verilerde belirgin bir lafız farkı tespit edilmedi.'
+            : language === 'ku'
+            ? 'لە داتا بەردەستەکاندا هیچ جیاوازییەکی بەرچاوی وشەیی تۆمار نەکراوە.'
+            : 'لم تُرصد فروق لفظية بارزة ضمن البيانات المتاحة.',
+        shawahid:
+          language === 'en'
+            ? 'Consult classical Takhrij and Zawa’id works to verify corroborating narrations.'
+            : language === 'tr'
+            ? 'Şahit ve mütâbaatlar için tahric ve zevâid eserlerine başvurunuz.'
+            : language === 'ku'
+            ? 'بۆ دڵنیابوون لە شەواهید و موتەبەعات سەیری کتێبەکانی تەخریج و زەوائد بکە.'
+            : 'تُراجع كتب التخريج والزوائد للتحقق من الشواهد والمتابعات.',
+        caution:
+          language === 'en'
+            ? 'Scholarly Notice: Smart Search relies strictly on the app’s verified sources and never fabricates a Hadith or unrecorded grade.'
+            : language === 'tr'
+            ? 'İlmî Uyarı: Akıllı Arama yalnızca uygulamadaki doğrulanmış kaynaklara dayanır; kayıtlı olmayan bir hadis veya derece uydurmaz.'
+            : language === 'ku'
+            ? 'ئاگاداری زانستی: گەڕانی زیرەک تەنها پشت بە سەرچاوە باوەڕپێکراوەکانی ناو بەرنامەکە دەبەستێت و هیچ فەرموودە یان پلەیەکی تۆمارنەکراو دروست ناکات.'
+            : 'تنبيه علمي: البحث الذكي يستند حصراً إلى المصادر المعتمدة داخل التطبيق ولا يخترع حديثاً أو درجة غير مسجلة.',
+      };
+
       logAiServerTelemetry({
         route: '/api/hadith/ai-search',
         model: usedModel,
@@ -1561,37 +1628,36 @@ ${groundedContext}
 
       res.json({
         ok: true,
+        language,
         durationMs,
         result: {
           query: rawQuery,
           foundInIndexedSources: foundInSources,
           verdictStatus: safeVerdict,
           presenceSummary: foundInSources
-            ? String(parsed.presenceSummary || 'تم العثور على مطابقات في المصادر المحلية المعتمدة.')
-            : NOT_FOUND_IN_APPROVED_SOURCES_AR,
+            ? String(parsed.presenceSummary || defaultTexts.found)
+            : notFoundText,
           booksCited:
             foundInSources && Array.isArray(parsed.booksCited) ? parsed.booksCited.slice(0, 12) : [],
           chainsSummary: foundInSources
-            ? String(parsed.chainsSummary || 'تُراجع الأسانيد التفصيلية في المصادر الأصلية المذكورة.')
-            : NOT_FOUND_IN_APPROVED_SOURCES_AR,
+            ? String(parsed.chainsSummary || defaultTexts.chains)
+            : notFoundText,
           gradeExplanation: foundInSources
             ? !hasAnyLocalHadithGrade && directLibraryMatches.length > 0
-              ? 'الدرجة غير مسجلة صراحة في الفهرس المحلي لهذا الموضع، ولا يخترع النظام حكماً غير موثّق في البيانات.'
+              ? defaultTexts.ungraded
               : String(parsed.gradeExplanation || '')
-            : NOT_FOUND_IN_APPROVED_SOURCES_AR,
+            : notFoundText,
           scholarsRulings:
             foundInSources && hasAnyLocalHadithGrade && Array.isArray(parsed.scholarsRulings)
               ? parsed.scholarsRulings.slice(0, 8)
               : [],
           wordingDifferences: foundInSources
-            ? String(parsed.wordingDifferences || 'لم تُرصد فروق لفظية بارزة ضمن البيانات المتاحة.')
-            : NOT_FOUND_IN_APPROVED_SOURCES_AR,
+            ? String(parsed.wordingDifferences || defaultTexts.wording)
+            : notFoundText,
           shawahidAndMutabaat: foundInSources
-            ? String(parsed.shawahidAndMutabaat || 'تُراجع كتب التخريج والزوائد للتحقق من الشواهد والمتابعات.')
-            : NOT_FOUND_IN_APPROVED_SOURCES_AR,
-          cautionNote:
-            String(parsed.cautionNote || '') ||
-            'تنبيه علمي: البحث الذكي يستند حصراً إلى المصادر المعتمدة داخل التطبيق ولا يخترع حديثاً أو درجة غير مسجلة.',
+            ? String(parsed.shawahidAndMutabaat || defaultTexts.shawahid)
+            : notFoundText,
+          cautionNote: String(parsed.cautionNote || '') || defaultTexts.caution,
           directLibraryMatches,
           libraryBookMatches,
           quranMatches,
@@ -1601,7 +1667,7 @@ ${groundedContext}
         }
       });
     } catch (err) {
-      const classified = classifyGeminiError(err);
+      const classified = classifyGeminiError(err, false, language);
       const durationMs = Date.now() - startedAt;
       logAiServerTelemetry({
         route: '/api/hadith/ai-search',
@@ -1615,7 +1681,7 @@ ${groundedContext}
         degraded: true,
         timedOut: classified.timedOut,
         errorCode: classified.errorCode,
-        error: classified.userMessageAr,
+        error: classified.userMessage,
         provider: model,
         durationMs,
         directLibraryMatches,

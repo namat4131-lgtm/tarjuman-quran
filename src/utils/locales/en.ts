@@ -1,8 +1,13 @@
 import type { LocalePack } from './types';
+import type { LocaleExactKey } from './ar';
+import {
+  SUPPLEMENT_SUBPHRASES,
+  SUPPLEMENT_TRANSLATIONS,
+  extractSupplementExact,
+} from './supplement';
 
-export const EN_LOCALE_PACK: LocalePack = {
-  language: 'en',
-  exact: {
+const EN_EXACT: Record<LocaleExactKey, string> = {
+  ...({
     // App identity, Navbar & General Actions (English - LTR)
     'ترجمان القرآن': 'Turjuman Al-Quran',
     'شعار ترجمان القرآن': 'Turjuman Al-Quran Logo',
@@ -1077,8 +1082,15 @@ export const EN_LOCALE_PACK: LocalePack = {
     'لوحة إدارة المالك الكاملة ١٠٠٪': '100% Full Owner Control Dashboard',
     'مركز القيادة والتحكم — مالك تطبيق «ترجمان القرآن»':
       'Command & Control Center — Turjuman Al-Quran Owner'
-  },
+  }),
+  ...(extractSupplementExact('en') as Record<keyof typeof SUPPLEMENT_TRANSLATIONS, string>),
+};
+
+export const EN_LOCALE_PACK: LocalePack = {
+  language: 'en',
+  exact: EN_EXACT,
   subphrases: [
+    ...SUPPLEMENT_SUBPHRASES.en,
     ['العودة للرئيسية', 'Back to Home'],
     ['المكتبة الإسلامية الشاملة', 'Comprehensive Islamic Library'],
     ['موسوعة الحديث النبوي', 'Prophetic Hadith Encyclopedia'],
@@ -1100,19 +1112,6 @@ export const EN_LOCALE_PACK: LocalePack = {
     ['الوقت الآن:', 'Current Time:'],
     ['بقي على الثلث الأخير:', 'Until Last Third:'],
     ['الثلث الأخير:', 'Last Third:'],
-    ['النتيجة الموافقة', 'Converted Date'],
-    ['مجلدات', 'Volumes'],
-    ['مجلداً', 'Volumes'],
-    ['مجلد', 'Volume'],
-    ['أجزاء', 'Parts'],
-    ['جزء', 'Part'],
-    ['كتاباً', 'Books'],
-    ['كتاب', 'Book'],
-    ['مؤلفاً', 'Authors'],
-    ['مؤلف', 'Author'],
-    ['حديثاً', 'Hadiths'],
-    ['حديث', 'Hadith'],
-    ['رواة', 'Narrators'],
-    ['راوٍ', 'Narrator']
+    ['النتيجة الموافقة', 'Converted Date']
   ]
 };

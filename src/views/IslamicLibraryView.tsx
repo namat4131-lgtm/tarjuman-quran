@@ -62,9 +62,14 @@ import {
   makeOfflineBookKey
 } from '../utils/libraryOfflineStore';
 import { detectBookFormatByName, formatLabelArabic } from '../utils/libraryBookFormats';
+import { Language } from '../types';
+import { getLanguageDir, isRtlLanguage } from '../utils/i18n';
+import { formatLocalizedUnitCount } from '../utils/pluralI18n';
+import { formatLocalizedNumber } from '../utils/surahNamesI18n';
 
 interface IslamicLibraryViewProps {
   theme: 'dark' | 'light';
+  language?: Language;
   onBack: () => void;
   ownerToken?: string;
   initialBookId?: string | null;
@@ -184,12 +189,15 @@ function getEffectiveVolumesCount(book: CompactAwareBook): number {
   return Math.max(1, book.volumesCount || book.volumes?.length || 1);
 }
 
-function getEffectiveVolumesLabel(book: CompactAwareBook): string {
+function getEffectiveVolumesLabel(book: CompactAwareBook, language: Language = 'ar'): string {
   const attCount = Math.max(book.pdfAttachments?.length || 0, book.pdfAttachmentsCount || 0);
+  const safeCount = attCount > 0 ? attCount : Math.max(1, book.volumesCount || book.volumes?.length || 1);
+  if (language !== 'ar') {
+    return formatLocalizedUnitCount(safeCount, 'volume', language);
+  }
   if (attCount > 0) {
     return formatArabicVolumesCount(attCount);
   }
-  const safeCount = Math.max(1, book.volumesCount || book.volumes?.length || 1);
   return book.volumesCountLabel || formatArabicVolumesCount(safeCount);
 }
 
@@ -288,6 +296,7 @@ function buildFallbackAuthors(books: LibraryBookRecord[]): AuthorWithCount[] {
 
 export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
   theme,
+  language = 'ar',
   onBack,
   ownerToken: propOwnerToken,
   initialBookId,
@@ -436,7 +445,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
 
     try {
       const res = await fetch(
-        apiUrl(`/api/library/smart-search?q=${encodeURIComponent(q)}`),
+        apiUrl(`/api/library/smart-search?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(language)}`),
         { signal: controller.signal }
       );
       const data = await res.json().catch(() => null);
@@ -1094,7 +1103,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
   if (selectedBook) {
     const primaryCat = CATEGORY_MAP.get(selectedBook.primaryCategory);
     const badge = statusBadge(getEffectiveBookStatus(selectedBook));
-    const effectiveVolumesLabel = getEffectiveVolumesLabel(selectedBook);
+    const effectiveVolumesLabel = getEffectiveVolumesLabel(selectedBook, language);
     const effectiveVolumes = getEffectiveBookVolumes(selectedBook);
     const filteredVolumes = effectiveVolumes.filter((v) => {
       if (!volumeSearch.trim()) return true;
@@ -1103,7 +1112,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
     });
 
     return (
-      <div className="pb-28 pt-2 max-w-5xl mx-auto space-y-5" dir="rtl">
+      <div className="pb-28 pt-2 max-w-5xl mx-auto space-y-5" dir={getLanguageDir(language)}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
@@ -1162,7 +1171,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
               })}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold leading-snug">
+            <h1 data-arabic-exempt="true" className="text-2xl sm:text-3xl font-extrabold leading-snug">
               {selectedBook.title}
             </h1>
 
@@ -1173,7 +1182,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-sm font-bold"
               >
                 <Users className="w-4 h-4" />
-                {selectedBook.authorName}
+                <span data-arabic-exempt="true">{selectedBook.authorName}</span>
               </button>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/20 text-xs font-bold">
                 <Layers className="w-4 h-4" />
@@ -1504,7 +1513,13 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-emerald-600/15 text-emerald-600 dark:text-emerald-400">
-                            الجزء {vol.number}
+                            {language === 'en'
+                              ? `Volume ${vol.number}`
+                              : language === 'tr'
+                              ? `${vol.number}. Cilt`
+                              : language === 'ku'
+                              ? `بەرگی ${Number.isFinite(Number(vol.number)) ? formatLocalizedNumber(Number(vol.number), language) : vol.number}`
+                              : `الجزء ${vol.number}`}
                           </span>
                           <span className="text-[11px] font-bold opacity-75">
                             {volOffline
@@ -1514,7 +1529,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                               : 'لا يوجد ملف بعد'}
                           </span>
                         </div>
-                        <h3 className="font-bold text-sm">{vol.title}</h3>
+                        <h3 data-arabic-exempt="true" className="font-bold text-sm">{vol.title}</h3>
                         {vol.description && (
                           <p className="text-xs opacity-75 leading-relaxed">{vol.description}</p>
                         )}
@@ -1637,7 +1652,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
   // MAIN LIBRARY PORTAL
   // =========================================================================
   return (
-    <div className="pb-28 pt-2 max-w-6xl mx-auto space-y-6" dir="rtl">
+    <div className="pb-28 pt-2 max-w-6xl mx-auto space-y-6" dir={getLanguageDir(language)}>
       {/* Top Hero Banner with Prominent «إضافة كتاب» Button */}
       <div
         className={`rounded-3xl border p-5 sm:p-7 relative overflow-hidden ${
@@ -1671,7 +1686,13 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
               المكتبة الإسلامية الشاملة
             </h1>
             <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
-              تضم جميع الكتب والمؤلفين من القائمة الكاملة موزعة على ١٥ تخصصاً علمياً، مع بطاقات مؤلفين ملونة، ورفع متدرج دائم لملفات PDF من الهاتف، وقارئ PDF داخلي يحفظ آخر صفحة ويدعم البحث والتكبير.
+              {language === 'en'
+                ? 'Includes all books and authors from the complete catalog across 15 scholarly disciplines, with colorful author cards, permanent resumable PDF uploads from your phone, and a built-in PDF reader that saves your last page and supports search and zoom.'
+                : language === 'tr'
+                ? 'Tam katalogdaki tüm kitapları ve müellifleri 15 ilmi disipline ayrılmış olarak sunar; renkli müellif kartları, telefondan kalıcı PDF yükleme ve son sayfayı kaydedip arama ile yakınlaştırmayı destekleyen yerleşik PDF okuyucu içerir.'
+                : language === 'ku'
+                ? 'هەموو کتێب و نووسەرانی پێڕستی تەواو لەخۆ دەگرێت بەسەر ١٥ بەشی زانستیدا دابەشکراوە، لەگەڵ کارتی ڕەنگاوڕەنگی نووسەران، بارکردنی هەمیشەیی فایلەکانی PDF لە مۆبایلەوە، و خوێنەری ناوخۆیی PDF کە دوایین لاپەڕە هەڵدەگرێت و پشتگیری گەڕان و گەورەکردن دەکات.'
+                : 'تضم جميع الكتب والمؤلفين من القائمة الكاملة موزعة على ١٥ تخصصاً علمياً، مع بطاقات مؤلفين ملونة، ورفع متدرج دائم لملفات PDF من الهاتف، وقارئ PDF داخلي يحفظ آخر صفحة ويدعم البحث والتكبير.'}
             </p>
           </div>
 
@@ -1826,21 +1847,29 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {LIBRARY_CATEGORIES.map((cat) => {
               const count = categoryCounts.get(cat.id) || 0;
+              const viewCatCta =
+                language === 'en'
+                  ? 'View Category Books →'
+                  : language === 'tr'
+                  ? 'Kategori Kitaplarını Göster →'
+                  : language === 'ku'
+                  ? 'کتێبەکانی بەشەکە ببینە ←'
+                  : 'عرض كتب التخصص ←';
               return (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => openCategoryBooks(cat.id)}
-                  className="text-right rounded-3xl p-5 text-white transition-transform hover:-translate-y-0.5 shadow-md flex flex-col justify-between min-h-[146px]"
+                  className={`${isRtlLanguage(language) ? 'text-right' : 'text-left'} rounded-3xl p-5 text-white transition-transform hover:-translate-y-0.5 shadow-md flex flex-col justify-between min-h-[146px]`}
                   style={{ backgroundColor: cat.cardBgHex }}
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white/15">
-                        {cat.order}
+                        {formatLocalizedNumber(cat.order, language)}
                       </span>
                       <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-black/20">
-                        {count} كتاب
+                        {formatLocalizedUnitCount(count, 'book', language)}
                       </span>
                     </div>
                     <h3 className="text-lg font-extrabold leading-snug">{cat.label}</h3>
@@ -1849,7 +1878,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                     </p>
                   </div>
                   <div className="pt-3 text-xs font-bold text-white/95 flex items-center justify-end">
-                    عرض كتب التخصص ←
+                    {viewCatCta}
                   </div>
                 </button>
               );
@@ -1883,31 +1912,44 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredAuthors.map((author) => (
-              <button
-                key={author.id}
-                type="button"
-                onClick={() => openAuthorBooks(author.id)}
-                className="text-right rounded-3xl p-5 sm:p-6 text-white shadow-md transition-transform hover:-translate-y-0.5 flex flex-col justify-between min-h-[168px]"
-                style={{ backgroundColor: author.cardColorHex }}
-              >
-                <div className="space-y-2.5">
-                  <h3 className="text-base sm:text-lg font-extrabold leading-snug text-white">
-                    {author.name}
-                  </h3>
-                  <p className="text-xs font-medium text-white/90 leading-relaxed">
-                    {author.specialties.join(' • ')}
-                  </p>
-                </div>
+            {filteredAuthors.map((author) => {
+              const viewWorksCta =
+                language === 'en'
+                  ? 'View Works →'
+                  : language === 'tr'
+                  ? 'Eserleri Göster →'
+                  : language === 'ku'
+                  ? 'بەرهەمەکان ببینە ←'
+                  : 'عرض المؤلفات ←';
+              return (
+                <button
+                  key={author.id}
+                  type="button"
+                  onClick={() => openAuthorBooks(author.id)}
+                  className={`${isRtlLanguage(language) ? 'text-right' : 'text-left'} rounded-3xl p-5 sm:p-6 text-white shadow-md transition-transform hover:-translate-y-0.5 flex flex-col justify-between min-h-[168px]`}
+                  style={{ backgroundColor: author.cardColorHex }}
+                >
+                  <div className="space-y-2.5">
+                    <h3
+                      data-arabic-exempt="true"
+                      className="text-base sm:text-lg font-extrabold leading-snug text-white"
+                    >
+                      {author.name}
+                    </h3>
+                    <p className="text-xs font-medium text-white/90 leading-relaxed">
+                      {author.specialties.join(' • ')}
+                    </p>
+                  </div>
 
-                <div className="pt-4 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-white/95">
-                  <span>عرض المؤلفات ←</span>
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-black/20">
-                    {author.booksCount} مؤلف
-                  </span>
-                </div>
-              </button>
-            ))}
+                  <div className="pt-4 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-white/95">
+                    <span>{viewWorksCta}</span>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-black/20">
+                      {formatLocalizedUnitCount(author.booksCount, 'work', language)}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -1962,9 +2004,41 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
               </div>
 
               <div className="text-xs font-bold opacity-75">
-                عرض {serverCatalogLoaded ? filteredBooks.length : Math.min(filteredBooks.length, visibleBooksLimit)} من {serverCatalogLoaded ? totalMatchedBooks : filteredBooks.length} كتاب
-                {offlineBookIds.size > 0 ? ` · ${offlineBookIds.size} دون إنترنت` : ''}
-                {loading || loadingBooksPage ? ' · جاري التحديث...' : ''}
+                {(() => {
+                  const shown = serverCatalogLoaded
+                    ? filteredBooks.length
+                    : Math.min(filteredBooks.length, visibleBooksLimit);
+                  const total = serverCatalogLoaded ? totalMatchedBooks : filteredBooks.length;
+                  const base =
+                    language === 'en'
+                      ? `Showing ${shown} of ${total} ${total === 1 ? 'book' : 'books'}`
+                      : language === 'tr'
+                      ? `${total} kitaptan ${shown} tanesi gösteriliyor`
+                      : language === 'ku'
+                      ? `پیشاندانی ${formatLocalizedNumber(shown, language)} لە ${formatLocalizedNumber(total, language)} کتێب`
+                      : `عرض ${shown} من ${total} كتاب`;
+                  const offlineSuffix =
+                    offlineBookIds.size > 0
+                      ? language === 'en'
+                        ? ` · ${offlineBookIds.size} offline`
+                        : language === 'tr'
+                        ? ` · ${offlineBookIds.size} çevrimdışı`
+                        : language === 'ku'
+                        ? ` · ${formatLocalizedNumber(offlineBookIds.size, language)} بێ ئینتەرنێت`
+                        : ` · ${offlineBookIds.size} دون إنترنت`
+                      : '';
+                  const loadingSuffix =
+                    loading || loadingBooksPage
+                      ? language === 'en'
+                        ? ' · Updating...'
+                        : language === 'tr'
+                        ? ' · Güncelleniyor...'
+                        : language === 'ku'
+                        ? ' · نوێ دەکرێتەوە...'
+                        : ' · جاري التحديث...'
+                      : '';
+                  return `${base}${offlineSuffix}${loadingSuffix}`;
+                })()}
               </div>
             </div>
 
@@ -2016,7 +2090,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                 style={{ backgroundColor: selectedAuthorObj.cardColorHex }}
               >
                 <div className="space-y-1">
-                  <div className="text-base font-extrabold">{selectedAuthorObj.name}</div>
+                  <div data-arabic-exempt="true" className="text-base font-extrabold">{selectedAuthorObj.name}</div>
                   <div className="text-xs text-white/90">
                     {selectedAuthorObj.deathYear ? `${selectedAuthorObj.deathYear} • ` : ''}
                     {selectedAuthorObj.specialties.join(' • ')}
@@ -2057,7 +2131,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                 {(serverCatalogLoaded ? filteredBooks : filteredBooks.slice(0, visibleBooksLimit)).map((book) => {
                   const primaryCat = CATEGORY_MAP.get(book.primaryCategory);
                   const badge = statusBadge(getEffectiveBookStatus(book));
-                  const effectiveVolumesLabel = getEffectiveVolumesLabel(book);
+                  const effectiveVolumesLabel = getEffectiveVolumesLabel(book, language);
                   const firstPdf = book.pdfAttachments?.[0];
                   const firstKey = firstPdf ? makeOfflineBookKey(book.id, firstPdf.id) : '';
                   const prog = firstKey ? readingProgress[firstKey] : undefined;
@@ -2096,9 +2170,12 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openBookDetail(book.id)}
-                          className="text-right block w-full group"
+                          className={`${isRtlLanguage(language) ? 'text-right' : 'text-left'} block w-full group`}
                         >
-                          <h3 className="text-base font-extrabold leading-snug group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">
+                          <h3
+                            data-arabic-exempt="true"
+                            className="text-base font-extrabold leading-snug group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition"
+                          >
                             {book.title}
                           </h3>
                         </button>
@@ -2107,9 +2184,9 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openAuthorBooks(book.authorId)}
-                            className="font-bold hover:underline text-right"
+                            className={`font-bold hover:underline ${isRtlLanguage(language) ? 'text-right' : 'text-left'}`}
                           >
-                            {book.authorName}
+                            <span data-arabic-exempt="true">{book.authorName}</span>
                           </button>
                           <span>•</span>
                           <span>{effectiveVolumesLabel}</span>
@@ -2269,7 +2346,13 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                 <span>البحث الذكي في المكتبة الإسلامية والمصادر المعتمدة</span>
               </h2>
               <p className="text-xs opacity-75 mt-1 leading-relaxed">
-                يبحث مباشرة في جميع كتب المكتبة المحلية ({totalActiveBooks} كتاباً) بالتطبيع العربي الدقيق ومطابقة العناوين والمؤلفين والملخصات، مع عرض الأحاديث والآيات القرآنية المرتبطة من المصادر المفتوحة المعتمدة.
+                {language === 'en'
+                  ? `Searches directly across all ${formatLocalizedUnitCount(totalActiveBooks, 'book', language)} in the local library with accurate Arabic normalization, matching titles, authors, and summaries alongside verified Hadiths and Quranic verses.`
+                  : language === 'tr'
+                  ? `Yerel kütüphanedeki ${formatLocalizedUnitCount(totalActiveBooks, 'book', language)} içinde hassas Arapça normalleştirme ile başlık, müellif ve özetlerde doğrudan arama yapar; ilgili sahih hadisleri ve Kur'an ayetlerini gösterir.`
+                  : language === 'ku'
+                  ? `ڕاستەوخۆ لە هەموو ${formatLocalizedUnitCount(totalActiveBooks, 'book', language)}ی کتێبخانەی ناوخۆییدا دەگەڕێت بە هاوتا کردنی ناونیشان و نووسەر و پوختەکان، لەگەڵ پیشاندانی فەرموودە و ئایەتە پەیوەندیدارەکان لە سەرچاوە باوەڕپێکراوەکانەوە.`
+                  : `يبحث مباشرة في جميع كتب المكتبة المحلية (${totalActiveBooks} كتاباً) بالتطبيع العربي الدقيق ومطابقة العناوين والمؤلفين والملخصات، مع عرض الأحاديث والآيات القرآنية المرتبطة من المصادر المفتوحة المعتمدة.`}
               </p>
             </div>
 
@@ -2370,7 +2453,15 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                       <Library className="w-5 h-5" />
                       <span>كتب مطابقة في المكتبة الإسلامية ({smartSearchResult.libraryMatches.length})</span>
                     </h3>
-                    <span className="text-xs opacity-70">نتائج لعبارة «{smartSearchResult.query}»</span>
+                    <span className="text-xs opacity-70">
+                      {language === 'en'
+                        ? `Results for "${smartSearchResult.query}"`
+                        : language === 'tr'
+                        ? `"${smartSearchResult.query}" için sonuçlar`
+                        : language === 'ku'
+                        ? `ئەنجامەکان بۆ «${smartSearchResult.query}»`
+                        : `نتائج لعبارة «${smartSearchResult.query}»`}
+                    </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {smartSearchResult.libraryMatches.map((b) => (
@@ -2389,19 +2480,23 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                               {b.categoryLabelAr}
                             </span>
                             <span className="opacity-75">
-                              {b.pdfCount > 0 ? `${b.pdfCount} ملف PDF` : `${b.volumesCount} مجلد`}
+                              {b.pdfCount > 0
+                                ? formatLocalizedUnitCount(b.pdfCount, 'pdfFile', language)
+                                : formatLocalizedUnitCount(b.volumesCount, 'volume', language)}
                             </span>
                           </div>
                           <button
                             type="button"
                             onClick={() => openBookDetail(b.id)}
-                            className="text-right block w-full cursor-pointer"
+                            className="text-start block w-full cursor-pointer"
                           >
-                            <h4 className="text-sm sm:text-base font-extrabold leading-snug hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+                            <h4 data-arabic-exempt="true" className="text-sm sm:text-base font-extrabold leading-snug hover:text-emerald-600 dark:hover:text-emerald-400 transition">
                               {b.title}
                             </h4>
                           </button>
-                          <div className="text-xs font-bold opacity-80">المؤلف: {b.authorName}</div>
+                          <div className="text-xs font-bold opacity-80">
+                            المؤلف: <span data-arabic-exempt="true">{b.authorName}</span>
+                          </div>
                           {b.summary && (
                             <p className="text-xs opacity-75 leading-relaxed line-clamp-2">{b.summary}</p>
                           )}
@@ -2455,7 +2550,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                           <span>{q.surahNameAr} — الآية {q.ayahNumber}</span>
                           <ExternalLink className="w-3.5 h-3.5" />
                         </div>
-                        <p data-quran-preserve="true" className="leading-loose text-sm">
+                        <p data-quran-preserve="true" dir="rtl" className="leading-loose text-sm">
                           ﴿ {q.textUthmani} ﴾
                         </p>
                         <div className="text-[10px] opacity-80">{q.attribution}</div>
@@ -2479,10 +2574,10 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
                         }`}
                       >
                         <div className="font-extrabold text-amber-600 dark:text-amber-400">
-                          {h.bookTitleAr} — حديث {h.idInBook} ({h.chapterTitleAr})
+                          <span data-arabic-exempt="true">{h.bookTitleAr}</span> — حديث {h.idInBook} (<span data-arabic-exempt="true">{h.chapterTitleAr}</span>)
                           {h.gradeLabel ? ` · ${h.gradeLabel}` : ''}
                         </div>
-                        <p className="leading-relaxed">{h.excerpt}</p>
+                        <p data-arabic-exempt="true" dir="rtl" className="leading-relaxed">{h.excerpt}</p>
                       </div>
                     ))}
                   </div>

@@ -22,6 +22,13 @@ import {
   calculatePrecisePrayerTimes,
   calculatePreciseQibla
 } from '../data/prayerCalculation';
+import { Language } from '../types';
+import { getLanguageDir, isRtlLanguage } from '../utils/i18n';
+import {
+  getLocalizedCityName,
+  getLocalizedCountryName,
+  getLocalizedGovernorateName
+} from '../utils/locationI18n';
 
 interface CascadingLocationPickerModalProps {
   isOpen: boolean;
@@ -31,6 +38,7 @@ interface CascadingLocationPickerModalProps {
   settings: PrayerCalculationSettings;
   onUpdateSettings: (settings: PrayerCalculationSettings) => void;
   theme?: 'dark' | 'light';
+  language?: Language;
 }
 
 type RegionFilterId = 'all' | 'iraq' | 'saudi' | 'levant' | 'gulf' | 'africa' | 'world';
@@ -156,9 +164,12 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
   onSelectCity,
   settings,
   onUpdateSettings,
-  theme = 'dark'
+  theme = 'dark',
+  language = 'ar'
 }) => {
   const isDark = theme === 'dark';
+  const dir = getLanguageDir(language);
+  const isRtl = isRtlLanguage(language);
   const [activeTab, setActiveTab] = useState<'cities' | 'methods'>('cities');
   const [searchQuery, setSearchQuery] = useState('');
   const [regionFilter, setRegionFilter] = useState<RegionFilterId>('all');
@@ -190,20 +201,32 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
       return MAIN_CITIES_LIST.filter((city) => {
         const nameNorm = normalizeArabicSearch(city.name);
         const nameEnNorm = city.nameEn.toLowerCase();
+        const localNameNorm = normalizeArabicSearch(getLocalizedCityName(city, language));
         const govNorm = normalizeArabicSearch(city.governorate);
         const countryNorm = normalizeArabicSearch(city.country);
         const countryEnNorm = city.countryEn.toLowerCase();
+        const localCountryNorm = normalizeArabicSearch(getLocalizedCountryName(city, language));
         return (
           nameNorm.includes(q) ||
           nameEnNorm.includes(q) ||
+          localNameNorm.includes(q) ||
           govNorm.includes(q) ||
           countryNorm.includes(q) ||
-          countryEnNorm.includes(q)
+          countryEnNorm.includes(q) ||
+          localCountryNorm.includes(q)
         );
       })
         .sort((a, b) => {
-          const aExact = normalizeArabicSearch(a.name).startsWith(q) ? 0 : 1;
-          const bExact = normalizeArabicSearch(b.name).startsWith(q) ? 0 : 1;
+          const aExact =
+            normalizeArabicSearch(getLocalizedCityName(a, language)).startsWith(q) ||
+            normalizeArabicSearch(a.name).startsWith(q)
+              ? 0
+              : 1;
+          const bExact =
+            normalizeArabicSearch(getLocalizedCityName(b, language)).startsWith(q) ||
+            normalizeArabicSearch(b.name).startsWith(q)
+              ? 0
+              : 1;
           return aExact - bExact;
         })
         .slice(0, 60);
@@ -215,7 +238,7 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
     }
 
     return MAIN_CITIES_LIST.filter((city) => matchesRegionFilter(city, regionFilter));
-  }, [searchQuery, regionFilter]);
+  }, [searchQuery, regionFilter, language]);
 
   // GPS Auto-detect — resolves strictly to the nearest MAIN CITY name only
   const handleGPSDetect = () => {
@@ -277,7 +300,7 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
   return (
     <div
       className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md animate-fade-in"
-      dir="rtl"
+      dir={dir}
       onClick={onClose}
     >
       <div
@@ -423,17 +446,28 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
                   const isActive =
                     normalizedSelectedCity.name === city.name &&
                     normalizedSelectedCity.country === city.country;
+                  const localizedCity = getLocalizedCityName(city, language);
+                  const localizedCountry = getLocalizedCountryName(city, language);
+                  const localizedGov = getLocalizedGovernorateName(city, language);
                   const subtitle =
-                    city.governorate && city.governorate !== city.name
-                      ? `${city.governorate} · ${city.country}`
-                      : city.country;
+                    localizedGov && localizedGov !== localizedCity
+                      ? `${localizedGov} · ${localizedCountry}`
+                      : localizedCountry;
+                  const districtsNote =
+                    language === 'en'
+                      ? 'Covers all city districts'
+                      : language === 'tr'
+                      ? 'Tüm şehir bölgelerini kapsar'
+                      : language === 'ku'
+                      ? 'هەموو ناوچەکانی شار لەخۆ دەگرێت'
+                      : 'يشمل جميع مناطق المدينة';
 
                   return (
                     <button
                       key={city.id}
                       type="button"
                       onClick={() => handleChooseCity(city)}
-                      className={`w-full text-right px-4 py-3 rounded-2xl flex items-center justify-between border transition-all cursor-pointer ${
+                      className={`w-full ${isRtl ? 'text-right' : 'text-left'} px-4 py-3 rounded-2xl flex items-center justify-between border transition-all cursor-pointer ${
                         isActive
                           ? isDark
                             ? 'bg-amber-600/20 border-amber-500 text-amber-200'
@@ -445,14 +479,14 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
                     >
                       <div className="min-w-0">
                         <div className="font-bold text-sm truncate">
-                          {city.name}
+                          {localizedCity}
                         </div>
                         <div
                           className={`text-[11px] mt-0.5 truncate ${
                             isDark ? 'text-neutral-400' : 'text-stone-500'
                           }`}
                         >
-                          {subtitle} · يشمل جميع مناطق المدينة
+                          {subtitle} · {districtsNote}
                         </div>
                       </div>
 
@@ -481,7 +515,13 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
                     isDark ? 'text-neutral-400' : 'text-stone-500'
                   }`}
                 >
-                  لم نعثر على مدينة باسم «{searchQuery}». جرّب كتابة اسم المدينة الرئيسية أو المحافظة.
+                  {language === 'en'
+                    ? `No city found matching "${searchQuery}". Try typing the main city or province name.`
+                    : language === 'tr'
+                    ? `"${searchQuery}" ile eşleşen şehir bulunamadı. Ana şehir veya il adını yazmayı deneyin.`
+                    : language === 'ku'
+                    ? `هیچ شارێک بە ناوی «${searchQuery}» نەدۆزرایەوە. ناوی شاری سەرەکی یان پارێزگا بنووسە.`
+                    : `لم نعثر على مدينة باسم «${searchQuery}». جرّب كتابة اسم المدينة الرئيسية أو المحافظة.`}
                 </div>
               )}
             </div>
@@ -498,11 +538,23 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
                 <span className="font-bold flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                   <span>
-                    المدينة المعتمدة حالياً: {normalizedSelectedCity.name} · {normalizedSelectedCity.country}
+                    {language === 'en'
+                      ? `Active City: ${getLocalizedCityName(normalizedSelectedCity, language)} · ${getLocalizedCountryName(normalizedSelectedCity, language)}`
+                      : language === 'tr'
+                      ? `Seçili Şehir: ${getLocalizedCityName(normalizedSelectedCity, language)} · ${getLocalizedCountryName(normalizedSelectedCity, language)}`
+                      : language === 'ku'
+                      ? `شاری پەسەندکراوی ئێستا: ${getLocalizedCityName(normalizedSelectedCity, language)} · ${getLocalizedCountryName(normalizedSelectedCity, language)}`
+                      : `المدينة المعتمدة حالياً: ${normalizedSelectedCity.name} · ${normalizedSelectedCity.country}`}
                   </span>
                 </span>
                 <span className="font-mono tabular-nums text-[11px] text-emerald-500 font-bold whitespace-nowrap">
-                  القبلة {Math.round(previewQibla.bearing)}°
+                  {language === 'en'
+                    ? `Qibla ${Math.round(previewQibla.bearing)}°`
+                    : language === 'tr'
+                    ? `Kıble ${Math.round(previewQibla.bearing)}°`
+                    : language === 'ku'
+                    ? `قیبلە ${Math.round(previewQibla.bearing)}°`
+                    : `القبلة ${Math.round(previewQibla.bearing)}°`}
                 </span>
               </div>
 

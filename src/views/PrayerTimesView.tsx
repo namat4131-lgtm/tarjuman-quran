@@ -23,12 +23,13 @@ import {
   CALCULATION_METHODS
 } from '../data/prayerCalculation';
 import { ViewType, Theme, Language } from '../types';
-import { getLanguageDir, isRtlLanguage } from '../utils/i18n';
+import { getLanguageDir, isRtlLanguage, TRANSLATIONS } from '../utils/i18n';
 import {
   formatLocalizedHijriDate,
   localizeTimeString,
   localizeDurationString
 } from '../utils/surahNamesI18n';
+import { getLocalizedCityName, getLocalizedCountryName } from '../utils/locationI18n';
 
 interface PrayerTimesViewProps {
   selectedCity: CityLocation;
@@ -63,6 +64,19 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
   const prayerData = calculatePrecisePrayerTimes(selectedCity, currentTime, prayerSettings);
   const hijriFormatted = formatLocalizedHijriDate(currentTime, language);
   const currentMethodConfig = CALCULATION_METHODS[prayerSettings.method] || CALCULATION_METHODS.Egypt;
+  const t = TRANSLATIONS[language];
+  const localizedCityName = getLocalizedCityName(selectedCity, language);
+  const localizedCountryName = getLocalizedCountryName(selectedCity, language);
+
+  const localizePrayerName = (arName: string): string => {
+    if (arName.includes('الفجر')) return t.fajr;
+    if (arName.includes('الشروق')) return t.sunrise;
+    if (arName.includes('الظهر')) return t.dhuhr;
+    if (arName.includes('العصر')) return t.asr;
+    if (arName.includes('المغرب')) return t.maghrib;
+    if (arName.includes('العشاء')) return t.isha;
+    return arName;
+  };
 
   const isNextSunrise = prayerData.nextPrayer === 'الشروق';
 
@@ -101,7 +115,14 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
       isObligatory: true,
       badge: 'صلاة مفروضة',
       icon: <Sun className={`w-5 h-5 ${isLight ? 'text-orange-600' : 'text-orange-400'}`} />,
-      desc: `الصلاة الوسطى (${prayerSettings.asrMethod === 'Hanafi' ? 'المذهب الحنفي' : 'مذهب الجمهور'})`
+      desc:
+        language === 'en'
+          ? `The Middle Prayer (${prayerSettings.asrMethod === 'Hanafi' ? 'Hanafi School' : 'Majority School'})`
+          : language === 'tr'
+          ? `Orta Namaz (${prayerSettings.asrMethod === 'Hanafi' ? 'Hanefi Mezhebi' : 'Cumhur Mezhebi'})`
+          : language === 'ku'
+          ? `نوێژی ناوەڕاست (${prayerSettings.asrMethod === 'Hanafi' ? 'مەزهەبی حەنەفی' : 'مەزهەبی زۆرینە'})`
+          : `الصلاة الوسطى (${prayerSettings.asrMethod === 'Hanafi' ? 'المذهب الحنفي' : 'مذهب الجمهور'})`
     },
     {
       order: 5,
@@ -152,7 +173,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
           >
             <MapPin className={`w-3.5 h-3.5 ${isLight ? 'text-amber-700' : 'text-amber-400'}`} />
             <span>
-              {selectedCity.name} · {selectedCity.country}
+              {localizedCityName} · {localizedCountryName}
             </span>
             <ChevronDown className={`w-3.5 h-3.5 ${isLight ? 'text-stone-500' : 'text-neutral-400'}`} />
           </button>
@@ -201,7 +222,21 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
                 : 'text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-300 to-white'
             }`}
           >
-            {isNextSunrise ? 'وقت الشروق' : `صلاة ${prayerData.nextPrayer}`}
+            {isNextSunrise
+              ? language === 'en'
+                ? 'Sunrise Time'
+                : language === 'tr'
+                ? 'Güneş Doğuşu'
+                : language === 'ku'
+                ? 'کاتی خۆرهەڵاتن'
+                : 'وقت الشروق'
+              : language === 'en'
+              ? `${localizePrayerName(prayerData.nextPrayer)} Prayer`
+              : language === 'tr'
+              ? `${localizePrayerName(prayerData.nextPrayer)} Namazı`
+              : language === 'ku'
+              ? `نوێژی ${localizePrayerName(prayerData.nextPrayer)}`
+              : `صلاة ${prayerData.nextPrayer}`}
           </h2>
           <div
             className={`inline-block mt-3 px-4 py-1.5 rounded-full border text-xs font-bold ${
@@ -211,7 +246,19 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
             }`}
           >
             {isNextSunrise
-              ? `متبقي على الشروق: ${localizeDurationString(prayerData.timeRemaining, language)}`
+              ? language === 'en'
+                ? `Time until Sunrise: ${localizeDurationString(prayerData.timeRemaining, language)}`
+                : language === 'tr'
+                ? `Güneş doğuşuna kalan: ${localizeDurationString(prayerData.timeRemaining, language)}`
+                : language === 'ku'
+                ? `ماوە بۆ خۆرهەڵاتن: ${localizeDurationString(prayerData.timeRemaining, language)}`
+                : `متبقي على الشروق: ${localizeDurationString(prayerData.timeRemaining, language)}`
+              : language === 'en'
+              ? `Time until Adhan: ${localizeDurationString(prayerData.timeRemaining, language)}`
+              : language === 'tr'
+              ? `Ezana kalan: ${localizeDurationString(prayerData.timeRemaining, language)}`
+              : language === 'ku'
+              ? `ماوە بۆ بانگ: ${localizeDurationString(prayerData.timeRemaining, language)}`
               : `متبقي على الأذان: ${localizeDurationString(prayerData.timeRemaining, language)}`}
           </div>
         </div>
@@ -224,7 +271,15 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
         >
           <div className="flex items-center gap-1.5 font-mono">
             <Clock className={`w-3.5 h-3.5 ${isLight ? 'text-amber-700' : 'text-amber-400'}`} />
-            <span>الوقت الآن: {localizeTimeString(formatDateTo12HourArabic(currentTime), language)}</span>
+            <span>
+              {language === 'en'
+                ? `Current Time: ${localizeTimeString(formatDateTo12HourArabic(currentTime), language)}`
+                : language === 'tr'
+                ? `Şu Anki Saat: ${localizeTimeString(formatDateTo12HourArabic(currentTime), language)}`
+                : language === 'ku'
+                ? `کاتی ئێستا: ${localizeTimeString(formatDateTo12HourArabic(currentTime), language)}`
+                : `الوقت الآن: ${localizeTimeString(formatDateTo12HourArabic(currentTime), language)}`}
+            </span>
           </div>
           <div className="flex items-center gap-1.5">
             <Calendar className={`w-3.5 h-3.5 ${isLight ? 'text-amber-700' : 'text-amber-400'}`} />
@@ -243,7 +298,9 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
       >
         <div className="flex items-center gap-1.5">
           <Settings2 className={`w-3.5 h-3.5 ${isLight ? 'text-amber-700' : 'text-amber-400'}`} />
-          <span className={`font-bold ${isLight ? 'text-stone-900' : 'text-neutral-200'}`}>{currentMethodConfig.name}</span>
+          <span className={`font-bold ${isLight ? 'text-stone-900' : 'text-neutral-200'}`}>
+            {language === 'en' ? currentMethodConfig.nameEn : currentMethodConfig.name}
+          </span>
         </div>
         <div className={`font-mono text-[11px] ${isLight ? 'text-amber-800 font-semibold' : 'text-amber-300/80'}`}>
           {selectedCity.lat.toFixed(4)}°N, {selectedCity.lng.toFixed(4)}°E (UTC+{selectedCity.timezone})
@@ -292,7 +349,13 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
           <h3 className={`text-sm font-bold ${isLight ? 'text-stone-900' : 'text-neutral-200'}`}>
-            جدول مواقيت الصلاة اليومية بتوقيت {selectedCity.name}
+            {language === 'en'
+              ? `Daily Prayer Schedule — ${localizedCityName}`
+              : language === 'tr'
+              ? `${localizedCityName} Günlük Namaz Vakitleri`
+              : language === 'ku'
+              ? `خشتەی کاتەکانی نوێژی ڕۆژانە بە کاتی ${localizedCityName}`
+              : `جدول مواقيت الصلاة اليومية بتوقيت ${localizedCityName}`}
           </h3>
           <span className={`text-[11px] font-medium ${isLight ? 'text-stone-500' : 'text-neutral-400'}`}>
             معتمدة وفق توقيت أهل السنة والجماعة

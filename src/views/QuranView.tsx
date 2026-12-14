@@ -25,12 +25,13 @@ import {
   getAsbabAlNuzul,
   getAyahIrab
 } from '../data/quranLinguistics';
-import { SurahMeta, Theme } from '../types';
+import { SurahMeta, Theme, Language } from '../types';
 import { MushafView, toArabicDigits, UthmaniAyahMedallion, OrnateSurahInfoCircle, ARABIC_JUZ_NAMES } from './MushafView';
 import { SurahScholarlyModal } from '../components/SurahScholarlyModal';
 import { ScholarlyEntryType } from '../data/surahVirtuesAndReasonsDb';
 import { sanitizeQuranText, sanitizeIslamicText } from '../utils/arabicTextSanitizer';
 import { preloadMushafFont } from '../utils/mushafFontLoader';
+import { formatLocalizedNumber, formatLocalizedSurahLabel } from '../utils/surahNamesI18n';
 
 interface QuranViewProps {
   onPlaySurahAudio: (surahNumber: number, surahName: string, reciterName: string, audioUrl: string) => void;
@@ -44,6 +45,7 @@ interface QuranViewProps {
   onViewModeChange?: (mode: 'mushaf' | 'surahs') => void;
   onBack?: () => void;
   theme?: Theme;
+  language?: Language;
 }
 
 export const QuranView: React.FC<QuranViewProps> = ({
@@ -57,7 +59,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
   onToggleControlsVisibility,
   onViewModeChange,
   onBack,
-  theme = 'dark'
+  theme = 'dark',
+  language = 'ar'
 }) => {
   const isLight = theme === 'light';
   const [viewMode, setViewMode] = useState<'mushaf' | 'surahs'>(() => {
@@ -711,7 +714,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     : 'bg-neutral-900/60 border-white/5 text-neutral-400 hover:text-white'
                 }`}
               >
-                جميع السور (١١٤)
+                {language === 'en'
+                  ? 'All Surahs (114)'
+                  : language === 'tr'
+                  ? 'Tüm Sureler (114)'
+                  : language === 'ku'
+                  ? 'هەموو سوورەتەکان (١١٤)'
+                  : 'جميع السور (١١٤)'}
               </button>
               {Array.from({ length: 30 }, (_, i) => i + 1).map((juz) => (
                 <button
@@ -727,7 +736,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       : 'bg-neutral-900/60 border-white/5 text-neutral-400 hover:text-white'
                   }`}
                 >
-                  الجزء {toArabicDigits(juz)}
+                  {language === 'en'
+                    ? `Juz ${juz}`
+                    : language === 'tr'
+                    ? `${juz}. Cüz`
+                    : language === 'ku'
+                    ? `جوزئی ${formatLocalizedNumber(juz, language)}`
+                    : `الجزء ${toArabicDigits(juz)}`}
                 </button>
               ))}
             </div>
@@ -755,7 +770,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                             : 'bg-amber-500/10 border-amber-500/25 text-amber-300'
                         }`}
                       >
-                        {toArabicDigits(surah.number)}
+                        {formatLocalizedNumber(surah.number, language)}
                       </div>
                       <div>
                         <h3
@@ -765,19 +780,44 @@ export const QuranView: React.FC<QuranViewProps> = ({
                               : 'text-neutral-100 group-hover:text-amber-200'
                           }`}
                         >
-                          سورة {surah.name}
+                          {formatLocalizedSurahLabel(surah.name, language)}
                         </h3>
                         <p className={`text-[11px] ${isLight ? 'text-stone-500' : 'text-neutral-400'}`}>
-                          {surah.englishName} · {surah.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}
+                          {surah.englishName} ·{' '}
+                          {surah.revelationType === 'Meccan'
+                            ? language === 'en'
+                              ? 'Meccan'
+                              : language === 'tr'
+                              ? 'Mekki'
+                              : language === 'ku'
+                              ? 'مەککی'
+                              : 'مكية'
+                            : language === 'en'
+                            ? 'Medinan'
+                            : language === 'tr'
+                            ? 'Medeni'
+                            : language === 'ku'
+                            ? 'مەدەنی'
+                            : 'مدنية'}
                         </p>
                       </div>
                     </div>
 
                     <div className="text-left font-mono">
                       <span className={`text-base font-bold block ${isLight ? 'text-amber-800' : 'text-amber-300'}`}>
-                        {toArabicDigits(surah.numberOfAyahs)}
+                        {formatLocalizedNumber(surah.numberOfAyahs, language)}
                       </span>
-                      <span className={`text-[10px] ${isLight ? 'text-stone-500' : 'text-neutral-500'}`}>آية</span>
+                      <span className={`text-[10px] ${isLight ? 'text-stone-500' : 'text-neutral-500'}`}>
+                        {language === 'en'
+                          ? surah.numberOfAyahs === 1
+                            ? 'Verse'
+                            : 'Verses'
+                          : language === 'tr'
+                          ? 'Ayet'
+                          : language === 'ku'
+                          ? 'ئایەت'
+                          : 'آية'}
+                      </span>
                     </div>
                   </div>
 
@@ -796,7 +836,15 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       }`}
                     >
                       <IslamicRibbon className="w-3.5 h-3.5 fill-current" />
-                      <span>صفحة {toArabicDigits(surah.pageStart)} في المصحف</span>
+                      <span>
+                        {language === 'en'
+                          ? `Page ${surah.pageStart} in Mushaf`
+                          : language === 'tr'
+                          ? `Mushaf'ta Sayfa ${surah.pageStart}`
+                          : language === 'ku'
+                          ? `لاپەڕە ${formatLocalizedNumber(surah.pageStart, language)} لە موصحەفدا`
+                          : `صفحة ${toArabicDigits(surah.pageStart)} في المصحف`}
+                      </span>
                     </button>
 
                     <button
@@ -805,7 +853,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
                         isLight ? 'text-stone-600 hover:text-stone-950' : 'text-neutral-400 hover:text-white'
                       }`}
                     >
-                      قراءة نصية ←
+                      {language === 'en'
+                        ? 'Text Reading →'
+                        : language === 'tr'
+                        ? 'Metin Okuma →'
+                        : language === 'ku'
+                        ? 'خوێندنەوەی دەقی ←'
+                        : 'قراءة نصية ←'}
                     </button>
                   </div>
                 </div>

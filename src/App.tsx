@@ -575,6 +575,7 @@ export default function App() {
             onViewModeChange={(mode) => setQuranViewMode(mode)}
             onBack={handleBackFromQuran}
             theme={theme}
+            language={language}
           />
         )}
 
@@ -597,6 +598,7 @@ export default function App() {
             onOpenCitySelector={() => setIsCitySelectorOpen(true)}
             onBack={handleBackFromQibla}
             theme={theme}
+            language={language}
           />
         )}
 
@@ -650,6 +652,7 @@ export default function App() {
             onTogglePlay={handleTogglePlayAudio}
             onRetryAudio={handleRetryAudio}
             theme={theme}
+            language={language}
           />
         )}
 
@@ -673,7 +676,7 @@ export default function App() {
           <React.Suspense
             fallback={
               <div className="p-8 text-center text-xs font-bold opacity-70">
-                جاري فتح قسم منوعات...
+                {TRANSLATIONS[language].loadingSection}
               </div>
             }
           >
@@ -692,6 +695,7 @@ export default function App() {
         {currentView === 'hadith-encyclopedia' && (
           <HadithEncyclopediaView
             theme={theme}
+            language={language}
             onToggleTheme={handleToggleTheme}
             onBack={() => setCurrentView('home')}
             onOpenLibraryBook={(bookId) => {
@@ -704,6 +708,7 @@ export default function App() {
         {currentView === 'islamic-library' && (
           <IslamicLibraryView
             theme={theme}
+            language={language}
             ownerToken={authUser?.ownerToken}
             initialBookId={pendingLibraryBookId}
             onClearInitialBookId={() => setPendingLibraryBookId(null)}
@@ -760,6 +765,7 @@ export default function App() {
           duration={audioDuration}
           onSeek={handleSeekAudio}
           theme={theme}
+          language={language}
         />
       )}
 
@@ -785,6 +791,7 @@ export default function App() {
         settings={prayerSettings}
         onUpdateSettings={handleUpdatePrayerSettings}
         theme={theme}
+        language={language}
       />
 
       {/* Unified App Themes Modal («السمات والألوان») */}

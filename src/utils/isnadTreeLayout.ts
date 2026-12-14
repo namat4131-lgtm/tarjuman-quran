@@ -1,23 +1,30 @@
 /**
- * True Branching Hierarchical Tree / DAG Layout Engine for Hadith Isnad Diagrams.
+ * True Tidy-Tree & Layered DAG Layout Engine for Hadith Isnad Diagrams.
+ *
+ * Shared single source of truth for BOTH the interactive on-screen tree AND
+ * the high-resolution exported PNG card so they stay 100% geometrically identical.
  *
  * Guarantees:
- * 1. Strictly cycle-free top-to-bottom row assignment (never pulls later-depth narrators back to row 1).
- * 2. True horizontal branching: shared narrators merge into one node, while diverging routes
- *    receive dedicated horizontal subtree columns (Reingold-Tilford subtree-width allocation).
- * 3. Compact vertical spacing with zero blank multi-row vertical chutes:
- *    - When routes terminate at markedly different depths (>1 row apart), terminal collector leaves
- *      attach directly under each branch's final shaykh instead of stretching blank lines down.
- *    - Total height scales strictly with the longest visible route.
- * 4. Interactive branch collapse/expand via root-BFS reachability.
+ * 1. Strictly cycle-free top-to-bottom topological row assignment preserving
+ *    classical Isnad direction (Prophet ﷺ -> Companion -> Narrators -> Collector).
+ * 2. Barycenter crossing minimization across adjacent layers to eliminate edge crossings.
+ * 3. True Reingold-Tilford / Buchheim subtree-width allocation:
+ *    - Every node's horizontal span is computed from its full subtree width.
+ *    - Every parent is centered over its direct children (both top-down & bottom-up).
+ *    - Fixed horizontal sibling gap (`colGap`) and vertical level gap (`rowGap`).
+ * 4. Strict collision-resolution & post-verification pass guaranteeing ZERO
+ *    overlapping node bounding boxes on every level.
+ * 5. Pivot / Shared Narrator (المدار) detection plus Start/End node classification.
+ * 6. Interactive branch collapse/expand with exact hidden-descendant counters
+ *    (always bypassed with an empty collapsed set during full-tree PNG export).
  */
 
 export interface TreeRouteNodeInput<TData> {
   /** Base identity key for merging shared narrators across routes (e.g. 'prophet', 'id:umar', 'raw:...') */
   baseKey: string;
-  /** Whether this node is the Prophet ﷺ root */
+  /** Whether this node is the Prophet ﷺ root / chain start */
   isRoot?: boolean;
-  /** Whether this node is a collector/book leaf */
+  /** Whether this node is a collector/book leaf / chain end */
   isCollector?: boolean;
   /** Arbitrary payload carried through to the positioned node */
   data: TData;
@@ -34,17 +41,17 @@ export interface TreeRouteInput<TData> {
 }
 
 export interface LayoutConfig {
-  /** Card width for multi-column branching trees */
+  /** Uniform card width for multi-column branching trees */
   multiColNodeWidth: number;
-  /** Card width for single-column linear chains */
+  /** Uniform card width for single-column linear chains */
   singleColNodeWidth: number;
   /** Card height for normal rows */
   baseNodeHeight: number;
-  /** Extra height added to rows that have a bottom action/badge row (e.g., hadith count or branch toggle) */
+  /** Extra height added to rows that have a bottom action/badge row (e.g., hadith count) */
   extraRowHeight?: number;
-  /** Horizontal gap between sibling columns */
+  /** Fixed horizontal gap between adjacent sibling cards / subtrees */
   colGap: number;
-  /** Vertical gap between adjacent levels */
+  /** Fixed vertical gap between adjacent levels */
   rowGap: number;
   /** Outer horizontal padding */
   padX: number;
@@ -54,10 +61,13 @@ export interface LayoutConfig {
   minCanvasWidth: number;
   /** Merge collectors across routes when final shaykh depth spread <= this threshold (default 1) */
   collectorMergeMaxDepthDiff?: number;
-  /** Set of node keys currently collapsed by user */
+  /** Set of node keys currently collapsed by user (pass empty Set for full-tree PNG export) */
   collapsedKeys?: Set<string>;
   /** Optional predicate to determine if a node requires extra row height (e.g., count badge) */
-  needsExtraHeight?: (data: unknown, meta: { hasChildren: boolean; isRoot: boolean; isCollector: boolean }) => boolean;
+  needsExtraHeight?: (
+    data: unknown,
+    meta: { hasChildren: boolean; isRoot: boolean; isCollector: boolean }
+  ) => boolean;
 }
 
 export interface PositionedTreeNode<TData> {
@@ -65,6 +75,8 @@ export interface PositionedTreeNode<TData> {
   data: TData;
   isRoot: boolean;
   isCollector: boolean;
+  /** True when this node is a shared narrator / pivot (المدار) linking multiple routes or diverging/converging */
+  isPivot: boolean;
   row: number;
   x: number;
   y: number;
@@ -108,6 +120,8 @@ export interface BranchingTreeLayoutResult<TData> {
   totalHeight: number;
   maxCols: number;
   totalLevels: number;
+  /** Total nodes in the full uncollapsed graph */
+  totalFullNodeCount: number;
   /** Keys of all collapsible branch nodes (useful for "Collapse All") */
   collapsibleKeysAtDepth1: string[];
   /** Keys of all nodes that have children anywhere in the tree */
@@ -143,8 +157,8 @@ function isReachable(
 }
 
 /**
- * Computes a smooth cubic Bézier connector path from (fx, fy) downward to (tx, ty - arrowOffset).
- * Produces clean, organic branching curves without overlapping orthogonal elbows.
+ * Computes an elegant smooth cubic Bézier connector path from (fx, fy) downward to (tx, ty - arrowOffset).
+ * Produces crisp, non-crossing hierarchical curves with a well-positioned midpoint for transmission labels.
  */
 export function buildSmoothBranchPath(
   fx: number,
@@ -167,7 +181,6 @@ export function buildSmoothBranchPath(
   const c1y = fy + dy * 0.52;
   const c2y = arrowTipStop - dy * 0.52;
 
-  // Point at t = 0.5 on cubic Bézier M(fx,fy) C(fx,c1y) (tx,c2y) (tx,arrowTipStop)
   const midX = (fx + tx) * 0.5;
   const midY = 0.125 * fy + 0.375 * c1y + 0.375 * c2y + 0.125 * arrowTipStop;
 
@@ -179,7 +192,7 @@ export function buildSmoothBranchPath(
 }
 
 /**
- * Draws the exact same smooth cubic Bézier connector onto an HTML5 Canvas 2D context for PNG/PDF exports.
+ * Draws the exact same smooth cubic Bézier connector + arrowhead onto an HTML5 Canvas 2D context.
  */
 export function drawSmoothBranchEdgeOnCanvas(
   ctx: CanvasRenderingContext2D,
@@ -194,6 +207,7 @@ export function drawSmoothBranchEdgeOnCanvas(
   const dx = tx - fx;
   const dy = Math.max(12, arrowTipStop - fy);
 
+  ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
   ctx.lineCap = 'round';
@@ -219,10 +233,72 @@ export function drawSmoothBranchEdgeOnCanvas(
   ctx.lineTo(tx + 5, ty - 9.5);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
 }
 
 /**
- * Computes a complete branching hierarchical layout from an array of routes.
+ * Resolves any horizontal overlaps on a single row while preserving the current left-to-right order
+ * and keeping the row centered around its original barycenter.
+ */
+function resolveRowOverlaps(
+  rowKeys: string[],
+  centerX: Map<string, number>,
+  minStep: number
+): void {
+  if (rowKeys.length <= 1) return;
+
+  // Sort left-to-right by desired centerX
+  rowKeys.sort((a, b) => (centerX.get(a) ?? 0) - (centerX.get(b) ?? 0));
+
+  const originalAvg =
+    rowKeys.reduce((acc, k) => acc + (centerX.get(k) ?? 0), 0) / rowKeys.length;
+
+  // Sweep left-to-right enforcing exact minimum separation
+  for (let i = 1; i < rowKeys.length; i++) {
+    const prevX = centerX.get(rowKeys[i - 1])!;
+    const currX = centerX.get(rowKeys[i])!;
+    if (currX - prevX < minStep) {
+      centerX.set(rowKeys[i], prevX + minStep);
+    }
+  }
+
+  // Re-center the pushed block around its original average so it doesn't drift rightward
+  const newAvg =
+    rowKeys.reduce((acc, k) => acc + (centerX.get(k) ?? 0), 0) / rowKeys.length;
+  const delta = originalAvg - newAvg;
+  if (Math.abs(delta) > 0.5) {
+    for (const k of rowKeys) {
+      centerX.set(k, (centerX.get(k) ?? 0) + delta);
+    }
+  }
+}
+
+/**
+ * Verifies that no two positioned nodes overlap on any row (useful in tests & runtime assertions).
+ */
+export function verifyNoNodeOverlaps<TData>(
+  nodes: PositionedTreeNode<TData>[],
+  minGap = 0
+): { hasOverlap: boolean; conflicts: Array<[string, string]> } {
+  const conflicts: Array<[string, string]> = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const a = nodes[i];
+    for (let j = i + 1; j < nodes.length; j++) {
+      const b = nodes[j];
+      const horizOverlap =
+        a.x < b.x + b.width + minGap && b.x < a.x + a.width + minGap;
+      const vertOverlap =
+        a.y < b.y + b.height + minGap && b.y < a.y + a.height + minGap;
+      if (horizOverlap && vertOverlap) {
+        conflicts.push([a.key, b.key]);
+      }
+    }
+  }
+  return { hasOverlap: conflicts.length > 0, conflicts };
+}
+
+/**
+ * Computes a complete tidy-tree hierarchical layout from an array of Isnad routes.
  */
 export function computeBranchingTreeLayout<TData>(
   routes: TreeRouteInput<TData>[],
@@ -239,15 +315,14 @@ export function computeBranchingTreeLayout<TData>(
       totalHeight: 120,
       maxCols: 1,
       totalLevels: 0,
+      totalFullNodeCount: 0,
       collapsibleKeysAtDepth1: [],
       allParentKeys: [],
       rowYPositions: []
     };
   }
 
-  // Step 1: Check whether routes sharing the same collector baseKey terminate at very different depths.
-  // If depth spread for a shared collector exceeds `collectorMergeMaxDiff`, we attach compact per-branch
-  // collector leaves so short routes NEVER produce huge blank vertical chutes down to the bottom.
+  // Step 1: Detect shared collectors with diverging route depths so short routes stay compact.
   const collectorLastDepths = new Map<string, number[]>();
   routes.forEach((rt) => {
     if (rt.nodes.length < 2) return;
@@ -308,15 +383,11 @@ export function computeBranchingTreeLayout<TData>(
       const isRoot = Boolean(item.isRoot) || depth === 0;
       const isCollector = Boolean(item.isCollector);
 
-      // Split terminal collectors by their immediate parent shaykh when route depths diverge widely
       if (isCollector && splitCollectorKeys.has(item.baseKey) && prevKey) {
         key = `${item.baseKey}@after:${prevKey}`;
       }
 
-      // Cycle prevention: if merging onto `key` would create a back-edge / cycle from `prevKey`,
-      // create a depth-disambiguated node so EVERY edge stays strictly downward!
       if (prevKey && prevKey === key) {
-        // Ignore accidental consecutive self-duplicate in raw parsed isnad
         return;
       }
       if (prevKey && nodeMap.has(key) && isReachable(key, prevKey, outgoing)) {
@@ -388,34 +459,16 @@ export function computeBranchingTreeLayout<TData>(
       totalHeight: 120,
       maxCols: 1,
       totalLevels: 0,
+      totalFullNodeCount: 0,
       collapsibleKeysAtDepth1: [],
       allParentKeys: [],
       rowYPositions: []
     };
   }
   const effectiveRoot = rootKey || allKeys[0];
-
-  // Step 3: Strict topological longest-path row assignment (100% cycle-free, strictly top-to-bottom).
-  const fullRowOf = new Map<string, number>();
-  for (const k of allKeys) {
-    fullRowOf.set(k, k === effectiveRoot ? 0 : Math.max(1, nodeMap.get(k)!.minDepth));
-  }
-
   const allEdges = Array.from(edgeMap.values());
-  for (let iter = 0; iter < allKeys.length + 2; iter++) {
-    let changed = false;
-    for (const e of allEdges) {
-      const fr = fullRowOf.get(e.fromKey) ?? 0;
-      const tr = fullRowOf.get(e.toKey) ?? 1;
-      if (fr + 1 > tr) {
-        fullRowOf.set(e.toKey, fr + 1);
-        changed = true;
-      }
-    }
-    if (!changed) break;
-  }
 
-  // Collect collapsible parent keys from the full DAG (before visibility filtering)
+  // Step 3: Collect collapsible branch parents from full DAG before visibility filtering.
   const allParentKeys: string[] = [];
   const collapsibleKeysAtDepth1: string[] = [];
   const rootChildren = outgoing.get(effectiveRoot) || new Set<string>();
@@ -423,12 +476,12 @@ export function computeBranchingTreeLayout<TData>(
     const kids = outgoing.get(k);
     if (kids && kids.size > 0) {
       allParentKeys.push(k);
-      if (rootChildren.has(k)) {
-        collapsibleKeysAtDepth1.push(k);
+      // Prefer branching nodes or depth-1 nodes with children for "Collapse All"
+      if (rootChildren.has(k) || kids.size > 1) {
+        if (k !== effectiveRoot) collapsibleKeysAtDepth1.push(k);
       }
     }
   }
-  // Fallback if direct root children don't have children (rare short chain): use root
   if (collapsibleKeysAtDepth1.length === 0 && rootChildren.size > 0) {
     collapsibleKeysAtDepth1.push(effectiveRoot);
   }
@@ -449,7 +502,7 @@ export function computeBranchingTreeLayout<TData>(
     }
   }
 
-  // Compute hidden descendant count for each collapsed visible node
+  // Compute exact hidden descendant count for each collapsed visible node
   const hiddenCountOf = new Map<string, number>();
   for (const k of visibleKeys) {
     if (!collapsedKeys.has(k)) continue;
@@ -473,7 +526,7 @@ export function computeBranchingTreeLayout<TData>(
     hiddenCountOf.set(k, hiddenCount > 0 ? hiddenCount : seen.size);
   }
 
-  // Recompute compact rows for ONLY visible edges so collapsing deep branches shrinks the tree tightly!
+  // Step 5: Compute compact topological longest-path rows for visible nodes.
   const visibleEdges = allEdges.filter(
     (e) => visibleKeys.has(e.fromKey) && visibleKeys.has(e.toKey) && !collapsedKeys.has(e.fromKey)
   );
@@ -503,7 +556,7 @@ export function computeBranchingTreeLayout<TData>(
     if (!changed) break;
   }
 
-  // Group visible keys by row to check if this is a multi-column branching tree
+  // Group visible keys by row
   const rowsMap = new Map<number, string[]>();
   let maxRow = 0;
   for (const k of visibleKeys) {
@@ -518,14 +571,13 @@ export function computeBranchingTreeLayout<TData>(
     if (arr.length > maxCols) maxCols = arr.length;
   });
 
-  const isMultiCol = maxCols > 1 || routes.length > 1;
+  const isMultiCol = maxCols > 1;
   const nodeWidth = isMultiCol ? config.multiColNodeWidth : config.singleColNodeWidth;
   const { colGap, rowGap, padX, padY } = config;
+  const minStep = nodeWidth + colGap;
 
-  // Step 5: Build Primary Spanning Tree for True Subtree-Width Horizontal Allocation (Reingold-Tilford style)
-  // Every non-root node selects its primary parent (deepest parent, breaking ties by earliest route).
+  // Step 6: Build primary spanning tree for Reingold-Tilford subtree-width allocation.
   const treeChildren = new Map<string, string[]>();
-  const primaryParent = new Map<string, string>();
   for (const k of visibleKeys) {
     treeChildren.set(k, []);
   }
@@ -537,15 +589,14 @@ export function computeBranchingTreeLayout<TData>(
     parents.sort((a, b) => {
       const ra = rowOf.get(a) ?? 0;
       const rb = rowOf.get(b) ?? 0;
-      if (rb !== ra) return rb - ra; // prefer closer/deeper parent
+      if (rb !== ra) return rb - ra; // prefer immediate deeper parent
       return (nodeMap.get(a)?.firstRouteIndex ?? 0) - (nodeMap.get(b)?.firstRouteIndex ?? 0);
     });
     const p = parents[0];
-    primaryParent.set(k, p);
     treeChildren.get(p)!.push(k);
   }
 
-  // Sort children in RTL order: Route 1 on the RIGHT (higher X), Route 2 to its LEFT, etc.
+  // Order children RTL: Primary route (routeIndex 0) on the RIGHT (higher X), later routes to the LEFT
   treeChildren.forEach((kids) => {
     kids.sort((a, b) => {
       const fa = nodeMap.get(a)?.firstRouteIndex ?? 0;
@@ -554,7 +605,7 @@ export function computeBranchingTreeLayout<TData>(
     });
   });
 
-  // Post-order subtree width calculation
+  // Post-order subtree width calculation (true tidy tree width)
   const subtreeWidth = new Map<string, number>();
   const computeSubtreeW = (u: string): number => {
     const kids = treeChildren.get(u) || [];
@@ -573,12 +624,15 @@ export function computeBranchingTreeLayout<TData>(
   };
   const rootSpanW = computeSubtreeW(effectiveRoot);
 
-  // Pre-order X assignment: each branch gets its own dedicated horizontal column!
+  // Pre-order X assignment: each subtree gets its dedicated non-overlapping horizontal band,
+  // and each parent sits strictly centered over the midpoint of its direct children.
   const centerX = new Map<string, number>();
   const assignX = (u: string, leftBound: number, spanW: number) => {
-    centerX.set(u, leftBound + spanW / 2);
     const kids = treeChildren.get(u) || [];
-    if (kids.length === 0) return;
+    if (kids.length === 0) {
+      centerX.set(u, leftBound + spanW / 2);
+      return;
+    }
 
     let totalKidsW = 0;
     kids.forEach((kid, idx) => {
@@ -592,49 +646,49 @@ export function computeBranchingTreeLayout<TData>(
       assignX(kid, cursor, kw);
       cursor += kw + colGap;
     }
+
+    // Center parent exactly over the span of its first & last direct child
+    const firstChildX = centerX.get(kids[0]) ?? leftBound + spanW / 2;
+    const lastChildX = centerX.get(kids[kids.length - 1]) ?? leftBound + spanW / 2;
+    centerX.set(u, (firstChildX + lastChildX) / 2);
   };
   assignX(effectiveRoot, padX, rootSpanW);
 
-  // Refinement pass for DAG convergence nodes (nodes with >1 visible parent):
-  // Pull convergence nodes smoothly toward the midpoint of all their parents, then resolve any row overlaps.
-  for (let r = 1; r <= maxRow; r++) {
-    const rKeys = rowsMap.get(r) || [];
-    for (const k of rKeys) {
-      const parents = Array.from(visIncoming.get(k) || []);
-      if (parents.length > 1) {
-        const avgParentX =
-          parents.reduce((sum, p) => sum + (centerX.get(p) ?? padX + rootSpanW / 2), 0) /
-          parents.length;
-        centerX.set(k, avgParentX);
-      }
-    }
-
-    // Resolve any horizontal collisions on row `r` while preserving RTL ordering
-    if (rKeys.length > 1) {
-      rKeys.sort((a, b) => (centerX.get(a) ?? 0) - (centerX.get(b) ?? 0));
-      const minStep = nodeWidth + colGap;
-      for (let i = 1; i < rKeys.length; i++) {
-        const prevX = centerX.get(rKeys[i - 1])!;
-        const currX = centerX.get(rKeys[i])!;
-        if (currX - prevX < minStep) {
-          centerX.set(rKeys[i], prevX + minStep);
+  // Step 7: Two-pass barycenter crossing-minimization & convergence centering for multi-parent DAGs
+  for (let pass = 0; pass < 2; pass++) {
+    // Top-down pass: pull convergence nodes toward midpoint of ALL their visible parents
+    for (let r = 1; r <= maxRow; r++) {
+      const rKeys = rowsMap.get(r) || [];
+      for (const k of rKeys) {
+        const parents = Array.from(visIncoming.get(k) || []);
+        if (parents.length > 1) {
+          const avgParentX =
+            parents.reduce((sum, p) => sum + (centerX.get(p) ?? 0), 0) / parents.length;
+          centerX.set(k, avgParentX);
         }
       }
+      resolveRowOverlaps(rKeys, centerX, minStep);
+    }
+
+    // Bottom-up pass: re-center parents cleanly over their direct visible children, then resolve row collisions
+    for (let r = maxRow - 1; r >= 0; r--) {
+      const rKeys = rowsMap.get(r) || [];
+      for (const k of rKeys) {
+        const kids = Array.from(visOutgoing.get(k) || []);
+        if (kids.length > 0) {
+          const minKidX = Math.min(...kids.map((c) => centerX.get(c) ?? 0));
+          const maxKidX = Math.max(...kids.map((c) => centerX.get(c) ?? 0));
+          centerX.set(k, (minKidX + maxKidX) / 2);
+        }
+      }
+      resolveRowOverlaps(rKeys, centerX, minStep);
     }
   }
 
-  // Re-center parents over their direct children on bottom-up pass when they have no siblings blocking
-  for (let r = maxRow - 1; r >= 0; r--) {
+  // Final hard overlap-elimination pass on every single row (guarantees zero collisions)
+  for (let r = 0; r <= maxRow; r++) {
     const rKeys = rowsMap.get(r) || [];
-    if (rKeys.length === 1) {
-      const k = rKeys[0];
-      const kids = Array.from(visOutgoing.get(k) || []);
-      if (kids.length > 0) {
-        const minKidX = Math.min(...kids.map((c) => centerX.get(c) ?? 0));
-        const maxKidX = Math.max(...kids.map((c) => centerX.get(c) ?? 0));
-        centerX.set(k, (minKidX + maxKidX) / 2);
-      }
-    }
+    resolveRowOverlaps(rKeys, centerX, minStep);
   }
 
   // Normalize horizontal bounds so canvas width fits tightly with exact `padX` margins
@@ -652,9 +706,9 @@ export function computeBranchingTreeLayout<TData>(
   const totalWidth = Math.max(config.minCanvasWidth, Math.ceil(contentW + padX * 2));
   const shiftX = (totalWidth - contentW) / 2 - minLeft;
 
-  // Step 6: Compute compact content-aware Y coordinates per row
+  // Step 8: Compute fixed level Y coordinates per row
   const rowHeights = new Map<number, number>();
-  const extraH = config.extraRowHeight ?? 16;
+  const extraH = config.extraRowHeight ?? 18;
   for (let r = 0; r <= maxRow; r++) {
     const rKeys = rowsMap.get(r) || [];
     let h = config.baseNodeHeight;
@@ -686,7 +740,7 @@ export function computeBranchingTreeLayout<TData>(
   }
   const totalHeight = Math.ceil(cursorY + padY);
 
-  // Step 7: Assemble positioned nodes
+  // Step 9: Assemble positioned nodes with pivot/start/end metadata
   const positionedNodes: PositionedTreeNode<TData>[] = [];
   const nodeByKey = new Map<string, PositionedTreeNode<TData>>();
 
@@ -702,12 +756,20 @@ export function computeBranchingTreeLayout<TData>(
       const inDeg = incoming.get(k)?.size || 0;
       const outDeg = outgoing.get(k)?.size || 0;
       const isCollapsed = collapsedKeys.has(k);
+      const isConvergence = inDeg > 1;
+      const isBranchPoint = outDeg > 1;
+      // Shared narrator / Madar (المدار): non-root, non-collector narrator shared across >=2 routes or acting as branch/convergence hub
+      const isPivot =
+        !nd.isRoot &&
+        !nd.isCollector &&
+        (nd.routeIds.size > 1 && (isConvergence || isBranchPoint || routes.length > 1));
 
       const pNode: PositionedTreeNode<TData> = {
         key: k,
         data: nd.data,
         isRoot: nd.isRoot,
         isCollector: nd.isCollector,
+        isPivot,
         row: r,
         x,
         y,
@@ -718,8 +780,8 @@ export function computeBranchingTreeLayout<TData>(
         firstRouteIndex: nd.firstRouteIndex,
         inDegree: inDeg,
         outDegree: outDeg,
-        isConvergence: inDeg > 1,
-        isBranchPoint: outDeg > 1,
+        isConvergence,
+        isBranchPoint,
         hasChildren: outDeg > 0,
         isCollapsed,
         hiddenDescendantCount: hiddenCountOf.get(k) || 0
@@ -729,7 +791,7 @@ export function computeBranchingTreeLayout<TData>(
     }
   }
 
-  // Step 8: Assemble positioned edges with subtle port fanning so multiple outgoing/incoming edges stay crystal clear
+  // Step 10: Assemble positioned edges with port fanning so outgoing/incoming branches never stack on one pixel
   const outEdgeOrder = new Map<string, PositionedTreeEdge[]>();
   const inEdgeOrder = new Map<string, PositionedTreeEdge[]>();
 
@@ -762,26 +824,24 @@ export function computeBranchingTreeLayout<TData>(
     inEdgeOrder.get(e.toKey)!.push(pEdge);
   }
 
-  // Fan out outgoing ports gently across the bottom center of branching nodes
   outEdgeOrder.forEach((list, fromKey) => {
     if (list.length <= 1) return;
     const fromNode = nodeByKey.get(fromKey);
     if (!fromNode) return;
     list.sort((a, b) => a.toX - b.toX);
-    const maxSpread = Math.min(fromNode.width * 0.42, (list.length - 1) * 18);
+    const maxSpread = Math.min(fromNode.width * 0.44, (list.length - 1) * 20);
     const startX = fromNode.x + fromNode.width / 2 - maxSpread / 2;
     list.forEach((edge, idx) => {
       edge.fromX = Math.round(startX + (maxSpread * idx) / (list.length - 1));
     });
   });
 
-  // Fan in incoming ports gently across the top center of convergence nodes
   inEdgeOrder.forEach((list, toKey) => {
     if (list.length <= 1) return;
     const toNode = nodeByKey.get(toKey);
     if (!toNode) return;
     list.sort((a, b) => a.fromX - b.fromX);
-    const maxSpread = Math.min(toNode.width * 0.42, (list.length - 1) * 18);
+    const maxSpread = Math.min(toNode.width * 0.44, (list.length - 1) * 20);
     const startX = toNode.x + toNode.width / 2 - maxSpread / 2;
     list.forEach((edge, idx) => {
       edge.toX = Math.round(startX + (maxSpread * idx) / (list.length - 1));
@@ -795,6 +855,7 @@ export function computeBranchingTreeLayout<TData>(
     totalHeight,
     maxCols,
     totalLevels: maxRow + 1,
+    totalFullNodeCount: allKeys.length,
     collapsibleKeysAtDepth1,
     allParentKeys,
     rowYPositions

@@ -11,6 +11,7 @@ import { IslamicSkyCrescent, IslamicSkySun } from './IslamicIcons';
 import { CityLocation } from '../data/prayerData';
 import { ViewType, Theme, Language } from '../types';
 import { TRANSLATIONS, OFFICIAL_APP_LOGO_URL, LANGUAGE_OPTIONS, isRtlLanguage } from '../utils/i18n';
+import { getLocalizedCityName } from '../utils/locationI18n';
 
 interface NavbarProps {
   currentView: ViewType;
@@ -77,7 +78,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <img
               src={OFFICIAL_APP_LOGO_URL}
-              alt="شعار ترجمان القرآن"
+              alt={t.appName}
               className="w-full h-full object-contain"
             />
           </div>
@@ -150,9 +151,23 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={onToggleTheme}
               className="px-2 sm:px-2.5 h-7 sm:h-8 rounded-lg text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap"
               style={{ color: 'var(--text-primary)' }}
-              title={isDark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
+              title={isDark ? t.lightMode : t.darkMode}
             >
-              {isDark ? 'ليلي' : 'نهاري'}
+              {isDark
+                ? language === 'en'
+                  ? 'Dark'
+                  : language === 'tr'
+                  ? 'Gece'
+                  : language === 'ku'
+                  ? 'شەو'
+                  : 'ليلي'
+                : language === 'en'
+                ? 'Light'
+                : language === 'tr'
+                ? 'Gündüz'
+                : language === 'ku'
+                ? 'ڕۆژ'
+                : 'نهاري'}
             </button>
           </div>
 
@@ -286,7 +301,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <MapPin className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--primary-color)' }} />
             <span className="font-medium max-w-[72px] sm:max-w-none truncate">
-              {selectedCity.name}
+              {getLocalizedCityName(selectedCity, language)}
             </span>
           </button>
         </div>

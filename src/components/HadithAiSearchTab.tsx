@@ -15,13 +15,15 @@ import {
   X,
   RotateCcw
 } from 'lucide-react';
-import { Theme } from '../types';
+import { Theme, Language } from '../types';
+import { getLanguageDir } from '../utils/i18n';
 import { AiHadithSearchResult, AiHadithVerdictStatus } from '../data/hadithEncyclopediaTypes';
 import { IslamicOrnament } from './IslamicIcons';
 import { apiUrl } from '../utils/apiBase';
 
 interface HadithAiSearchTabProps {
   theme: Theme;
+  language?: Language;
   fontScale: number;
   isOnline: boolean;
   initialQuery?: string;
@@ -66,6 +68,7 @@ function getVerdictStyle(status: AiHadithVerdictStatus): {
 
 export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
   theme,
+  language = 'ar',
   fontScale,
   isOnline,
   initialQuery,
@@ -156,7 +159,7 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({ query: q })
+        body: JSON.stringify({ query: q, language })
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
@@ -193,7 +196,7 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
       setResult(null);
       try {
         const localRes = await fetch(
-          apiUrl(`/api/library/smart-search?q=${encodeURIComponent(q)}`)
+          apiUrl(`/api/library/smart-search?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(language)}`)
         );
         const localData = await localRes.json().catch(() => null);
         if (localRes.ok && localData?.ok) {
@@ -217,7 +220,7 @@ export const HadithAiSearchTab: React.FC<HadithAiSearchTabProps> = ({
   const bodyFontPx = Math.round(14 * fontScale);
 
   return (
-    <div className="space-y-5" dir="rtl">
+    <div className="space-y-5" dir={getLanguageDir(language)}>
       {/* Offline Warning Banner */}
       {!isOnline && (
         <div

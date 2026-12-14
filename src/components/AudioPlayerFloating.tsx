@@ -1,6 +1,8 @@
 import React from 'react';
 import { Play, Pause, X, Volume2, SkipForward, SkipBack, Loader2, RotateCcw, AlertCircle } from 'lucide-react';
-import { Theme } from '../types';
+import { Theme, Language } from '../types';
+import { isRtlLanguage } from '../utils/i18n';
+import { translateText } from '../utils/globalTranslator';
 
 interface AudioPlayerFloatingProps {
   title: string;
@@ -17,6 +19,7 @@ interface AudioPlayerFloatingProps {
   onNext?: () => void;
   onPrev?: () => void;
   theme?: Theme;
+  language?: Language;
 }
 
 export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
@@ -33,9 +36,30 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
   onSeek,
   onNext,
   onPrev,
-  theme = 'dark'
+  theme = 'dark',
+  language = 'ar'
 }) => {
   const isLight = theme === 'light';
+  const isRtl = isRtlLanguage(language);
+
+  const labels = {
+    retry: language === 'en' ? 'Retry' : language === 'tr' ? 'Tekrar Dene' : language === 'ku' ? 'دووبارە هەوڵبدەرەوە' : 'إعادة المحاولة',
+    loading:
+      language === 'en'
+        ? 'Preparing and loading audio recitation...'
+        : language === 'tr'
+        ? 'Ses kaydı hazırlanıyor ve yükleniyor...'
+        : language === 'ku'
+        ? 'تۆمارە دەنگییەکە ئامادە دەکرێت و باردەکرێت...'
+        : 'جاري تجهيز وتحميل التسجيل الصوتي...',
+    prev: language === 'en' ? 'Previous' : language === 'tr' ? 'Önceki' : language === 'ku' ? 'پێشوو' : 'السابق',
+    next: language === 'en' ? 'Next' : language === 'tr' ? 'Sonraki' : language === 'ku' ? 'داهاتوو' : 'التالي',
+    close: language === 'en' ? 'Close' : language === 'tr' ? 'Kapat' : language === 'ku' ? 'داخستن' : 'إغلاق',
+  };
+
+  const localizedTitle = translateText(title, language);
+  const localizedSubtitle = translateText(subtitle, language);
+  const localizedError = error ? translateText(error, language) : null;
 
   const formatTime = (seconds: number) => {
     if (isNaN(seconds) || !isFinite(seconds) || seconds < 0) return '00:00';
@@ -46,6 +70,7 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
 
   return (
     <div
+      dir={isRtl ? 'rtl' : 'ltr'}
       className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] max-w-lg mx-auto z-40 backdrop-blur-xl border rounded-2xl p-3 shadow-xl animate-slide-up ${
         isLight
           ? 'bg-[#faf7f0]/95 border-stone-300/80 shadow-stone-300/50 text-stone-900'
@@ -53,7 +78,7 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
       }`}
     >
       {/* Error Banner with Retry */}
-      {error && (
+      {localizedError && (
         <div
           className={`mb-2.5 p-2 rounded-xl border flex items-center justify-between gap-2 text-xs ${
             isLight
@@ -63,7 +88,7 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <AlertCircle className={`w-4 h-4 shrink-0 ${isLight ? 'text-rose-600' : 'text-rose-400'}`} />
-            <span className="truncate">{error}</span>
+            <span className="truncate">{localizedError}</span>
           </div>
           {onRetry && (
             <button
@@ -71,7 +96,7 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
               className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold shrink-0 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
-              <span>إعادة المحاولة</span>
+              <span>{labels.retry}</span>
             </button>
           )}
         </div>
@@ -79,6 +104,8 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
 
       {/* Progress Bar */}
       <div
+        dir="ltr"
+        data-preserve-dir="true"
         className={`relative w-full h-1.5 rounded-full mb-2.5 overflow-hidden cursor-pointer ${
           isLight ? 'bg-stone-200' : 'bg-white/10'
         }`}
@@ -113,10 +140,10 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
           </div>
           <div className="overflow-hidden">
             <h4 className={`text-sm font-bold truncate ${isLight ? 'text-stone-900' : 'text-stone-100'}`}>
-              {title}
+              {localizedTitle}
             </h4>
             <p className={`text-xs truncate ${isLight ? 'text-stone-600' : 'text-stone-400'}`}>
-              {isLoading ? 'جاري تجهيز وتحميل التسجيل الصوتي...' : subtitle}
+              {isLoading ? labels.loading : localizedSubtitle}
             </p>
           </div>
         </div>
@@ -129,9 +156,10 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
               className={`p-1.5 rounded-full ${
                 isLight ? 'text-stone-500 hover:text-stone-900' : 'text-neutral-400 hover:text-white'
               }`}
-              title="السابق"
+              title={labels.prev}
+              aria-label={labels.prev}
             >
-              <SkipForward className="w-4 h-4" />
+              {isRtl ? <SkipForward className="w-4 h-4" /> : <SkipBack className="w-4 h-4" />}
             </button>
           )}
 
@@ -144,7 +172,7 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
             ) : isPlaying ? (
               <Pause className="w-5 h-5 fill-current" />
             ) : (
-              <Play className="w-5 h-5 fill-current mr-0.5" />
+              <Play className={`w-5 h-5 fill-current ${isRtl ? 'mr-0.5' : 'ml-0.5'}`} />
             )}
           </button>
 
@@ -154,18 +182,20 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
               className={`p-1.5 rounded-full ${
                 isLight ? 'text-stone-500 hover:text-stone-900' : 'text-neutral-400 hover:text-white'
               }`}
-              title="التالي"
+              title={labels.next}
+              aria-label={labels.next}
             >
-              <SkipBack className="w-4 h-4" />
+              {isRtl ? <SkipBack className="w-4 h-4" /> : <SkipForward className="w-4 h-4" />}
             </button>
           )}
 
           <button
             onClick={onClose}
-            className={`p-1.5 rounded-full mr-1 cursor-pointer ${
+            className={`p-1.5 rounded-full ms-1 cursor-pointer ${
               isLight ? 'text-stone-500 hover:text-stone-900' : 'text-neutral-400 hover:text-white'
             }`}
-            title="إغلاق"
+            title={labels.close}
+            aria-label={labels.close}
           >
             <X className="w-4 h-4" />
           </button>
@@ -174,7 +204,9 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
 
       {/* Timestamp */}
       <div
-        className={`flex justify-between items-center text-[10px] px-1 mt-1 font-mono ${
+        dir="ltr"
+        data-preserve-dir="true"
+        className={`flex justify-between items-center text-[10px] px-1 mt-1 font-mono tabular-nums ${
           isLight ? 'text-stone-500' : 'text-neutral-400'
         }`}
       >

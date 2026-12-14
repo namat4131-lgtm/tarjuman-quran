@@ -1139,7 +1139,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             </div>
           }
         >
-          <AlBayanSection theme={theme} onOpenLibraryBook={onOpenLibraryBook} />
+          <AlBayanSection theme={theme} language={language} onOpenLibraryBook={onOpenLibraryBook} />
         </React.Suspense>
       )}
 

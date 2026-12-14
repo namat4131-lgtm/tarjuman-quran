@@ -18,6 +18,8 @@ import {
   normalizeToMainCity
 } from '../data/geoDatabase';
 import { Theme } from '../types';
+import { Language } from '../utils/i18n';
+import { getLocalizedCityName, getLocalizedCountryName } from '../utils/locationI18n';
 
 export interface QiblaViewProps {
   selectedCity?: CityLocation;
@@ -25,6 +27,7 @@ export interface QiblaViewProps {
   onOpenCitySelector?: () => void;
   onBack?: () => void;
   theme?: Theme;
+  language?: Language;
 }
 
 const KAABA_LAT = 21.422487;
@@ -171,13 +174,16 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
   onSelectCity,
   onOpenCitySelector,
   onBack,
-  theme = 'dark'
+  theme = 'dark',
+  language = 'ar'
 }) => {
   const isDark = theme !== 'light';
   const activeCity = useMemo(
     () => normalizeToMainCity(selectedCity || DEFAULT_APP_CITY),
     [selectedCity]
   );
+  const localizedCityName = getLocalizedCityName(activeCity, language);
+  const localizedCountryName = getLocalizedCountryName(activeCity, language);
 
   // Geographic coordinates (GPS overrides selectedCity coordinates for precision)
   const [coords, setCoords] = useState<{ lat: number; lng: number; source: 'city' | 'gps' }>({
@@ -519,11 +525,19 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
             بوصلة القبلة التفاعلية
           </h1>
           <div className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center justify-center gap-1.5">
-            <span>{activeCity.name}</span>
+            <span>{localizedCityName}</span>
             <span aria-hidden="true">·</span>
-            <span>{activeCity.country}</span>
+            <span>{localizedCountryName}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">{qiblaData.distanceKm} كم إلى الكعبة</span>
+            <span className="font-mono tabular-nums">
+              {language === 'en'
+                ? `${qiblaData.distanceKm} km to Kaaba`
+                : language === 'tr'
+                ? `Kâbe'ye ${qiblaData.distanceKm} km`
+                : language === 'ku'
+                ? `${qiblaData.distanceKm} کم بۆ کەعبە`
+                : `${qiblaData.distanceKm} كم إلى الكعبة`}
+            </span>
           </div>
         </div>
 
@@ -538,7 +552,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
         >
           <MapPin className="w-4 h-4 text-amber-500" />
           <span className="hidden sm:inline">تغيير المدينة</span>
-          <span className="sm:hidden">{activeCity.name}</span>
+          <span className="sm:hidden">{localizedCityName}</span>
         </button>
       </div>
 
@@ -1038,7 +1052,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                 }`}
               >
                 <MapPin className="w-4 h-4 text-amber-500" />
-                <span>{activeCity.name}</span>
+                <span>{localizedCityName}</span>
               </button>
             </div>
 

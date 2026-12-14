@@ -318,22 +318,28 @@ export const HomeView: React.FC<HomeViewProps> = ({
       : `${localizedSurahLabel} — الآية ${hourlyVerse.verseNumber}`;
 
   const localizedThemeBadge =
-    language === 'en' || language === 'tr'
+    language === 'en'
       ? hourlyVerse.themeEn
+      : language === 'tr'
+      ? hourlyVerse.themeTr
       : language === 'ku'
       ? hourlyVerse.themeKu
       : hourlyVerse.theme;
 
   const localizedExplanation =
-    language === 'en' || language === 'tr'
+    language === 'en'
       ? hourlyVerse.explanationEn
+      : language === 'tr'
+      ? hourlyVerse.explanationTr
       : language === 'ku'
       ? hourlyVerse.explanationKu
       : hourlyVerse.explanation;
 
   const localizedTafsirSource =
-    language === 'en' || language === 'tr'
+    language === 'en'
       ? hourlyVerse.tafsirSourceEn
+      : language === 'tr'
+      ? hourlyVerse.tafsirSourceTr
       : language === 'ku'
       ? hourlyVerse.tafsirSourceKu
       : hourlyVerse.tafsirSource;

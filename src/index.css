@@ -436,3 +436,23 @@ html[data-app-theme="custom"] h3 {
 .fixed.inset-0.items-end:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > div {
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
+
+/* 4-Language Typography & Strict Quranic Uthmani Preservation */
+html[lang="ckb"],
+html[lang="ckb"] body {
+  font-family: 'Noto Sans Arabic', 'Cairo', system-ui, -apple-system, sans-serif;
+}
+
+html[dir="ltr"],
+html[dir="ltr"] body {
+  font-family: 'Noto Sans', 'Cairo', system-ui, -apple-system, sans-serif;
+}
+
+.font-quran,
+.font-mushaf-uthmani,
+[data-quran-preserve="true"] {
+  font-family: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif !important;
+  direction: rtl !important;
+  unicode-bidi: isolate;
+}
+

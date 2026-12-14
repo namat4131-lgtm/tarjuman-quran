@@ -13,7 +13,9 @@ import {
   classifyGeminiError,
   createServerGeminiClient,
   getConfiguredGeminiModel,
-  logAiServerTelemetry
+  getGeminiLanguageDirective,
+  logAiServerTelemetry,
+  normalizeApiLanguage
 } from './src/server/aiConfig.ts';
 import {
   LOCAL_BOOKS_NOT_FOUND_AR,
@@ -24,10 +26,12 @@ import {
 } from './src/server/localBooksSearchTool.ts';
 import {
   NOT_FOUND_IN_APPROVED_SOURCES_AR,
-  PERSONAL_FATWA_DISCLAIMER_AR,
   TANZIL_ATTRIBUTION_AR,
-  VERIFIED_SOURCE_REGISTRY,
-  detectPersonalFatwaQuery
+  detectPersonalFatwaQuery,
+  getLocalizedSourceRegistry,
+  getNotFoundMessage,
+  getPersonalFatwaDisclaimer,
+  getTanzilAttribution
 } from './src/data/sourceRegistry.ts';
 
 function resolveServerPort(): number {
@@ -1170,19 +1174,30 @@ export function createApiRouter() {
   // ============================================================================
   // VERIFIED OPEN-LICENSED SOURCE REGISTRY & DETERMINISTIC LOCAL SMART SEARCH
   // ============================================================================
-  router.get('/sources/registry', (_req, res) => {
+  router.get('/sources/registry', (req, res) => {
+    const language = normalizeApiLanguage(req.query.lang);
     res.json({
       ok: true,
-      sources: VERIFIED_SOURCE_REGISTRY
+      language,
+      sources: getLocalizedSourceRegistry(language)
     });
   });
 
   const handleLibrarySmartSearch = async (req: express.Request, res: express.Response) => {
+    const language = normalizeApiLanguage(req.query.lang ?? req.body?.language);
     const rawQuery = String(req.query.q ?? req.body?.query ?? '').trim();
     if (!rawQuery || rawQuery.length < 2) {
+      const shortErr =
+        language === 'en'
+          ? 'Please enter at least one search word (2 or more characters).'
+          : language === 'tr'
+          ? 'Lütfen en az bir arama kelimesi girin (en az 2 karakter).'
+          : language === 'ku'
+          ? 'تکایە لایەنی کەم وشەیەکی گەڕان بنووسە (٢ پیت یان زیاتر).'
+          : 'يرجى إدخال كلمة بحث واحدة على الأقل (حرفين فأكثر).';
       res.status(400).json({
         ok: false,
-        error: 'يرجى إدخال كلمة بحث واحدة على الأقل (حرفين فأكثر).',
+        error: shortErr,
         suggestions: [
           'شرح الأربعين النووية',
           'ابن تيمية',
@@ -1204,8 +1219,18 @@ export function createApiRouter() {
         bundle.quranMatches.length +
         bundle.bayanQaMatches.length;
 
+      const emptyMsg =
+        language === 'en'
+          ? 'No matching results found in the local library or Hadith Encyclopedia. Try one of the suggested terms below or a simpler query.'
+          : language === 'tr'
+          ? 'Yerel kütüphanede ve Hadis Ansiklopedisinde eşleşen sonuç bulunamadı. Aşağıdaki önerilerden birini veya daha sade bir ifade deneyin.'
+          : language === 'ku'
+          ? 'هیچ ئەنجامێکی هاوتا لە کتێبخانەی ناوخۆیی و ئینسکلۆپیدیای فەرموودە نەدۆزرایەوە. یەکێک لە پێشنیارەکانی خوارەوە یان دەستەواژەیەکی سادەتر تاقی بکەرەوە.'
+          : 'لم يُعثر على نتائج مطابقة في المكتبة المحلية وموسوعة الحديث. جرّب إحدى الكلمات المقترحة أدناه أو صيغة أبسط.';
+
       res.json({
         ok: true,
+        language,
         query: bundle.query,
         normalizedQuery: bundle.normalizedQuery,
         totalMatches,
@@ -1215,16 +1240,21 @@ export function createApiRouter() {
         quranMatches: bundle.quranMatches,
         bayanQaMatches: bundle.bayanQaMatches,
         suggestions: bundle.suggestions,
-        emptyMessageAr:
-          totalMatches === 0
-            ? 'لم يُعثر على نتائج مطابقة في المكتبة المحلية وموسوعة الحديث. جرّب إحدى الكلمات المقترحة أدناه أو صيغة أبسط.'
-            : undefined
+        emptyMessageAr: totalMatches === 0 ? emptyMsg : undefined
       });
     } catch (err) {
       console.error('[LibrarySmartSearch] Local search error:', err instanceof Error ? err.message : 'UNKNOWN');
+      const errMsg =
+        language === 'en'
+          ? 'Could not complete local search right now. Please try again.'
+          : language === 'tr'
+          ? 'Yerel arama şu anda tamamlanamadı. Lütfen tekrar deneyin.'
+          : language === 'ku'
+          ? 'لە ئێستادا نەتوانرا گەڕانی ناوخۆیی تەواو بکرێت، تکایە دووبارە هەوڵبدەرەوە.'
+          : 'تعذّر إتمام البحث المحلي حالياً، يرجى المحاولة مرة أخرى.';
       res.status(500).json({
         ok: false,
-        error: 'تعذّر إتمام البحث المحلي حالياً، يرجى المحاولة مرة أخرى.'
+        error: errMsg
       });
     }
   };
@@ -1345,13 +1375,33 @@ export function createApiRouter() {
   router.post('/bayan/ask', async (req, res) => {
     const startedAt = Date.now();
     const { question, category } = req.body || {};
+    const language = normalizeApiLanguage(req.body?.language ?? req.query?.lang);
     const cleanQuestion = String(question || '').trim();
+    const fatwaDisclaimer = getPersonalFatwaDisclaimer(language);
+    const notFoundText = getNotFoundMessage(language);
+    const tanzilAttr = getTanzilAttribution(language);
+    const fallbackEvidenceNote =
+      language === 'en'
+        ? 'See the verified sources attached below for full documentation.'
+        : language === 'tr'
+        ? 'Tam belgelendirme için aşağıda eklenen doğrulanmış kaynaklara bakınız.'
+        : language === 'ku'
+        ? 'بۆ بەڵگەنامەکردنی تەواو سەیری سەرچاوە باوەڕپێکراوەکانی خوارەوە بکە.'
+        : 'تُراجع المصادر المرفقة أدناه للتوثيق الكامل.';
 
     if (!cleanQuestion || cleanQuestion.length < 3) {
+      const missingQ =
+        language === 'en'
+          ? 'Please enter your Islamic question clearly.'
+          : language === 'tr'
+          ? 'Lütfen şer’î sorunuzu açıkça yazın.'
+          : language === 'ku'
+          ? 'تکایە پرسیارە شەرعییەکەت بە ڕوونی بنووسە.'
+          : 'يرجى كتابة السؤال الشرعي بوضوح.';
       res.status(400).json({
         ok: false,
-        error: 'يرجى كتابة السؤال الشرعي بوضوح.',
-        message: 'يرجى كتابة السؤال الشرعي بوضوح.'
+        error: missingQ,
+        message: missingQ
       });
       return;
     }
@@ -1366,7 +1416,7 @@ export function createApiRouter() {
 
     const ai = createServerGeminiClient();
     if (!ai) {
-      const classified = classifyGeminiError(new Error('MISSING_API_KEY'));
+      const classified = classifyGeminiError(new Error('MISSING_API_KEY'), false, language);
       const durationMs = Date.now() - startedAt;
       logAiServerTelemetry({
         route: '/api/bayan/ask',
@@ -1380,13 +1430,13 @@ export function createApiRouter() {
         degraded: true,
         timedOut: false,
         errorCode: classified.errorCode,
-        error: classified.userMessageAr,
+        error: classified.userMessage,
         provider: model,
         durationMs,
         localResults: localBundle,
         sources: localSources,
         isPersonalFatwa: detectedFatwa,
-        fatwaDisclaimer: detectedFatwa ? PERSONAL_FATWA_DISCLAIMER_AR : undefined
+        fatwaDisclaimer: detectedFatwa ? fatwaDisclaimer : undefined
       });
       return;
     }
@@ -1404,7 +1454,7 @@ export function createApiRouter() {
      * لكتب المكتبة: عنوان الكتاب واسم المؤلف كما ورد في النتائج.
    - scholarlyDifference (الخلاف المعتبر): اذكره باختصار فقط إذا ورد في المصادر المرفقة، وإلا اجعله فارغاً.
    - isPersonalFatwa (سؤال فتوى شخصية): اجعله true إذا كان السؤال يتعلق بحالة شخصية معينة (مثل طلاق أو يمين أو كفارة أو ميراث أو حكم حالة خاصة بالسائل). في هذه الحالة لا تُصدر فتوى شخصية ملزمة أبداً، بل قدّم معلومات عامة موثّقة فقط مع التنبيه الواضح بأنها ليست فتوى وضرورة الرجوع إلى عالم مؤهل.
-4. إذا كان السؤال عن حديث غير موجود أو مختلق أو مسألة غير موجودة في المصادر المرفقة، اجعل hasReliableAnswer: false واجعل shortAnswer بالضبط: «${NOT_FOUND_IN_APPROVED_SOURCES_AR}» دون اختراع أي حديث أو درجة أو فتوى.`;
+4. إذا كان السؤال عن حديث غير موجود أو مختلق أو مسألة غير موجودة في المصادر المرفقة، اجعل hasReliableAnswer: false واجعل shortAnswer بالضبط: «${notFoundText}» دون اختراع أي حديث أو درجة أو فتوى.${getGeminiLanguageDirective(language)}`;
 
       const bayanResponseSchema = {
         type: Type.OBJECT,
@@ -1444,6 +1494,7 @@ export function createApiRouter() {
         systemInstruction: bayanSystemInstruction,
         userPrompt: `السؤال الشرعي: "${cleanQuestion}"
 التصنيف المختار (إن وجد): "${category || 'غير محدد'}"
+لغة الإجابة المطلوبة: "${language}"
 ملاحظة تصنيف أولية: ${detectedFatwa ? 'يبدو أن السؤال فتوى شخصية خاصة — التزم بتقديم معلومات عامة فقط دون إصدار فتوى شخصية مع تنبيه الرجوع لعالم مؤهل.' : 'سؤال معرفي/شرعي عام.'}`,
         rawQuery: cleanQuestion,
         responseSchema: bayanResponseSchema,
@@ -1464,19 +1515,22 @@ export function createApiRouter() {
         });
         res.json({
           ok: true,
+          language,
           provider: usedModel,
           durationMs,
           localResults: localBundle,
           answer: {
             category: category || 'الفقه',
             shortAnswer: detectedFatwa
-              ? `${PERSONAL_FATWA_DISCLAIMER_AR} ${NOT_FOUND_IN_APPROVED_SOURCES_AR}`
-              : LOCAL_BOOKS_NOT_FOUND_AR,
-            evidence: LOCAL_BOOKS_NOT_FOUND_AR,
+              ? `${fatwaDisclaimer} ${notFoundText}`
+              : language === 'ar'
+              ? LOCAL_BOOKS_NOT_FOUND_AR
+              : notFoundText,
+            evidence: language === 'ar' ? LOCAL_BOOKS_NOT_FOUND_AR : notFoundText,
             sources: [],
             hasReliableAnswer: false,
             isPersonalFatwa: detectedFatwa,
-            fatwaDisclaimer: detectedFatwa ? PERSONAL_FATWA_DISCLAIMER_AR : undefined,
+            fatwaDisclaimer: detectedFatwa ? fatwaDisclaimer : undefined,
             providerModel: usedModel
           }
         });
@@ -1501,17 +1555,17 @@ export function createApiRouter() {
 
       if (!hasReliable) {
         shortAnswer = isPersonalFatwa
-          ? `${PERSONAL_FATWA_DISCLAIMER_AR} ${NOT_FOUND_IN_APPROVED_SOURCES_AR}`
-          : NOT_FOUND_IN_APPROVED_SOURCES_AR;
-        evidence = NOT_FOUND_IN_APPROVED_SOURCES_AR;
+          ? `${fatwaDisclaimer} ${notFoundText}`
+          : notFoundText;
+        evidence = notFoundText;
       } else {
-        if (!shortAnswer) shortAnswer = NOT_FOUND_IN_APPROVED_SOURCES_AR;
-        if (!evidence) evidence = 'تُراجع المصادر المرفقة أدناه للتوثيق الكامل.';
+        if (!shortAnswer) shortAnswer = notFoundText;
+        if (!evidence) evidence = fallbackEvidenceNote;
         if (
           localBundle.quranMatches.length > 0 &&
           !/tanzil|تنزيل|cc\s*by/i.test(evidence)
         ) {
-          evidence = `${evidence}\n(${TANZIL_ATTRIBUTION_AR})`;
+          evidence = `${evidence}\n(${tanzilAttr})`;
         }
       }
 
@@ -1524,6 +1578,7 @@ export function createApiRouter() {
 
       res.json({
         ok: true,
+        language,
         provider: usedModel,
         durationMs,
         localResults: localBundle,
@@ -1538,12 +1593,12 @@ export function createApiRouter() {
           sources: verifiedSources,
           hasReliableAnswer: hasReliable,
           isPersonalFatwa,
-          fatwaDisclaimer: isPersonalFatwa ? PERSONAL_FATWA_DISCLAIMER_AR : undefined,
+          fatwaDisclaimer: isPersonalFatwa ? fatwaDisclaimer : undefined,
           providerModel: usedModel
         }
       });
     } catch (err) {
-      const classified = classifyGeminiError(err);
+      const classified = classifyGeminiError(err, false, language);
       const durationMs = Date.now() - startedAt;
       logAiServerTelemetry({
         route: '/api/bayan/ask',
@@ -1557,13 +1612,13 @@ export function createApiRouter() {
         degraded: true,
         timedOut: classified.timedOut,
         errorCode: classified.errorCode,
-        error: classified.userMessageAr,
+        error: classified.userMessage,
         provider: model,
         durationMs,
         localResults: localBundle,
         sources: localSources,
         isPersonalFatwa: detectedFatwa,
-        fatwaDisclaimer: detectedFatwa ? PERSONAL_FATWA_DISCLAIMER_AR : undefined
+        fatwaDisclaimer: detectedFatwa ? fatwaDisclaimer : undefined
       });
     }
   });

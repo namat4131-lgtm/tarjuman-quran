@@ -35,10 +35,12 @@ import { AppThemeSelector } from '../components/AppThemeSelector';
 import { AppColorThemeId } from '../data/appThemes';
 import { SURAHS_LIST } from '../data/quranData';
 import { ALL_ADHKAR } from '../data/adhkarData';
-import { OFFICIAL_APP_LOGO_URL } from '../utils/i18n';
+import { OFFICIAL_APP_LOGO_URL, LANGUAGE_OPTIONS } from '../utils/i18n';
 import { ViewType, Theme, Language } from '../types';
-import { LANGUAGE_OPTIONS } from '../utils/i18n';
 import { CityLocation } from '../data/geoDatabase';
+import { getLocalizedCityName, getLocalizedCountryName } from '../utils/locationI18n';
+import { formatLocalizedUnitCount } from '../utils/pluralI18n';
+import { formatLocalizedNumber, formatLocalizedSurahLabel } from '../utils/surahNamesI18n';
 import {
   AuthUserSession,
   registerUserAccount,
@@ -685,11 +687,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <Trophy className={`w-4 h-4 ${accentEmerald}`} />
               </div>
               <p className={`text-xl font-bold font-mono ${headingText}`}>
-                {userQuizStats ? `${userQuizStats.total} نقطة` : '٠ نقطة'}
+                {language === 'en'
+                  ? `${userQuizStats ? userQuizStats.total : 0} pts`
+                  : language === 'tr'
+                  ? `${userQuizStats ? userQuizStats.total : 0} Puan`
+                  : language === 'ku'
+                  ? `${formatLocalizedNumber(userQuizStats ? userQuizStats.total : 0, language)} خاڵ`
+                  : userQuizStats
+                  ? `${userQuizStats.total} نقطة`
+                  : '٠ نقطة'}
               </p>
               <p className={`text-[11px] mt-1 ${mutedText}`}>
                 {userQuizStats
-                  ? `${userQuizStats.correct} إجابة صحيحة في ${userQuizStats.games} جولات`
+                  ? language === 'en'
+                    ? `${userQuizStats.correct} correct answers across ${userQuizStats.games} rounds`
+                    : language === 'tr'
+                    ? `${userQuizStats.games} turda ${userQuizStats.correct} doğru cevap`
+                    : language === 'ku'
+                    ? `${formatLocalizedNumber(userQuizStats.correct, language)} وەڵامی دروست لە ${formatLocalizedNumber(userQuizStats.games, language)} گەڕدا`
+                    : `${userQuizStats.correct} إجابة صحيحة في ${userQuizStats.games} جولات`
                   : 'ابدأ جولة جديدة في المسابقات الدينية'}
               </p>
             </div>
@@ -709,14 +725,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               >
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center font-bold text-xs">
-                    {bookmarkedSurah.number}
+                    {formatLocalizedNumber(bookmarkedSurah.number, language)}
                   </div>
                   <div>
                     <h4 className={`font-bold text-sm ${headingText}`}>
-                      سورة {bookmarkedSurah.name}
+                      {formatLocalizedSurahLabel(bookmarkedSurah.name, language)}
                     </h4>
                     <p className={`text-xs ${mutedText}`}>
-                      الجزء {bookmarkedSurah.juzStart} · {bookmarkedSurah.numberOfAyahs} آية
+                      {language === 'en'
+                        ? `Juz ${bookmarkedSurah.juzStart} · ${formatLocalizedUnitCount(bookmarkedSurah.numberOfAyahs, 'ayah', language)}`
+                        : language === 'tr'
+                        ? `${bookmarkedSurah.juzStart}. Cüz · ${formatLocalizedUnitCount(bookmarkedSurah.numberOfAyahs, 'ayah', language)}`
+                        : language === 'ku'
+                        ? `جوزئی ${formatLocalizedNumber(bookmarkedSurah.juzStart, language)} · ${formatLocalizedUnitCount(bookmarkedSurah.numberOfAyahs, 'ayah', language)}`
+                        : `الجزء ${bookmarkedSurah.juzStart} · ${bookmarkedSurah.numberOfAyahs} آية`}
                     </p>
                   </div>
                 </div>
@@ -877,7 +899,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <div>
                     <h4 className={`text-sm font-bold ${headingText}`}>المدينة ومواقيت الصلاة</h4>
                     <p className={`text-xs ${mutedText}`}>
-                      المدينة الحالية: {selectedCity.name} ({selectedCity.country})
+                      {language === 'en'
+                        ? `Current City: ${getLocalizedCityName(selectedCity, language)} (${getLocalizedCountryName(selectedCity, language)})`
+                        : language === 'tr'
+                        ? `Mevcut Şehir: ${getLocalizedCityName(selectedCity, language)} (${getLocalizedCountryName(selectedCity, language)})`
+                        : language === 'ku'
+                        ? `شاری ئێستا: ${getLocalizedCityName(selectedCity, language)} (${getLocalizedCountryName(selectedCity, language)})`
+                        : `المدينة الحالية: ${selectedCity.name} (${selectedCity.country})`}
                     </p>
                   </div>
                 </div>

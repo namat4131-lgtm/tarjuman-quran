@@ -42,7 +42,7 @@ import {
   WifiOff,
   X
 } from 'lucide-react';
-import { Theme } from '../types';
+import { Theme, Language } from '../types';
 import {
   DEFAULT_API_RETRIES,
   DEFAULT_API_TIMEOUT_MS,
@@ -133,6 +133,7 @@ import { analyzePerNarrationTadlis } from '../utils/hadithTadlisAnalyzer';
 
 interface HadithEncyclopediaViewProps {
   theme: Theme;
+  language?: Language;
   onBack?: () => void;
   onToggleTheme?: () => void;
   initialTab?: 'browse' | 'books' | 'narrators' | 'admin' | 'sciences' | 'ai-search';
@@ -194,6 +195,7 @@ function mapInitialTabToPage(tab?: HadithEncyclopediaViewProps['initialTab']): E
 
 export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
   theme,
+  language = 'ar',
   onBack,
   onToggleTheme,
   initialTab,
@@ -4530,6 +4532,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       {page === 'ai-search' && (
         <HadithAiSearchTab
           theme={theme}
+          language={language}
           fontScale={fontScale}
           isOnline={isOnline}
           initialQuery={aiSearchInitialQuery}

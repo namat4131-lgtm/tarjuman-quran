@@ -1,8 +1,13 @@
 import type { LocalePack } from './types';
+import type { LocaleExactKey } from './ar';
+import {
+  SUPPLEMENT_SUBPHRASES,
+  SUPPLEMENT_TRANSLATIONS,
+  extractSupplementExact,
+} from './supplement';
 
-export const TR_LOCALE_PACK: LocalePack = {
-  language: 'tr',
-  exact: {
+const TR_EXACT: Record<LocaleExactKey, string> = {
+  ...({
     // App identity, Navbar & General Actions (Turkish - LTR)
     'ترجمان القرآن': 'Tercümanü’l-Kur’an',
     'شعار ترجمان القرآن': 'Tercümanü’l-Kur’an Logosu',
@@ -1077,8 +1082,15 @@ export const TR_LOCALE_PACK: LocalePack = {
     'لوحة إدارة المالك الكاملة ١٠٠٪': '100% Tam Yönetici Kontrol Paneli',
     'مركز القيادة والتحكم — مالك تطبيق «ترجمان القرآن»':
       'Yönetim ve Kontrol Merkezi — Tercümanü’l-Kur’an Sahibi'
-  },
+  }),
+  ...(extractSupplementExact('tr') as Record<keyof typeof SUPPLEMENT_TRANSLATIONS, string>),
+};
+
+export const TR_LOCALE_PACK: LocalePack = {
+  language: 'tr',
+  exact: TR_EXACT,
   subphrases: [
+    ...SUPPLEMENT_SUBPHRASES.tr,
     ['العودة للرئيسية', 'Ana Sayfaya Dön'],
     ['المكتبة الإسلامية الشاملة', 'Kapsamlı İslami Kütüphane'],
     ['موسوعة الحديث النبوي', 'Hadis Ansiklopedisi'],
@@ -1100,19 +1112,6 @@ export const TR_LOCALE_PACK: LocalePack = {
     ['الوقت الآن:', 'Şu anki saat:'],
     ['بقي على الثلث الأخير:', 'Son üçte bire kalan:'],
     ['الثلث الأخير:', 'Son Üçte Bir:'],
-    ['النتيجة الموافقة', 'Karşılık Gelen Tarih'],
-    ['مجلدات', 'Cilt'],
-    ['مجلداً', 'Cilt'],
-    ['مجلد', 'Cilt'],
-    ['أجزاء', 'Bölüm'],
-    ['جزء', 'Bölüm'],
-    ['كتاباً', 'Kitap'],
-    ['كتاب', 'Kitap'],
-    ['مؤلفاً', 'Müellif'],
-    ['مؤلف', 'Müellif'],
-    ['حديثاً', 'Hadis'],
-    ['حديث', 'Hadis'],
-    ['رواة', 'Ravi'],
-    ['راوٍ', 'Ravi']
+    ['النتيجة الموافقة', 'Karşılık Gelen Tarih']
   ]
 };

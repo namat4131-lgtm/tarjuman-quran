@@ -7,6 +7,7 @@ import {
   getLocalizedSurahName,
   toLatinDigits
 } from './surahNamesI18n';
+import { getLocalizedReciterName } from './reciterNamesI18n';
 import {
   LocalePack,
   NonArabicLanguage,
@@ -352,95 +353,161 @@ const PATTERN_TRANSLATORS: PatternRule[] = [
       return `Open Card & Volumes (${n})`;
     }
   },
-  // 13. Counts: سورة / آية / مرة / مجلد / جزء / كتاب / حديث / يوم / صفحة / سؤال
+  // 13. Counts with accurate singular/plural grammar across EN / TR / KU
   {
     regex: /^([٠-٩\d,]+)\s*(?:سورة|سور)$/,
     translate: (m, lang) => {
       const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
       if (lang === 'tr') return `${n} Sure`;
       if (lang === 'ku') return `${n} سوورەت`;
-      return `${n} Surahs`;
+      return `${n} ${isOne ? 'Surah' : 'Surahs'}`;
     }
   },
   {
     regex: /^([٠-٩\d,]+)\s*(?:آية|آيات)$/,
     translate: (m, lang) => {
       const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
       if (lang === 'tr') return `${n} Ayet`;
       if (lang === 'ku') return `${n} ئایەت`;
-      return `${n} Verses`;
+      return `${n} ${isOne ? 'Verse' : 'Verses'}`;
     }
   },
   {
     regex: /^([٠-٩\d,]+)\s*(?:مرة|مرات)$/,
     translate: (m, lang) => {
       const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
       if (lang === 'tr') return `${n} kez`;
       if (lang === 'ku') return `${n} جار`;
-      return `${n} times`;
+      return `${n} ${isOne ? 'time' : 'times'}`;
     }
   },
   {
     regex: /^([٠-٩\d,]+)\s*(?:مجلد|مجلدات|مجلداً)$/,
     translate: (m, lang) => {
       const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
       if (lang === 'tr') return `${n} Cilt`;
       if (lang === 'ku') return `${n} بەرگ`;
-      return `${n} ${n === '1' ? 'Volume' : 'Volumes'}`;
+      return `${n} ${isOne ? 'Volume' : 'Volumes'}`;
     }
   },
   {
     regex: /^([٠-٩\d,]+)\s*(?:جزء|أجزاء|جزءاً)$/,
     translate: (m, lang) => {
       const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
       if (lang === 'tr') return `${n} Bölüm`;
       if (lang === 'ku') return `${n} بەش`;
-      return `${n} ${n === '1' ? 'Part' : 'Parts'}`;
+      return `${n} ${isOne ? 'Part' : 'Parts'}`;
     }
   },
   {
     regex: /^([٠-٩\d,]+)\s*(?:كتاب|كتاباً|كتب)$/,
     translate: (m, lang) => {
       const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
       if (lang === 'tr') return `${n} Kitap`;
       if (lang === 'ku') return `${n} کتێب`;
-      return `${n} ${n === '1' ? 'Book' : 'Books'}`;
+      return `${n} ${isOne ? 'Book' : 'Books'}`;
+    }
+  },
+  {
+    regex: /^([٠-٩\d,]+)\s*(?:ملف|ملفات)\s*PDF$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
+      if (lang === 'tr') return `${n} PDF dosyası`;
+      if (lang === 'ku') return `${n} فایلی PDF`;
+      return `${n} ${isOne ? 'PDF file' : 'PDF files'}`;
     }
   },
   {
     regex: /^([٠-٩\d,]+)\s*(?:حديث|حديثاً|أحاديث)$/,
     translate: (m, lang) => {
       const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
       if (lang === 'tr') return `${n} Hadis`;
       if (lang === 'ku') return `${n} فەرموودە`;
-      return `${n} ${n === '1' ? 'Hadith' : 'Hadiths'}`;
+      return `${n} ${isOne ? 'Hadith' : 'Hadiths'}`;
     }
   },
   {
     regex: /^([٠-٩\d,]+)\s*(?:يوم|يوماً|أيام)$/,
     translate: (m, lang) => {
       const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
       if (lang === 'tr') return `${n} Gün`;
       if (lang === 'ku') return `${n} ڕۆژ`;
-      return `${n} ${n === '1' ? 'Day' : 'Days'}`;
+      return `${n} ${isOne ? 'Day' : 'Days'}`;
     }
   },
   {
     regex: /^([٠-٩\d,]+)\s*(?:صفحة|صفحات)$/,
     translate: (m, lang) => {
       const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
       if (lang === 'tr') return `${n} Sayfa`;
       if (lang === 'ku') return `${n} لاپەڕە`;
-      return `${n} ${n === '1' ? 'Page' : 'Pages'}`;
+      return `${n} ${isOne ? 'Page' : 'Pages'}`;
     }
   },
   {
     regex: /^([٠-٩\d,]+)\s*(?:سؤال|سؤالاً|أسئلة)$/,
     translate: (m, lang) => {
       const n = formatNumForLang(m[1], lang);
+      const isOne = toLatinDigits(m[1]).replace(/,/g, '') === '1';
       if (lang === 'tr') return `${n} Soru`;
       if (lang === 'ku') return `${n} پرسیار`;
-      return `${n} ${n === '1' ? 'Question' : 'Questions'}`;
+      return `${n} ${isOne ? 'Question' : 'Questions'}`;
+    }
+  },
+  {
+    regex: /^بطاقات المؤلفين\s*\(([٠-٩\d,]+)\)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Müellif Kartları (${n})`;
+      if (lang === 'ku') return `کارتی نووسەران (${n})`;
+      return `Author Cards (${n})`;
+    }
+  },
+  {
+    regex: /^جميع التصنيفات الـ\s*[١1][٥5]\s*\(([٠-٩\d,]+)\)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Tüm 15 Kategori (${n})`;
+      if (lang === 'ku') return `هەموو ١٥ بەشەکان (${n})`;
+      return `All 15 Categories (${n})`;
+    }
+  },
+  {
+    regex: /^محفوظة دون إنترنت\s*\(([٠-٩\d,]+)\)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Çevrimdışı Kayıtlı (${n})`;
+      if (lang === 'ku') return `پاشەکەوتکراوی بێ ئینتەرنێت (${n})`;
+      return `Saved Offline (${n})`;
+    }
+  },
+  {
+    regex: /^عرض\s*\(ص\s*([٠-٩\d]+)\)$/,
+    translate: (m, lang) => {
+      const p = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Aç (s. ${p})`;
+      if (lang === 'ku') return `پیشاندان (ل. ${p})`;
+      return `Read (p. ${p})`;
+    }
+  },
+  {
+    regex: /^عرض المزيد من الكتب\s*\(([٠-٩\d,]+)\s*من أصل\s*([٠-٩\d,]+)\s*متبقٍ?\)$/,
+    translate: (m, lang) => {
+      const a = formatNumForLang(m[1], lang);
+      const b = formatNumForLang(m[2], lang);
+      if (lang === 'tr') return `Daha Fazla Kitap Göster (${b} içinden ${a})`;
+      if (lang === 'ku') return `پیشاندانی کتێبی زیاتر (${a} لە کۆی ${b} ماوە)`;
+      return `Load More Books (${a} of ${b} remaining)`;
     }
   },
   // 14. Time 12-hour period suffixes (ص / م)
@@ -450,8 +517,124 @@ const PATTERN_TRANSLATORS: PatternRule[] = [
       const t = formatNumForLang(m[1], lang);
       const isAm = m[2] === 'ص';
       if (lang === 'tr') return `${t} ${isAm ? 'ÖÖ' : 'ÖS'}`;
-      if (lang === 'ku') return `${t} ${isAm ? 'ب.ن' : 'د.ن'}`;
+      if (lang === 'ku') return `${t} ${isAm ? 'پ.ن' : 'د.ن'}`;
       return `${t} ${isAm ? 'AM' : 'PM'}`;
+    }
+  },
+  // 15. Verified Source Registry header with count
+  {
+    regex: /^سجل المصادر المعتمدة والتراخيص المفتوحة\s*\(([٠-٩\d]+)\s*مصادر?\)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Doğrulanmış Kaynak Sicili ve Açık Lisanslar (${n} kaynak)`;
+      if (lang === 'ku') return `تۆماری سەرچاوە باوەڕپێکراوەکان و مۆڵەتە کراوەکان (${n} سەرچاوە)`;
+      return `Verified Source Registry & Open Licenses (${n} sources)`;
+    }
+  },
+  // 16. Matching library books banners
+  {
+    regex: /^كتب مطابقة (?:في|من) المكتبة الإسلامية(?: المحلية)?\s*\(([٠-٩\d]+)\)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Yerel İslami Kütüphanede Eşleşen Kitaplar (${n})`;
+      if (lang === 'ku') return `کتێبە هاوتاکان لە کتێبخانەی ئیسلامیدا (${n})`;
+      return `Matching Books in Local Islamic Library (${n})`;
+    }
+  },
+  // 17. Al-Bayan curated & history counters
+  {
+    regex: /^مسائل شرعية محققة\s*\(([٠-٩\d]+)\)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Doğrulanmış Şer’î Meseleler (${n})`;
+      if (lang === 'ku') return `بابەتە شەرعییە لێکۆڵراوەکان (${n})`;
+      return `Verified Islamic Topics (${n})`;
+    }
+  },
+  {
+    regex: /^سجل الأسئلة السابقة\s*\(([٠-٩\d]+)\)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      if (lang === 'tr') return `Geçmiş Sorular (${n})`;
+      if (lang === 'ku') return `تۆماری پرسیارە پێشووەکان (${n})`;
+      return `Previous Questions (${n})`;
+    }
+  },
+  // 18. Reciters catalog summary bar
+  {
+    regex: /^([٠-٩\d,]+)\s*قارئاً\s*·\s*([٠-٩\d,]+)\s*مصحفاً ورواية\s*·\s*([٠-٩\d,]+)\s*رواية\s*·\s*([٠-٩\d,]+)\s*لديهم تسجيلات$/,
+    translate: (m, lang) => {
+      const a = formatNumForLang(m[1], lang);
+      const b = formatNumForLang(m[2], lang);
+      const c = formatNumForLang(m[3], lang);
+      const d = formatNumForLang(m[4], lang);
+      if (lang === 'tr') return `${a} Kari · ${b} Mushaf · ${c} Rivayet · ${d} Sesli Kayıt`;
+      if (lang === 'ku') return `${a} قورئانخوێن · ${b} موصحەف · ${c} ڕیوایەت · ${d} تۆماری دەنگییان هەیە`;
+      return `${a} Reciters · ${b} Mushafs · ${c} Riwayahs · ${d} with Audio`;
+    }
+  },
+  // 19. Reciter audio subtitle "بصوت القارئ X"
+  {
+    regex: /^بصوت القارئ\s+(.+)$/,
+    translate: (m, lang) => {
+      const reciterName = getLocalizedReciterName(m[1].trim(), lang);
+      if (lang === 'tr') return `Okuyan: ${reciterName}`;
+      if (lang === 'ku') return `بە دەنگی قورئانخوێن ${reciterName}`;
+      return `Recited by ${reciterName}`;
+    }
+  },
+  // 20. File sizes (م.ب / ك.ب / بايت)
+  {
+    regex: /^([٠-٩\d.,]+)\s*(م\.ب|ك\.ب|بايت)$/,
+    translate: (m, lang) => {
+      const num = formatNumForLang(m[1], lang);
+      const u = m[2];
+      if (lang === 'ku') return `${num} ${u === 'م.ب' ? 'م.ب' : u === 'ك.ب' ? 'ک.ب' : 'بایت'}`;
+      const unit = u === 'م.ب' ? 'MB' : u === 'ك.ب' ? 'KB' : 'B';
+      return `${num} ${unit}`;
+    }
+  },
+  // 21. Extended unit counts (reciters, mushafs, riwayahs, records, issues, sources, authors, points, seconds)
+  {
+    regex: /^([٠-٩\d,]+)\s*(قارئاً|قارئ|قراء|مصحفاً|مصحف|رواية|روايات|سجلاً|سجل|تكراراً|سورة صوتية|رابط معطل|مسألة|مسائل|مصدر|مصادر|مؤلف|مؤلفاً|نقطة|نقاط|ثانية|ثوانٍ)$/,
+    translate: (m, lang) => {
+      const n = formatNumForLang(m[1], lang);
+      const singular = n === '1';
+      const u = m[2];
+      if (u === 'قارئاً' || u === 'قارئ' || u === 'قراء') {
+        return lang === 'tr' ? `${n} Kari` : lang === 'ku' ? `${n} قورئانخوێن` : `${n} ${singular ? 'Reciter' : 'Reciters'}`;
+      }
+      if (u === 'مصحفاً' || u === 'مصحف') {
+        return lang === 'tr' ? `${n} Mushaf` : lang === 'ku' ? `${n} موصحەف` : `${n} ${singular ? 'Mushaf' : 'Mushafs'}`;
+      }
+      if (u === 'رواية' || u === 'روايات') {
+        return lang === 'tr' ? `${n} Rivayet` : lang === 'ku' ? `${n} ڕیوایەت` : `${n} ${singular ? 'Riwayah' : 'Riwayahs'}`;
+      }
+      if (u === 'سجلاً' || u === 'سجل') {
+        return lang === 'tr' ? `${n} Kayıt` : lang === 'ku' ? `${n} تۆمار` : `${n} ${singular ? 'Record' : 'Records'}`;
+      }
+      if (u === 'تكراراً') {
+        return lang === 'tr' ? `${n} kez` : lang === 'ku' ? `${n} جار` : `${n} ${singular ? 'repetition' : 'repetitions'}`;
+      }
+      if (u === 'سورة صوتية') {
+        return lang === 'tr' ? `${n} Sesli Sure` : lang === 'ku' ? `${n} سوورەتی دەنگی` : `${n} Audio ${singular ? 'Surah' : 'Surahs'}`;
+      }
+      if (u === 'رابط معطل') {
+        return lang === 'tr' ? `${n} Bozuk Bağlantı` : lang === 'ku' ? `${n} بەستەری تێکچوو` : `${n} Broken ${singular ? 'Link' : 'Links'}`;
+      }
+      if (u === 'مسألة' || u === 'مسائل') {
+        return lang === 'tr' ? `${n} Mesele` : lang === 'ku' ? `${n} بابەت` : `${n} ${singular ? 'Topic' : 'Topics'}`;
+      }
+      if (u === 'مصدر' || u === 'مصادر') {
+        return lang === 'tr' ? `${n} Kaynak` : lang === 'ku' ? `${n} سەرچاوە` : `${n} ${singular ? 'Source' : 'Sources'}`;
+      }
+      if (u === 'مؤلف' || u === 'مؤلفاً') {
+        return lang === 'tr' ? `${n} Müellif` : lang === 'ku' ? `${n} نووسەر` : `${n} ${singular ? 'Author' : 'Authors'}`;
+      }
+      if (u === 'نقطة' || u === 'نقاط') {
+        return lang === 'tr' ? `${n} puan` : lang === 'ku' ? `${n} خاڵ` : `${n} ${singular ? 'pt' : 'pts'}`;
+      }
+      return lang === 'tr' ? `${n} sn` : lang === 'ku' ? `${n} چرکە` : `${n} ${singular ? 'sec' : 'secs'}`;
     }
   }
 ];
@@ -491,7 +674,9 @@ export function translateText(originalArabicText: string, language: Language): s
   if (pack) {
     const exactHit = pack.exact[trimmed];
     if (exactHit) {
-      return `${leadingSpaces}${exactHit}${trailingSpaces}`;
+      const normalized =
+        language === 'en' || language === 'tr' ? toLatinDigits(exactHit) : exactHit;
+      return `${leadingSpaces}${normalized}${trailingSpaces}`;
     }
   }
 
@@ -516,13 +701,20 @@ export function translateText(originalArabicText: string, language: Language): s
     }
   }
 
-  // 6. Sub-phrase replacements from loaded locale pack
+  // 6. Whole-phrase sub-phrase replacements with strict Arabic word boundaries
+  //    (NEVER slices into the middle of an Arabic word like «والمؤلفين» -> «والAuthorين»)
   if (pack) {
     let result = trimmed;
     let replacedAny = false;
     for (const [arTerm, targetTerm] of pack.subphrases) {
-      if (result.includes(arTerm)) {
-        result = result.split(arTerm).join(targetTerm);
+      if (!arTerm || !result.includes(arTerm)) continue;
+      const escaped = arTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const boundaryRegex = new RegExp(
+        `(?<![\\u0621-\\u064A\\u064B-\\u065F])${escaped}(?![\\u0621-\\u064A\\u064B-\\u065F])`,
+        'g'
+      );
+      if (boundaryRegex.test(result)) {
+        result = result.replace(boundaryRegex, targetTerm);
         replacedAny = true;
       }
     }
@@ -541,6 +733,7 @@ const lastAppliedTextNodeMap = new WeakMap<Node, string>();
 const originalPlaceholderMap = new WeakMap<Element, string>();
 const originalTitleMap = new WeakMap<Element, string>();
 const originalAriaLabelMap = new WeakMap<Element, string>();
+const originalAltMap = new WeakMap<Element, string>();
 let lastGlobalTranslatedLanguage: Language = 'ar';
 
 function shouldSkipDomNode(node: Node): boolean {
@@ -554,7 +747,7 @@ function shouldSkipDomNode(node: Node): boolean {
 
   if (
     el.closest(
-      '[data-quran-preserve="true"], [data-no-dom-translate="true"], [data-i18n-fallback-badge="true"], .font-uthmani, .font-mushaf-uthmani'
+      '[data-quran-preserve="true"], [data-arabic-exempt="true"], [data-no-dom-translate="true"], [data-i18n-fallback-badge="true"], .font-uthmani, .font-mushaf-uthmani'
     )
   ) {
     return true;
@@ -601,10 +794,16 @@ export function applyDomTranslations(language: Language): void {
   if (document.documentElement.dir !== targetDir) {
     document.documentElement.dir = targetDir;
   }
+  const localizedTitle = TRANSLATIONS[language]?.appName;
+  if (localizedTitle && document.title !== localizedTitle) {
+    document.title = localizedTitle;
+  }
 
-  // Apply Latin-Extended friendly font stack for LTR languages (EN, TR)
+  // Apply typography stack matching active script (Latin-Extended for EN/TR, Noto Sans Arabic for Sorani Kurdish)
   if (targetDir === 'ltr') {
     document.body.style.fontFamily = "'Noto Sans', 'Cairo', system-ui, -apple-system, sans-serif";
+  } else if (language === 'ku') {
+    document.body.style.fontFamily = "'Noto Sans Arabic', 'Cairo', system-ui, -apple-system, sans-serif";
   } else {
     document.body.style.fontFamily = '';
   }
@@ -619,12 +818,13 @@ export function applyDomTranslations(language: Language): void {
   }
   lastGlobalTranslatedLanguage = language;
 
-  // 1. Update inner containers with explicit dir attributes (preserving Quran viewers, language selector, & LTR inputs/timers)
+  // 1. Update inner containers with explicit dir attributes (preserving Quran viewers, exempted Arabic texts, language selector, & LTR inputs/timers)
   const dirElements = root.querySelectorAll('[dir]');
   dirElements.forEach((el) => {
     if (el.getAttribute('data-quran-preserve') === 'true') return;
+    if (el.getAttribute('data-arabic-exempt') === 'true') return;
     if (el.getAttribute('data-preserve-dir') === 'true') return;
-    if (el.closest('[data-quran-preserve="true"], [data-no-dom-translate="true"]')) return;
+    if (el.closest('[data-quran-preserve="true"], [data-arabic-exempt="true"], [data-no-dom-translate="true"]')) return;
     if (el.classList.contains('tabular-nums')) return;
     const tag = el.tagName.toLowerCase();
     if (tag === 'input') {
@@ -639,13 +839,14 @@ export function applyDomTranslations(language: Language): void {
   });
 
   // 2. Translate interactive attributes
-  const attrElements = root.querySelectorAll('[placeholder], [title], [aria-label]');
+  const attrElements = root.querySelectorAll('[placeholder], [title], [aria-label], [alt]');
   attrElements.forEach((el) => {
-    if (el.closest('[data-no-dom-translate="true"], [data-quran-preserve="true"]')) return;
+    if (el.closest('[data-no-dom-translate="true"], [data-quran-preserve="true"], [data-arabic-exempt="true"]')) return;
     for (const [attr, map] of [
       ['placeholder', originalPlaceholderMap],
       ['title', originalTitleMap],
-      ['aria-label', originalAriaLabelMap]
+      ['aria-label', originalAriaLabelMap],
+      ['alt', originalAltMap]
     ] as const) {
       const val = el.getAttribute(attr);
       if (val !== null) {

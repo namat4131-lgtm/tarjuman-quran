@@ -20,7 +20,9 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { AlBayanLogo } from '../components/AlBayanLogo';
-import { Theme } from '../types';
+import { Theme, Language } from '../types';
+import { getLanguageDir } from '../utils/i18n';
+import { formatLocalizedUnitCount } from '../utils/pluralI18n';
 import {
   BayanCategory,
   BayanAnswerItem,
@@ -29,13 +31,14 @@ import {
   findVerifiedBayanMatch
 } from '../data/alBayanData';
 import {
-  PERSONAL_FATWA_DISCLAIMER_AR,
-  VERIFIED_SOURCE_REGISTRY
+  getLocalizedSourceRegistry,
+  getPersonalFatwaDisclaimer
 } from '../data/sourceRegistry';
 import { apiUrl } from '../utils/apiBase';
 
 interface AlBayanSectionProps {
   theme: Theme;
+  language?: Language;
   onOpenLibraryBook?: (bookId: string) => void;
 }
 
@@ -70,8 +73,11 @@ interface LocalFallbackBundle {
 const BAYAN_HISTORY_STORAGE_KEY = 'turjuman_albayan_history_v1';
 const BAYAN_CLIENT_TIMEOUT_MS = 50_000;
 
-export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLibraryBook }) => {
+export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, language = 'ar', onOpenLibraryBook }) => {
   const isDark = theme === 'dark';
+  const dir = getLanguageDir(language);
+  const localizedSourceRegistry = useMemo(() => getLocalizedSourceRegistry(language), [language]);
+  const localizedFatwaDisclaimer = useMemo(() => getPersonalFatwaDisclaimer(language), [language]);
 
   // Selected category filter ('all' or one of the 7 required categories)
   const [selectedCategory, setSelectedCategory] = useState<BayanCategory | 'all'>('all');
@@ -234,7 +240,8 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
         signal: controller.signal,
         body: JSON.stringify({
           question: cleanQ,
-          category: selectedCategory === 'all' ? undefined : selectedCategory
+          category: selectedCategory === 'all' ? undefined : selectedCategory,
+          language
         })
       });
 
@@ -284,7 +291,7 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
       // Deterministic local fallback even if AI call timed out / network dropped
       try {
         const localRes = await fetch(
-          apiUrl(`/api/library/smart-search?q=${encodeURIComponent(cleanQ)}`)
+          apiUrl(`/api/library/smart-search?q=${encodeURIComponent(cleanQ)}&lang=${encodeURIComponent(language)}`)
         );
         const localData = await localRes.json().catch(() => null);
         if (localRes.ok && localData?.ok) {
@@ -321,7 +328,7 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
   };
 
   return (
-    <div className="space-y-5 animate-fade-in" dir="rtl">
+    <div className="space-y-5 animate-fade-in" dir={dir}>
       {/* Header & Search / Direct Question Box */}
       <div
         className={`rounded-3xl border p-5 sm:p-6 shadow-lg transition-colors ${
@@ -433,7 +440,7 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
           </label>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-amber-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-amber-500 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="bayan-question-input"
                 type="text"
@@ -441,7 +448,7 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
                 onChange={(e) => setQuestionInput(e.target.value)}
                 data-testid="bayan-question-input"
                 placeholder="اكتب سؤالك الشرعي هنا... (مثال: ما هي أقسام التوحيد؟ أو ما حكم جمع الصلاة للمسافر؟)"
-                className={`w-full rounded-2xl border pr-10 pl-4 py-3 text-xs sm:text-sm font-semibold focus:outline-none transition-colors ${
+                className={`w-full rounded-2xl border ps-10 pe-4 py-3 text-xs sm:text-sm font-semibold focus:outline-none transition-colors ${
                   isDark
                     ? 'bg-black/45 border-white/15 text-neutral-100 placeholder:text-neutral-500 focus:border-amber-500'
                     : 'bg-white border-stone-300 text-stone-900 placeholder:text-stone-400 focus:border-amber-600'
@@ -661,7 +668,7 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
                           <div className="font-extrabold">
                             {q.surahNameAr} — الآية {q.ayahNumber} (Tanzil CC BY 3.0)
                           </div>
-                          <p className="leading-loose">﴿ {q.textUthmani} ﴾</p>
+                          <p data-quran-preserve="true" dir="rtl" className="leading-loose">﴿ {q.textUthmani} ﴾</p>
                         </a>
                       ))}
                     </div>
@@ -677,15 +684,15 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
                             if (onOpenLibraryBook) onOpenLibraryBook(b.id);
                             else window.location.assign(b.cardPath);
                           }}
-                          className={`p-3 rounded-xl border text-right text-xs transition-colors cursor-pointer ${
+                          className={`p-3 rounded-xl border text-start text-xs transition-colors cursor-pointer ${
                             isDark
                               ? 'bg-white/5 border-white/10 hover:border-amber-500/40'
                               : 'bg-white border-stone-200 hover:border-amber-400'
                           }`}
                         >
-                          <div className="font-extrabold truncate">{b.title}</div>
+                          <div data-arabic-exempt="true" className="font-extrabold truncate">{b.title}</div>
                           <div className="text-[11px] opacity-75 mt-0.5">
-                            {b.authorName} · {b.categoryLabelAr}
+                            <span data-arabic-exempt="true">{b.authorName}</span> · <span>{b.categoryLabelAr}</span>
                           </div>
                         </button>
                       ))}
@@ -702,10 +709,10 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
                           }`}
                         >
                           <div className="font-extrabold text-amber-600 dark:text-amber-400">
-                            {h.bookTitleAr} — حديث {h.idInBook}
+                            <span data-arabic-exempt="true">{h.bookTitleAr}</span> — حديث {h.idInBook}
                             {h.gradeLabel ? ` (${h.gradeLabel})` : ''}
                           </div>
-                          <p className="leading-relaxed">{h.excerpt}</p>
+                          <p data-arabic-exempt="true" dir="rtl" className="leading-relaxed">{h.excerpt}</p>
                         </div>
                       ))}
                     </div>
@@ -767,7 +774,7 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
                   <div>
                     <strong className="block mb-0.5">تنبيه مهم — ليس فتوى شرعية:</strong>
-                    <span>{activeAnswer.fatwaDisclaimer || PERSONAL_FATWA_DISCLAIMER_AR}</span>
+                    <span>{activeAnswer.fatwaDisclaimer || localizedFatwaDisclaimer}</span>
                   </div>
                 </div>
               )}
@@ -971,13 +978,13 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
             <button
               type="button"
               onClick={() => setShowSourceRegistry((prev) => !prev)}
-              className="w-full flex items-center justify-between gap-3 text-right cursor-pointer"
+              className="w-full flex items-center justify-between gap-3 text-start cursor-pointer"
             >
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
                 <div>
                   <div className="text-xs sm:text-sm font-extrabold">
-                    سجل المصادر المعتمدة والتراخيص المفتوحة ({VERIFIED_SOURCE_REGISTRY.length} مصادر)
+                    سجل المصادر المعتمدة والتراخيص المفتوحة ({localizedSourceRegistry.length} مصادر)
                   </div>
                   <div className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-stone-600'}`}>
                     المكتبة المحلية (571 كتاباً)، موسوعة الحديث المفتوحة، مشروع تنزيل (CC BY 3.0)، وسجل Sanadset (CC BY 4.0)
@@ -993,7 +1000,7 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
 
             {showSourceRegistry && (
               <div className="mt-4 space-y-2.5 border-t border-amber-500/15 pt-3.5">
-                {VERIFIED_SOURCE_REGISTRY.map((src) => {
+                {localizedSourceRegistry.map((src) => {
                   const isExternal = /^https?:\/\//i.test(src.url);
                   return (
                     <div
@@ -1005,7 +1012,7 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-extrabold">{src.nameAr}</span>
+                        <span className="font-extrabold">{src.name}</span>
                         <span
                           className={`text-[11px] font-bold px-2 py-0.5 rounded-lg border ${
                             src.status === 'registered-not-bundled'
@@ -1017,18 +1024,18 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
                               : 'bg-emerald-50 border-emerald-300 text-emerald-900'
                           }`}
                         >
-                          {src.statusLabelAr}
+                          {src.statusLabel}
                         </span>
                       </div>
                       <div className="text-[11px] opacity-85">
                         <strong>الترخيص:</strong> {src.license}
                       </div>
                       <div className="text-[11px] opacity-85 leading-relaxed">
-                        <strong>الإسناد:</strong> {src.attributionAr}
+                        <strong>الإسناد:</strong> {src.attribution}
                       </div>
-                      {src.noteAr && (
+                      {src.note && (
                         <div className="text-[11px] text-amber-600 dark:text-amber-300 leading-relaxed">
-                          {src.noteAr}
+                          {src.note}
                         </div>
                       )}
                       {isExternal && (
@@ -1069,7 +1076,7 @@ export const AlBayanSection: React.FC<AlBayanSectionProps> = ({ theme, onOpenLib
                   isDark ? 'text-neutral-400' : 'text-stone-500'
                 }`}
               >
-                {displayedBankQuestions.length} مسألة
+                {formatLocalizedUnitCount(displayedBankQuestions.length, 'topic', language)}
               </span>
             </div>
 
