@@ -2631,24 +2631,6 @@
       "pending_files": []
     },
     {
-      "book_id": "book-ibn-taymiyyah-9",
-      "title": "مختصر الصارم المسلول على شاتم الرسول ﷺ",
-      "authorName": "شيخ الإسلام ابن تيمية – أحمد بن عبد الحليم بن عبد السلام الحراني (ت 728هـ)",
-      "repo": "tarjuman-library-1",
-      "status": "fully_linked",
-      "files": [
-        {
-          "part_label": "52697",
-          "file_name": "52697.pdf",
-          "uploaded_path": "52697.pdf",
-          "size_bytes": 4102512,
-          "post_id": "705",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/52697.pdf"
-        }
-      ],
-      "pending_files": []
-    },
-    {
       "book_id": "book-ibn-taymiyyah-11",
       "title": "رفع الملام عن الأئمة الأعلام",
       "authorName": "شيخ الإسلام ابن تيمية – أحمد بن عبد الحليم بن عبد السلام الحراني (ت 728هـ)",
@@ -7290,6 +7272,59 @@
         }
       ],
       "pending_files": []
+    },
+    {
+      "book_id": "book-ibn-taymiyyah-10",
+      "files": [
+        {
+          "part_label": "52697",
+          "file_name": "52697.pdf",
+          "uploaded_path": "52697.pdf",
+          "size_bytes": 4102512,
+          "post_id": "705",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/52697.pdf"
+        }
+      ]
+    },
+    {
+      "book_id": "book-al-dhahabi-3",
+      "files": [
+        {
+          "part_label": "المقدمة",
+          "file_name": "العبر- المقدمة-1.pdf",
+          "uploaded_path": "العبر- المقدمة-1.pdf",
+          "size_bytes": 557213,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1-%20%D8%A7%D9%84%D9%85%D9%82%D8%AF%D9%85%D8%A9-1.pdf"
+        },
+        {
+          "part_label": "المجلد الأول",
+          "file_name": "العبر 1.pdf",
+          "uploaded_path": "العبر 1.pdf",
+          "size_bytes": 7741267,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%201.pdf"
+        },
+        {
+          "part_label": "المجلد الثاني",
+          "file_name": "العبر 2.pdf",
+          "uploaded_path": "العبر 2.pdf",
+          "size_bytes": 8287872,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%202.pdf"
+        },
+        {
+          "part_label": "المجلد الثالث",
+          "file_name": "العبر 3.pdf",
+          "uploaded_path": "العبر 3.pdf",
+          "size_bytes": 7507419,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%203.pdf"
+        },
+        {
+          "part_label": "المجلد الرابع",
+          "file_name": "العبر 4.pdf",
+          "uploaded_path": "العبر 4.pdf",
+          "size_bytes": 4055911,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%204.pdf"
+        }
+      ]
     }
   ],
   "pending_phone_job": [

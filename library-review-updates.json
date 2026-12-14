@@ -152,6 +152,17 @@
       ],
       "bio": "",
       "cardColorHex": "#1C3D7A"
+    },
+    {
+      "id": "muhammad-ibn-ali-al-bali",
+      "name": "محمد بن علي البعلي",
+      "shortName": "محمد بن علي البعلي",
+      "specialties": [
+        "العقيدة والتوحيد",
+        "الفقه الحنبلي"
+      ],
+      "bio": "محمد بن علي البعلي الحنبلي، صاحب مختصر اقتضاء الصراط المستقيم ومختصر الصارم المسلول.",
+      "cardColorHex": "#06684E"
     }
   ],
   "updates": [
@@ -1004,17 +1015,6 @@
       "primaryCategory": "history-tarajim"
     },
     {
-      "id": "book-unknown-125",
-      "needsReview": true,
-      "evidence": {
-        "title": "من الغلاف السابق؛ لا صفحة عنوان في الصفحات 1-8 (صفحة حقوق 1410هـ/1990م ثم المتن مباشرة من ص3)",
-        "author": "لا نسبة في الصفحات 1-8؛ المتن رد على رسالة في مسألة الإقامة ببلد استولت عليه العساكر وترك الهجرة",
-        "category": "رد على شبهات ورسالة مخالفة"
-      },
-      "notes": "مرشح غير مثبت: book-hamad-ibn-atiq-3 «رسالة الدفاع عن أهل السنة والاتباع» لحمد بن عتيق في الفهرس؛ العنوان متقارب والموضوع نجدّي، لكن لا إثبات داخلي فلا نسبة ولا دمج.",
-      "remainingReason": "لا اسم مؤلف ولا مقدمة ناسبة في الصفحات الثماني الأولى."
-    },
-    {
       "id": "book-unknown-126",
       "needsReview": false,
       "evidence": {
@@ -1198,17 +1198,6 @@
       "duplicateOf": "book-abd-al-rahman-ibn-hasan-12"
     },
     {
-      "id": "book-unknown-138",
-      "needsReview": true,
-      "evidence": {
-        "title": "unverified",
-        "author": "unverified",
-        "category": "current"
-      },
-      "notes": "أُبقي العنوان والقسم الحاليين دون إثبات.",
-      "remainingReason": "لا ملفات ولا صور غلاف ولا تعليقات في الدفعة، والعنوان عام؛ يوجد في الفهرس كتاب بنفس العنوان لعبد الله بن عبد الرحمن أبا بطين لكن لا دليل أن هذه النسخة له، فيلزم فحص الملف أو الغلاف لتحديد المؤلف."
-    },
-    {
       "id": "book-unknown-139",
       "needsReview": false,
       "evidence": {
@@ -1347,19 +1336,6 @@
       "duplicateOf": "book-sulayman-ibn-abdullah-2"
     },
     {
-      "id": "book-unknown-149",
-      "needsReview": false,
-      "evidence": {
-        "author": "cover",
-        "category": "title",
-        "title": "cover"
-      },
-      "notes": "صفحة العنوان: مجموع ثلاث رسائل لسليمان بن عبد الله بن محمد بن عبد الوهاب. رسالتا أوثق عرى الإيمان (book-sulayman-ibn-abdullah-1) والدلائل (book-sulayman-ibn-abdullah-3) موجودتان منفصلتين في الفهرس، لكن هذا المجموع بفتيا السفر ليس نفس عمل واحد منهما فلم يُعدّ مكرراً.",
-      "title": "أوثق عرى الإيمان والدلائل في حكم موالاة أهل الإشراك وفتيا في حكم السفر إلى بلاد الشرك",
-      "authorName": "سليمان بن عبد الله بن محمد بن عبد الوهاب",
-      "authorId": null
-    },
-    {
       "id": "book-unknown-15",
       "needsReview": false,
       "evidence": {
@@ -1413,18 +1389,6 @@
       "authorName": "سعد بن حمد بن عتيق",
       "primaryCategory": "fatawa-masail",
       "duplicateOf": "book-sad-ibn-atiq-1"
-    },
-    {
-      "id": "book-unknown-153",
-      "needsReview": true,
-      "evidence": {
-        "title": "صفحة العنوان الداخلية (ص5) والغلاف: «حجة التحريض على النهي عن الذبح عند ال...» والكلمة الأخيرة غير حاسمة بالدقة الحالية (153px)؛ «المريض» هي القراءة الموافقة لعنوان الفهرس",
-        "author": "سطر «تأليف» على صفحة العنوان غير مقروء حتى بعد التكبير، والمتن يبدأ مباشرة (الطبعة الأولى 1410هـ) بلا مقدمة ناسبة في الصفحات 1-8",
-        "category": "النهي عن الذبح لغير الله/عند القبور ونحوه من مسائل التوحيد"
-      },
-      "notes": "مرشح تكرار قوي: book-sad-ibn-atiq-2 «حجة التحريض على النهي عن الذبح عند المريض» لسعد بن حمد بن عتيق في الفهرس، وسلسلة عيون الرسائل والمسائل؛ لكن المؤلف لم يُقرأ من النسخة فلا دمج إلا بصورة أوضح لصفحة العنوان.",
-      "title": "حجة التحريض على النهي عن الذبح عند المريض",
-      "remainingReason": "اسم المؤلف غير مقروء بالدقة الحالية."
     },
     {
       "id": "book-unknown-154",
@@ -1592,20 +1556,6 @@
       "duplicateOf": "book-al-shawkani-16"
     },
     {
-      "id": "book-unknown-165",
-      "needsReview": false,
-      "evidence": {
-        "title": "cover",
-        "author": "cover",
-        "category": "title"
-      },
-      "notes": "الغلاف: تأليف حمد بن ناصر بن عثمان آل معمر، تقديم عبد الله بن عبد المحسن التركي، تحقيق عبد الرحمن بن عبد الله التركي. نفس العمل بعنوانه الكامل في الفهرس (ويوجد أيضاً «الفواكه العذاب في الرد على من لم يحكم السنة والكتاب» للمؤلف نفسه وهو عمل آخر). الملفان المدمجان نسختان من العمل نفسه على الأرجح. القسم صُحّح من الزهد إلى العقيدة والتوحيد.",
-      "title": "الفواكه العذاب في معتقد الشيخ محمد بن عبد الوهاب في الصفات",
-      "authorName": "حمد بن ناصر بن عثمان آل معمر",
-      "primaryCategory": "aqeedah-tawheed",
-      "duplicateOf": "book-hamad-ibn-muammar-3"
-    },
-    {
       "id": "book-unknown-166",
       "needsReview": false,
       "evidence": {
@@ -1745,14 +1695,11 @@
     },
     {
       "id": "book-unknown-175",
-      "needsReview": true,
-      "evidence": {
-        "title": "filename",
-        "author": "unverified",
-        "category": "title"
-      },
-      "notes": "في الفهرس «الفصول في الأصول عن الأئمة الفحول» للكرجي، وهو عنوان فرعي مختلف، فلا يثبت أنه نفس العمل ولا ينسب للكرجي دون دليل.",
-      "remainingReason": "لا ملف ولا غلاف ولا تعليق؛ المؤلف غير مثبت."
+      "title": "القطوف المجموعة من كتاب الفصول في الأصول",
+      "authorId": "al-karaji",
+      "authorName": "الكرجي",
+      "primaryCategory": "sunnah-itiqad",
+      "needsReview": false
     },
     {
       "id": "book-unknown-176",
@@ -2741,39 +2688,6 @@
       "authorId": "mhmd-shms-alhq-alzym-abady"
     },
     {
-      "id": "book-unknown-81",
-      "needsReview": true,
-      "evidence": {
-        "title": "unverified",
-        "author": "unverified",
-        "category": "current"
-      },
-      "notes": "أبقيت العنوان والقسم الحاليين كما هما لتعذر أي دليل.",
-      "remainingReason": "لا ملف مرفق ولا غلاف ولا تعليق ولا نص؛ اسم الملف رقمي (37904.pdf) فلا يمكن إثبات العنوان أو المؤلف أو القسم"
-    },
-    {
-      "id": "book-unknown-82",
-      "needsReview": true,
-      "evidence": {
-        "title": "unverified",
-        "author": "unverified",
-        "category": "current"
-      },
-      "notes": "أبقي العنوان المؤقت والقسم الحالي كما هما لعدم وجود أي دليل.",
-      "remainingReason": "لا ملف ولا غلاف ولا تعليق ولا نص؛ العنوان والمؤلف والقسم كلها غير مثبتة."
-    },
-    {
-      "id": "book-unknown-83",
-      "needsReview": true,
-      "evidence": {
-        "title": "unverified",
-        "author": "unverified",
-        "category": "current"
-      },
-      "notes": "أُبقي العنوان والقسم الحاليين كما هما لتعذر الفحص.",
-      "remainingReason": "لا ملفات ولا صور غلاف ولا نص ولا تعليق؛ اسم الملف رقمي فقط، فلا يمكن إثبات العنوان أو المؤلف أو القسم"
-    },
-    {
       "id": "book-unknown-84",
       "needsReview": false,
       "evidence": {
@@ -3100,6 +3014,86 @@
       "needsReview": false,
       "duplicateOf": "book-sulayman-ibn-abdullah-7",
       "notes": "مجموعة رسائل في التوحيد والإيمان (8 كتب) هي محتوى ملف مؤلفات الشيخ محمد بن عبد الوهاب القسم الأول المرفق على book-sulayman-ibn-abdullah-7."
+    },
+    {
+      "id": "book-ibn-taymiyyah-10",
+      "authorId": "muhammad-ibn-ali-al-bali",
+      "authorName": "محمد بن علي البعلي",
+      "primaryCategory": "aqeedah-tawheed",
+      "needsReview": false
+    },
+    {
+      "id": "book-al-shawkani-18",
+      "title": "دالية الشوكاني إلى الإمام سعود وعلماء الدرعية",
+      "primaryCategory": "arabic-adab",
+      "needsReview": false
+    },
+    {
+      "id": "book-imam-ahmad-11",
+      "authorId": "abu-bakr-al-khallal",
+      "authorName": "الخلال",
+      "primaryCategory": "fiqh-hanbali",
+      "needsReview": false
+    },
+    {
+      "id": "book-imam-al-bukhari-1",
+      "title": "صحيح البخاري (تحقيق محمد زهير الناصر)",
+      "needsReview": false
+    },
+    {
+      "id": "book-sulayman-ibn-abdullah-3",
+      "primaryCategory": "aqeedah-tawheed",
+      "needsReview": false
+    },
+    {
+      "id": "book-hamad-ibn-atiq-3",
+      "primaryCategory": "rudud-munazarat",
+      "needsReview": false
+    },
+    {
+      "id": "book-aba-butayn-1",
+      "primaryCategory": "fatawa-masail",
+      "needsReview": false
+    },
+    {
+      "id": "book-hamad-ibn-muammar-1",
+      "primaryCategory": "rudud-munazarat",
+      "needsReview": false
+    },
+    {
+      "id": "book-al-ajurri-5",
+      "primaryCategory": "sunnah-itiqad",
+      "needsReview": false
+    },
+    {
+      "id": "book-ishaq-ibn-abd-al-rahman-1",
+      "primaryCategory": "rudud-munazarat",
+      "needsReview": false
+    },
+    {
+      "id": "book-sulayman-ibn-sahman-8",
+      "primaryCategory": "sunnah-itiqad",
+      "needsReview": false
+    },
+    {
+      "id": "book-nasir-al-fahd-3",
+      "primaryCategory": "aqeedah-tawheed",
+      "needsReview": false
+    },
+    {
+      "id": "book-nasir-al-fahd-7",
+      "primaryCategory": "rudud-munazarat",
+      "needsReview": false
+    },
+    {
+      "id": "book-nasir-al-fahd-9",
+      "primaryCategory": "fatawa-masail",
+      "needsReview": false
+    },
+    {
+      "id": "book-nasir-al-fahd-11",
+      "primaryCategory": "hadith-sciences",
+      "needsReview": false
     }
   ]
 }

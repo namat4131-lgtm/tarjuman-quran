@@ -5777,8 +5777,8 @@
       "id": "book-imam-ahmad-11",
       "title": "أحكام أهل الملل - الجامع لمسائل الإمام أحمد بن حنبل",
       "alternativeTitles": [],
-      "authorId": "imam-ahmad",
-      "authorName": "الإمام أحمد بن حنبل",
+      "authorId": "abu-bakr-al-khallal",
+      "authorName": "الخلال",
       "primaryCategory": "fiqh-hanbali",
       "secondaryCategories": [],
       "summary": "كتاب «أحكام أهل الملل - الجامع لمسائل الإمام أحمد بن حنبل» من مؤلفات الإمام أحمد بن حنبل، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
@@ -7502,32 +7502,6 @@
         "تصنيف مؤقت بلا دليل من العنوان"
       ],
       "_repo": "tarjuman-library-5"
-    },
-    {
-      "id": "book-imam-al-bukhari-6",
-      "title": "صحيح البخاري (تحقيق محمد زهير الناصر)",
-      "alternativeTitles": [],
-      "authorId": "imam-al-bukhari",
-      "authorName": "الإمام البخاري",
-      "primaryCategory": "hadith-sciences",
-      "secondaryCategories": [],
-      "summary": "كتاب «صحيح البخاري (تحقيق محمد زهير الناصر)» من مؤلفات الإمام البخاري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-imam-al-bukhari-6-v-1",
-          "number": "1",
-          "title": "صحيح البخاري (تحقيق محمد زهير الناصر) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [],
-      "_repo": "tarjuman-library-6"
     },
     {
       "id": "book-unknown-17",
@@ -13162,96 +13136,6 @@
       "_repo": "tarjuman-library-5"
     },
     {
-      "id": "book-unknown-81",
-      "title": "كتاب (ملف: 37904.pdf)",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب (ملف: 37904.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-81-v-1",
-          "number": "1",
-          "title": "كتاب (ملف: 37904.pdf) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "اسم ملف رمزي/رقمي بلا عنوان",
-        "المؤلف غير مذكور في التعليق أو اسم الملف",
-        "تصنيف مؤقت بلا دليل من العنوان"
-      ],
-      "_repo": "tarjuman-library-4"
-    },
-    {
-      "id": "book-unknown-82",
-      "title": "كتاب (ملف: 61667.pdf)",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب (ملف: 61667.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-82-v-1",
-          "number": "1",
-          "title": "كتاب (ملف: 61667.pdf) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "اسم ملف رمزي/رقمي بلا عنوان",
-        "المؤلف غير مذكور في التعليق أو اسم الملف",
-        "تصنيف مؤقت بلا دليل من العنوان"
-      ],
-      "_repo": "tarjuman-library-4"
-    },
-    {
-      "id": "book-unknown-83",
-      "title": "كتاب (ملف: 45891.pdf)",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب (ملف: 45891.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-83-v-1",
-          "number": "1",
-          "title": "كتاب (ملف: 45891.pdf) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "اسم ملف رمزي/رقمي بلا عنوان",
-        "المؤلف غير مذكور في التعليق أو اسم الملف",
-        "تصنيف مؤقت بلا دليل من العنوان"
-      ],
-      "_repo": "tarjuman-library-5"
-    },
-    {
       "id": "book-unknown-84",
       "title": "كتاب متعدد المجلدات (رمز الملف: gkt)",
       "alternativeTitles": [],
@@ -17215,49 +17099,6 @@
       "_repo": "tarjuman-library-5"
     },
     {
-      "id": "book-unknown-125",
-      "title": "الدفاع عن أهل السنة",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "rudud-munazarat",
-      "secondaryCategories": [],
-      "summary": "كتاب «الدفاع عن أهل السنة» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-125-v-1",
-          "number": "1",
-          "title": "الدفاع عن أهل السنة (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%81%D8%A7%D8%B9%20%D8%B9%D9%86%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%B3%D9%86%D8%A9.pdf",
-          "pdfFileName": "الدفاع عن أهل السنة.pdf",
-          "pdfAttachmentId": "book-unknown-125-pdf-1",
-          "fileSizeBytes": 802615
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-125-pdf-1",
-          "fileName": "الدفاع عن أهل السنة.pdf",
-          "originalName": "الدفاع عن أهل السنة.pdf",
-          "fileSizeBytes": 802615,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%81%D8%A7%D8%B9%20%D8%B9%D9%86%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%B3%D9%86%D8%A9.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف"
-      ],
-      "_repo": "tarjuman-library-5"
-    },
-    {
       "id": "book-unknown-126",
       "title": "هداية الطريق",
       "alternativeTitles": [],
@@ -17826,35 +17667,6 @@
       "_repo": "tarjuman-library-6"
     },
     {
-      "id": "book-unknown-138",
-      "title": "مجموع الفتاوى والرسائل",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "fatawa-masail",
-      "secondaryCategories": [],
-      "summary": "كتاب «مجموع الفتاوى والرسائل» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-138-v-1",
-          "number": "1",
-          "title": "مجموع الفتاوى والرسائل (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف",
-        "يوجد كتاب بنفس العنوان في الفهرس الحالي (طبعة/نسخة أخرى غالباً)"
-      ],
-      "_repo": "tarjuman-library-4"
-    },
-    {
       "id": "book-unknown-139",
       "title": "تأسيس التقديس",
       "alternativeTitles": [],
@@ -18371,50 +18183,6 @@
       "_repo": "tarjuman-library-5"
     },
     {
-      "id": "book-unknown-149",
-      "title": "الدلائل في حكم موالاة أهل الإشراك",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «الدلائل في حكم موالاة أهل الإشراك» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-149-v-1",
-          "number": "1",
-          "title": "الدلائل في حكم موالاة أهل الإشراك (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%84%D8%A7%D8%A6%D9%84_%D9%81%D9%8A_%D8%AD%D9%83%D9%85_%D9%85%D9%88%D8%A7%D9%84%D8%A7%D8%A9_%D8%A3%D9%87%D9%84_%D8%A7%D9%84%D8%A5%D8%B4%D8%B1%D8%A7%D9%83.pdf",
-          "pdfFileName": "الدلائل_في_حكم_موالاة_أهل_الإشراك.pdf",
-          "pdfAttachmentId": "book-unknown-149-pdf-1",
-          "fileSizeBytes": 1060424
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-149-pdf-1",
-          "fileName": "الدلائل_في_حكم_موالاة_أهل_الإشراك.pdf",
-          "originalName": "الدلائل_في_حكم_موالاة_أهل_الإشراك.pdf",
-          "fileSizeBytes": 1060424,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%84%D8%A7%D8%A6%D9%84_%D9%81%D9%8A_%D8%AD%D9%83%D9%85_%D9%85%D9%88%D8%A7%D9%84%D8%A7%D8%A9_%D8%A3%D9%87%D9%84_%D8%A7%D9%84%D8%A5%D8%B4%D8%B1%D8%A7%D9%83.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف",
-        "يوجد كتاب بنفس العنوان في الفهرس الحالي (طبعة/نسخة أخرى غالباً)"
-      ],
-      "_repo": "tarjuman-library-5"
-    },
-    {
       "id": "book-unknown-150",
       "title": "تيسير العزيز الحميد",
       "alternativeTitles": [],
@@ -18531,50 +18299,6 @@
         "تصنيف مؤقت بلا دليل من العنوان"
       ],
       "_repo": "tarjuman-library-4"
-    },
-    {
-      "id": "book-unknown-153",
-      "title": "حجة التحريض",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «حجة التحريض» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-153-v-1",
-          "number": "1",
-          "title": "حجة التحريض (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%AD%D8%AC%D8%A9%20%D8%A7%D9%84%D8%AA%D8%AD%D8%B1%D9%8A%D8%B6.pdf",
-          "pdfFileName": "حجة التحريض.pdf",
-          "pdfAttachmentId": "book-unknown-153-pdf-1",
-          "fileSizeBytes": 1259618
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-153-pdf-1",
-          "fileName": "حجة التحريض.pdf",
-          "originalName": "حجة التحريض.pdf",
-          "fileSizeBytes": 1259618,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%AD%D8%AC%D8%A9%20%D8%A7%D9%84%D8%AA%D8%AD%D8%B1%D9%8A%D8%B6.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف",
-        "تصنيف مؤقت بلا دليل من العنوان"
-      ],
-      "_repo": "tarjuman-library-5"
     },
     {
       "id": "book-unknown-154",
@@ -18705,7 +18429,7 @@
     },
     {
       "id": "book-al-shawkani-18",
-      "title": "دالية الشوكاني",
+      "title": "دالية الشوكاني إلى الإمام سعود وعلماء الدرعية",
       "alternativeTitles": [],
       "authorId": "al-shawkani",
       "authorName": "الشوكاني",
@@ -19186,70 +18910,6 @@
         "تصنيف مؤقت بلا دليل من العنوان"
       ],
       "_repo": "tarjuman-library-5"
-    },
-    {
-      "id": "book-unknown-165",
-      "title": "الفواكه العذاب",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "zuhd-raqaiq",
-      "secondaryCategories": [],
-      "summary": "كتاب «الفواكه العذاب» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 2,
-      "volumesCountLabel": "مجلدان",
-      "volumes": [
-        {
-          "id": "book-unknown-165-v-1",
-          "number": "1",
-          "title": "الفواكه العذاب – نسخة 1",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/el%20fawakih%20el%203idhad.pdf",
-          "pdfFileName": "el fawakih el 3idhad.pdf",
-          "pdfAttachmentId": "book-unknown-165-pdf-1",
-          "fileSizeBytes": 4083686
-        },
-        {
-          "id": "book-unknown-165-v-2",
-          "number": "2",
-          "title": "الفواكه العذاب – نسخة 2",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%81%D9%88%D8%A7%D9%83%D9%87%20%D8%A7%D9%84%D8%B9%D8%B0%D8%A7%D8%A8.pdf",
-          "pdfFileName": "الفواكه العذاب.pdf",
-          "pdfAttachmentId": "book-unknown-165-pdf-2",
-          "fileSizeBytes": 1713204
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-165-pdf-1",
-          "fileName": "el fawakih el 3idhad.pdf",
-          "originalName": "el fawakih el 3idhad.pdf",
-          "fileSizeBytes": 4083686,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/el%20fawakih%20el%203idhad.pdf",
-          "volumeNumber": "نسخة 1",
-          "volumeTitle": "نسخة 1",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        },
-        {
-          "id": "book-unknown-165-pdf-2",
-          "fileName": "الفواكه العذاب.pdf",
-          "originalName": "الفواكه العذاب.pdf",
-          "fileSizeBytes": 1713204,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%81%D9%88%D8%A7%D9%83%D9%87%20%D8%A7%D9%84%D8%B9%D8%B0%D8%A7%D8%A8.pdf",
-          "volumeNumber": "نسخة 2",
-          "volumeTitle": "نسخة 2",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف",
-        "دُمجت مجموعات بنفس العنوان والمؤلف (نسخ/أجزاء متصلة)"
-      ],
-      "_repo": "tarjuman-library-4"
     },
     {
       "id": "book-unknown-166",
@@ -19808,11 +19468,11 @@
     },
     {
       "id": "book-unknown-175",
-      "title": "الفصول في الأصول إلزاما لذوي البدع",
+      "title": "القطوف المجموعة من كتاب الفصول في الأصول",
       "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "rudud-munazarat",
+      "authorId": "al-karaji",
+      "authorName": "الكرجي",
+      "primaryCategory": "sunnah-itiqad",
       "secondaryCategories": [],
       "summary": "كتاب «الفصول في الأصول إلزاما لذوي البدع» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
       "volumesCount": 1,
@@ -19827,7 +19487,7 @@
       ],
       "pdfAttachments": [],
       "status": "awaiting-pdf",
-      "needsReview": true,
+      "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "_reviewReasons": [
         "المؤلف غير مذكور في التعليق أو اسم الملف"

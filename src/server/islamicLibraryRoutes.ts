@@ -57,7 +57,7 @@ interface UploadSessionMeta {
 }
 
 const DB_SCHEMA_VERSION = 2;
-const LIBRARY_PATCHES_VERSION = 9;
+const LIBRARY_PATCHES_VERSION = 10;
 const DATA_ROOT = path.resolve(process.cwd(), 'data');
 const LIBRARY_DB_FILE = path.join(DATA_ROOT, 'islamicLibrary.json');
 const LIBRARY_PDF_DIR = path.join(DATA_ROOT, 'library-pdfs');
@@ -104,7 +104,27 @@ const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
   'book-abd-al-rahman-al-dawsari-4',
   'book-aba-butayn-3',
   'book-yaqwb-alfswy-1',
-  'book-unknown-140'
+  'book-unknown-140',
+  'book-muhammad-ibn-nasr-al-marwazi-3',
+  'book-hafiz-al-hakami-2',
+  'book-al-tabari-4',
+  'book-al-tabari-6',
+  'book-yahya-ibn-main-1',
+  'book-ibn-waddah-1',
+  'book-al-shawkani-6',
+  'book-unverified-attribution-group-2',
+  'book-imam-al-bukhari-6',
+  'book-al-karaji-1',
+  'book-al-nawawi-1',
+  'book-unknown-83',
+  'book-unknown-81',
+  'book-unknown-82',
+  'book-unknown-149',
+  'book-unknown-153',
+  'book-unknown-125',
+  'book-unknown-138',
+  'book-hamad-ibn-muammar-3',
+  'book-unknown-165'
 ]);
 
 const REMOVED_WAHHAB_NORM_TITLES = new Set([

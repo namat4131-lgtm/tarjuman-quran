@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-14T08:29:21.118Z",
+  "updatedAt": "2026-12-14T09:17:00.864Z",
   "books": [
     {
       "id": "book-ibn-abi-yala-1",
@@ -6319,31 +6319,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-muhammad-ibn-nasr-al-marwazi-3",
-      "title": "كتاب الصيام (المروزي)",
-      "alternativeTitles": [],
-      "authorId": "muhammad-ibn-nasr-al-marwazi",
-      "authorName": "الإمام أبو عبد الله محمد بن نصر المروزي (وأبو بكر المروزي وفق القائمة)",
-      "primaryCategory": "fiqh-comparative-usul",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب الصيام (المروزي)» من مؤلفات الإمام أبو عبد الله محمد بن نصر المروزي (وأبو بكر المروزي وفق القائمة)، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-muhammad-ibn-nasr-al-marwazi-3-v-1",
-          "number": "1",
-          "title": "كتاب الصيام (المروزي) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "reviewNote": "ورد في القسم ٢٤ تحت أبي بكر المروزي مع التنبيه: «يُراجع ضبط نسبة المؤلف».",
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-ibn-taymiyyah-1",
       "title": "مجموع الفتاوى",
       "alternativeTitles": [],
@@ -7837,24 +7812,14 @@
         "aqeedah-tawheed"
       ],
       "summary": "كتاب «مختصر الصارم المسلول على شاتم الرسول ﷺ» من مؤلفات شيخ الإسلام ابن تيمية – أحمد بن عبد الحليم بن عبد السلام الحراني (ت 728هـ)، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 2,
-      "volumesCountLabel": "مجلدان",
+      "volumesCount": 1,
+      "volumesCountLabel": "مجلد واحد",
       "volumes": [
         {
           "id": "book-ibn-taymiyyah-9-v-1",
           "number": "1",
           "title": "مختصر الصارم المسلول على شاتم الرسول ﷺ — المجلد 1",
-          "description": "الملف: 52697.pdf",
-          "pdfAttachmentId": "book-ibn-taymiyyah-9-pdf-1",
-          "pdfFileName": "52697.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/52697.pdf",
-          "fileSizeBytes": 4102512,
-          "status": "pdf-attached"
-        },
-        {
-          "id": "book-ibn-taymiyyah-9-v-2",
-          "number": "2",
-          "title": "مختصر الصارم المسلول على شاتم الرسول ﷺ — المجلد 2",
+          "description": "الملف: msmsr.pdf",
           "pdfAttachmentId": "book-ibn-taymiyyah-79-pdf-1",
           "pdfFileName": "msmsr.pdf",
           "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/msmsr.pdf",
@@ -7863,16 +7828,6 @@
         }
       ],
       "pdfAttachments": [
-        {
-          "id": "book-ibn-taymiyyah-9-pdf-1",
-          "fileName": "52697.pdf",
-          "originalName": "52697.pdf",
-          "fileSizeBytes": 4102512,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/52697.pdf",
-          "volumeNumber": "52697",
-          "volumeTitle": "52697",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        },
         {
           "id": "book-ibn-taymiyyah-79-pdf-1",
           "fileName": "msmsr.pdf",
@@ -7886,14 +7841,14 @@
       ],
       "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-ibn-taymiyyah-10",
       "title": "المنهج القويم في اختصار اقتضاء الصراط المستقيم",
       "alternativeTitles": [],
-      "authorId": "ibn-taymiyyah",
-      "authorName": "شيخ الإسلام ابن تيمية – أحمد بن عبد الحليم بن عبد السلام الحراني (ت 728هـ)",
+      "authorId": "muhammad-ibn-ali-al-bali",
+      "authorName": "محمد بن علي البعلي",
       "primaryCategory": "aqeedah-tawheed",
       "secondaryCategories": [
         "sunnah-itiqad"
@@ -7905,14 +7860,30 @@
         {
           "id": "book-ibn-taymiyyah-10-v-1",
           "number": "1",
-          "title": "المنهج القويم في اختصار اقتضاء الصراط المستقيم (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "description": "الملف: 52697.pdf",
+          "pdfAttachmentId": "book-ibn-taymiyyah-10-pdf-1",
+          "pdfFileName": "52697.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/52697.pdf",
+          "fileSizeBytes": 4102512,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-taymiyyah-10-pdf-1",
+          "fileName": "52697.pdf",
+          "originalName": "52697.pdf",
+          "fileSizeBytes": 4102512,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-1/main/52697.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-08T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-ibn-taymiyyah-11",
@@ -12427,20 +12398,120 @@
       "primaryCategory": "history-tarajim",
       "secondaryCategories": [],
       "summary": "كتاب «العبر في خبر من غبر» من مؤلفات الإمام الحافظ شمس الدين محمد بن أحمد بن عثمان الذهبي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 5,
+      "volumesCountLabel": "5 أجزاء / مجلدات",
       "volumes": [
         {
           "id": "book-al-dhahabi-3-v-1",
           "number": "1",
-          "title": "العبر في خبر من غبر (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "المقدمة",
+          "description": "الملف: العبر- المقدمة-1.pdf",
+          "pdfAttachmentId": "book-al-dhahabi-3-pdf-1",
+          "pdfFileName": "العبر- المقدمة-1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1-%20%D8%A7%D9%84%D9%85%D9%82%D8%AF%D9%85%D8%A9-1.pdf",
+          "fileSizeBytes": 557213,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-al-dhahabi-3-v-2",
+          "number": "2",
+          "title": "المجلد الأول",
+          "description": "الملف: العبر 1.pdf",
+          "pdfAttachmentId": "book-al-dhahabi-3-pdf-2",
+          "pdfFileName": "العبر 1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%201.pdf",
+          "fileSizeBytes": 7741267,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-al-dhahabi-3-v-3",
+          "number": "3",
+          "title": "المجلد الثاني",
+          "description": "الملف: العبر 2.pdf",
+          "pdfAttachmentId": "book-al-dhahabi-3-pdf-3",
+          "pdfFileName": "العبر 2.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%202.pdf",
+          "fileSizeBytes": 8287872,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-al-dhahabi-3-v-4",
+          "number": "4",
+          "title": "المجلد الثالث",
+          "description": "الملف: العبر 3.pdf",
+          "pdfAttachmentId": "book-al-dhahabi-3-pdf-4",
+          "pdfFileName": "العبر 3.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%203.pdf",
+          "fileSizeBytes": 7507419,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-al-dhahabi-3-v-5",
+          "number": "5",
+          "title": "المجلد الرابع",
+          "description": "الملف: العبر 4.pdf",
+          "pdfAttachmentId": "book-al-dhahabi-3-pdf-5",
+          "pdfFileName": "العبر 4.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%204.pdf",
+          "fileSizeBytes": 4055911,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-al-dhahabi-3-pdf-1",
+          "fileName": "العبر- المقدمة-1.pdf",
+          "originalName": "العبر- المقدمة-1.pdf",
+          "fileSizeBytes": 557213,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1-%20%D8%A7%D9%84%D9%85%D9%82%D8%AF%D9%85%D8%A9-1.pdf",
+          "volumeNumber": "المقدمة",
+          "volumeTitle": "المقدمة",
+          "uploadedAt": "2026-12-14T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-dhahabi-3-pdf-2",
+          "fileName": "العبر 1.pdf",
+          "originalName": "العبر 1.pdf",
+          "fileSizeBytes": 7741267,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%201.pdf",
+          "volumeNumber": "المجلد الأول",
+          "volumeTitle": "المجلد الأول",
+          "uploadedAt": "2026-12-14T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-dhahabi-3-pdf-3",
+          "fileName": "العبر 2.pdf",
+          "originalName": "العبر 2.pdf",
+          "fileSizeBytes": 8287872,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%202.pdf",
+          "volumeNumber": "المجلد الثاني",
+          "volumeTitle": "المجلد الثاني",
+          "uploadedAt": "2026-12-14T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-dhahabi-3-pdf-4",
+          "fileName": "العبر 3.pdf",
+          "originalName": "العبر 3.pdf",
+          "fileSizeBytes": 7507419,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%203.pdf",
+          "volumeNumber": "المجلد الثالث",
+          "volumeTitle": "المجلد الثالث",
+          "uploadedAt": "2026-12-14T00:00:00.000Z"
+        },
+        {
+          "id": "book-al-dhahabi-3-pdf-5",
+          "fileName": "العبر 4.pdf",
+          "originalName": "العبر 4.pdf",
+          "fileSizeBytes": 4055911,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%B9%D8%A8%D8%B1%204.pdf",
+          "volumeNumber": "المجلد الرابع",
+          "volumeTitle": "المجلد الرابع",
+          "uploadedAt": "2026-12-14T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-al-dhahabi-4",
@@ -14539,32 +14610,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-al-tabari-4",
-      "title": "صريح السنة",
-      "alternativeTitles": [],
-      "authorId": "al-tabari",
-      "authorName": "الإمام أبو جعفر محمد بن جرير بن يزيد بن كثير الطبري",
-      "primaryCategory": "sunnah-itiqad",
-      "secondaryCategories": [
-        "aqeedah-tawheed"
-      ],
-      "summary": "كتاب «صريح السنة» من مؤلفات الإمام أبو جعفر محمد بن جرير بن يزيد بن كثير الطبري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-al-tabari-4-v-1",
-          "number": "1",
-          "title": "صريح السنة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-al-tabari-5",
       "title": "اختلاف الفقهاء",
       "alternativeTitles": [],
@@ -14600,30 +14645,6 @@
         }
       ],
       "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-al-tabari-6",
-      "title": "تهذيب الآثار",
-      "alternativeTitles": [],
-      "authorId": "al-tabari",
-      "authorName": "الإمام أبو جعفر محمد بن جرير بن يزيد بن كثير الطبري",
-      "primaryCategory": "hadith-sciences",
-      "secondaryCategories": [],
-      "summary": "كتاب «تهذيب الآثار» من مؤلفات الإمام أبو جعفر محمد بن جرير بن يزيد بن كثير الطبري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-al-tabari-6-v-1",
-          "number": "1",
-          "title": "تهذيب الآثار (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -15040,7 +15061,7 @@
       "alternativeTitles": [],
       "authorId": "al-ajurri",
       "authorName": "الإمام أبو بكر محمد بن الحسين الآجري البغدادي",
-      "primaryCategory": "aqeedah-tawheed",
+      "primaryCategory": "sunnah-itiqad",
       "secondaryCategories": [],
       "summary": "كتاب «التصديق بالنظر إلى الله تعالى في الآخرة» من مؤلفات الإمام أبو بكر محمد بن الحسين الآجري البغدادي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
       "volumesCount": 1,
@@ -15056,7 +15077,7 @@
       "pdfAttachments": [],
       "status": "awaiting-pdf",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-al-ajurri-6",
@@ -15343,7 +15364,7 @@
     },
     {
       "id": "book-imam-al-bukhari-1",
-      "title": "صحيح البخاري",
+      "title": "صحيح البخاري (تحقيق محمد زهير الناصر)",
       "alternativeTitles": [],
       "authorId": "imam-al-bukhari",
       "authorName": "الإمام أبو عبد الله محمد بن إسماعيل البخاري",
@@ -15378,7 +15399,7 @@
       ],
       "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-imam-al-bukhari-2",
@@ -15931,32 +15952,6 @@
         }
       ],
       "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-yahya-ibn-main-1",
-      "title": "تاريخ الإمام يحيى بن معين برواية هاشم بن مرثد الطبراني",
-      "alternativeTitles": [],
-      "authorId": "yahya-ibn-main",
-      "authorName": "الإمام أبو زكريا يحيى بن معين البغدادي",
-      "primaryCategory": "hadith-sciences",
-      "secondaryCategories": [
-        "history-tarajim"
-      ],
-      "summary": "كتاب «تاريخ الإمام يحيى بن معين برواية هاشم بن مرثد الطبراني» من مؤلفات الإمام أبو زكريا يحيى بن معين البغدادي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-yahya-ibn-main-1-v-1",
-          "number": "1",
-          "title": "تاريخ الإمام يحيى بن معين برواية هاشم بن مرثد الطبراني (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -17286,14 +17281,30 @@
         {
           "id": "book-imam-al-darimi-1-v-1",
           "number": "1",
-          "title": "سنن الدارمي (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "description": "الملف: 45891.pdf",
+          "pdfAttachmentId": "book-imam-al-darimi-1-pdf-1",
+          "pdfFileName": "45891.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/45891.pdf",
+          "fileSizeBytes": 34468845,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-imam-al-darimi-1-pdf-1",
+          "fileName": "45891.pdf",
+          "originalName": "45891.pdf",
+          "fileSizeBytes": 34468845,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/45891.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-al-tirmidhi-1",
@@ -17625,20 +17636,57 @@
       "primaryCategory": "hadith-sciences",
       "secondaryCategories": [],
       "summary": "كتاب «سنن ابن ماجه» من مؤلفات الإمام الحافظ أبو عبد الله محمد بن يزيد بن ماجه القزويني، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
+      "volumesCount": 2,
+      "volumesCountLabel": "مجلدان",
       "volumes": [
         {
           "id": "book-ibn-majah-1-v-1",
           "number": "1",
-          "title": "سنن ابن ماجه (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الجزء الأول من الملف",
+          "description": "الملف: 37904-part1.pdf",
+          "pdfAttachmentId": "book-ibn-majah-1-pdf-1",
+          "pdfFileName": "37904-part1.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part1.pdf",
+          "fileSizeBytes": 41838740,
+          "status": "pdf-attached"
+        },
+        {
+          "id": "book-ibn-majah-1-v-2",
+          "number": "2",
+          "title": "الجزء الثاني من الملف",
+          "description": "الملف: 37904-part2.pdf",
+          "pdfAttachmentId": "book-ibn-majah-1-pdf-2",
+          "pdfFileName": "37904-part2.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part2.pdf",
+          "fileSizeBytes": 923589,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-majah-1-pdf-1",
+          "fileName": "37904-part1.pdf",
+          "originalName": "37904-part1.pdf",
+          "fileSizeBytes": 41838740,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part1.pdf",
+          "volumeNumber": "الجزء الأول من الملف",
+          "volumeTitle": "الجزء الأول من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        },
+        {
+          "id": "book-ibn-majah-1-pdf-2",
+          "fileName": "37904-part2.pdf",
+          "originalName": "37904-part2.pdf",
+          "fileSizeBytes": 923589,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part2.pdf",
+          "volumeNumber": "الجزء الثاني من الملف",
+          "volumeTitle": "الجزء الثاني من الملف",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-al-nasai-1",
@@ -21192,31 +21240,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-al-nawawi-1",
-      "title": "الأربعون النووية",
-      "alternativeTitles": [],
-      "authorId": "al-nawawi",
-      "authorName": "الإمام محيي الدين يحيى بن شرف النووي الشافعي",
-      "primaryCategory": "hadith-sciences",
-      "secondaryCategories": [],
-      "summary": "كتاب «الأربعون النووية» من مؤلفات الإمام محيي الدين يحيى بن شرف النووي الشافعي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "bundledFilesNote": "تُجمع أيضاً مع كتب الشيخ محمد بن عبد الوهاب في ملف واحد حسب طلب المستخدم.",
-      "volumes": [
-        {
-          "id": "book-al-nawawi-1-v-1",
-          "number": "1",
-          "title": "الأربعون النووية (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-al-nawawi-2",
       "title": "شرح صحيح مسلم",
       "alternativeTitles": [
@@ -22353,32 +22376,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-ibn-waddah-1",
-      "title": "البدع والنهي عنها",
-      "alternativeTitles": [],
-      "authorId": "ibn-waddah",
-      "authorName": "الإمام الحافظ محمد بن وضاح القرطبي",
-      "primaryCategory": "sunnah-itiqad",
-      "secondaryCategories": [
-        "rudud-munazarat"
-      ],
-      "summary": "كتاب «البدع والنهي عنها» من مؤلفات الإمام الحافظ محمد بن وضاح القرطبي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-ibn-waddah-1-v-1",
-          "number": "1",
-          "title": "البدع والنهي عنها (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-al-shatibi-1",
       "title": "كتاب الاعتصام",
       "alternativeTitles": [
@@ -23291,14 +23288,30 @@
         {
           "id": "book-hamad-ibn-muammar-1-v-1",
           "number": "1",
-          "title": "الفواكه العذاب في الرد على من لم يحكم السنة والكتاب (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "description": "الملف: الفواكه العذاب.pdf",
+          "pdfAttachmentId": "book-hamad-ibn-muammar-1-pdf-1",
+          "pdfFileName": "الفواكه العذاب.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%81%D9%88%D8%A7%D9%83%D9%87%20%D8%A7%D9%84%D8%B9%D8%B0%D8%A7%D8%A8.pdf",
+          "fileSizeBytes": 1713204,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-hamad-ibn-muammar-1-pdf-1",
+          "fileName": "الفواكه العذاب.pdf",
+          "originalName": "الفواكه العذاب.pdf",
+          "fileSizeBytes": 1713204,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%81%D9%88%D8%A7%D9%83%D9%87%20%D8%A7%D9%84%D8%B9%D8%B0%D8%A7%D8%A8.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-08T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-hamad-ibn-muammar-2",
@@ -23334,65 +23347,6 @@
           "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%B1%D8%AF%20%D8%B9%D9%84%D9%89%20%D8%A7%D9%84%D9%82%D8%A8%D9%88%D8%B1%D9%8A%D9%8A%D9%86.pdf",
           "volumeNumber": "",
           "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-hamad-ibn-muammar-3",
-      "title": "الفواكه العذاب في معتقد الشيخ محمد بن عبد الوهاب في الصفات",
-      "alternativeTitles": [],
-      "authorId": "hamad-ibn-muammar",
-      "authorName": "الشيخ حمد بن ناصر بن عثمان بن معمر التميمي النجدي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «الفواكه العذاب في معتقد الشيخ محمد بن عبد الوهاب في الصفات» من مؤلفات الشيخ حمد بن ناصر بن عثمان بن معمر التميمي النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 2,
-      "volumesCountLabel": "مجلدان",
-      "volumes": [
-        {
-          "id": "book-hamad-ibn-muammar-3-v-1",
-          "number": "1",
-          "title": "نسخة 1",
-          "pdfAttachmentId": "book-unknown-165-pdf-1",
-          "pdfFileName": "el fawakih el 3idhad.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/el%20fawakih%20el%203idhad.pdf",
-          "fileSizeBytes": 4083686,
-          "status": "pdf-attached"
-        },
-        {
-          "id": "book-hamad-ibn-muammar-3-v-2",
-          "number": "2",
-          "title": "نسخة 2",
-          "pdfAttachmentId": "book-unknown-165-pdf-2",
-          "pdfFileName": "الفواكه العذاب.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%81%D9%88%D8%A7%D9%83%D9%87%20%D8%A7%D9%84%D8%B9%D8%B0%D8%A7%D8%A8.pdf",
-          "fileSizeBytes": 1713204,
-          "status": "pdf-attached"
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-165-pdf-1",
-          "fileName": "el fawakih el 3idhad.pdf",
-          "originalName": "el fawakih el 3idhad.pdf",
-          "fileSizeBytes": 4083686,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/el%20fawakih%20el%203idhad.pdf",
-          "volumeNumber": "نسخة 1",
-          "volumeTitle": "نسخة 1",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        },
-        {
-          "id": "book-unknown-165-pdf-2",
-          "fileName": "الفواكه العذاب.pdf",
-          "originalName": "الفواكه العذاب.pdf",
-          "fileSizeBytes": 1713204,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D9%81%D9%88%D8%A7%D9%83%D9%87%20%D8%A7%D9%84%D8%B9%D8%B0%D8%A7%D8%A8.pdf",
-          "volumeNumber": "نسخة 2",
-          "volumeTitle": "نسخة 2",
           "uploadedAt": "2026-12-08T00:00:00.000Z"
         }
       ],
@@ -23469,7 +23423,7 @@
       "alternativeTitles": [],
       "authorId": "ishaq-ibn-abd-al-rahman",
       "authorName": "الشيخ إسحاق بن عبد الرحمن بن حسن آل الشيخ",
-      "primaryCategory": "aqeedah-tawheed",
+      "primaryCategory": "rudud-munazarat",
       "secondaryCategories": [
         "history-tarajim"
       ],
@@ -23487,7 +23441,7 @@
       "pdfAttachments": [],
       "status": "awaiting-pdf",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-ishaq-ibn-abd-al-rahman-2",
@@ -24227,7 +24181,7 @@
       "alternativeTitles": [],
       "authorId": "sulayman-ibn-sahman",
       "authorName": "الشيخ سليمان بن سحمان النجدي",
-      "primaryCategory": "aqeedah-tawheed",
+      "primaryCategory": "sunnah-itiqad",
       "secondaryCategories": [
         "rudud-munazarat"
       ],
@@ -24245,7 +24199,7 @@
       "pdfAttachments": [],
       "status": "awaiting-pdf",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-sulayman-ibn-sahman-9",
@@ -25238,14 +25192,30 @@
         {
           "id": "book-hamad-ibn-atiq-3-v-1",
           "number": "1",
-          "title": "رسالة الدفاع عن أهل السنة والإتباع (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الدفاع عن أهل السنة",
+          "description": "الملف: الدفاع عن أهل السنة.pdf",
+          "pdfAttachmentId": "book-hamad-ibn-atiq-3-pdf-1",
+          "pdfFileName": "الدفاع عن أهل السنة.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%81%D8%A7%D8%B9%20%D8%B9%D9%86%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%B3%D9%86%D8%A9.pdf",
+          "fileSizeBytes": 802615,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-hamad-ibn-atiq-3-pdf-1",
+          "fileName": "الدفاع عن أهل السنة.pdf",
+          "originalName": "الدفاع عن أهل السنة.pdf",
+          "fileSizeBytes": 802615,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%81%D8%A7%D8%B9%20%D8%B9%D9%86%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%B3%D9%86%D8%A9.pdf",
+          "volumeNumber": "1",
+          "volumeTitle": "الدفاع عن أهل السنة",
+          "uploadedAt": "2026-12-08T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-hamad-ibn-atiq-4",
@@ -25833,14 +25803,30 @@
         {
           "id": "book-aba-butayn-1-v-1",
           "number": "1",
-          "title": "مجموع الفتاوى والرسائل (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "description": "الملف: مجموع الفتاوى والرسائل.pdf",
+          "pdfAttachmentId": "book-aba-butayn-1-pdf-1",
+          "pdfFileName": "مجموع الفتاوى والرسائل.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%85%D8%AC%D9%85%D9%88%D8%B9%20%D8%A7%D9%84%D9%81%D8%AA%D8%A7%D9%88%D9%89%20%D9%88%D8%A7%D9%84%D8%B1%D8%B3%D8%A7%D8%A6%D9%84.pdf",
+          "fileSizeBytes": 25336873,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-aba-butayn-1-pdf-1",
+          "fileName": "مجموع الفتاوى والرسائل.pdf",
+          "originalName": "مجموع الفتاوى والرسائل.pdf",
+          "fileSizeBytes": 25336873,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%85%D8%AC%D9%85%D9%88%D8%B9%20%D8%A7%D9%84%D9%81%D8%AA%D8%A7%D9%88%D9%89%20%D9%88%D8%A7%D9%84%D8%B1%D8%B3%D8%A7%D8%A6%D9%84.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-aba-butayn-2",
@@ -26209,14 +26195,30 @@
         {
           "id": "book-sulayman-ibn-abdullah-3-v-1",
           "number": "1",
-          "title": "الدلائل في حكم موالاة أهل الإشراك (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الدلائل_في_حكم_موالاة_أهل_الإشراك",
+          "description": "الملف: الدلائل_في_حكم_موالاة_أهل_الإشراك.pdf",
+          "pdfAttachmentId": "book-sulayman-ibn-abdullah-3-pdf-1",
+          "pdfFileName": "الدلائل_في_حكم_موالاة_أهل_الإشراك.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%84%D8%A7%D8%A6%D9%84_%D9%81%D9%8A_%D8%AD%D9%83%D9%85_%D9%85%D9%88%D8%A7%D9%84%D8%A7%D8%A9_%D8%A3%D9%87%D9%84_%D8%A7%D9%84%D8%A5%D8%B4%D8%B1%D8%A7%D9%83.pdf",
+          "fileSizeBytes": 1060424,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-sulayman-ibn-abdullah-3-pdf-1",
+          "fileName": "الدلائل_في_حكم_موالاة_أهل_الإشراك.pdf",
+          "originalName": "الدلائل_في_حكم_موالاة_أهل_الإشراك.pdf",
+          "fileSizeBytes": 1060424,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%84%D8%A7%D8%A6%D9%84_%D9%81%D9%8A_%D8%AD%D9%83%D9%85_%D9%85%D9%88%D8%A7%D9%84%D8%A7%D8%A9_%D8%A3%D9%87%D9%84_%D8%A7%D9%84%D8%A5%D8%B4%D8%B1%D8%A7%D9%83.pdf",
+          "volumeNumber": "1",
+          "volumeTitle": "الدلائل_في_حكم_موالاة_أهل_الإشراك",
+          "uploadedAt": "2026-12-08T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-sulayman-ibn-abdullah-4",
@@ -26356,14 +26358,30 @@
         {
           "id": "book-sad-ibn-atiq-2-v-1",
           "number": "1",
-          "title": "حجة التحريض على النهي عن الذبح عند المريض (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "حجة التحريض",
+          "description": "الملف: حجة التحريض.pdf",
+          "pdfAttachmentId": "book-sad-ibn-atiq-2-pdf-1",
+          "pdfFileName": "حجة التحريض.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%AD%D8%AC%D8%A9%20%D8%A7%D9%84%D8%AA%D8%AD%D8%B1%D9%8A%D8%B6.pdf",
+          "fileSizeBytes": 1259618,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-sad-ibn-atiq-2-pdf-1",
+          "fileName": "حجة التحريض.pdf",
+          "originalName": "حجة التحريض.pdf",
+          "fileSizeBytes": 1259618,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%AD%D8%AC%D8%A9%20%D8%A7%D9%84%D8%AA%D8%AD%D8%B1%D9%8A%D8%B6.pdf",
+          "volumeNumber": "1",
+          "volumeTitle": "حجة التحريض",
+          "uploadedAt": "2026-12-08T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-sad-ibn-atiq-3",
@@ -26991,30 +27009,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-al-shawkani-6",
-      "title": "دالية الإمام الشوكاني للإمام سعود وعلماء الدرعية",
-      "alternativeTitles": [],
-      "authorId": "al-shawkani",
-      "authorName": "الإمام القاضي محمد بن علي الشوكاني",
-      "primaryCategory": "arabic-adab",
-      "secondaryCategories": [],
-      "summary": "كتاب «دالية الإمام الشوكاني للإمام سعود وعلماء الدرعية» من مؤلفات الإمام القاضي محمد بن علي الشوكاني، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-al-shawkani-6-v-1",
-          "number": "1",
-          "title": "دالية الإمام الشوكاني للإمام سعود وعلماء الدرعية (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-al-shawkani-7",
       "title": "الدر النضيد في إخلاص كلمة التوحيد",
       "alternativeTitles": [
@@ -27538,32 +27532,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-hafiz-al-hakami-2",
-      "title": "معارج القبول بشرح سلم الوصول",
-      "alternativeTitles": [
-        "معارج القبول"
-      ],
-      "authorId": "hafiz-al-hakami",
-      "authorName": "الشيخ حافظ بن أحمد الحكمي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «معارج القبول بشرح سلم الوصول» من مؤلفات الشيخ حافظ بن أحمد الحكمي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-hafiz-al-hakami-2-v-1",
-          "number": "1",
-          "title": "معارج القبول بشرح سلم الوصول (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-hafiz-al-hakami-3",
       "title": "أعلام السنة المنشورة لاعتقاد الطائفة الناجية المنصورة",
       "alternativeTitles": [
@@ -27802,7 +27770,7 @@
       "alternativeTitles": [],
       "authorId": "nasir-al-fahd",
       "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "fatawa-masail",
+      "primaryCategory": "aqeedah-tawheed",
       "secondaryCategories": [],
       "summary": "كتاب «التبيان في كفر من أعان الأمريكان» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
       "volumesCount": 1,
@@ -27818,7 +27786,7 @@
       "pdfAttachments": [],
       "status": "awaiting-pdf",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-nasir-al-fahd-4",
@@ -27900,7 +27868,7 @@
       "alternativeTitles": [],
       "authorId": "nasir-al-fahd",
       "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "history-tarajim",
+      "primaryCategory": "rudud-munazarat",
       "secondaryCategories": [],
       "summary": "كتاب «حقيقة الحضارة الإسلامية» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
       "volumesCount": 1,
@@ -27917,7 +27885,7 @@
       "status": "awaiting-pdf",
       "needsReview": true,
       "reviewNote": "ورد أيضاً في القسم ١٨٦ لمراجعة التوثيق.",
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-nasir-al-fahd-8",
@@ -27949,7 +27917,7 @@
       "alternativeTitles": [],
       "authorId": "nasir-al-fahd",
       "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "fiqh-comparative-usul",
+      "primaryCategory": "fatawa-masail",
       "secondaryCategories": [],
       "summary": "كتاب «رسالة في قصر المسافر خلف المقيم» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
       "volumesCount": 1,
@@ -27965,7 +27933,7 @@
       "pdfAttachments": [],
       "status": "awaiting-pdf",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-nasir-al-fahd-10",
@@ -28005,7 +27973,7 @@
       "alternativeTitles": [],
       "authorId": "nasir-al-fahd",
       "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "fatawa-masail",
+      "primaryCategory": "hadith-sciences",
       "secondaryCategories": [
         "history-tarajim"
       ],
@@ -28023,7 +27991,7 @@
       "pdfAttachments": [],
       "status": "awaiting-pdf",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-hamud-al-tuwayjiri-1",
@@ -28366,32 +28334,6 @@
         }
       ],
       "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-al-karaji-1",
-      "title": "الفصول في الأصول عن الأئمة الفحول",
-      "alternativeTitles": [],
-      "authorId": "al-karaji",
-      "authorName": "الإمام أبو الحسن محمد بن عبد الملك الكرجي الشافعي",
-      "primaryCategory": "sunnah-itiqad",
-      "secondaryCategories": [
-        "aqeedah-tawheed"
-      ],
-      "summary": "كتاب «الفصول في الأصول عن الأئمة الفحول» من مؤلفات الإمام أبو الحسن محمد بن عبد الملك الكرجي الشافعي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-al-karaji-1-v-1",
-          "number": "1",
-          "title": "الفصول في الأصول عن الأئمة الفحول (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -29077,14 +29019,30 @@
         {
           "id": "book-ibn-khuzaymah-1-v-1",
           "number": "1",
-          "title": "صحيح ابن خزيمة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "الملف الكامل",
+          "description": "الملف: 61667.pdf",
+          "pdfAttachmentId": "book-ibn-khuzaymah-1-pdf-1",
+          "pdfFileName": "61667.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/61667.pdf",
+          "fileSizeBytes": 21783276,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-ibn-khuzaymah-1-pdf-1",
+          "fileName": "61667.pdf",
+          "originalName": "61667.pdf",
+          "fileSizeBytes": 21783276,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/61667.pdf",
+          "volumeNumber": "الملف الكامل",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-13T00:00:00.000Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-ibn-khuzaymah-2",
@@ -29695,31 +29653,6 @@
       "status": "awaiting-pdf",
       "needsReview": true,
       "reviewNote": "ورد في البند ١٢٦ والبند ١٨٦ مع التنبيه: «يراجع اسم المؤلف قبل اعتماد النسبة».",
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-unverified-attribution-group-2",
-      "title": "أحكام أهل الملل",
-      "alternativeTitles": [],
-      "authorId": "unverified-attribution-group",
-      "authorName": "كتب لم يثبت مؤلفها في القائمة (قيد المراجعة التوثيقية)",
-      "primaryCategory": "fiqh-comparative-usul",
-      "secondaryCategories": [],
-      "summary": "كتاب «أحكام أهل الملل» من مؤلفات كتب لم يثبت مؤلفها في القائمة (قيد المراجعة التوثيقية)، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unverified-attribution-group-2-v-1",
-          "number": "1",
-          "title": "أحكام أهل الملل (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "reviewNote": "ورد في البند ١٨٦ ضمن الكتب التي لم يثبت مؤلفها في القائمة (يُراجع نسبته للخلال أو غيره عند إرفاق النسخة).",
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
@@ -34035,8 +33968,8 @@
       "id": "book-imam-ahmad-11",
       "title": "أحكام أهل الملل - الجامع لمسائل الإمام أحمد بن حنبل",
       "alternativeTitles": [],
-      "authorId": "imam-ahmad",
-      "authorName": "الإمام أحمد بن حنبل",
+      "authorId": "abu-bakr-al-khallal",
+      "authorName": "الخلال",
       "primaryCategory": "fiqh-hanbali",
       "secondaryCategories": [],
       "summary": "كتاب «أحكام أهل الملل - الجامع لمسائل الإمام أحمد بن حنبل» من مؤلفات الإمام أحمد بن حنبل، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
@@ -34068,7 +34001,7 @@
       ],
       "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-12-08T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-unknown-8",
@@ -34387,30 +34320,6 @@
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "reviewNote": "صفحة العنوان: هدي الساري مقدمة فتح الباري للحافظ ابن حجر (773-852هـ)، المجلد الأول؛ ليس «فتح الباري» نفسه الموجود في الفهرس بل مقدمته."
-    },
-    {
-      "id": "book-imam-al-bukhari-6",
-      "title": "صحيح البخاري (تحقيق محمد زهير الناصر)",
-      "alternativeTitles": [],
-      "authorId": "imam-al-bukhari",
-      "authorName": "الإمام البخاري",
-      "primaryCategory": "hadith-sciences",
-      "secondaryCategories": [],
-      "summary": "كتاب «صحيح البخاري (تحقيق محمد زهير الناصر)» من مؤلفات الإمام البخاري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-imam-al-bukhari-6-v-1",
-          "number": "1",
-          "title": "صحيح البخاري (تحقيق محمد زهير الناصر) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-12-08T00:00:00.000Z"
     },
     {
       "id": "book-unknown-18",
@@ -36933,146 +36842,6 @@
       "reviewNote": "غلاف الجزء الأول: عون المعبود شرح سنن أبي داود للعلامة أبي الطيب محمد شمس الحق العظيم آبادي، مع شرح ابن قيم الجوزية، ضبط وتحقيق عبد الرحمن محمد عثمان؛ 13 مجلداً."
     },
     {
-      "id": "book-unknown-81",
-      "title": "كتاب (ملف: 37904.pdf)",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب (ملف: 37904.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 2,
-      "volumesCountLabel": "مجلدان",
-      "volumes": [
-        {
-          "id": "book-unknown-81-v-1",
-          "number": "1",
-          "title": "الجزء الأول من الملف",
-          "pdfAttachmentId": "book-unknown-81-pdf-1",
-          "pdfFileName": "37904-part1.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part1.pdf",
-          "fileSizeBytes": 41838740,
-          "status": "pdf-attached"
-        },
-        {
-          "id": "book-unknown-81-v-2",
-          "number": "2",
-          "title": "الجزء الثاني من الملف",
-          "pdfAttachmentId": "book-unknown-81-pdf-2",
-          "pdfFileName": "37904-part2.pdf",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part2.pdf",
-          "fileSizeBytes": 923589,
-          "status": "pdf-attached"
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-81-pdf-1",
-          "fileName": "37904-part1.pdf",
-          "originalName": "37904-part1.pdf",
-          "fileSizeBytes": 41838740,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part1.pdf",
-          "volumeNumber": "الجزء الأول من الملف",
-          "volumeTitle": "الجزء الأول من الملف",
-          "uploadedAt": "2026-12-13T00:00:00.000Z"
-        },
-        {
-          "id": "book-unknown-81-pdf-2",
-          "fileName": "37904-part2.pdf",
-          "originalName": "37904-part2.pdf",
-          "fileSizeBytes": 923589,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/37904-part2.pdf",
-          "volumeNumber": "الجزء الثاني من الملف",
-          "volumeTitle": "الجزء الثاني من الملف",
-          "uploadedAt": "2026-12-13T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "reviewNote": "لا ملف مرفق ولا غلاف ولا تعليق ولا نص؛ اسم الملف رقمي (37904.pdf) فلا يمكن إثبات العنوان أو المؤلف أو القسم"
-    },
-    {
-      "id": "book-unknown-82",
-      "title": "كتاب (ملف: 61667.pdf)",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب (ملف: 61667.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-82-v-1",
-          "number": "1",
-          "title": "الملف الكامل",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/61667.pdf",
-          "pdfFileName": "61667.pdf",
-          "pdfAttachmentId": "book-unknown-82-pdf-1",
-          "fileSizeBytes": 21783276
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-82-pdf-1",
-          "fileName": "61667.pdf",
-          "originalName": "61667.pdf",
-          "fileSizeBytes": 21783276,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/61667.pdf",
-          "volumeNumber": "الملف الكامل",
-          "volumeTitle": "الملف الكامل",
-          "uploadedAt": "2026-12-13T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "reviewNote": "لا ملف ولا غلاف ولا تعليق ولا نص؛ العنوان والمؤلف والقسم كلها غير مثبتة."
-    },
-    {
-      "id": "book-unknown-83",
-      "title": "كتاب (ملف: 45891.pdf)",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب (ملف: 45891.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-83-v-1",
-          "number": "1",
-          "title": "الملف الكامل",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/45891.pdf",
-          "pdfFileName": "45891.pdf",
-          "pdfAttachmentId": "book-unknown-83-pdf-1",
-          "fileSizeBytes": 34468845
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-83-pdf-1",
-          "fileName": "45891.pdf",
-          "originalName": "45891.pdf",
-          "fileSizeBytes": 34468845,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/45891.pdf",
-          "volumeNumber": "الملف الكامل",
-          "volumeTitle": "الملف الكامل",
-          "uploadedAt": "2026-12-13T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "reviewNote": "لا ملفات ولا صور غلاف ولا نص ولا تعليق؛ اسم الملف رقمي فقط، فلا يمكن إثبات العنوان أو المؤلف أو القسم"
-    },
-    {
       "id": "book-unknown-85",
       "title": "تحفة الأحوذي بشرح جامع الترمذي",
       "alternativeTitles": [],
@@ -37711,46 +37480,6 @@
       "reviewNote": "صفحة العنوان والنص: المنتخب من ذيل المذيل، تصنيف أبي جعفر محمد بن جرير الطبري. في الفهرس «ذيل المذيل» للطبري (book-al-tabari-7) وهو الأصل لا المنتخب منه، فليس نفس العنوان/العمل تماماً."
     },
     {
-      "id": "book-unknown-125",
-      "title": "الدفاع عن أهل السنة",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "rudud-munazarat",
-      "secondaryCategories": [],
-      "summary": "كتاب «الدفاع عن أهل السنة» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-125-v-1",
-          "number": "1",
-          "title": "الدفاع عن أهل السنة (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%81%D8%A7%D8%B9%20%D8%B9%D9%86%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%B3%D9%86%D8%A9.pdf",
-          "pdfFileName": "الدفاع عن أهل السنة.pdf",
-          "pdfAttachmentId": "book-unknown-125-pdf-1",
-          "fileSizeBytes": 802615
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-125-pdf-1",
-          "fileName": "الدفاع عن أهل السنة.pdf",
-          "originalName": "الدفاع عن أهل السنة.pdf",
-          "fileSizeBytes": 802615,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%81%D8%A7%D8%B9%20%D8%B9%D9%86%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%B3%D9%86%D8%A9.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "reviewNote": "لا اسم مؤلف ولا مقدمة ناسبة في الصفحات الثماني الأولى."
-    },
-    {
       "id": "book-ibn-taymiyyah-80",
       "title": "تحقيق مذهب ابن تيمية",
       "alternativeTitles": [],
@@ -37830,46 +37559,6 @@
       "reviewNote": "الغلاف أبيض والصفحة الثانية فيها «المحجة» فقط، لكن صفحة العنوان الداخلية (رابع صورة) حسمت العنوان والمؤلف. النص المستخرج مشوّه الترميز ولا حاجة له. لا يوجد في الفهرس بهذا العنوان لهذا المؤلف (إقامة الحجة لابن سحمان عمل مختلف)."
     },
     {
-      "id": "book-unknown-138",
-      "title": "مجموع الفتاوى والرسائل",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "fatawa-masail",
-      "secondaryCategories": [],
-      "summary": "كتاب «مجموع الفتاوى والرسائل» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-138-v-1",
-          "number": "1",
-          "title": "الملف الكامل",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%85%D8%AC%D9%85%D9%88%D8%B9%20%D8%A7%D9%84%D9%81%D8%AA%D8%A7%D9%88%D9%89%20%D9%88%D8%A7%D9%84%D8%B1%D8%B3%D8%A7%D8%A6%D9%84.pdf",
-          "pdfFileName": "مجموع الفتاوى والرسائل.pdf",
-          "pdfAttachmentId": "book-unknown-138-pdf-1",
-          "fileSizeBytes": 25336873
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-138-pdf-1",
-          "fileName": "مجموع الفتاوى والرسائل.pdf",
-          "originalName": "مجموع الفتاوى والرسائل.pdf",
-          "fileSizeBytes": 25336873,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%85%D8%AC%D9%85%D9%88%D8%B9%20%D8%A7%D9%84%D9%81%D8%AA%D8%A7%D9%88%D9%89%20%D9%88%D8%A7%D9%84%D8%B1%D8%B3%D8%A7%D8%A6%D9%84.pdf",
-          "volumeNumber": "الملف الكامل",
-          "volumeTitle": "الملف الكامل",
-          "uploadedAt": "2026-12-13T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "reviewNote": "لا ملفات ولا صور غلاف ولا تعليقات في الدفعة، والعنوان عام؛ يوجد في الفهرس كتاب بنفس العنوان لعبد الله بن عبد الرحمن أبا بطين لكن لا دليل أن هذه النسخة له، فيلزم فحص الملف أو الغلاف لتحديد المؤلف."
-    },
-    {
       "id": "book-abd-al-rahman-ibn-hasan-13",
       "title": "حاشية أبا بطين",
       "alternativeTitles": [],
@@ -37907,86 +37596,6 @@
       "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
-    },
-    {
-      "id": "book-unknown-149",
-      "title": "أوثق عرى الإيمان والدلائل في حكم موالاة أهل الإشراك وفتيا في حكم السفر إلى بلاد الشرك",
-      "alternativeTitles": [],
-      "authorId": "sulayman-ibn-abdullah",
-      "authorName": "سليمان بن عبد الله بن محمد بن عبد الوهاب",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «الدلائل في حكم موالاة أهل الإشراك» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-149-v-1",
-          "number": "1",
-          "title": "الدلائل في حكم موالاة أهل الإشراك (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%84%D8%A7%D8%A6%D9%84_%D9%81%D9%8A_%D8%AD%D9%83%D9%85_%D9%85%D9%88%D8%A7%D9%84%D8%A7%D8%A9_%D8%A3%D9%87%D9%84_%D8%A7%D9%84%D8%A5%D8%B4%D8%B1%D8%A7%D9%83.pdf",
-          "pdfFileName": "الدلائل_في_حكم_موالاة_أهل_الإشراك.pdf",
-          "pdfAttachmentId": "book-unknown-149-pdf-1",
-          "fileSizeBytes": 1060424
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-149-pdf-1",
-          "fileName": "الدلائل_في_حكم_موالاة_أهل_الإشراك.pdf",
-          "originalName": "الدلائل_في_حكم_موالاة_أهل_الإشراك.pdf",
-          "fileSizeBytes": 1060424,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%AF%D9%84%D8%A7%D8%A6%D9%84_%D9%81%D9%8A_%D8%AD%D9%83%D9%85_%D9%85%D9%88%D8%A7%D9%84%D8%A7%D8%A9_%D8%A3%D9%87%D9%84_%D8%A7%D9%84%D8%A5%D8%B4%D8%B1%D8%A7%D9%83.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "reviewNote": "صفحة العنوان: مجموع ثلاث رسائل لسليمان بن عبد الله بن محمد بن عبد الوهاب. رسالتا أوثق عرى الإيمان (book-sulayman-ibn-abdullah-1) والدلائل (book-sulayman-ibn-abdullah-3) موجودتان منفصلتين في الفهرس، لكن هذا المجموع بفتيا السفر ليس نفس عمل واحد منهما فلم يُعدّ مكرراً."
-    },
-    {
-      "id": "book-unknown-153",
-      "title": "حجة التحريض على النهي عن الذبح عند المريض",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «حجة التحريض» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-153-v-1",
-          "number": "1",
-          "title": "حجة التحريض (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%AD%D8%AC%D8%A9%20%D8%A7%D9%84%D8%AA%D8%AD%D8%B1%D9%8A%D8%B6.pdf",
-          "pdfFileName": "حجة التحريض.pdf",
-          "pdfAttachmentId": "book-unknown-153-pdf-1",
-          "fileSizeBytes": 1259618
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-153-pdf-1",
-          "fileName": "حجة التحريض.pdf",
-          "originalName": "حجة التحريض.pdf",
-          "fileSizeBytes": 1259618,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%AD%D8%AC%D8%A9%20%D8%A7%D9%84%D8%AA%D8%AD%D8%B1%D9%8A%D8%B6.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "reviewNote": "اسم المؤلف غير مقروء بالدقة الحالية."
     },
     {
       "id": "book-unknown-155",
@@ -38050,7 +37659,7 @@
     },
     {
       "id": "book-al-shawkani-18",
-      "title": "دالية الشوكاني",
+      "title": "دالية الشوكاني إلى الإمام سعود وعلماء الدرعية",
       "alternativeTitles": [],
       "authorId": "al-shawkani",
       "authorName": "الشوكاني",
@@ -38085,7 +37694,7 @@
       ],
       "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-12-08T00:00:00.000Z"
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-sulayman-ibn-abdullah-9",
@@ -38168,11 +37777,11 @@
     },
     {
       "id": "book-unknown-175",
-      "title": "الفصول في الأصول إلزاما لذوي البدع",
+      "title": "القطوف المجموعة من كتاب الفصول في الأصول",
       "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "rudud-munazarat",
+      "authorId": "al-karaji",
+      "authorName": "الكرجي",
+      "primaryCategory": "sunnah-itiqad",
       "secondaryCategories": [],
       "summary": "كتاب «الفصول في الأصول إلزاما لذوي البدع» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
       "volumesCount": 1,
@@ -38202,9 +37811,8 @@
         }
       ],
       "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "reviewNote": "لا ملف ولا غلاف ولا تعليق؛ المؤلف غير مثبت."
+      "needsReview": false,
+      "updatedAt": "2026-12-14T00:00:00.000Z"
     },
     {
       "id": "book-ibn-jryr-altbry-4",
@@ -40967,6 +40575,17 @@
       ],
       "bio": "",
       "cardColorHex": "#1C3D7A"
+    },
+    {
+      "id": "muhammad-ibn-ali-al-bali",
+      "name": "محمد بن علي البعلي",
+      "shortName": "محمد بن علي البعلي",
+      "specialties": [
+        "العقيدة والتوحيد",
+        "الفقه الحنبلي"
+      ],
+      "bio": "محمد بن علي البعلي الحنبلي، صاحب مختصر اقتضاء الصراط المستقيم ومختصر الصارم المسلول.",
+      "cardColorHex": "#06684E"
     }
   ],
   "audit": {
@@ -40998,5 +40617,5 @@
       "updatedAt": "2026-12-08T12:32:04.901Z"
     }
   },
-  "patchesVersion": 9
+  "patchesVersion": 10
 }

@@ -59,7 +59,19 @@ const PERMANENTLY_REMOVED_SEED_BOOK_IDS = new Set([
   'book-abd-al-rahman-al-dawsari-2',
   'book-abd-al-rahman-al-dawsari-3',
   'book-abd-al-rahman-al-dawsari-4',
-  'book-aba-butayn-3'
+  'book-aba-butayn-3',
+  'book-muhammad-ibn-nasr-al-marwazi-3',
+  'book-hafiz-al-hakami-2',
+  'book-al-tabari-4',
+  'book-al-tabari-6',
+  'book-yahya-ibn-main-1',
+  'book-ibn-waddah-1',
+  'book-al-shawkani-6',
+  'book-unverified-attribution-group-2',
+  'book-imam-al-bukhari-6',
+  'book-al-karaji-1',
+  'book-al-nawawi-1',
+  'book-hamad-ibn-muammar-3'
 ]);
 
 const MERGED_DUPLICATE_SEED_BOOK_IDS = new Set([
