@@ -491,10 +491,10 @@ export async function renderBrandedIsnadCardCanvas(
     treeScale = Math.max(0.58, availableTreeW / input.layoutWidth);
   }
 
-  const maxLogicalHeight = 6800;
+  const maxLogicalHeight = 5300;
   const maxTreeScaledH = Math.max(400, maxLogicalHeight - headerH - footerH - treePadTop - treePadBottom);
   if (input.layoutHeight * treeScale > maxTreeScaledH) {
-    treeScale = Math.max(0.45, maxTreeScaledH / input.layoutHeight);
+        treeScale = Math.max(0.30, maxTreeScaledH / input.layoutHeight);
   }
 
   // If width still exceeds card after min scale, widen up to 1600px
@@ -511,7 +511,7 @@ export async function renderBrandedIsnadCardCanvas(
   const footerTopY = cardH - footerH;
 
   // High-resolution 2x scale (2480–3200px wide PNG!)
-  const dpr = 2;
+    const dpr = cardH * 4 <= 16384 ? 4 : 3;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(cardW * dpr);
   canvas.height = Math.round(cardH * dpr);
