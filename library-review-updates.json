@@ -44,17 +44,6 @@
       "cardColorHex": "#1C3D7A"
     },
     {
-      "id": "abw-jfr-mhmd-bn-jryr-altbry",
-      "name": "أبو جعفر محمد بن جرير الطبري",
-      "shortName": "أبو جعفر محمد بن جرير الطبري",
-      "deathYear": "",
-      "specialties": [
-        "التاريخ والتراجم"
-      ],
-      "bio": "",
-      "cardColorHex": "#1C3D7A"
-    },
-    {
       "id": "ahmd-bn-mrw-bn-aby-asm",
       "name": "أحمد بن عمرو بن أبي عاصم",
       "shortName": "أحمد بن عمرو بن أبي عاصم",
@@ -999,20 +988,6 @@
       "authorId": "abw-jfr-mhmd-bn-jryr-altbry",
       "primaryCategory": "fiqh-comparative-usul",
       "duplicateOf": "book-al-tabari-5"
-    },
-    {
-      "id": "book-unknown-124",
-      "needsReview": false,
-      "evidence": {
-        "title": "cover",
-        "author": "cover",
-        "category": "title"
-      },
-      "notes": "صفحة العنوان والنص: المنتخب من ذيل المذيل، تصنيف أبي جعفر محمد بن جرير الطبري. في الفهرس «ذيل المذيل» للطبري (book-al-tabari-7) وهو الأصل لا المنتخب منه، فليس نفس العنوان/العمل تماماً.",
-      "title": "المنتخب من كتاب ذيل المذيل من تاريخ الصحابة والتابعين",
-      "authorName": "أبو جعفر محمد بن جرير الطبري",
-      "authorId": "abw-jfr-mhmd-bn-jryr-altbry",
-      "primaryCategory": "history-tarajim"
     },
     {
       "id": "book-unknown-126",
@@ -2027,14 +2002,11 @@
     },
     {
       "id": "book-unknown-36",
-      "needsReview": true,
-      "evidence": {
-        "title": "filename",
-        "author": "unverified",
-        "category": "title"
-      },
-      "notes": "أبقي العنوان الحالي. لا يجوز نسبة الشرح للحكمي أو غيره دون دليل من داخل الكتاب.",
-      "remainingReason": "لا ملف ولا غلاف ولا تعليق؛ المؤلف غير مثبت، وعنوان «شرح سلم الوصول» عام لا يثبت أنه «معارج القبول» للحكمي."
+      "title": "معارج القبول بشرح سلم الوصول",
+      "authorId": "hafiz-al-hakami",
+      "authorName": "حافظ الحكمي",
+      "summary": "كتاب «معارج القبول بشرح سلم الوصول» من تأليف الشيخ حافظ الحكمي، مفهرس ضمن قسم المكتبة الإسلامية ومرفق بملف PDF جاهز للقراءة داخل التطبيق.",
+      "needsReview": false
     },
     {
       "id": "book-unknown-4",
@@ -2991,6 +2963,12 @@
       "authorId": "ibn-daqiq-al-id",
       "authorName": "ابن دقيق العيد",
       "summary": "شرح الإمام ابن دقيق العيد على متن الأربعين النووية للإمام النووي، مفهرس ضمن قسم المكتبة الإسلامية ومرفق بملف PDF جاهز للقراءة داخل التطبيق.",
+      "needsReview": false
+    },
+    {
+      "id": "book-al-tabari-7",
+      "title": "المنتخب من كتاب ذيل المذيل",
+      "summary": "كتاب «المنتخب من كتاب ذيل المذيل» من مؤلفات الإمام أبو جعفر محمد بن جرير بن يزيد بن كثير الطبري؛ الأصل مفقود وما بقي هو المنتخب منه، مفهرس ضمن قسم المكتبة الإسلامية ومرفق بملف PDF جاهز للقراءة داخل التطبيق.",
       "needsReview": false
     }
   ]

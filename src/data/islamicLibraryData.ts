@@ -93,7 +93,8 @@ const PERMANENTLY_REMOVED_SEED_BOOK_IDS = new Set([
   'book-nasir-al-fahd-11',
   'book-ali-al-khudayr-1',
   'book-ali-al-khudayr-2',
-  'book-abu-al-nur-al-maqdisi-1'
+  'book-abu-al-nur-al-maqdisi-1',
+  'book-sulayman-ibn-sahman-4'
 ]);
 
 const MERGED_DUPLICATE_SEED_BOOK_IDS = new Set([

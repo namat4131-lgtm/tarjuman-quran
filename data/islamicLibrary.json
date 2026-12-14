@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-14T09:40:22.357Z",
+  "updatedAt": "2026-12-14T09:49:54.731Z",
   "books": [
     {
       "id": "book-ibn-abi-yala-1",
@@ -14650,29 +14650,47 @@
     },
     {
       "id": "book-al-tabari-7",
-      "title": "ذيل المذيل",
-      "alternativeTitles": [],
+      "title": "المنتخب من كتاب ذيل المذيل",
+      "alternativeTitles": [
+        "ذيل المذيل",
+        "المنتخب من كتاب ذيل المذيل من تاريخ الصحابة والتابعين"
+      ],
       "authorId": "al-tabari",
       "authorName": "الإمام أبو جعفر محمد بن جرير بن يزيد بن كثير الطبري",
       "primaryCategory": "history-tarajim",
       "secondaryCategories": [
         "sahaba-tabiun"
       ],
-      "summary": "كتاب «ذيل المذيل» من مؤلفات الإمام أبو جعفر محمد بن جرير بن يزيد بن كثير الطبري، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
+      "summary": "كتاب «المنتخب من كتاب ذيل المذيل» من مؤلفات الإمام أبو جعفر محمد بن جرير بن يزيد بن كثير الطبري؛ الأصل مفقود وما بقي هو المنتخب منه، مفهرس ضمن قسم المكتبة الإسلامية ومرفق بملف PDF جاهز للقراءة داخل التطبيق.",
       "volumesCount": 1,
       "volumesCountLabel": "مجلد واحد",
       "volumes": [
         {
           "id": "book-al-tabari-7-v-1",
           "number": "1",
-          "title": "ذيل المذيل (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "المنتخب من كتاب ذيل المذيل",
+          "pdfAttachmentId": "book-al-tabari-7-pdf-1",
+          "pdfFileName": "1691.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/1691.pdf",
+          "fileSizeBytes": 330066,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-al-tabari-7-pdf-1",
+          "fileName": "1691.pdf",
+          "originalName": "1691.pdf",
+          "fileSizeBytes": 330066,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/1691.pdf",
+          "volumeNumber": "1",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-14T09:49:54.731Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T09:49:54.731Z"
     },
     {
       "id": "book-al-tabari-8",
@@ -15070,14 +15088,29 @@
         {
           "id": "book-al-ajurri-5-v-1",
           "number": "1",
-          "title": "التصديق بالنظر إلى الله تعالى في الآخرة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "التصديق بالنظر إلى الله تعالى في الآخرة",
+          "pdfAttachmentId": "book-al-ajurri-5-pdf-1",
+          "pdfFileName": "التصديق بالنظر إلى الله تعالى في الآخرة.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%AA%D8%B5%D8%AF%D9%8A%D9%82%20%D8%A8%D8%A7%D9%84%D9%86%D8%B8%D8%B1%20%D8%A5%D9%84%D9%89%20%D8%A7%D9%84%D9%84%D9%87%20%D8%AA%D8%B9%D8%A7%D9%84%D9%89%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%A2%D8%AE%D8%B1%D8%A9.pdf",
+          "fileSizeBytes": 1910146,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
+      "pdfAttachments": [
+        {
+          "id": "book-al-ajurri-5-pdf-1",
+          "fileName": "التصديق بالنظر إلى الله تعالى في الآخرة.pdf",
+          "originalName": "التصديق بالنظر إلى الله تعالى في الآخرة.pdf",
+          "fileSizeBytes": 1910146,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D8%A7%D9%84%D8%AA%D8%B5%D8%AF%D9%8A%D9%82%20%D8%A8%D8%A7%D9%84%D9%86%D8%B8%D8%B1%20%D8%A5%D9%84%D9%89%20%D8%A7%D9%84%D9%84%D9%87%20%D8%AA%D8%B9%D8%A7%D9%84%D9%89%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%A2%D8%AE%D8%B1%D8%A9.pdf",
+          "volumeNumber": "1",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-14T09:49:54.731Z"
+        }
+      ],
+      "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-12-14T00:00:00.000Z"
+      "updatedAt": "2026-12-14T09:49:54.731Z"
     },
     {
       "id": "book-al-ajurri-6",
@@ -23981,30 +24014,6 @@
         }
       ],
       "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-sulayman-ibn-sahman-4",
-      "title": "التحذير من الوقوع في الشبهات",
-      "alternativeTitles": [],
-      "authorId": "sulayman-ibn-sahman",
-      "authorName": "الشيخ سليمان بن سحمان النجدي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «التحذير من الوقوع في الشبهات» من مؤلفات الشيخ سليمان بن سحمان النجدي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-sulayman-ibn-sahman-4-v-1",
-          "number": "1",
-          "title": "التحذير من الوقوع في الشبهات (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -34312,28 +34321,42 @@
     },
     {
       "id": "book-unknown-36",
-      "title": "شرح سلم الوصول",
+      "title": "معارج القبول بشرح سلم الوصول",
       "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
+      "authorId": "hafiz-al-hakami",
+      "authorName": "حافظ الحكمي",
       "primaryCategory": "aqeedah-tawheed",
       "secondaryCategories": [],
-      "summary": "كتاب «شرح سلم الوصول» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
+      "summary": "كتاب «معارج القبول بشرح سلم الوصول» من تأليف الشيخ حافظ الحكمي، مفهرس ضمن قسم المكتبة الإسلامية ومرفق بملف PDF جاهز للقراءة داخل التطبيق.",
       "volumesCount": 1,
       "volumesCountLabel": "مجلد واحد",
       "volumes": [
         {
           "id": "book-unknown-36-v-1",
           "number": "1",
-          "title": "شرح سلم الوصول (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "معارج القبول بشرح سلم الوصول",
+          "pdfAttachmentId": "book-unknown-36-pdf-1",
+          "pdfFileName": "معارج القبول بشرح سلم الوصول.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D9%85%D8%B9%D8%A7%D8%B1%D8%AC%20%D8%A7%D9%84%D9%82%D8%A8%D9%88%D9%84%20%D8%A8%D8%B4%D8%B1%D8%AD%20%D8%B3%D9%84%D9%85%20%D8%A7%D9%84%D9%88%D8%B5%D9%88%D9%84.pdf",
+          "fileSizeBytes": 30502431,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "reviewNote": "لا ملف ولا غلاف ولا تعليق؛ المؤلف غير مثبت، وعنوان «شرح سلم الوصول» عام لا يثبت أنه «معارج القبول» للحكمي."
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-36-pdf-1",
+          "fileName": "معارج القبول بشرح سلم الوصول.pdf",
+          "originalName": "معارج القبول بشرح سلم الوصول.pdf",
+          "fileSizeBytes": 30502431,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D9%85%D8%B9%D8%A7%D8%B1%D8%AC%20%D8%A7%D9%84%D9%82%D8%A8%D9%88%D9%84%20%D8%A8%D8%B4%D8%B1%D8%AD%20%D8%B3%D9%84%D9%85%20%D8%A7%D9%84%D9%88%D8%B5%D9%88%D9%84.pdf",
+          "volumeNumber": "1",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-14T09:49:54.731Z"
+        }
+      ],
+      "status": "pdf-attached",
+      "needsReview": false,
+      "updatedAt": "2026-12-14T09:49:54.731Z"
     },
     {
       "id": "book-unknown-46",
@@ -36829,46 +36852,6 @@
       "status": "pdf-attached",
       "needsReview": false,
       "updatedAt": "2026-12-08T00:00:00.000Z"
-    },
-    {
-      "id": "book-unknown-124",
-      "title": "المنتخب من كتاب ذيل المذيل من تاريخ الصحابة والتابعين",
-      "alternativeTitles": [],
-      "authorId": "abw-jfr-mhmd-bn-jryr-altbry",
-      "authorName": "أبو جعفر محمد بن جرير الطبري",
-      "primaryCategory": "history-tarajim",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب (ملف: 1691.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-124-v-1",
-          "number": "1",
-          "title": "كتاب (ملف: 1691.pdf) (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/1691.pdf",
-          "pdfFileName": "1691.pdf",
-          "pdfAttachmentId": "book-unknown-124-pdf-1",
-          "fileSizeBytes": 330066
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-124-pdf-1",
-          "fileName": "1691.pdf",
-          "originalName": "1691.pdf",
-          "fileSizeBytes": 330066,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/1691.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "reviewNote": "صفحة العنوان والنص: المنتخب من ذيل المذيل، تصنيف أبي جعفر محمد بن جرير الطبري. في الفهرس «ذيل المذيل» للطبري (book-al-tabari-7) وهو الأصل لا المنتخب منه، فليس نفس العنوان/العمل تماماً."
     },
     {
       "id": "book-ibn-taymiyyah-80",
@@ -39705,17 +39688,6 @@
       "cardColorHex": "#1C3D7A"
     },
     {
-      "id": "abw-jfr-mhmd-bn-jryr-altbry",
-      "name": "أبو جعفر محمد بن جرير الطبري",
-      "shortName": "أبو جعفر محمد بن جرير الطبري",
-      "deathYear": "",
-      "specialties": [
-        "التاريخ والتراجم"
-      ],
-      "bio": "",
-      "cardColorHex": "#1C3D7A"
-    },
-    {
       "id": "ahmd-bn-mrw-bn-aby-asm",
       "name": "أحمد بن عمرو بن أبي عاصم",
       "shortName": "أحمد بن عمرو بن أبي عاصم",
@@ -39866,5 +39838,5 @@
       "updatedAt": "2026-12-08T12:32:04.901Z"
     }
   },
-  "patchesVersion": 12
+  "patchesVersion": 13
 }

@@ -57,7 +57,7 @@ interface UploadSessionMeta {
 }
 
 const DB_SCHEMA_VERSION = 2;
-const LIBRARY_PATCHES_VERSION = 12;
+const LIBRARY_PATCHES_VERSION = 13;
 const DATA_ROOT = path.resolve(process.cwd(), 'data');
 const LIBRARY_DB_FILE = path.join(DATA_ROOT, 'islamicLibrary.json');
 const LIBRARY_PDF_DIR = path.join(DATA_ROOT, 'library-pdfs');
@@ -93,7 +93,8 @@ const PERMANENTLY_REMOVED_AUTHOR_IDS = new Set([
   'hamud-al-shuaybi-atiyyah-salim-al-abbad',
   'abu-jafr-althawy',
   'ali-al-khudayr',
-  'abu-al-nur-al-maqdisi'
+  'abu-al-nur-al-maqdisi',
+  'abw-jfr-mhmd-bn-jryr-altbry'
 ]);
 
 const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
@@ -158,7 +159,9 @@ const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
   'book-nasir-al-fahd-11',
   'book-ali-al-khudayr-1',
   'book-ali-al-khudayr-2',
-  'book-abu-al-nur-al-maqdisi-1'
+  'book-abu-al-nur-al-maqdisi-1',
+  'book-unknown-124',
+  'book-sulayman-ibn-sahman-4'
 ]);
 
 const REMOVED_WAHHAB_NORM_TITLES = new Set([

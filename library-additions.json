@@ -10022,31 +10022,42 @@
     },
     {
       "id": "book-unknown-36",
-      "title": "شرح سلم الوصول",
+      "title": "معارج القبول بشرح سلم الوصول",
       "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
+      "authorId": "hafiz-al-hakami",
+      "authorName": "حافظ الحكمي",
       "primaryCategory": "aqeedah-tawheed",
       "secondaryCategories": [],
-      "summary": "كتاب «شرح سلم الوصول» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
+      "summary": "كتاب «معارج القبول بشرح سلم الوصول» من تأليف الشيخ حافظ الحكمي، مفهرس ضمن قسم المكتبة الإسلامية ومرفق بملف PDF جاهز للقراءة داخل التطبيق.",
       "volumesCount": 1,
       "volumesCountLabel": "مجلد واحد",
       "volumes": [
         {
           "id": "book-unknown-36-v-1",
           "number": "1",
-          "title": "شرح سلم الوصول (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
+          "title": "معارج القبول بشرح سلم الوصول",
+          "pdfAttachmentId": "book-unknown-36-pdf-1",
+          "pdfFileName": "معارج القبول بشرح سلم الوصول.pdf",
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D9%85%D8%B9%D8%A7%D8%B1%D8%AC%20%D8%A7%D9%84%D9%82%D8%A8%D9%88%D9%84%20%D8%A8%D8%B4%D8%B1%D8%AD%20%D8%B3%D9%84%D9%85%20%D8%A7%D9%84%D9%88%D8%B5%D9%88%D9%84.pdf",
+          "fileSizeBytes": 30502431,
+          "status": "pdf-attached"
         }
       ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف"
+      "pdfAttachments": [
+        {
+          "id": "book-unknown-36-pdf-1",
+          "fileName": "معارج القبول بشرح سلم الوصول.pdf",
+          "originalName": "معارج القبول بشرح سلم الوصول.pdf",
+          "fileSizeBytes": 30502431,
+          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D9%85%D8%B9%D8%A7%D8%B1%D8%AC%20%D8%A7%D9%84%D9%82%D8%A8%D9%88%D9%84%20%D8%A8%D8%B4%D8%B1%D8%AD%20%D8%B3%D9%84%D9%85%20%D8%A7%D9%84%D9%88%D8%B5%D9%88%D9%84.pdf",
+          "volumeNumber": "1",
+          "volumeTitle": "الملف الكامل",
+          "uploadedAt": "2026-12-14T09:49:54.731Z"
+        }
       ],
-      "_repo": "tarjuman-library-6"
+      "status": "pdf-attached",
+      "needsReview": false,
+      "updatedAt": "2026-12-14T09:49:54.731Z"
     },
     {
       "id": "book-unknown-43",
@@ -16723,51 +16734,6 @@
       "updatedAt": "2026-12-08T00:00:00.000Z",
       "_reviewReasons": [],
       "_repo": "tarjuman-library-4"
-    },
-    {
-      "id": "book-unknown-124",
-      "title": "كتاب (ملف: 1691.pdf)",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب (ملف: 1691.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-124-v-1",
-          "number": "1",
-          "title": "كتاب (ملف: 1691.pdf) (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/1691.pdf",
-          "pdfFileName": "1691.pdf",
-          "pdfAttachmentId": "book-unknown-124-pdf-1",
-          "fileSizeBytes": 330066
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-124-pdf-1",
-          "fileName": "1691.pdf",
-          "originalName": "1691.pdf",
-          "fileSizeBytes": 330066,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/1691.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "اسم ملف رمزي/رقمي بلا عنوان",
-        "المؤلف غير مذكور في التعليق أو اسم الملف",
-        "تصنيف مؤقت بلا دليل من العنوان"
-      ],
-      "_repo": "tarjuman-library-5"
     },
     {
       "id": "book-unknown-126",
