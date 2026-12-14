@@ -1404,17 +1404,6 @@
       "duplicateOf": "book-sad-ibn-atiq-3"
     },
     {
-      "id": "book-unknown-155",
-      "needsReview": true,
-      "evidence": {
-        "title": "unverified",
-        "author": "unverified",
-        "category": "current"
-      },
-      "notes": "أُبقي العنوان والقسم الحاليان كما هما لعدم وجود أي دليل؛ يحتاج الملف نفسه أو إعادة إرساله.",
-      "remainingReason": "لا ملف ولا غلاف ولا نص ولا تعليق في المدخلات (files فارغة) — تعذّر إثبات العنوان والمؤلف والقسم"
-    },
-    {
       "id": "book-unknown-156",
       "needsReview": false,
       "evidence": {
@@ -1640,18 +1629,6 @@
       "duplicateOf": "book-abd-al-rahman-ibn-qasim-1"
     },
     {
-      "id": "book-unknown-171",
-      "needsReview": false,
-      "evidence": {
-        "author": "cover",
-        "category": "title",
-        "title": "cover"
-      },
-      "notes": "الغلاف: حاشية كتاب التوحيد، المتن لمحمد بن عبد الوهاب والحاشية بقلم عبد الرحمن بن محمد بن قاسم العاصمي النجدي الحنبلي. ليست حاشية سليمان بن عبد الله الموجودة في الفهرس (book-sulayman-ibn-abdullah-5) فليست تكراراً.",
-      "authorName": "عبد الرحمن بن محمد بن قاسم",
-      "authorId": null
-    },
-    {
       "id": "book-unknown-172",
       "needsReview": false,
       "evidence": {
@@ -1794,17 +1771,6 @@
       },
       "notes": "يلزم توفير الملف أو صورة غلافه لإثبات المؤلف/الجامع.",
       "remainingReason": "لا ملفات ولا صور غلاف ولا تعليقات ولا نص في الدفعة؛ تعذر إثبات المؤلف (والعنوان والقسم من الاسم الحالي فقط)."
-    },
-    {
-      "id": "book-unknown-19",
-      "needsReview": true,
-      "evidence": {
-        "title": "unverified",
-        "author": "unverified",
-        "category": "current"
-      },
-      "notes": "أبقي العنوان والقسم الحاليين كما هما دون اختراع؛ يلزم توفير الملف أو صورة صفحة العنوان.",
-      "remainingReason": "لا ملفات ولا صور غلاف ولا تعليق ولا نص في المدخلات، فتعذر إثبات العنوان والمؤلف والقسم من داخل الكتاب"
     },
     {
       "id": "book-unknown-2",
@@ -2071,43 +2037,6 @@
       "remainingReason": "لا ملف ولا غلاف ولا تعليق؛ المؤلف غير مثبت، وعنوان «شرح سلم الوصول» عام لا يثبت أنه «معارج القبول» للحكمي."
     },
     {
-      "id": "book-unknown-37",
-      "needsReview": false,
-      "evidence": {
-        "title": "cover",
-        "author": "cover",
-        "category": "current"
-      },
-      "notes": "الغلاف: تأليف حمود بن عقلاء الشعيبي؛ اعتنى به عبد الله آل حمدان ليس المؤلف. لا يوجد بنفس العنوان في المرجعين (موسوعة مؤلفات الشعيبي ليست نفس العنوان).",
-      "authorName": "حمود بن عقلاء الشعيبي",
-      "authorId": null
-    },
-    {
-      "id": "book-unknown-38",
-      "needsReview": false,
-      "evidence": {
-        "title": "cover",
-        "author": "cover",
-        "category": "title"
-      },
-      "notes": "صفحة العنوان والنص: تأليف حمود بن عقلاء الشعيبي. في الفهرس «مؤلفات الشيخ حمود بن عقلاء الشعيبي» كمجموعة، وليس هذا العنوان بعينه، فلا يثبت التكرار.",
-      "title": "البراهين المتظاهرة في حتمية الإيمان بالله واليوم الآخر",
-      "authorName": "حمود بن عقلاء الشعيبي",
-      "authorId": null
-    },
-    {
-      "id": "book-unknown-39",
-      "needsReview": false,
-      "evidence": {
-        "title": "cover",
-        "author": "cover",
-        "category": "title"
-      },
-      "notes": "صفحة العنوان والنص يثبتان المؤلف؛ «مؤلفات الشيخ حمود بن عقلاء الشعيبي» في الفهرس عمل آخر جامع لا هذا الكتاب بعينه.",
-      "authorName": "حمود بن عقلاء الشعيبي",
-      "authorId": null
-    },
-    {
       "id": "book-unknown-4",
       "needsReview": false,
       "evidence": {
@@ -2119,43 +2048,6 @@
       "title": "أحاديث الشيوخ الكبار — أقدم المخطوطات الحديثية",
       "authorName": "مجموع أجزاء حديثية — إعداد وتحقيق حمزة أحمد الزين",
       "authorId": "mjmw-ajza-hdythyh-adad-wthqyq-hmzh-ahmd-alzyn"
-    },
-    {
-      "id": "book-unknown-40",
-      "needsReview": false,
-      "evidence": {
-        "title": "cover",
-        "author": "cover",
-        "category": "title"
-      },
-      "notes": "صفحة العنوان ونص المقدمة: تأليف المؤلفين الثلاثة المذكورين.",
-      "authorName": "حمود بن عقلاء الشعيبي وعطية محمد سالم وعبد المحسن العباد",
-      "authorId": null
-    },
-    {
-      "id": "book-unknown-41",
-      "needsReview": false,
-      "evidence": {
-        "title": "cover",
-        "author": "cover",
-        "category": "title"
-      },
-      "notes": "صفحة العنوان ونص الصفحات: تأليف الشيخ حمود بن عقلاء الشعيبي. «مؤلفات الشيخ حمود بن عقلاء الشعيبي» في الفهرس عنوان مختلف، فليس مكرراً مثبتاً.",
-      "title": "شرح شروط لا إله إلا الله",
-      "authorName": "حمود بن عقلاء الشعيبي",
-      "authorId": null
-    },
-    {
-      "id": "book-unknown-42",
-      "needsReview": false,
-      "evidence": {
-        "title": "cover",
-        "author": "cover",
-        "category": "current"
-      },
-      "notes": "صفحة العنوان: تأليف حمود بن عقلاء الشعيبي؛ واسم عبدالله الدوسري في بيانات PDF ليس المؤلف. لا تكرار مع مؤلفات الشعيبي الجامعة في الفهرس.",
-      "authorName": "حمود بن عقلاء الشعيبي",
-      "authorId": null
     },
     {
       "id": "book-unknown-43",
@@ -3066,16 +2958,6 @@
       "needsReview": false
     },
     {
-      "id": "book-ishaq-ibn-abd-al-rahman-1",
-      "primaryCategory": "rudud-munazarat",
-      "needsReview": false
-    },
-    {
-      "id": "book-sulayman-ibn-sahman-8",
-      "primaryCategory": "sunnah-itiqad",
-      "needsReview": false
-    },
-    {
       "id": "book-nasir-al-fahd-3",
       "primaryCategory": "aqeedah-tawheed",
       "needsReview": false
@@ -3093,6 +2975,27 @@
     {
       "id": "book-nasir-al-fahd-11",
       "primaryCategory": "hadith-sciences",
+      "needsReview": false
+    },
+    {
+      "id": "book-abd-al-rahman-ibn-qasim-2",
+      "title": "حاشية كتاب التوحيد",
+      "needsReview": false
+    },
+    {
+      "id": "book-aba-butayn-6",
+      "title": "رسائل معالم في توحيد الألوهية ويليه بيان الشفاعة المثبتة والشفاعة المنفية",
+      "needsReview": false
+    },
+    {
+      "id": "book-sulayman-ibn-abdullah-9",
+      "authorId": "ishaq-ibn-abd-al-rahman",
+      "authorName": "الشيخ إسحاق بن عبد الرحمن بن حسن آل الشيخ",
+      "needsReview": false
+    },
+    {
+      "id": "book-abd-al-rahman-ibn-hasan-13",
+      "title": "كتاب التوحيد ومعه تلخيصه",
       "needsReview": false
     }
   ]

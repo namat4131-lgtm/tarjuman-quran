@@ -71,7 +71,13 @@ const PERMANENTLY_REMOVED_SEED_BOOK_IDS = new Set([
   'book-imam-al-bukhari-6',
   'book-al-karaji-1',
   'book-al-nawawi-1',
-  'book-hamad-ibn-muammar-3'
+  'book-hamad-ibn-muammar-3',
+  'book-hamad-ibn-muammar-5',
+  'book-ishaq-ibn-abd-al-rahman-1',
+  'book-abd-al-rahman-ibn-hasan-3',
+  'book-aba-butayn-8',
+  'book-sulayman-ibn-sahman-8',
+  'book-unverified-attribution-group-1'
 ]);
 
 const MERGED_DUPLICATE_SEED_BOOK_IDS = new Set([

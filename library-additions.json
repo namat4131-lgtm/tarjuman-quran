@@ -7579,36 +7579,6 @@
       "_repo": "tarjuman-library-5"
     },
     {
-      "id": "book-unknown-19",
-      "title": "كتاب (ملف: 63140.pdf)",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب (ملف: 63140.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-19-v-1",
-          "number": "1",
-          "title": "كتاب (ملف: 63140.pdf) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "اسم ملف رمزي/رقمي بلا عنوان",
-        "المؤلف غير مذكور في التعليق أو اسم الملف",
-        "تصنيف مؤقت بلا دليل من العنوان"
-      ],
-      "_repo": "tarjuman-library-5"
-    },
-    {
       "id": "book-unknown-20",
       "title": "كتاب متعدد المجلدات (رمز الشاملة: 54173)",
       "alternativeTitles": [],
@@ -10077,305 +10047,6 @@
         "المؤلف غير مذكور في التعليق أو اسم الملف"
       ],
       "_repo": "tarjuman-library-6"
-    },
-    {
-      "id": "book-unknown-37",
-      "title": "الإمامة العظمى",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «الإمامة العظمى» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-37-v-1",
-          "number": "1",
-          "title": "الإمامة العظمى (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%A5%D9%85%D8%A7%D9%85%D8%A9%20%D8%A7%D9%84%D8%B9%D8%B8%D9%85%D9%89.pdf",
-          "pdfFileName": "الإمامة العظمى.pdf",
-          "pdfAttachmentId": "book-unknown-37-pdf-1",
-          "fileSizeBytes": 1207359
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-37-pdf-1",
-          "fileName": "الإمامة العظمى.pdf",
-          "originalName": "الإمامة العظمى.pdf",
-          "fileSizeBytes": 1207359,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%A5%D9%85%D8%A7%D9%85%D8%A9%20%D8%A7%D9%84%D8%B9%D8%B8%D9%85%D9%89.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف"
-      ],
-      "_repo": "tarjuman-library-5"
-    },
-    {
-      "id": "book-unknown-38",
-      "title": "البراهين المتظاهرة في حتمية الإيمان",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «البراهين المتظاهرة في حتمية الإيمان» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-38-v-1",
-          "number": "1",
-          "title": "البراهين المتظاهرة في حتمية الإيمان (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%A8%D8%B1%D8%A7%D9%87%D9%8A%D9%86_%D8%A7%D9%84%D9%85%D8%AA%D8%B8%D8%A7%D9%87%D8%B1%D8%A9_%D9%81%D9%8A_%D8%AD%D8%AA%D9%85%D9%8A%D8%A9_%D8%A7%D9%84%D8%A5%D9%8A%D9%85%D8%A7%D9%86.pdf",
-          "pdfFileName": "البراهين_المتظاهرة_في_حتمية_الإيمان.pdf",
-          "pdfAttachmentId": "book-unknown-38-pdf-1",
-          "fileSizeBytes": 643148
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-38-pdf-1",
-          "fileName": "البراهين_المتظاهرة_في_حتمية_الإيمان.pdf",
-          "originalName": "البراهين_المتظاهرة_في_حتمية_الإيمان.pdf",
-          "fileSizeBytes": 643148,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D8%A8%D8%B1%D8%A7%D9%87%D9%8A%D9%86_%D8%A7%D9%84%D9%85%D8%AA%D8%B8%D8%A7%D9%87%D8%B1%D8%A9_%D9%81%D9%8A_%D8%AD%D8%AA%D9%85%D9%8A%D8%A9_%D8%A7%D9%84%D8%A5%D9%8A%D9%85%D8%A7%D9%86.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف"
-      ],
-      "_repo": "tarjuman-library-5"
-    },
-    {
-      "id": "book-unknown-39",
-      "title": "القول المختار في حكم الاستعانة بالكفار",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "fiqh-comparative-usul",
-      "secondaryCategories": [],
-      "summary": "كتاب «القول المختار في حكم الاستعانة بالكفار» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-39-v-1",
-          "number": "1",
-          "title": "القول المختار في حكم الاستعانة بالكفار (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D9%82%D9%88%D9%84_%D8%A7%D9%84%D9%85%D8%AE%D8%AA%D8%A7%D8%B1_%D9%81%D9%8A_%D8%AD%D9%83%D9%85_%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D8%B9%D8%A7%D9%86%D8%A9_%D8%A8%D8%A7%D9%84%D9%83%D9%81%D8%A7%D8%B1.pdf",
-          "pdfFileName": "القول_المختار_في_حكم_الاستعانة_بالكفار.pdf",
-          "pdfAttachmentId": "book-unknown-39-pdf-1",
-          "fileSizeBytes": 1088854
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-39-pdf-1",
-          "fileName": "القول_المختار_في_حكم_الاستعانة_بالكفار.pdf",
-          "originalName": "القول_المختار_في_حكم_الاستعانة_بالكفار.pdf",
-          "fileSizeBytes": 1088854,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/%D8%A7%D9%84%D9%82%D9%88%D9%84_%D8%A7%D9%84%D9%85%D8%AE%D8%AA%D8%A7%D8%B1_%D9%81%D9%8A_%D8%AD%D9%83%D9%85_%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D8%B9%D8%A7%D9%86%D8%A9_%D8%A8%D8%A7%D9%84%D9%83%D9%81%D8%A7%D8%B1.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف"
-      ],
-      "_repo": "tarjuman-library-5"
-    },
-    {
-      "id": "book-unknown-40",
-      "title": "تسهيل الوصول إلى فهم علم الأصول",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "fiqh-comparative-usul",
-      "secondaryCategories": [],
-      "summary": "كتاب «تسهيل الوصول إلى فهم علم الأصول» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-40-v-1",
-          "number": "1",
-          "title": "تسهيل الوصول إلى فهم علم الأصول (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%AA%D8%B3%D9%87%D9%8A%D9%84%20%D8%A7%D9%84%D9%88%D8%B5%D9%88%D9%84%20%D8%A5%D9%84%D9%89%20%D9%81%D9%87%D9%85%20%D8%B9%D9%84%D9%85%20%D8%A7%D9%84%D8%A3%D8%B5%D9%88%D9%84.pdf",
-          "pdfFileName": "تسهيل الوصول إلى فهم علم الأصول.pdf",
-          "pdfAttachmentId": "book-unknown-40-pdf-1",
-          "fileSizeBytes": 858102
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-40-pdf-1",
-          "fileName": "تسهيل الوصول إلى فهم علم الأصول.pdf",
-          "originalName": "تسهيل الوصول إلى فهم علم الأصول.pdf",
-          "fileSizeBytes": 858102,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%AA%D8%B3%D9%87%D9%8A%D9%84%20%D8%A7%D9%84%D9%88%D8%B5%D9%88%D9%84%20%D8%A5%D9%84%D9%89%20%D9%81%D9%87%D9%85%20%D8%B9%D9%84%D9%85%20%D8%A7%D9%84%D8%A3%D8%B5%D9%88%D9%84.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف"
-      ],
-      "_repo": "tarjuman-library-6"
-    },
-    {
-      "id": "book-abu-jafr-althawy-1",
-      "title": "شرح العقيدة الطحاويّة",
-      "alternativeTitles": [],
-      "authorId": "abu-jafr-althawy",
-      "authorName": "أبو جعفر الطحاوي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «شرح العقيدة الطحاويّة» من مؤلفات أبو جعفر الطحاوي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-abu-jafr-althawy-1-v-1",
-          "number": "1",
-          "title": "شرح العقيدة الطحاويّة (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%B4%D8%B1%D8%AD%20%D8%A7%D9%84%D8%B9%D9%82%D9%8A%D8%AF%D8%A9%20%D8%A7%D9%84%D8%B7%D8%AD%D8%A7%D9%88%D9%8A%D9%91%D8%A9.pdf",
-          "pdfFileName": "شرح العقيدة الطحاويّة.pdf",
-          "pdfAttachmentId": "book-abu-jafr-althawy-1-pdf-1",
-          "fileSizeBytes": 1797667
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-abu-jafr-althawy-1-pdf-1",
-          "fileName": "شرح العقيدة الطحاويّة.pdf",
-          "originalName": "شرح العقيدة الطحاويّة.pdf",
-          "fileSizeBytes": 1797667,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%B4%D8%B1%D8%AD%20%D8%A7%D9%84%D8%B9%D9%82%D9%8A%D8%AF%D8%A9%20%D8%A7%D9%84%D8%B7%D8%AD%D8%A7%D9%88%D9%8A%D9%91%D8%A9.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [],
-      "_repo": "tarjuman-library-6"
-    },
-    {
-      "id": "book-unknown-41",
-      "title": "شرح شروط ﻻ إله إلا الله",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «شرح شروط ﻻ إله إلا الله» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-41-v-1",
-          "number": "1",
-          "title": "شرح شروط ﻻ إله إلا الله (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%B4%D8%B1%D8%AD%20%D8%B4%D8%B1%D9%88%D8%B7%20%EF%BB%BB%20%D8%A5%D9%84%D9%87%20%D8%A5%D9%84%D8%A7%20%D8%A7%D9%84%D9%84%D9%87.pdf",
-          "pdfFileName": "شرح شروط ﻻ إله إلا الله.pdf",
-          "pdfAttachmentId": "book-unknown-41-pdf-1",
-          "fileSizeBytes": 552022
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-41-pdf-1",
-          "fileName": "شرح شروط ﻻ إله إلا الله.pdf",
-          "originalName": "شرح شروط ﻻ إله إلا الله.pdf",
-          "fileSizeBytes": 552022,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-6/main/%D8%B4%D8%B1%D8%AD%20%D8%B4%D8%B1%D9%88%D8%B7%20%EF%BB%BB%20%D8%A5%D9%84%D9%87%20%D8%A5%D9%84%D8%A7%20%D8%A7%D9%84%D9%84%D9%87.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف"
-      ],
-      "_repo": "tarjuman-library-6"
-    },
-    {
-      "id": "book-unknown-42",
-      "title": "مختصر عقيدة أهل السنة والجماعة",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «مختصر عقيدة أهل السنة والجماعة» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-42-v-1",
-          "number": "1",
-          "title": "مختصر عقيدة أهل السنة والجماعة (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%85%D8%AE%D8%AA%D8%B5%D8%B1%20%D8%B9%D9%82%D9%8A%D8%AF%D8%A9%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%B3%D9%86%D8%A9%20%D9%88%D8%A7%D9%84%D8%AC%D9%85%D8%A7%D8%B9%D8%A9.pdf",
-          "pdfFileName": "مختصر عقيدة أهل السنة والجماعة.pdf",
-          "pdfAttachmentId": "book-unknown-42-pdf-1",
-          "fileSizeBytes": 813835
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-42-pdf-1",
-          "fileName": "مختصر عقيدة أهل السنة والجماعة.pdf",
-          "originalName": "مختصر عقيدة أهل السنة والجماعة.pdf",
-          "fileSizeBytes": 813835,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/%D9%85%D8%AE%D8%AA%D8%B5%D8%B1%20%D8%B9%D9%82%D9%8A%D8%AF%D8%A9%20%D8%A3%D9%87%D9%84%20%D8%A7%D9%84%D8%B3%D9%86%D8%A9%20%D9%88%D8%A7%D9%84%D8%AC%D9%85%D8%A7%D8%B9%D8%A9.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف"
-      ],
-      "_repo": "tarjuman-library-4"
     },
     {
       "id": "book-unknown-43",
@@ -17799,7 +17470,7 @@
     },
     {
       "id": "book-abd-al-rahman-ibn-hasan-13",
-      "title": "حاشية أبا بطين",
+      "title": "كتاب التوحيد ومعه تلخيصه",
       "alternativeTitles": [],
       "authorId": "abd-al-rahman-ibn-hasan",
       "authorName": "عبد الرحمن بن حسن آل الشيخ (أبا بطين)",
@@ -18398,36 +18069,6 @@
       "_repo": "tarjuman-library-6"
     },
     {
-      "id": "book-unknown-155",
-      "title": "كتاب (ملف: frfes.compressed.pdf)",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «كتاب (ملف: frfes.compressed.pdf)» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-155-v-1",
-          "number": "1",
-          "title": "كتاب (ملف: frfes.compressed.pdf) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "اسم ملف رمزي/رقمي بلا عنوان",
-        "المؤلف غير مذكور في التعليق أو اسم الملف",
-        "تصنيف مؤقت بلا دليل من العنوان"
-      ],
-      "_repo": "tarjuman-library-4"
-    },
-    {
       "id": "book-al-shawkani-18",
       "title": "دالية الشوكاني إلى الإمام سعود وعلماء الدرعية",
       "alternativeTitles": [],
@@ -18958,8 +18599,8 @@
       "id": "book-sulayman-ibn-abdullah-9",
       "title": "النبذة النفيسة",
       "alternativeTitles": [],
-      "authorId": "sulayman-ibn-abdullah",
-      "authorName": "محمد بن عبد الوهاب",
+      "authorId": "ishaq-ibn-abd-al-rahman",
+      "authorName": "الشيخ إسحاق بن عبد الرحمن بن حسن آل الشيخ",
       "primaryCategory": "aqeedah-tawheed",
       "secondaryCategories": [],
       "summary": "كتاب «النبذة النفيسة» من مؤلفات محمد بن عبد الوهاب، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
@@ -19169,49 +18810,6 @@
         "اسم ملف رمزي/رقمي بلا عنوان",
         "المؤلف غير مذكور في التعليق أو اسم الملف",
         "تصنيف مؤقت بلا دليل من العنوان"
-      ],
-      "_repo": "tarjuman-library-4"
-    },
-    {
-      "id": "book-unknown-171",
-      "title": "حاشية كتاب التوحيد",
-      "alternativeTitles": [],
-      "authorId": "unknown",
-      "authorName": "غير معروف",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «حاشية كتاب التوحيد» مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-unknown-171-v-1",
-          "number": "1",
-          "title": "حاشية كتاب التوحيد (النسخة الرئيسية)",
-          "status": "pdf-attached",
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/ar_hashit_ktab_tawheed.pdf",
-          "pdfFileName": "ar_hashit_ktab_tawheed.pdf",
-          "pdfAttachmentId": "book-unknown-171-pdf-1",
-          "fileSizeBytes": 14006408
-        }
-      ],
-      "pdfAttachments": [
-        {
-          "id": "book-unknown-171-pdf-1",
-          "fileName": "ar_hashit_ktab_tawheed.pdf",
-          "originalName": "ar_hashit_ktab_tawheed.pdf",
-          "fileSizeBytes": 14006408,
-          "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-4/main/ar_hashit_ktab_tawheed.pdf",
-          "volumeNumber": "",
-          "volumeTitle": "",
-          "uploadedAt": "2026-12-08T00:00:00.000Z"
-        }
-      ],
-      "status": "pdf-attached",
-      "needsReview": true,
-      "updatedAt": "2026-12-08T00:00:00.000Z",
-      "_reviewReasons": [
-        "المؤلف غير مذكور في التعليق أو اسم الملف"
       ],
       "_repo": "tarjuman-library-4"
     },
@@ -21169,17 +20767,6 @@
       ],
       "bio": "",
       "cardColorHex": "#0F5C73"
-    },
-    {
-      "id": "abu-jafr-althawy",
-      "name": "أبو جعفر الطحاوي",
-      "shortName": "أبو جعفر الطحاوي",
-      "deathYear": "",
-      "specialties": [
-        "العقيدة والتوحيد"
-      ],
-      "bio": "",
-      "cardColorHex": "#0D6E5B"
     },
     {
       "id": "ibn-adm",

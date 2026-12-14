@@ -57,7 +57,7 @@ interface UploadSessionMeta {
 }
 
 const DB_SCHEMA_VERSION = 2;
-const LIBRARY_PATCHES_VERSION = 10;
+const LIBRARY_PATCHES_VERSION = 11;
 const DATA_ROOT = path.resolve(process.cwd(), 'data');
 const LIBRARY_DB_FILE = path.join(DATA_ROOT, 'islamicLibrary.json');
 const LIBRARY_PDF_DIR = path.join(DATA_ROOT, 'library-pdfs');
@@ -89,7 +89,9 @@ const CATEGORY_MAP = new Map(LIBRARY_CATEGORIES.map((c) => [c.id, c]));
 const PERMANENTLY_REMOVED_AUTHOR_IDS = new Set([
   'abu-hamzah-al-muhajir',
   'abd-al-rahman-al-dawsari',
-  'yaqwb-alfswy'
+  'yaqwb-alfswy',
+  'hamud-al-shuaybi-atiyyah-salim-al-abbad',
+  'abu-jafr-althawy'
 ]);
 
 const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
@@ -124,7 +126,23 @@ const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
   'book-unknown-125',
   'book-unknown-138',
   'book-hamad-ibn-muammar-3',
-  'book-unknown-165'
+  'book-unknown-165',
+  'book-unknown-19',
+  'book-unknown-171',
+  'book-unknown-155',
+  'book-hamad-ibn-muammar-5',
+  'book-ishaq-ibn-abd-al-rahman-1',
+  'book-abd-al-rahman-ibn-hasan-3',
+  'book-aba-butayn-8',
+  'book-sulayman-ibn-sahman-8',
+  'book-unverified-attribution-group-1',
+  'book-unknown-37',
+  'book-unknown-38',
+  'book-unknown-39',
+  'book-unknown-40',
+  'book-abu-jafr-althawy-1',
+  'book-unknown-41',
+  'book-unknown-42'
 ]);
 
 const REMOVED_WAHHAB_NORM_TITLES = new Set([
