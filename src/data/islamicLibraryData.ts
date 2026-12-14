@@ -46,7 +46,9 @@ function makeSlugId(authorId: string, index: number): string {
 
 const PERMANENTLY_REMOVED_SEED_AUTHOR_IDS = new Set([
   'abu-hamzah-al-muhajir',
-  'abd-al-rahman-al-dawsari'
+  'abd-al-rahman-al-dawsari',
+  'ali-al-khudayr',
+  'abu-al-nur-al-maqdisi'
 ]);
 
 const PERMANENTLY_REMOVED_SEED_BOOK_IDS = new Set([
@@ -71,13 +73,27 @@ const PERMANENTLY_REMOVED_SEED_BOOK_IDS = new Set([
   'book-imam-al-bukhari-6',
   'book-al-karaji-1',
   'book-al-nawawi-1',
+  'book-al-nawawi-5',
   'book-hamad-ibn-muammar-3',
   'book-hamad-ibn-muammar-5',
   'book-ishaq-ibn-abd-al-rahman-1',
   'book-abd-al-rahman-ibn-hasan-3',
   'book-aba-butayn-8',
   'book-sulayman-ibn-sahman-8',
-  'book-unverified-attribution-group-1'
+  'book-unverified-attribution-group-1',
+  'book-nasir-al-fahd-1',
+  'book-nasir-al-fahd-3',
+  'book-nasir-al-fahd-4',
+  'book-nasir-al-fahd-5',
+  'book-nasir-al-fahd-6',
+  'book-nasir-al-fahd-7',
+  'book-nasir-al-fahd-8',
+  'book-nasir-al-fahd-9',
+  'book-nasir-al-fahd-10',
+  'book-nasir-al-fahd-11',
+  'book-ali-al-khudayr-1',
+  'book-ali-al-khudayr-2',
+  'book-abu-al-nur-al-maqdisi-1'
 ]);
 
 const MERGED_DUPLICATE_SEED_BOOK_IDS = new Set([

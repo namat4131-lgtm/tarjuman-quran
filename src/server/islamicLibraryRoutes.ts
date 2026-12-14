@@ -57,7 +57,7 @@ interface UploadSessionMeta {
 }
 
 const DB_SCHEMA_VERSION = 2;
-const LIBRARY_PATCHES_VERSION = 11;
+const LIBRARY_PATCHES_VERSION = 12;
 const DATA_ROOT = path.resolve(process.cwd(), 'data');
 const LIBRARY_DB_FILE = path.join(DATA_ROOT, 'islamicLibrary.json');
 const LIBRARY_PDF_DIR = path.join(DATA_ROOT, 'library-pdfs');
@@ -91,7 +91,9 @@ const PERMANENTLY_REMOVED_AUTHOR_IDS = new Set([
   'abd-al-rahman-al-dawsari',
   'yaqwb-alfswy',
   'hamud-al-shuaybi-atiyyah-salim-al-abbad',
-  'abu-jafr-althawy'
+  'abu-jafr-althawy',
+  'ali-al-khudayr',
+  'abu-al-nur-al-maqdisi'
 ]);
 
 const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
@@ -118,6 +120,7 @@ const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
   'book-imam-al-bukhari-6',
   'book-al-karaji-1',
   'book-al-nawawi-1',
+  'book-al-nawawi-5',
   'book-unknown-83',
   'book-unknown-81',
   'book-unknown-82',
@@ -142,7 +145,20 @@ const PERMANENTLY_REMOVED_BOOK_IDS = new Set([
   'book-unknown-40',
   'book-abu-jafr-althawy-1',
   'book-unknown-41',
-  'book-unknown-42'
+  'book-unknown-42',
+  'book-nasir-al-fahd-1',
+  'book-nasir-al-fahd-3',
+  'book-nasir-al-fahd-4',
+  'book-nasir-al-fahd-5',
+  'book-nasir-al-fahd-6',
+  'book-nasir-al-fahd-7',
+  'book-nasir-al-fahd-8',
+  'book-nasir-al-fahd-9',
+  'book-nasir-al-fahd-10',
+  'book-nasir-al-fahd-11',
+  'book-ali-al-khudayr-1',
+  'book-ali-al-khudayr-2',
+  'book-abu-al-nur-al-maqdisi-1'
 ]);
 
 const REMOVED_WAHHAB_NORM_TITLES = new Set([
@@ -632,6 +648,7 @@ interface RemoteReviewUpdatesFile {
     authorName?: string;
     authorId?: string;
     primaryCategory?: string;
+    summary?: string;
     duplicateOf?: string;
   }>;
 }
@@ -786,6 +803,10 @@ function applyRemoteLibraryPatches(
         book.primaryCategory !== upd.primaryCategory
       ) {
         book.primaryCategory = upd.primaryCategory as LibraryCategoryId;
+        if (isInitialBook) mutated = true;
+      }
+      if (upd.summary && book.summary !== upd.summary) {
+        book.summary = upd.summary;
         if (isInitialBook) mutated = true;
       }
       if (typeof upd.needsReview === 'boolean' && Boolean(book.needsReview) !== upd.needsReview) {

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-14T09:30:48.443Z",
+  "updatedAt": "2026-12-14T09:40:22.357Z",
   "books": [
     {
       "id": "book-ibn-abi-yala-1",
@@ -21719,32 +21719,6 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-al-nawawi-5",
-      "title": "شرح الأربعين النووية (للإمام النووي)",
-      "alternativeTitles": [
-        "شرح الأربعين النووية"
-      ],
-      "authorId": "al-nawawi",
-      "authorName": "الإمام محيي الدين يحيى بن شرف النووي الشافعي",
-      "primaryCategory": "hadith-sciences",
-      "secondaryCategories": [],
-      "summary": "كتاب «شرح الأربعين النووية (للإمام النووي)» من مؤلفات الإمام محيي الدين يحيى بن شرف النووي الشافعي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-al-nawawi-5-v-1",
-          "number": "1",
-          "title": "شرح الأربعين النووية (للإمام النووي) (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-al-nawawi-6",
       "title": "شرح المهذب (المجموع)",
       "alternativeTitles": [
@@ -22250,22 +22224,22 @@
     },
     {
       "id": "book-ibn-daqiq-al-id-1",
-      "title": "شرح الأربعين النووية (لابن دقيق العيد)",
+      "title": "شرح الأربعين النووية",
       "alternativeTitles": [
         "شرح الأربعين حديثا النووية"
       ],
       "authorId": "ibn-daqiq-al-id",
-      "authorName": "الإمام الحافظ تقي الدين محمد بن علي ابن دقيق العيد",
+      "authorName": "ابن دقيق العيد",
       "primaryCategory": "hadith-sciences",
       "secondaryCategories": [],
-      "summary": "كتاب «شرح الأربعين النووية (لابن دقيق العيد)» من مؤلفات الإمام الحافظ تقي الدين محمد بن علي ابن دقيق العيد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
+      "summary": "شرح الإمام ابن دقيق العيد على متن الأربعين النووية للإمام النووي، مفهرس ضمن قسم المكتبة الإسلامية ومرفق بملف PDF جاهز للقراءة داخل التطبيق.",
       "volumesCount": 1,
       "volumesCountLabel": "مجلد واحد",
       "volumes": [
         {
           "id": "book-ibn-daqiq-al-id-1-v-1",
           "number": "1",
-          "title": "شرح الأربعين النووية (لابن دقيق العيد)",
+          "title": "شرح الأربعين النووية",
           "pdfAttachmentId": "book-unknown-34-pdf-1",
           "pdfFileName": "549_sharaharbaein_daqiq.pdf",
           "pdfUrl": "https://raw.githubusercontent.com/namat4131-lgtm/tarjuman-library-5/main/549_sharaharbaein_daqiq.pdf",
@@ -22287,7 +22261,7 @@
       ],
       "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
+      "updatedAt": "2026-12-14T09:40:22.357Z"
     },
     {
       "id": "book-ibn-daqiq-al-id-2",
@@ -27598,87 +27572,14 @@
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
     {
-      "id": "book-ali-al-khudayr-1",
-      "title": "المتممة لكلام أئمة الدعوة في مسألة الجهل في الشرك الأكبر",
-      "alternativeTitles": [],
-      "authorId": "ali-al-khudayr",
-      "authorName": "الشيخ علي بن خضير الخضير",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «المتممة لكلام أئمة الدعوة في مسألة الجهل في الشرك الأكبر» من مؤلفات الشيخ علي بن خضير الخضير، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-ali-al-khudayr-1-v-1",
-          "number": "1",
-          "title": "المتممة لكلام أئمة الدعوة في مسألة الجهل في الشرك الأكبر (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-ali-al-khudayr-2",
-      "title": "الوجازة في شرح الأصول الثلاثة",
-      "alternativeTitles": [],
-      "authorId": "ali-al-khudayr",
-      "authorName": "الشيخ علي بن خضير الخضير",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «الوجازة في شرح الأصول الثلاثة» من مؤلفات الشيخ علي بن خضير الخضير، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-ali-al-khudayr-2-v-1",
-          "number": "1",
-          "title": "الوجازة في شرح الأصول الثلاثة (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": true,
-      "reviewNote": "وردت أيضاً ضمن القسم ١٨٦ للمراجعة التوثيقية.",
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-nasir-al-fahd-1",
-      "title": "إقامة البرهان على وجوب كسر الأوثان",
-      "alternativeTitles": [],
-      "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «إقامة البرهان على وجوب كسر الأوثان» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-nasir-al-fahd-1-v-1",
-          "number": "1",
-          "title": "إقامة البرهان على وجوب كسر الأوثان (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
       "id": "book-nasir-al-fahd-2",
       "title": "الدولة العثمانية وموقف دعوة الشيخ محمد بن عبد الوهاب منها",
       "alternativeTitles": [],
       "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
+      "authorName": "ناصر الفهد",
       "primaryCategory": "history-tarajim",
       "secondaryCategories": [],
-      "summary": "كتاب «الدولة العثمانية وموقف دعوة الشيخ محمد بن عبد الوهاب منها» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
+      "summary": "كتاب «الدولة العثمانية وموقف دعوة الشيخ محمد بن عبد الوهاب منها» من تأليف ناصر الفهد، مفهرس ضمن قسم المكتبة الإسلامية ومرفق بملف PDF جاهز للقراءة داخل التطبيق.",
       "volumesCount": 1,
       "volumesCountLabel": "مجلد واحد",
       "volumes": [
@@ -27707,236 +27608,7 @@
       ],
       "status": "pdf-attached",
       "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-nasir-al-fahd-3",
-      "title": "التبيان في كفر من أعان الأمريكان",
-      "alternativeTitles": [],
-      "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «التبيان في كفر من أعان الأمريكان» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-nasir-al-fahd-3-v-1",
-          "number": "1",
-          "title": "التبيان في كفر من أعان الأمريكان (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-12-14T00:00:00.000Z"
-    },
-    {
-      "id": "book-nasir-al-fahd-4",
-      "title": "تنبيهات على كتب تخريج كتاب التوحيد",
-      "alternativeTitles": [],
-      "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "hadith-sciences",
-      "secondaryCategories": [
-        "aqeedah-tawheed"
-      ],
-      "summary": "كتاب «تنبيهات على كتب تخريج كتاب التوحيد» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-nasir-al-fahd-4-v-1",
-          "number": "1",
-          "title": "تنبيهات على كتب تخريج كتاب التوحيد (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-nasir-al-fahd-5",
-      "title": "الرد على مقالة هدم التماثيل من منظور إسلامي",
-      "alternativeTitles": [],
-      "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "rudud-munazarat",
-      "secondaryCategories": [],
-      "summary": "كتاب «الرد على مقالة هدم التماثيل من منظور إسلامي» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-nasir-al-fahd-5-v-1",
-          "number": "1",
-          "title": "الرد على مقالة هدم التماثيل من منظور إسلامي (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-nasir-al-fahd-6",
-      "title": "لباس المرأة أمام النساء",
-      "alternativeTitles": [],
-      "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "fatawa-masail",
-      "secondaryCategories": [],
-      "summary": "كتاب «لباس المرأة أمام النساء» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-nasir-al-fahd-6-v-1",
-          "number": "1",
-          "title": "لباس المرأة أمام النساء (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-nasir-al-fahd-7",
-      "title": "حقيقة الحضارة الإسلامية",
-      "alternativeTitles": [],
-      "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "rudud-munazarat",
-      "secondaryCategories": [],
-      "summary": "كتاب «حقيقة الحضارة الإسلامية» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-nasir-al-fahd-7-v-1",
-          "number": "1",
-          "title": "حقيقة الحضارة الإسلامية (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "reviewNote": "ورد أيضاً في القسم ١٨٦ لمراجعة التوثيق.",
-      "updatedAt": "2026-12-14T00:00:00.000Z"
-    },
-    {
-      "id": "book-nasir-al-fahd-8",
-      "title": "حكم استخدام أسلحة الدمار الشامل ضد الكفار",
-      "alternativeTitles": [],
-      "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "fatawa-masail",
-      "secondaryCategories": [],
-      "summary": "كتاب «حكم استخدام أسلحة الدمار الشامل ضد الكفار» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-nasir-al-fahd-8-v-1",
-          "number": "1",
-          "title": "حكم استخدام أسلحة الدمار الشامل ضد الكفار (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-nasir-al-fahd-9",
-      "title": "رسالة في قصر المسافر خلف المقيم",
-      "alternativeTitles": [],
-      "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "fatawa-masail",
-      "secondaryCategories": [],
-      "summary": "كتاب «رسالة في قصر المسافر خلف المقيم» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-nasir-al-fahd-9-v-1",
-          "number": "1",
-          "title": "رسالة في قصر المسافر خلف المقيم (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-12-14T00:00:00.000Z"
-    },
-    {
-      "id": "book-nasir-al-fahd-10",
-      "title": "منهج المتقدمين في التدليس",
-      "alternativeTitles": [
-        "المنهج المتقدم في التدليس"
-      ],
-      "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "hadith-sciences",
-      "secondaryCategories": [],
-      "summary": "كتاب «منهج المتقدمين في التدليس» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 2,
-      "volumesCountLabel": "جزآن",
-      "volumes": [
-        {
-          "id": "book-nasir-al-fahd-10-v-1",
-          "number": "1",
-          "title": "منهج المتقدمين في التدليس — الجزء الأول",
-          "status": "awaiting-pdf"
-        },
-        {
-          "id": "book-nasir-al-fahd-10-v-2",
-          "number": "2",
-          "title": "منهج المتقدمين في التدليس — الجزء الثاني",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-nasir-al-fahd-11",
-      "title": "صيانة مجموع الفتاوى من السقط والتصحيف",
-      "alternativeTitles": [],
-      "authorId": "nasir-al-fahd",
-      "authorName": "الشيخ ناصر بن حمد الفهد",
-      "primaryCategory": "hadith-sciences",
-      "secondaryCategories": [
-        "history-tarajim"
-      ],
-      "summary": "كتاب «صيانة مجموع الفتاوى من السقط والتصحيف» من مؤلفات الشيخ ناصر بن حمد الفهد، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-nasir-al-fahd-11-v-1",
-          "number": "1",
-          "title": "صيانة مجموع الفتاوى من السقط والتصحيف (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
-      "needsReview": false,
-      "updatedAt": "2026-12-14T00:00:00.000Z"
+      "updatedAt": "2026-12-14T09:40:22.357Z"
     },
     {
       "id": "book-hamud-al-tuwayjiri-1",
@@ -28030,7 +27702,7 @@
       "secondaryCategories": [],
       "summary": "كتاب «مؤلفات الشيخ حمود بن عقلاء الشعيبي» من مؤلفات الشيخ حمود بن عقلاء الشعيبي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
       "volumesCount": 7,
-      "volumesCountLabel": "7 أجزاء / مجلدات",
+      "volumesCountLabel": "7 مجلدات",
       "volumes": [
         {
           "id": "book-hamud-al-shuaybi-1-v-1",
@@ -29247,30 +28919,6 @@
         }
       ],
       "status": "pdf-attached",
-      "needsReview": false,
-      "updatedAt": "2026-11-26T00:00:00.000Z"
-    },
-    {
-      "id": "book-abu-al-nur-al-maqdisi-1",
-      "title": "الياقوت والمرجان في عقيدة أهل الإيمان",
-      "alternativeTitles": [],
-      "authorId": "abu-al-nur-al-maqdisi",
-      "authorName": "أبو النور المقدسي",
-      "primaryCategory": "aqeedah-tawheed",
-      "secondaryCategories": [],
-      "summary": "كتاب «الياقوت والمرجان في عقيدة أهل الإيمان» من مؤلفات أبو النور المقدسي، مفهرس ضمن قسم المكتبة الإسلامية وجاهز لإرفاق ملف PDF وقراءته داخل التطبيق.",
-      "volumesCount": 1,
-      "volumesCountLabel": "مجلد واحد",
-      "volumes": [
-        {
-          "id": "book-abu-al-nur-al-maqdisi-1-v-1",
-          "number": "1",
-          "title": "الياقوت والمرجان في عقيدة أهل الإيمان (النسخة الرئيسية)",
-          "status": "awaiting-pdf"
-        }
-      ],
-      "pdfAttachments": [],
-      "status": "awaiting-pdf",
       "needsReview": false,
       "updatedAt": "2026-11-26T00:00:00.000Z"
     },
@@ -39187,19 +38835,9 @@
       "cardColorHex": "#06684E"
     },
     {
-      "id": "ali-al-khudayr",
-      "name": "الشيخ علي بن خضير الخضير",
-      "shortName": "علي بن خضير الخضير",
-      "specialties": [
-        "العقيدة والتوحيد"
-      ],
-      "bio": "مؤلف المتممة والوجازة في شرح الأصول الثلاثة.",
-      "cardColorHex": "#0F5C73"
-    },
-    {
       "id": "nasir-al-fahd",
       "name": "الشيخ ناصر بن حمد الفهد",
-      "shortName": "ناصر بن حمد الفهد",
+      "shortName": "ناصر الفهد",
       "specialties": [
         "العقيدة والتوحيد",
         "الحديث وعلومه",
@@ -39407,16 +39045,6 @@
       ],
       "bio": "مؤرخ الدعوة الإصلاحية في نجد وصاحب روضة الأفكار (تاريخ نجد).",
       "cardColorHex": "#7F2944"
-    },
-    {
-      "id": "abu-al-nur-al-maqdisi",
-      "name": "أبو النور المقدسي",
-      "shortName": "أبو النور المقدسي",
-      "specialties": [
-        "العقيدة والتوحيد"
-      ],
-      "bio": "ورد في القائمة الأصلية مؤلفاً للياقوت والمرجان في عقيدة أهل الإيمان.",
-      "cardColorHex": "#0F5C73"
     },
     {
       "id": "group-of-scholars",
@@ -40238,5 +39866,5 @@
       "updatedAt": "2026-12-08T12:32:04.901Z"
     }
   },
-  "patchesVersion": 11
+  "patchesVersion": 12
 }

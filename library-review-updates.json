@@ -2958,26 +2958,6 @@
       "needsReview": false
     },
     {
-      "id": "book-nasir-al-fahd-3",
-      "primaryCategory": "aqeedah-tawheed",
-      "needsReview": false
-    },
-    {
-      "id": "book-nasir-al-fahd-7",
-      "primaryCategory": "rudud-munazarat",
-      "needsReview": false
-    },
-    {
-      "id": "book-nasir-al-fahd-9",
-      "primaryCategory": "fatawa-masail",
-      "needsReview": false
-    },
-    {
-      "id": "book-nasir-al-fahd-11",
-      "primaryCategory": "hadith-sciences",
-      "needsReview": false
-    },
-    {
       "id": "book-abd-al-rahman-ibn-qasim-2",
       "title": "حاشية كتاب التوحيد",
       "needsReview": false
@@ -2996,6 +2976,21 @@
     {
       "id": "book-abd-al-rahman-ibn-hasan-13",
       "title": "كتاب التوحيد ومعه تلخيصه",
+      "needsReview": false
+    },
+    {
+      "id": "book-nasir-al-fahd-2",
+      "authorId": "nasir-al-fahd",
+      "authorName": "ناصر الفهد",
+      "summary": "كتاب «الدولة العثمانية وموقف دعوة الشيخ محمد بن عبد الوهاب منها» من تأليف ناصر الفهد، مفهرس ضمن قسم المكتبة الإسلامية ومرفق بملف PDF جاهز للقراءة داخل التطبيق.",
+      "needsReview": false
+    },
+    {
+      "id": "book-ibn-daqiq-al-id-1",
+      "title": "شرح الأربعين النووية",
+      "authorId": "ibn-daqiq-al-id",
+      "authorName": "ابن دقيق العيد",
+      "summary": "شرح الإمام ابن دقيق العيد على متن الأربعين النووية للإمام النووي، مفهرس ضمن قسم المكتبة الإسلامية ومرفق بملف PDF جاهز للقراءة داخل التطبيق.",
       "needsReview": false
     }
   ]
