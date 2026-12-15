@@ -23,7 +23,7 @@ function writeJson(filePath: string, data: unknown) {
 }
 
 function writeJsonGz(filePath: string, data: unknown) {
-  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(data), 'utf8'), { level: 6 });
+  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(data), 'utf8'), { level: 9 });
   fs.writeFileSync(filePath, gz);
 }
 
@@ -103,39 +103,54 @@ async function main() {
     ).toFixed(1)} KB)`
   );
 
-  // 4. Split monolithic encyclopedia-index.json.gz into 25 per-book index shards
+  // 4. Split or recompress per-book index shards (avoids storing duplicate monolithic encyclopedia-index.json.gz)
   const indexGzPath = path.join(ISNAD_DIR, 'encyclopedia-index.json.gz');
-  const rawEntries = JSON.parse(zlib.gunzipSync(fs.readFileSync(indexGzPath)).toString('utf8')) as Array<{
-    b?: string;
-  }>;
-  const byBook = new Map<string, unknown[]>();
-  for (const entry of rawEntries) {
-    const bid = String(entry.b || 'unknown');
-    let list = byBook.get(bid);
-    if (!list) {
-      list = [];
-      byBook.set(bid, list);
-    }
-    list.push(entry);
-  }
-
   let totalBookEntries = 0;
-  for (const [bookId, list] of byBook.entries()) {
-    if (!/^[a-z0-9-]+$/i.test(bookId)) continue;
-    writeJsonGz(path.join(SHARDS_DIR, `book-index-${bookId}.json.gz`), list);
-    totalBookEntries += list.length;
+  let booksCount = 0;
+
+  if (fs.existsSync(indexGzPath)) {
+    const rawEntries = JSON.parse(zlib.gunzipSync(fs.readFileSync(indexGzPath)).toString('utf8')) as Array<{
+      b?: string;
+    }>;
+    const byBook = new Map<string, unknown[]>();
+    for (const entry of rawEntries) {
+      const bid = String(entry.b || 'unknown');
+      let list = byBook.get(bid);
+      if (!list) {
+        list = [];
+        byBook.set(bid, list);
+      }
+      list.push(entry);
+    }
+    for (const [bookId, list] of byBook.entries()) {
+      if (!/^[a-z0-9-]+$/i.test(bookId)) continue;
+      writeJsonGz(path.join(SHARDS_DIR, `book-index-${bookId}.json.gz`), list);
+      totalBookEntries += list.length;
+    }
+    booksCount = byBook.size;
+  } else {
+    const shardFiles = fs
+      .readdirSync(SHARDS_DIR)
+      .filter((f) => /^book-index-[a-z0-9-]+\.json\.gz$/i.test(f));
+    for (const f of shardFiles) {
+      const full = path.join(SHARDS_DIR, f);
+      const list = JSON.parse(zlib.gunzipSync(fs.readFileSync(full)).toString('utf8')) as unknown[];
+      writeJsonGz(full, list);
+      totalBookEntries += Array.isArray(list) ? list.length : 0;
+      booksCount++;
+    }
   }
 
   // Manifest with integrity counts
   writeJson(path.join(SHARDS_DIR, 'manifest.json'), {
     generatedAt: new Date().toISOString(),
     totalHadiths: totalBookEntries,
-    booksCount: byBook.size,
+    booksCount,
     grades
   });
 
   console.log(
-    `[Shards] Split ${totalBookEntries} entries into ${byBook.size} per-book shards in ${Math.round(
+    `[Shards] Split ${totalBookEntries} entries into ${booksCount} per-book shards in ${Math.round(
       performance.now() - t0
     )} ms`
   );

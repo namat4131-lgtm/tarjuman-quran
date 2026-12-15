@@ -326,7 +326,7 @@ function writeJsonAtomic(filename: string, data: unknown): void {
       const gzFilename = `${filename}.gz`;
       const gzPath = resolveTarget(gzFilename);
       const tmpGzPath = resolveTarget(`${gzFilename}.tmp`);
-      const compressed = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'), { level: 6 });
+      const compressed = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'), { level: 9 });
       fs.writeFileSync(tmpGzPath, compressed);
       fs.renameSync(tmpGzPath, gzPath);
       const plainPath = resolveTarget(filename);
@@ -393,6 +393,10 @@ export async function ensureNarratorsSupplementLoaded(): Promise<boolean> {
 
 export async function ensureEncyclopediaIndexLoaded(): Promise<boolean> {
   if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) return true;
+  if (hasLocalBookIndexShards()) {
+    await ensureHadithIsnadFile('summary.json', false, 20_000);
+    return true;
+  }
   const [, indexPath] = await Promise.all([
     ensureHadithIsnadFile('summary.json', false, 20_000),
     ensureHadithIsnadFile('encyclopedia-index.json', true, 45_000)
@@ -2326,10 +2330,51 @@ function hydrateCompactIndexEntries(
   return result;
 }
 
+function listLocalBookIndexShardFiles(): string[] {
+  if (shardsMarkedStale || !fs.existsSync(ISNAD_SHARDS_DIR)) return [];
+  try {
+    return fs
+      .readdirSync(ISNAD_SHARDS_DIR)
+      .filter((f) => /^book-index-[a-z0-9-]+\.json\.gz$/i.test(f))
+      .sort()
+      .map((f) => path.join(ISNAD_SHARDS_DIR, f));
+  } catch {
+    return [];
+  }
+}
+
+function hasLocalBookIndexShards(): boolean {
+  return listLocalBookIndexShardFiles().length >= 20;
+}
+
+function loadEncyclopediaIndexFromShards(): CompactEncyclopediaIndexEntry[] | null {
+  const shardFiles = listLocalBookIndexShardFiles();
+  if (shardFiles.length === 0) return null;
+  try {
+    const combined: CompactEncyclopediaIndexEntry[] = [];
+    for (const filePath of shardFiles) {
+      const raw = JSON.parse(zlib.gunzipSync(fs.readFileSync(filePath)).toString('utf8'));
+      if (Array.isArray(raw) && raw.length > 0) {
+        const hydrated = hydrateCompactIndexEntries(raw as Partial<CompactEncyclopediaIndexEntry>[]);
+        for (const item of hydrated) combined.push(item);
+      }
+    }
+    return combined.length > 0 ? combined : null;
+  } catch {
+    return null;
+  }
+}
+
 function getEncyclopediaIndex(): CompactEncyclopediaIndexEntry[] {
   if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) {
     return encyclopediaIndexCache;
   }
+  const fromShards = loadEncyclopediaIndexFromShards();
+  if (fromShards && fromShards.length > 0) {
+    encyclopediaIndexCache = fromShards;
+    return encyclopediaIndexCache;
+  }
+
   const summary = readJsonSafe<IsnadCoverageStatusResponse>('summary.json');
   const expectedTotal = summary?.overall?.processedHadiths || 0;
   const loaded = readJsonSafe<Partial<CompactEncyclopediaIndexEntry>[]>('encyclopedia-index.json');
@@ -2364,30 +2409,44 @@ let backgroundWarmStarted = false;
 export function warmEncyclopediaIndexInBackground(): void {
   if (backgroundWarmStarted || (encyclopediaIndexCache && encyclopediaIndexCache.length > 0)) return;
   backgroundWarmStarted = true;
-  // Only warm from already-present local disk file; in production without bundled `data/`, stay strictly on-demand.
+  const shardFiles = listLocalBookIndexShardFiles();
   const existingGz = resolveExistingDataFileSync('data/hadith-isnad/encyclopedia-index.json.gz');
-  if (!existingGz) return;
+  if (shardFiles.length === 0 && !existingGz) return;
   // Delay 4s so initial cold-start HTTP requests to Library & Hadith shards complete immediately with zero CPU contention
-  setTimeout(() => {
+  setTimeout(async () => {
     if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) return;
-    fs.promises
-      .readFile(existingGz)
-      .then(
-        (rawGz) =>
-          new Promise<Buffer>((resolve, reject) => {
-            zlib.gunzip(rawGz, (err, buf) => (err ? reject(err) : resolve(buf)));
-          })
-      )
-      .then((buf) => {
-        if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) return;
-        const parsed = JSON.parse(buf.toString('utf8'));
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          encyclopediaIndexCache = hydrateCompactIndexEntries(parsed);
+    try {
+      if (shardFiles.length > 0) {
+        const combined: CompactEncyclopediaIndexEntry[] = [];
+        for (const filePath of shardFiles) {
+          const rawGz = await fs.promises.readFile(filePath);
+          const buf = await new Promise<Buffer>((resolve, reject) => {
+            zlib.gunzip(rawGz, (err, out) => (err ? reject(err) : resolve(out)));
+          });
+          const parsed = JSON.parse(buf.toString('utf8'));
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const hydrated = hydrateCompactIndexEntries(parsed as Partial<CompactEncyclopediaIndexEntry>[]);
+            for (const item of hydrated) combined.push(item);
+          }
         }
-      })
-      .catch(() => {
-        // Non-fatal: will load on demand on first cross-book search if needed
+        if (combined.length > 0 && !(encyclopediaIndexCache && encyclopediaIndexCache.length > 0)) {
+          encyclopediaIndexCache = combined;
+        }
+        return;
+      }
+      if (!existingGz) return;
+      const rawGz = await fs.promises.readFile(existingGz);
+      const buf = await new Promise<Buffer>((resolve, reject) => {
+        zlib.gunzip(rawGz, (err, out) => (err ? reject(err) : resolve(out)));
       });
+      if (encyclopediaIndexCache && encyclopediaIndexCache.length > 0) return;
+      const parsed = JSON.parse(buf.toString('utf8'));
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        encyclopediaIndexCache = hydrateCompactIndexEntries(parsed);
+      }
+    } catch {
+      // Non-fatal: will load on demand on first cross-book search if needed
+    }
   }, 4000).unref();
 }
 
@@ -3136,6 +3195,7 @@ function hydrateCoverageStatusFromDiskSummary(
 
 function hasNonEmptyEncyclopediaIndexFile(): boolean {
   try {
+    if (hasLocalBookIndexShards()) return true;
     for (const candidate of ['encyclopedia-index.json.gz', 'encyclopedia-index.json']) {
       const indexPath = resolveSafeIsnadFile(candidate);
       if (fs.existsSync(indexPath) && fs.statSync(indexPath).size > 16) {

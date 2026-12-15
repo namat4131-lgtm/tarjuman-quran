@@ -20,7 +20,7 @@ function readGzJson<T>(filePath: string): T {
 }
 
 function writeGzJson(filePath: string, data: unknown) {
-  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(data), 'utf8'), { level: 1 });
+  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(data), 'utf8'), { level: 9 });
   const tmp = `${filePath}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, gz);
   fs.renameSync(tmp, filePath);
@@ -394,7 +394,22 @@ async function main() {
     JSON.stringify(updatedSummary, null, 2),
     'utf8'
   );
-  writeGzJson(path.join(ISNAD_DIR, 'encyclopedia-index.json.gz'), compactIndexEntries);
+  const shardsDir = path.join(ISNAD_DIR, 'shards');
+  if (!fs.existsSync(shardsDir)) fs.mkdirSync(shardsDir, { recursive: true });
+  const byBookEntries = new Map<string, any[]>();
+  for (const entry of compactIndexEntries) {
+    const bid = String(entry.b || 'unknown');
+    let list = byBookEntries.get(bid);
+    if (!list) {
+      list = [];
+      byBookEntries.set(bid, list);
+    }
+    list.push(entry);
+  }
+  for (const [bookId, list] of byBookEntries.entries()) {
+    if (!/^[a-z0-9-]+$/i.test(bookId)) continue;
+    writeGzJson(path.join(shardsDir, `book-index-${bookId}.json.gz`), list);
+  }
 
   const report = {
     elapsedSec: Number(((performance.now() - t0) / 1000).toFixed(2)),

@@ -3,18 +3,10 @@
 # heavy Hadith/Sahaba datasets are fetched on-demand from GitHub, and PDFs stay in tarjuman-library-1..6
 data/*
 !data/islamicLibrary.json
+!data/quran-tanzil-uthmani-1.1.txt
+!data/quran-tanzil-ATTRIBUTION.md
+!data/quran-pages-metadata.json
 *.pdf
-
-# Exclude root bulk import JSON datasets (library-*.json metadata files stay inside app)
-sahabaAdditions1000.json
-kids1000Questions.json
-prophetsEncyclopedia.json
-
-# Exclude unused AI Studio chat recordings/screenshots while keeping official app logo
-public/assets/aistudio/*
-!public/assets/aistudio/1794141781611_777c68a5.jpg
-dist/assets/aistudio/*
-!dist/assets/aistudio/1794141781611_777c68a5.jpg
 
 # Standard build & environment exclusions
 .git/
