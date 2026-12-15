@@ -264,22 +264,31 @@ export async function getHafsPage(pageNum: number): Promise<HafsRenderedPage> {
   return buildRenderedPage(mushaf, pageNum);
 }
 
+function normalizeArabicQuery(input: string): string {
+  return input
+    .normalize('NFKC')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[ٱأإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
  * Search directly inside @quran.ws/text (hafs.json) with zero Tanzil dependency.
+ * Uses native mushaf.search() first, then normalized Arabic substring / Surah-name fallback.
  */
 export async function searchHafsAyahs(query: string, limit = 30): Promise<HafsSearchResult[]> {
   const clean = query.trim();
   if (clean.length < 2) return [];
   const mushaf = await loadHafsMushaf();
-  const spans = mushaf.search(clean);
   const seen = new Set<string>();
   const results: HafsSearchResult[] = [];
 
-  for (const span of spans) {
-    const ayah = span.firstAyah;
-    if (!ayah) continue;
+  const pushAyah = (ayah: typeof mushaf.ayahs[number]) => {
     const key = ayah.key;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) return;
     seen.add(key);
     const meta = SURAHS_LIST.find((s) => s.number === ayah.surah.number);
     results.push({
@@ -290,7 +299,38 @@ export async function searchHafsAyahs(query: string, limit = 30): Promise<HafsSe
       juz: ayah.juz?.number ?? ayah.page.juz?.number ?? 1,
       textUthmani: ayah.render({ marks: ['waqf', 'sajdah', 'sajdah_line'], ayahMarks: false })
     });
-    if (results.length >= limit) break;
+  };
+
+  const spans = mushaf.search(clean);
+  for (const span of spans) {
+    const ayah = span.firstAyah;
+    if (!ayah) continue;
+    pushAyah(ayah);
+    if (results.length >= limit) return results;
+  }
+
+  // Normalized Arabic substring & Surah-name fallback (handles prefixes like المطففين / للمطففين and Uthmani spellings)
+  if (results.length < limit) {
+    const normQuery = normalizeArabicQuery(clean);
+    if (normQuery.length >= 2) {
+      const strippedAl = normQuery.startsWith('ال') && normQuery.length >= 4 ? normQuery.slice(2) : null;
+      for (const ayah of mushaf.ayahs) {
+        if (seen.has(ayah.key)) continue;
+        const plain = normalizeArabicQuery(
+          ayah.render({ marks: [], ayahMarks: false })
+        );
+        const surahMeta = SURAHS_LIST.find((s) => s.number === ayah.surah.number);
+        const surahNorm = normalizeArabicQuery(surahMeta?.name || ayah.surah.nameAr);
+        if (
+          plain.includes(normQuery) ||
+          (strippedAl && plain.includes(strippedAl)) ||
+          (ayah.number === 1 && surahNorm.includes(normQuery))
+        ) {
+          pushAyah(ayah);
+          if (results.length >= limit) break;
+        }
+      }
+    }
   }
 
   return results;
