@@ -13,6 +13,8 @@
   - `https://everyayah.com`
   - `https://download.quranicaudio.com`
 
+- **نص القرآن العثماني (`data/quran-tanzil-uthmani-1.1.txt`):** Tanzil Quran Text (Uthmani, Version 1.1)، مشروع Tanzil — https://tanzil.net — Copyright (C) 2007-2026 Tanzil Project، برخصة Creative Commons Attribution 3.0 (CC BY 3.0). يُنسخ حرفياً فقط دون أي تغيير، مع إبقاء إشعار حقوق النشر في نهاية الملف وذكر المصدر مع رابط tanzil.net. التفاصيل في `data/quran-tanzil-ATTRIBUTION.md`.
+
 ## 2. قواعد بيانات الحديث الشريف والأسانيد والعلوم الشرعية (`data/`)
 - **موسوعة الحديث الشريف والأسانيد (`data/hadith-isnad/`):** تضم الكتب الستة والمسانيد والموطآت والمتون المعتمدة (صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، سنن الدارمي، موطأ مالك، مسند أحمد، الأدب المفرد، رياض الصالحين، بلوغ المرام، الأربعين النووية، الأربعين القدسية، الشمائل المحمدية) إضافة إلى فهرس الرواة (`narrator-index.json`) وتقارير التدقيق (`summary.json`, `supplement-audit-report.json`, `supplement-baseline-snapshot.json`).
 - **موسوعة الصحابة والصحابيات (`data/sahabaEncyclopedia.json`):** تراجم وسير الصحابة والصحابيات ومروياتهم وفق كتب التراجم المعتمدة (الإصابة، أسد الغابة، الاستيعاب، سير أعلام النبلاء).
