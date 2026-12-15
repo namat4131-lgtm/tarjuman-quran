@@ -21,6 +21,7 @@ import {
   NOT_FOUND_IN_APPROVED_SOURCES_AR,
   TANZIL_ATTRIBUTION_AR
 } from '../data/sourceRegistry.ts';
+import { tanzilQuranEngine } from './tanzilQuranEngine.ts';
 import {
   AI_REQUEST_TIMEOUT_MS,
   AI_TIMEOUT_ERROR_CODE,
@@ -594,18 +595,17 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = TANZIL_TIMEOUT_MS):
 }
 
 async function fetchTanzilAyahByKey(key: string): Promise<QuranTanzilMatch | null> {
-  const data = await fetchJsonWithTimeout(
-    `https://api.alquran.cloud/v1/ayah/${encodeURIComponent(key)}/quran-uthmani`
-  );
-  const d = data?.data;
-  if (!d?.text || !d?.surah?.number || !d?.numberInSurah) return null;
-  const surahNumber = Number(d.surah.number);
-  const ayahNumber = Number(d.numberInSurah);
+  const [sStr, aStr] = key.split(':');
+  const surahNumber = Number(sStr);
+  const ayahNumber = Number(aStr);
+  if (!surahNumber || !ayahNumber) return null;
+  const rec = tanzilQuranEngine.getAyah(surahNumber, ayahNumber);
+  if (!rec) return null;
   return {
     surahNumber,
-    surahNameAr: String(d.surah.name || `سورة ${surahNumber}`),
+    surahNameAr: `سورة ${surahNumber}`,
     ayahNumber,
-    textUthmani: String(d.text).trim(),
+    textUthmani: rec.text,
     url: `https://tanzil.net/#${surahNumber}:${ayahNumber}`,
     attribution: TANZIL_ATTRIBUTION_AR
   };
@@ -707,28 +707,16 @@ export async function searchTanzilQuran(rawQuery: string): Promise<QuranTanzilMa
       );
     const searchPhrase = phraseTokens.slice(0, 4).join(' ').trim();
     if (searchPhrase.length >= 3) {
-      const searchJson = await fetchJsonWithTimeout(
-        `https://api.alquran.cloud/v1/search/${encodeURIComponent(searchPhrase)}/all/quran-simple-clean`
-      );
-      const matches = Array.isArray(searchJson?.data?.matches) ? searchJson.data.matches : [];
-      for (const m of matches.slice(0, 2)) {
-        const s = Number(m?.surah?.number);
-        const a = Number(m?.numberInSurah);
-        if (s >= 1 && s <= 114 && a >= 1) {
-          const uthmani = await fetchTanzilAyahByKey(`${s}:${a}`);
-          if (uthmani) {
-            pushMatch(uthmani);
-          } else {
-            pushMatch({
-              surahNumber: s,
-              surahNameAr: String(m?.surah?.name || `سورة ${s}`),
-              ayahNumber: a,
-              textUthmani: String(m?.text || '').trim(),
-              url: `https://tanzil.net/#${s}:${a}`,
-              attribution: TANZIL_ATTRIBUTION_AR
-            });
-          }
-        }
+      const matches = tanzilQuranEngine.searchTanzilAyahs(searchPhrase, 2);
+      for (const m of matches) {
+        pushMatch({
+          surahNumber: m.surahNumber,
+          surahNameAr: m.surahNameAr,
+          ayahNumber: m.ayahNumber,
+          textUthmani: m.textUthmani,
+          url: `https://tanzil.net/#${m.surahNumber}:${m.ayahNumber}`,
+          attribution: TANZIL_ATTRIBUTION_AR
+        });
       }
     }
   }

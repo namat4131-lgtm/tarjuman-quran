@@ -32,6 +32,7 @@ import { ScholarlyEntryType } from '../data/surahVirtuesAndReasonsDb';
 import { sanitizeQuranText, sanitizeIslamicText } from '../utils/arabicTextSanitizer';
 import { preloadMushafFont } from '../utils/mushafFontLoader';
 import { formatLocalizedNumber, formatLocalizedSurahLabel } from '../utils/surahNamesI18n';
+import { apiUrl } from '../utils/apiBase';
 
 interface QuranViewProps {
   onPlaySurahAudio: (surahNumber: number, surahName: string, reciterName: string, audioUrl: string) => void;
@@ -270,7 +271,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
       setSurahAyahs(
         FAMOUS_SURAHS_OFFLINE[surah.number].map((a) => ({
           ...a,
-          text: sanitizeQuranText(a.text),
+          text: a.text,
           tafsirMuyassar: a.tafsirMuyassar ? sanitizeIslamicText(a.tafsirMuyassar) : undefined
         }))
       );
@@ -279,14 +280,14 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
 
     try {
-      const response = await fetch(`https://api.alquran.cloud/v1/surah/${surah.number}/quran-uthmani`);
+      const response = await fetch(apiUrl(`/api/quran/surah/${surah.number}`));
       if (response.ok) {
         const data = await response.json();
-        if (data.data && Array.isArray(data.data.ayahs)) {
+        if (data.ok && Array.isArray(data.ayahs) && data.ayahs.length > 0) {
           setSurahAyahs(
-            data.data.ayahs.map((a: { numberInSurah: number; text: string }) => ({
+            data.ayahs.map((a: { numberInSurah: number; text: string }) => ({
               numberInSurah: a.numberInSurah,
-              text: sanitizeQuranText(a.text),
+              text: a.text,
               tafsirMuyassar: `تفسير الآية ${a.numberInSurah} من سورة ${surah.name}.`
             }))
           );
@@ -295,18 +296,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
         }
       }
     } catch {
-      // Fallback generator if offline
+      // offline error
     }
 
-    // Generate readable fallback ayahs if network unavailable
-    const fallbackAyahs = Array.from({ length: Math.min(surah.numberOfAyahs, 30) }, (_, i) => ({
-      numberInSurah: i + 1,
-      text: i === 0 && surah.number !== 1 && surah.number !== 9
-        ? `بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — آية ${i + 1} من سورة ${surah.name} المباركة.`
-        : `آية مباركة ${i + 1} من سورة ${surah.name}، ترتيل وتدبر ونور في الصدور.`,
-      tafsirMuyassar: `التفسير الميسر للآية ${i + 1} من سورة ${surah.name}.`
-    }));
-    setSurahAyahs(fallbackAyahs);
+    setSurahAyahs([]);
     setIsLoadingAyahs(false);
   };
 

@@ -180,10 +180,17 @@ function adaptArabicPlaceToSorani(text: string): string {
  */
 export function getLocalizedCityName(city: LocalizableCityLike, language: Language): string {
   if (!city) return '';
+  const trimmedName = city.name.trim();
+  if (trimmedName === 'موقعي الحالي (GPS)' || city.nameEn === 'My Location (GPS)') {
+    if (language === 'en') return 'My Location (GPS)';
+    if (language === 'tr') return 'Mevcut Konumum (GPS)';
+    if (language === 'ku') return 'شوێنی ئێستام (GPS)';
+    return 'موقعي الحالي (GPS)';
+  }
   if (language === 'ar') return city.name;
 
   const cleanAr = city.name.replace(/\s*\(المركز\)\s*/g, '').trim();
-  const mapped = CITY_NAMES_MAP[city.name.trim()] || CITY_NAMES_MAP[cleanAr];
+  const mapped = CITY_NAMES_MAP[trimmedName] || CITY_NAMES_MAP[cleanAr];
   if (mapped) {
     return mapped[language];
   }

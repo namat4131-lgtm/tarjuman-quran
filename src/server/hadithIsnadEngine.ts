@@ -2985,8 +2985,43 @@ function refinePersistedIsnadRecord(
     ? Array.from(femaleNarratorSet)
     : existing.femaleNarratorIds;
 
+  const customOverride =
+    existing.bookId === 'darimi' && existing.idInBook === 1775
+      ? {
+          primaryGrade: 'sahih' as const,
+          primaryGradeLabelAr: 'صحيح',
+          gradeReasonAr:
+            'صححه الشيخ الألباني في صحيح الجامع (6449) وإرواء الغليل (2209)، وأخرجه أبو داود (2760) والنسائي (4747) بسند صحيح.',
+          scholarRulings: [
+            {
+              scholar: 'الشيخ محمد ناصر الدين الألباني',
+              rulingAr: 'صحيح',
+              rawGrade: 'Sahih',
+              source: 'صحيح الجامع الصغير (6449) وإرواء الغليل (2209)'
+            }
+          ]
+        }
+      : existing.bookId === 'aladab-almufrad' && existing.idInBook === 1039
+      ? {
+          primaryGrade: 'sahih' as const,
+          primaryGradeLabelAr: 'صحيح',
+          gradeReasonAr:
+            'صححه الشيخ الألباني في صحيح الأدب المفرد (797)، وأصله في الصحيحين: البخاري (3217) ومسلم (2447) متفق عليه.',
+          scholarRulings: [
+            {
+              scholar: 'الشيخ محمد ناصر الدين الألباني',
+              rulingAr: 'صحيح',
+              rawGrade: 'Sahih',
+              source:
+                'صحيح الأدب المفرد (797) — وأصله متفق عليه في الصحيحين (البخاري 3217، مسلم 2447)'
+            }
+          ]
+        }
+      : null;
+
   return {
     ...existing,
+    ...(customOverride || {}),
     status,
     routesCount: finalRoutes.length,
     routes: finalRoutes,

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ViewType, Theme, Language } from './types';
-import { CityLocation, DEFAULT_APP_CITY, normalizeToMainCity } from './data/geoDatabase';
+import { CityLocation, isValidSavedCity, normalizeToMainCity } from './data/geoDatabase';
 import { 
   PrayerCalculationSettings, 
   DEFAULT_PRAYER_SETTINGS 
@@ -238,20 +238,24 @@ export default function App() {
   // Synchronize all UI texts, attributes, modals, and directionality across the entire app
   useGlobalDomTranslator(language, currentView);
 
-  const [selectedCity, setSelectedCity] = useState<CityLocation>(() => {
+  const [selectedCity, setSelectedCity] = useState<CityLocation | null>(() => {
     try {
-      const saved = localStorage.getItem('nur_selected_city_v3') || localStorage.getItem('nur_selected_city');
+      const saved =
+        localStorage.getItem('nur_selected_city_v3') ||
+        localStorage.getItem('nur_selected_city');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && (parsed.defaultMethod as string) === 'Tehran') {
-          parsed.defaultMethod = 'Egypt';
+        if (isValidSavedCity(parsed)) {
+          if ((parsed.defaultMethod as string) === 'Tehran') {
+            parsed.defaultMethod = 'Egypt';
+          }
+          return normalizeToMainCity(parsed);
         }
-        return normalizeToMainCity(parsed);
       }
     } catch {
-      // ignore
+      // ignore invalid storage
     }
-    return DEFAULT_APP_CITY;
+    return null;
   });
 
   const [prayerSettings, setPrayerSettings] = useState<PrayerCalculationSettings>(() => {
@@ -260,9 +264,9 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && ((parsed.method as string) === 'Tehran' || !parsed.method)) {
-          parsed.method = 'Egypt';
+          parsed.method = DEFAULT_PRAYER_SETTINGS.method;
         }
-        return parsed;
+        return { ...DEFAULT_PRAYER_SETTINGS, ...parsed };
       }
     } catch {
       // ignore
@@ -270,7 +274,28 @@ export default function App() {
     return DEFAULT_PRAYER_SETTINGS;
   });
 
-  const [isCitySelectorOpen, setIsCitySelectorOpen] = useState(false);
+  // On first open without a valid saved location, open the location choice modal
+  // (user may pick GPS, pick a city manually, or close/defer without Baghdad ever being forced)
+  const [isCitySelectorOpen, setIsCitySelectorOpen] = useState<boolean>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('owner_reset_token') || params.get('reset_token')) {
+          return false;
+        }
+      }
+      const saved =
+        localStorage.getItem('nur_selected_city_v3') ||
+        localStorage.getItem('nur_selected_city');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (isValidSavedCity(parsed)) return false;
+      }
+      return true;
+    } catch {
+      return true;
+    }
+  });
 
   // Medina Mushaf page state
   const [mushafPage, setMushafPage] = useState<number>(() => {
@@ -485,12 +510,30 @@ export default function App() {
     } catch {
       // ignore
     }
+    // Keep prayer calculation method aligned with the newly chosen city unless the user customized it manually
+    if (!prayerSettings.hasCustomMethod && cleanCity.defaultMethod) {
+      const syncedSettings: PrayerCalculationSettings = {
+        ...prayerSettings,
+        method: cleanCity.defaultMethod
+      };
+      setPrayerSettings(syncedSettings);
+      try {
+        localStorage.setItem('nur_prayer_settings_v3', JSON.stringify(syncedSettings));
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const handleUpdatePrayerSettings = (newSettings: PrayerCalculationSettings) => {
-    setPrayerSettings(newSettings);
+    const methodChanged = newSettings.method !== prayerSettings.method;
+    const nextSettings: PrayerCalculationSettings = {
+      ...newSettings,
+      hasCustomMethod: newSettings.hasCustomMethod || methodChanged
+    };
+    setPrayerSettings(nextSettings);
     try {
-      localStorage.setItem('nur_prayer_settings_v3', JSON.stringify(newSettings));
+      localStorage.setItem('nur_prayer_settings_v3', JSON.stringify(nextSettings));
     } catch {
       // ignore
     }
@@ -548,6 +591,7 @@ export default function App() {
           <HomeView
             setCurrentView={setCurrentView}
             selectedCity={selectedCity}
+            onSelectCity={handleSelectCity}
             onOpenCitySelector={() => setIsCitySelectorOpen(true)}
             onPlaySurah={handlePlayQuickSurah}
             theme={theme}

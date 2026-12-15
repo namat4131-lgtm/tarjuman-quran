@@ -110,6 +110,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
   const [reloadKey, setReloadKey] = useState<number>(0);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [isLoadingStream, setIsLoadingStream] = useState<boolean>(false);
+  const [isStreamPlaying, setIsStreamPlaying] = useState<boolean>(false);
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
@@ -308,16 +309,38 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
 
     setStreamError(null);
     setIsLoadingStream(true);
+    setIsStreamPlaying(false);
     setActiveChannelId(channel.id);
     setPlaybackMode(mode);
     setReloadKey((k) => k + 1);
+
+    // First-click play trigger directly inside user gesture
+    if (mode === 'hls-video') {
+      setTimeout(() => {
+        videoRef.current?.play().catch(() => {});
+      }, 50);
+    } else if (mode === 'audio-only') {
+      setTimeout(() => {
+        audioRef.current?.play().catch(() => {});
+      }, 50);
+    }
   };
 
   const handleRetryStream = () => {
     if (!activeChannelId || playbackMode === 'idle') return;
     setStreamError(null);
     setIsLoadingStream(true);
+    setIsStreamPlaying(false);
     setReloadKey((k) => k + 1);
+    if (playbackMode === 'hls-video') {
+      setTimeout(() => {
+        videoRef.current?.play().catch(() => {});
+      }, 50);
+    } else if (playbackMode === 'audio-only') {
+      setTimeout(() => {
+        audioRef.current?.play().catch(() => {});
+      }, 50);
+    }
   };
 
   const handleSwitchBackupSource = (channel: LiveChannelConfig) => {
@@ -377,9 +400,13 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
 
   const withJsApiEnabled = (embedUrl: string) => {
     if (!embedUrl) return '';
-    return embedUrl.includes('enablejsapi=1')
+    let url = embedUrl.includes('enablejsapi=1')
       ? embedUrl
       : `${embedUrl}${embedUrl.includes('?') ? '&' : '?'}enablejsapi=1`;
+    if (!url.includes('autoplay=1')) {
+      url += '&autoplay=1&playsinline=1';
+    }
+    return url;
   };
 
   return (
@@ -944,18 +971,24 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                     ref={audioRef}
                     src={activeChannel.audioStreamUrl}
                     controls
-                    preload="none"
+                    autoPlay
+                    playsInline
+                    preload="auto"
                     onLoadedData={() => {
-                      setIsLoadingStream(false);
-                      setStreamError(null);
                       applyVolumeToPlayers(volumeLevel, isMuted);
+                      audioRef.current?.play().catch(() => {});
                     }}
                     onPlaying={() => {
                       setIsLoadingStream(false);
+                      setIsStreamPlaying(true);
                       setStreamError(null);
+                    }}
+                    onPause={() => {
+                      setIsStreamPlaying(false);
                     }}
                     onError={() => {
                       setIsLoadingStream(false);
+                      setIsStreamPlaying(false);
                       setStreamError(
                         'تعذر الاتصال بمصدر الصوت المباشر أو انقطع البث. اضغط على «إعادة المحاولة» أو انتقل للبث المرئي.'
                       );
@@ -971,18 +1004,23 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                     src={activeChannel.hlsStreamUrl}
                     controls
                     playsInline
-                    preload="none"
+                    autoPlay
+                    preload="auto"
                     onLoadedData={() => {
-                      setIsLoadingStream(false);
-                      setStreamError(null);
                       applyVolumeToPlayers(volumeLevel, isMuted);
+                      videoRef.current?.play().catch(() => {});
                     }}
                     onPlaying={() => {
                       setIsLoadingStream(false);
+                      setIsStreamPlaying(true);
                       setStreamError(null);
+                    }}
+                    onPause={() => {
+                      setIsStreamPlaying(false);
                     }}
                     onError={() => {
                       setIsLoadingStream(false);
+                      setIsStreamPlaying(false);
                       setStreamError(
                         'انقطع البث المباشر (HLS) أو أن المتصفح الحالي يتطلب المشغل الرسمي المضمّن (YouTube Live). اضغط على «تبديل مصدر البث» أو «إعادة المحاولة».'
                       );
@@ -1003,11 +1041,12 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                     )}
                     title={getChannelTitle(activeChannel)}
                     className="w-full h-full border-0"
-                    allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
                     referrerPolicy="strict-origin-when-cross-origin"
                     allowFullScreen
                     onLoad={() => {
                       setIsLoadingStream(false);
+                      setIsStreamPlaying(true);
                       applyVolumeToPlayers(volumeLevel, isMuted);
                     }}
                   />
@@ -1047,6 +1086,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             {channels.map((ch) => {
               const isThisActive =
                 activeChannelId === ch.id && playbackMode !== 'idle';
+              const isThisPlaying = activeChannelId === ch.id && isStreamPlaying;
               const canPlayIndependentAudio =
                 ch.hasIndependentAudio && Boolean(ch.audioStreamUrl?.trim());
 
@@ -1083,7 +1123,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
 
                       <span
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                          isThisActive
+                          isThisPlaying
                             ? isDark
                               ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                               : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
@@ -1094,13 +1134,13 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                       >
                         <span
                           className={`w-2 h-2 rounded-full ${
-                            isThisActive
+                            isThisPlaying
                               ? 'bg-emerald-500 animate-ping'
                               : 'bg-amber-500'
                           }`}
                         />
                         <span>
-                          {isThisActive
+                          {isThisPlaying
                             ? language === 'en'
                               ? 'Live Now'
                               : language === 'tr'

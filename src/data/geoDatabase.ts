@@ -1522,5 +1522,21 @@ export function buildGpsCityLocation(lat: number, lng: number, timezone?: number
   };
 }
 
-
+/**
+ * Validates whether a value is a valid CityLocation persisted in storage
+ */
+export function isValidSavedCity(val: unknown): val is CityLocation {
+  if (!val || typeof val !== 'object') return false;
+  const c = val as Partial<CityLocation>;
+  return (
+    typeof c.id === 'string' &&
+    typeof c.name === 'string' &&
+    typeof c.lat === 'number' &&
+    !Number.isNaN(c.lat) &&
+    typeof c.lng === 'number' &&
+    !Number.isNaN(c.lng) &&
+    typeof c.timezone === 'number' &&
+    !Number.isNaN(c.timezone)
+  );
+}
 

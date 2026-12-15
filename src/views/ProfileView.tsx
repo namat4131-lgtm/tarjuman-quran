@@ -65,7 +65,7 @@ interface ProfileViewProps {
   onApplyColorTheme?: (id: AppColorThemeId) => void;
   language?: Language;
   onSelectLanguage?: (lang: Language) => void;
-  selectedCity?: CityLocation;
+  selectedCity?: CityLocation | null;
   onOpenCitySelector?: () => void;
   authUser: AuthUserSession | null;
   onAuthUserChange: (user: AuthUserSession | null) => void;

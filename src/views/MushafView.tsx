@@ -506,7 +506,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 1,
       numberInSurah: 1,
-      text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+      text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
       juz: 1,
       hizbQuarter: 1,
       surah: { number: 1, name: 'الفاتحة', englishName: 'Al-Fatiha' },
@@ -515,7 +515,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 2,
       numberInSurah: 2,
-      text: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ',
+      text: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ',
       juz: 1,
       hizbQuarter: 1,
       surah: { number: 1, name: 'الفاتحة', englishName: 'Al-Fatiha' },
@@ -524,7 +524,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 3,
       numberInSurah: 3,
-      text: 'ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+      text: 'ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
       juz: 1,
       hizbQuarter: 1,
       surah: { number: 1, name: 'الفاتحة', englishName: 'Al-Fatiha' },
@@ -533,7 +533,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4,
       numberInSurah: 4,
-      text: 'مَـٰلِكِ يَوْمِ ٱلدِّينِ',
+      text: 'مَـٰلِكِ يَوْمِ ٱلدِّينِ',
       juz: 1,
       hizbQuarter: 1,
       surah: { number: 1, name: 'الفاتحة', englishName: 'Al-Fatiha' },
@@ -542,7 +542,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 5,
       numberInSurah: 5,
-      text: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ',
+      text: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ',
       juz: 1,
       hizbQuarter: 1,
       surah: { number: 1, name: 'الفاتحة', englishName: 'Al-Fatiha' },
@@ -551,7 +551,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6,
       numberInSurah: 6,
-      text: 'ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ',
+      text: 'ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ',
       juz: 1,
       hizbQuarter: 1,
       surah: { number: 1, name: 'الفاتحة', englishName: 'Al-Fatiha' },
@@ -560,7 +560,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 7,
       numberInSurah: 7,
-      text: 'صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ',
+      text: 'صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ',
       juz: 1,
       hizbQuarter: 1,
       surah: { number: 1, name: 'الفاتحة', englishName: 'Al-Fatiha' },
@@ -575,7 +575,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 161,
       numberInSurah: 154,
-      text: 'وَلَا تَقُولُوا۟ لِمَن يُقْتَلُ فِى سَبِيلِ ٱللَّهِ أَمْوَٰتٌۢ ۚ بَلْ أَحْيَآءٌۭ وَلَـٰكِن لَّا تَشْعُرُونَ',
+      text: 'وَلَا تَقُولُوا۟ لِمَن يُقْتَلُ فِى سَبِيلِ ٱللَّهِ أَمْوَٰتٌۢ ۚ بَلْ أَحْيَآءٌ وَلَـٰكِن لَّا تَشْعُرُونَ',
       juz: 2,
       hizbQuarter: 10,
       surah: { number: 2, name: 'البقرة', englishName: 'Al-Baqara' },
@@ -587,7 +587,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 162,
       numberInSurah: 155,
-      text: 'وَلَنَبْلُوَنَّكُم بِشَىْءٍۢ مِّنَ ٱلْخَوْفِ وَٱلْجُوعِ وَنَقْصٍۢ مِّنَ ٱلْأَمْوَٰلِ وَٱلْأَنفُسِ وَٱلثَّمَرَٰتِ ۗ وَبَشِّرِ ٱلصَّـٰبِرِينَ',
+      text: 'وَلَنَبْلُوَنَّكُم بِشَىْءٍ مِّنَ ٱلْخَوْفِ وَٱلْجُوعِ وَنَقْصٍ مِّنَ ٱلْأَمْوَٰلِ وَٱلْأَنفُسِ وَٱلثَّمَرَٰتِ ۗ وَبَشِّرِ ٱلصَّـٰبِرِينَ',
       juz: 2,
       hizbQuarter: 10,
       surah: { number: 2, name: 'البقرة', englishName: 'Al-Baqara' },
@@ -599,7 +599,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 163,
       numberInSurah: 156,
-      text: 'ٱلَّذِينَ إِذَآ أَصَـٰبَتْهُم مُّصِيبَةٌۭ قَالُوٓا۟ إِنَّا لِلَّهِ وَإِنَّآ إِلَيْهِ رَٰجِعُونَ',
+      text: 'ٱلَّذِينَ إِذَآ أَصَـٰبَتْهُم مُّصِيبَةٌ قَالُوٓا۟ إِنَّا لِلَّهِ وَإِنَّآ إِلَيْهِ رَٰجِعُونَ',
       juz: 2,
       hizbQuarter: 10,
       surah: { number: 2, name: 'البقرة', englishName: 'Al-Baqara' },
@@ -610,7 +610,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 164,
       numberInSurah: 157,
-      text: 'أُو۟لَـٰٓئِكَ عَلَيْهِمْ صَلَوَٰتٌۭ مِّن رَّبِّهِمْ وَرَحْمَةٌۭ ۖ وَأُو۟لَـٰٓئِكَ هُمُ ٱلْمُهْتَدُونَ',
+      text: 'أُو۟لَـٰٓئِكَ عَلَيْهِمْ صَلَوَٰتٌ مِّن رَّبِّهِمْ وَرَحْمَةٌ ۖ وَأُو۟لَـٰٓئِكَ هُمُ ٱلْمُهْتَدُونَ',
       juz: 2,
       hizbQuarter: 10,
       surah: { number: 2, name: 'البقرة', englishName: 'Al-Baqara' },
@@ -622,7 +622,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 165,
       numberInSurah: 158,
-      text: 'إِنَّ ٱلصَّفَا وَٱلْمَرْوَةَ مِن شَعَآئِرِ ٱللَّهِ ۖ فَمَنْ حَجَّ ٱلْبَيْتَ أَوِ ٱعْتَمَرَ فَلَا جُنَاحَ عَلَيْهِ أَن يَطَّوَّفَ بِهِمَا ۚ وَمَن تَطَوَّعَ خَيْرًۭا فَإِنَّ ٱللَّهَ شَاكِرٌ عَلِيمٌ',
+      text: '۞ إِنَّ ٱلصَّفَا وَٱلْمَرْوَةَ مِن شَعَآئِرِ ٱللَّهِ ۖ فَمَنْ حَجَّ ٱلْبَيْتَ أَوِ ٱعْتَمَرَ فَلَا جُنَاحَ عَلَيْهِ أَن يَطَّوَّفَ بِهِمَا ۚ وَمَن تَطَوَّعَ خَيْرًا فَإِنَّ ٱللَّهَ شَاكِرٌ عَلِيمٌ',
       juz: 2,
       hizbQuarter: 11,
       surah: { number: 2, name: 'البقرة', englishName: 'Al-Baqara' },
@@ -635,7 +635,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 166,
       numberInSurah: 159,
-      text: 'إِنَّ ٱلَّذِينَ يَكْتُمُونَ مَآ أَنزَلْنَا مِنَ ٱلْبَيِّنَـٰتِ وَٱلْهُدَىٰ مِنۢ بَعْدِ مَا بَيَّنَّـٰهُ لِلنَّاسِ فِى ٱلْكِتَـٰبِ ۙ أُو۟لَـٰٓئِكَ يَلْعَنُهُمُ ٱللَّهُ وَيَلْعَنُهُمُ ٱللَّـٰعِنُونَ',
+      text: 'إِنَّ ٱلَّذِينَ يَكْتُمُونَ مَآ أَنزَلْنَا مِنَ ٱلْبَيِّنَـٰتِ وَٱلْهُدَىٰ مِنۢ بَعْدِ مَا بَيَّنَّـٰهُ لِلنَّاسِ فِى ٱلْكِتَـٰبِ ۙ أُو۟لَـٰٓئِكَ يَلْعَنُهُمُ ٱللَّهُ وَيَلْعَنُهُمُ ٱللَّـٰعِنُونَ',
       juz: 2,
       hizbQuarter: 11,
       surah: { number: 2, name: 'البقرة', englishName: 'Al-Baqara' },
@@ -648,7 +648,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 167,
       numberInSurah: 160,
-      text: 'إِلَّا ٱلَّذِينَ تَابُوا۟ وَأَصْلَحُوا۟ وَبَيَّنُوا۟ فَأُو۟لَـٰٓئِكَ أَتُوبُ عَلَيْهِمْ ۚ وَأَنَا ٱلتَّوَّابُ ٱلرَّحِيمُ',
+      text: 'إِلَّا ٱلَّذِينَ تَابُوا۟ وَأَصْلَحُوا۟ وَبَيَّنُوا۟ فَأُو۟لَـٰٓئِكَ أَتُوبُ عَلَيْهِمْ ۚ وَأَنَا ٱلتَّوَّابُ ٱلرَّحِيمُ',
       juz: 2,
       hizbQuarter: 11,
       surah: { number: 2, name: 'البقرة', englishName: 'Al-Baqara' },
@@ -660,7 +660,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 168,
       numberInSurah: 161,
-      text: 'إِنَّ ٱلَّذِينَ كَفَرُوا۟ وَمَاتُوا۟ وَهُمْ كُفَّارٌ أُو۟لَـٰٓئِكَ عَلَيْهِمْ لَعْنَةُ ٱللَّهِ وَٱلْمَلَـٰٓئِكَةِ وَٱلنَّاسِ أَجْمَعِينَ',
+      text: 'إِنَّ ٱلَّذِينَ كَفَرُوا۟ وَمَاتُوا۟ وَهُمْ كُفَّارٌ أُو۟لَـٰٓئِكَ عَلَيْهِمْ لَعْنَةُ ٱللَّهِ وَٱلْمَلَـٰٓئِكَةِ وَٱلنَّاسِ أَجْمَعِينَ',
       juz: 2,
       hizbQuarter: 11,
       surah: { number: 2, name: 'البقرة', englishName: 'Al-Baqara' },
@@ -672,7 +672,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 169,
       numberInSurah: 162,
-      text: 'خَـٰلِدِينَ فِيهَا ۖ لَا يُخَفَّفُ عَنْهُمُ ٱلْعَذَابُ وَلَا هُمْ يُنظَرُونَ',
+      text: 'خَـٰلِدِينَ فِيهَا ۖ لَا يُخَفَّفُ عَنْهُمُ ٱلْعَذَابُ وَلَا هُمْ يُنظَرُونَ',
       juz: 2,
       hizbQuarter: 11,
       surah: { number: 2, name: 'البقرة', englishName: 'Al-Baqara' },
@@ -683,7 +683,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 170,
       numberInSurah: 163,
-      text: 'وَإِلَـٰهُكُمْ إِلَـٰهٌۭ وَٰحِدٌۭ ۖ لَّآ إِلَـٰهَ إِلَّا هُوَ ٱلرَّحْمَـٰنُ ٱلرَّحِيمُ',
+      text: 'وَإِلَـٰهُكُمْ إِلَـٰهٌ وَٰحِدٌ ۖ لَّآ إِلَـٰهَ إِلَّا هُوَ ٱلرَّحْمَـٰنُ ٱلرَّحِيمُ',
       juz: 2,
       hizbQuarter: 11,
       surah: { number: 2, name: 'البقرة', englishName: 'Al-Baqara' },
@@ -696,7 +696,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4525,
       numberInSurah: 15,
-      text: 'وَوَصَّيْنَا ٱلْإِنسَـٰنَ بِوَٰلِدَيْهِ إِحْسَـٰنًا ۖ حَمَلَتْهُ أُمُّهُۥ كُرْهًۭا وَوَضَعَتْهُ كُرْهًۭا ۖ وَحَمْلُهُۥ وَفِصَـٰلُهُۥ ثَلَـٰثُونَ شَهْرًا ۚ حَتَّىٰٓ إِذَا بَلَغَ أَشُدَّهُۥ وَبَلَغَ أَرْبَعِينَ سَنَةًۭ قَالَ رَبِّ أَوْزِعْنِىٓ أَنْ أَشْكُرَ نِعْمَتَكَ ٱلَّتِىٓ أَنْعَمْتَ عَلَىَّ وَعَلَىٰ وَٰلِدَىَّ وَأَنْ أَعْمَلَ صَـٰلِحًۭا تَرْضَىٰهُ وَأَصْلِحْ لِى فِى ذُرِّيَّتِىٓ ۖ إِنِّى تُبْتُ إِلَيْكَ وَإِنِّى مِنَ ٱلْمُسْلِمِينَ',
+      text: 'وَوَصَّيْنَا ٱلْإِنسَـٰنَ بِوَٰلِدَيْهِ إِحْسَـٰنًا ۖ حَمَلَتْهُ أُمُّهُۥ كُرْهًا وَوَضَعَتْهُ كُرْهًا ۖ وَحَمْلُهُۥ وَفِصَـٰلُهُۥ ثَلَـٰثُونَ شَهْرًا ۚ حَتَّىٰٓ إِذَا بَلَغَ أَشُدَّهُۥ وَبَلَغَ أَرْبَعِينَ سَنَةً قَالَ رَبِّ أَوْزِعْنِىٓ أَنْ أَشْكُرَ نِعْمَتَكَ ٱلَّتِىٓ أَنْعَمْتَ عَلَىَّ وَعَلَىٰ وَٰلِدَىَّ وَأَنْ أَعْمَلَ صَـٰلِحًا تَرْضَىٰهُ وَأَصْلِحْ لِى فِى ذُرِّيَّتِىٓ ۖ إِنِّى تُبْتُ إِلَيْكَ وَإِنِّى مِنَ ٱلْمُسْلِمِينَ',
       juz: 26,
       hizbQuarter: 201,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -711,7 +711,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4526,
       numberInSurah: 16,
-      text: 'أُو۟لَـٰٓئِكَ ٱلَّذِينَ نَتَقَبَّلُ عَنْهُمْ أَحْسَنَ مَا عَمِلُوا۟ وَنَتَجَاوَزُ عَن سَيِّـَٔاتِهِمْ فِىٓ أَصْحَـٰبِ ٱلْجَنَّةِ ۖ وَعْدَ ٱلصِّدْقِ ٱلَّذِى كَانُوا۟ يُوعَدُونَ',
+      text: 'أُو۟لَـٰٓئِكَ ٱلَّذِينَ نَتَقَبَّلُ عَنْهُمْ أَحْسَنَ مَا عَمِلُوا۟ وَنَتَجَاوَزُ عَن سَيِّـَٔاتِهِمْ فِىٓ أَصْحَـٰبِ ٱلْجَنَّةِ ۖ وَعْدَ ٱلصِّدْقِ ٱلَّذِى كَانُوا۟ يُوعَدُونَ',
       juz: 26,
       hizbQuarter: 201,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -724,7 +724,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4527,
       numberInSurah: 17,
-      text: 'وَٱلَّذِى قَالَ لِوَٰلِدَيْهِ أُفٍّۢ لَّكُمَآ أَتَعِدَانِنِىٓ أَنْ أُخْرَجَ وَقَدْ خَلَتِ ٱلْقُرُونُ مِن قَبْلِى وَهُمَا يَسْتَغِيثَانِ ٱللَّهَ وَيْلَكَ ءَامِنْ إِنَّ وَعْدَ ٱللَّهِ حَقٌّۭ فَيَقُولُ مَا هَـٰذَآ إِلَّآ أَسَـٰطِيرُ ٱلْأَوَّلِينَ',
+      text: 'وَٱلَّذِى قَالَ لِوَٰلِدَيْهِ أُفٍّ لَّكُمَآ أَتَعِدَانِنِىٓ أَنْ أُخْرَجَ وَقَدْ خَلَتِ ٱلْقُرُونُ مِن قَبْلِى وَهُمَا يَسْتَغِيثَانِ ٱللَّهَ وَيْلَكَ ءَامِنْ إِنَّ وَعْدَ ٱللَّهِ حَقٌّ فَيَقُولُ مَا هَـٰذَآ إِلَّآ أَسَـٰطِيرُ ٱلْأَوَّلِينَ',
       juz: 26,
       hizbQuarter: 201,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -738,7 +738,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4528,
       numberInSurah: 18,
-      text: 'أُو۟لَـٰٓئِكَ ٱلَّذِينَ حَقَّ عَلَيْهِمُ ٱلْقَوْلُ فِىٓ أُمَمٍۢ قَدْ خَلَتْ مِن قَبْلِهِم مِّنَ ٱلْجِنِّ وَٱلْإِنسِ ۖ إِنَّهُمْ كَانُوا۟ خَـٰسِرِينَ',
+      text: 'أُو۟لَـٰٓئِكَ ٱلَّذِينَ حَقَّ عَلَيْهِمُ ٱلْقَوْلُ فِىٓ أُمَمٍ قَدْ خَلَتْ مِن قَبْلِهِم مِّنَ ٱلْجِنِّ وَٱلْإِنسِ ۖ إِنَّهُمْ كَانُوا۟ خَـٰسِرِينَ',
       juz: 26,
       hizbQuarter: 201,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -751,7 +751,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4529,
       numberInSurah: 19,
-      text: 'وَلِكُلٍّۢ دَرَجَـٰتٌۭ مِّمَّا عَمِلُوا۟ ۖ وَلِيُوَفِّيَهُمْ أَعْمَـٰلَهُمْ وَهُمْ لَا يُظْلَمُونَ',
+      text: 'وَلِكُلٍّ دَرَجَـٰتٌ مِّمَّا عَمِلُوا۟ ۖ وَلِيُوَفِّيَهُمْ أَعْمَـٰلَهُمْ وَهُمْ لَا يُظْلَمُونَ',
       juz: 26,
       hizbQuarter: 201,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -763,7 +763,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4530,
       numberInSurah: 20,
-      text: 'وَيَوْمَ يُعْرَضُ ٱلَّذِينَ كَفَرُوا۟ عَلَى ٱلنَّارِ أَذْهَبْتُمْ طَيِّبَـٰتِكُمْ فِى حَيَاتِكُمُ ٱلدُّنْيَا وَٱسْتَمْتَعْتُم بِهَا فَٱلْيَوْمَ تُجْزَوْنَ عَذَابَ ٱلْهُونِ بِمَا كُنتُمْ تَسْتَكْبِرُونَ فِى ٱلْأَرْضِ بِغَيْرِ ٱلْحَقِّ وَبِمَا كُنتُمْ تَفْسُقُونَ',
+      text: 'وَيَوْمَ يُعْرَضُ ٱلَّذِينَ كَفَرُوا۟ عَلَى ٱلنَّارِ أَذْهَبْتُمْ طَيِّبَـٰتِكُمْ فِى حَيَاتِكُمُ ٱلدُّنْيَا وَٱسْتَمْتَعْتُم بِهَا فَٱلْيَوْمَ تُجْزَوْنَ عَذَابَ ٱلْهُونِ بِمَا كُنتُمْ تَسْتَكْبِرُونَ فِى ٱلْأَرْضِ بِغَيْرِ ٱلْحَقِّ وَبِمَا كُنتُمْ تَفْسُقُونَ',
       juz: 26,
       hizbQuarter: 201,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -778,7 +778,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4531,
       numberInSurah: 21,
-      text: '۞ وَٱذْكُرْ أَخَا عَادٍ إِذْ أَنذَرَ قَوْمَهُۥ بِٱلْأَحْقَافِ وَقَدْ خَلَتِ ٱلنُّذُرُ مِنۢ بَيْنِ يَدَيْهِ وَمِنْ خَلْفِهِۦٓ أَلَّا تَعْبُدُوٓا۟ إِلَّا ٱللَّهَ إِنِّىٓ أَخَافُ عَلَيْكُمْ عَذَابَ يَوْمٍ عَظِيمٍ',
+      text: '۞ وَٱذْكُرْ أَخَا عَادٍ إِذْ أَنذَرَ قَوْمَهُۥ بِٱلْأَحْقَافِ وَقَدْ خَلَتِ ٱلنُّذُرُ مِنۢ بَيْنِ يَدَيْهِ وَمِنْ خَلْفِهِۦٓ أَلَّا تَعْبُدُوٓا۟ إِلَّا ٱللَّهَ إِنِّىٓ أَخَافُ عَلَيْكُمْ عَذَابَ يَوْمٍ عَظِيمٍ',
       juz: 26,
       hizbQuarter: 202,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -791,7 +791,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4532,
       numberInSurah: 22,
-      text: 'قَالُوٓا۟ أَجِئْتَنَا لِتَأْفِكَنَا عَنْ ءَالِهَتِنَا فَأْتِنَا بِمَا تَعِدُنَآ إِن كُنتَ مِنَ ٱلصَّـٰدِقِينَ',
+      text: 'قَالُوٓا۟ أَجِئْتَنَا لِتَأْفِكَنَا عَنْ ءَالِهَتِنَا فَأْتِنَا بِمَا تَعِدُنَآ إِن كُنتَ مِنَ ٱلصَّـٰدِقِينَ',
       juz: 26,
       hizbQuarter: 202,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -803,7 +803,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4533,
       numberInSurah: 23,
-      text: 'قَالَ إِنَّمَا ٱلْعِلْمُ عِندَ ٱللَّهِ وَأُبَلِّغُكُم مَّآ أُرْسِلْتُ بِهِۦ وَلَـٰكِنِّىٓ أَرَىٰكُمْ قَوْمًا تَجْهَلُونَ',
+      text: 'قَالَ إِنَّمَا ٱلْعِلْمُ عِندَ ٱللَّهِ وَأُبَلِّغُكُم مَّآ أُرْسِلْتُ بِهِۦ وَلَـٰكِنِّىٓ أَرَىٰكُمْ قَوْمًا تَجْهَلُونَ',
       juz: 26,
       hizbQuarter: 202,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -815,7 +815,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4534,
       numberInSurah: 24,
-      text: 'فَلَمَّا رَأَوْهُ عَارِضًا مُّسْتَقْبِلَ أَوْدِيَتِهِمْ قَالُوا۟ هَـٰذَا عَارِضٌ مُّمْنطِرُنَا ۚ بَلْ هُوَ مَا ٱسْتَعْجَلْتُم بِهِۦ ۖ رِيحٌ فِيهَا عَذَابٌ أَلِيمٌ',
+      text: 'فَلَمَّا رَأَوْهُ عَارِضًا مُّسْتَقْبِلَ أَوْدِيَتِهِمْ قَالُوا۟ هَـٰذَا عَارِضٌ مُّمْطِرُنَا ۚ بَلْ هُوَ مَا ٱسْتَعْجَلْتُم بِهِۦ ۖ رِيحٌ فِيهَا عَذَابٌ أَلِيمٌ',
       juz: 26,
       hizbQuarter: 202,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -828,7 +828,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4535,
       numberInSurah: 25,
-      text: 'تُدَمِّرُ كُلَّ شَىْءٍۭ بِأَمْرِ رَبِّهَا فَأَصْبَحُوا۟ لَا يُرَىٰٓ إِلَّا مَسَـٰكِنُهُمْ ۚ كَذَٰلِكَ نَجْزِى ٱلْقَوْمَ ٱلْمُجْرِمِينَ',
+      text: 'تُدَمِّرُ كُلَّ شَىْءٍۭ بِأَمْرِ رَبِّهَا فَأَصْبَحُوا۟ لَا يُرَىٰٓ إِلَّا مَسَـٰكِنُهُمْ ۚ كَذَٰلِكَ نَجْزِى ٱلْقَوْمَ ٱلْمُجْرِمِينَ',
       juz: 26,
       hizbQuarter: 202,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -841,7 +841,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4536,
       numberInSurah: 26,
-      text: 'وَلَقَدْ مَكَّنَّـٰهُمْ فِيمَآ إِن مَّكَّنَّـٰكُمْ فِيهِ وَجَعَلْنَا لَهُمْ سَمْعًا وَأَبْصَـٰرًا وَأَفْـِٔدَةً فَمَآ أَغْنَىٰ عَنْهُمْ سَمْعُهُمْ وَلَآ أَبْصَـٰرُهُمْ وَلَآ أَفْـِٔدَتُهُم مِّن شَىْءٍ إِذْ كَانُوا۟ يَجْحَدُونَ بِـَٔايَـٰتِ ٱللَّهِ وَحَاقَ بِهِم مَّا كَانُوا۟ بِهِۦ يَسْتَهْزِءُونَ',
+      text: 'وَلَقَدْ مَكَّنَّـٰهُمْ فِيمَآ إِن مَّكَّنَّـٰكُمْ فِيهِ وَجَعَلْنَا لَهُمْ سَمْعًا وَأَبْصَـٰرًا وَأَفْـِٔدَةً فَمَآ أَغْنَىٰ عَنْهُمْ سَمْعُهُمْ وَلَآ أَبْصَـٰرُهُمْ وَلَآ أَفْـِٔدَتُهُم مِّن شَىْءٍ إِذْ كَانُوا۟ يَجْحَدُونَ بِـَٔايَـٰتِ ٱللَّهِ وَحَاقَ بِهِم مَّا كَانُوا۟ بِهِۦ يَسْتَهْزِءُونَ',
       juz: 26,
       hizbQuarter: 202,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -855,7 +855,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4537,
       numberInSurah: 27,
-      text: 'وَلَقَدْ أَهْلَكْنَا مَا حَوْلَكُم مِّنَ ٱلْقُرَىٰ وَصَرَّفْنَا ٱلْـَٔايَـٰتِ لَعَلَّهُمْ يَرْجِعُونَ',
+      text: 'وَلَقَدْ أَهْلَكْنَا مَا حَوْلَكُم مِّنَ ٱلْقُرَىٰ وَصَرَّفْنَا ٱلْـَٔايَـٰتِ لَعَلَّهُمْ يَرْجِعُونَ',
       juz: 26,
       hizbQuarter: 202,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -867,7 +867,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 4538,
       numberInSurah: 28,
-      text: 'فَلَوْلَا نَصَرَهُمُ ٱلَّذِينَ ٱتَّخَذُوا۟ مِن دُونِ ٱللَّهِ قُرْبَانًا ءَالِهَةًۢ ۖ بَلْ ضَلُّوا۟ عَنْهُمْ ۚ وَذَٰلِكَ إِفْكُهُمْ وَمَا كَانُوا۟ يَفْتَرُونَ',
+      text: 'فَلَوْلَا نَصَرَهُمُ ٱلَّذِينَ ٱتَّخَذُوا۟ مِن دُونِ ٱللَّهِ قُرْبَانًا ءَالِهَةًۢ ۖ بَلْ ضَلُّوا۟ عَنْهُمْ ۚ وَذَٰلِكَ إِفْكُهُمْ وَمَا كَانُوا۟ يَفْتَرُونَ',
       juz: 26,
       hizbQuarter: 202,
       surah: { number: 46, name: 'الأحقاف', englishName: 'Al-Ahqaf' },
@@ -881,7 +881,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6222,
       numberInSurah: 1,
-      text: 'قُلْ هُوَ ٱللَّهُ أَحَدٌ',
+      text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ قُلْ هُوَ ٱللَّهُ أَحَدٌ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 112, name: 'الإخلاص', englishName: 'Al-Ikhlas' },
@@ -890,7 +890,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6223,
       numberInSurah: 2,
-      text: 'ٱللَّهُ ٱلصَّمَدُ',
+      text: 'ٱللَّهُ ٱلصَّمَدُ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 112, name: 'الإخلاص', englishName: 'Al-Ikhlas' },
@@ -908,7 +908,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6225,
       numberInSurah: 4,
-      text: 'وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ',
+      text: 'وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 112, name: 'الإخلاص', englishName: 'Al-Ikhlas' },
@@ -917,7 +917,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6226,
       numberInSurah: 1,
-      text: 'قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ',
+      text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 113, name: 'الفلق', englishName: 'Al-Falaq' },
@@ -926,7 +926,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6227,
       numberInSurah: 2,
-      text: 'مِن شَرِّ مَا خَلَقَ',
+      text: 'مِن شَرِّ مَا خَلَقَ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 113, name: 'الفلق', englishName: 'Al-Falaq' },
@@ -935,7 +935,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6228,
       numberInSurah: 3,
-      text: 'وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ',
+      text: 'وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 113, name: 'الفلق', englishName: 'Al-Falaq' },
@@ -944,7 +944,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6229,
       numberInSurah: 4,
-      text: 'وَمِن شَرِّ ٱلنَّفَّـٰثَـٰتِ فِى ٱلْعُقَدِ',
+      text: 'وَمِن شَرِّ ٱلنَّفَّـٰثَـٰتِ فِى ٱلْعُقَدِ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 113, name: 'الفلق', englishName: 'Al-Falaq' },
@@ -953,7 +953,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6230,
       numberInSurah: 5,
-      text: 'وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ',
+      text: 'وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 113, name: 'الفلق', englishName: 'Al-Falaq' },
@@ -962,7 +962,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6231,
       numberInSurah: 1,
-      text: 'قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ',
+      text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 114, name: 'الناس', englishName: 'An-Nas' },
@@ -971,7 +971,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6232,
       numberInSurah: 2,
-      text: 'مَلِكِ ٱلنَّاسِ',
+      text: 'مَلِكِ ٱلنَّاسِ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 114, name: 'الناس', englishName: 'An-Nas' },
@@ -980,7 +980,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6233,
       numberInSurah: 3,
-      text: 'إِلَـٰهِ ٱلنَّاسِ',
+      text: 'إِلَـٰهِ ٱلنَّاسِ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 114, name: 'الناس', englishName: 'An-Nas' },
@@ -989,7 +989,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6234,
       numberInSurah: 4,
-      text: 'مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ',
+      text: 'مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 114, name: 'الناس', englishName: 'An-Nas' },
@@ -998,7 +998,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6235,
       numberInSurah: 5,
-      text: 'ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ',
+      text: 'ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 114, name: 'الناس', englishName: 'An-Nas' },
@@ -1007,7 +1007,7 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
     {
       number: 6236,
       numberInSurah: 6,
-      text: 'مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ',
+      text: 'مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ',
       juz: 30,
       hizbQuarter: 240,
       surah: { number: 114, name: 'الناس', englishName: 'An-Nas' },
@@ -1125,15 +1125,10 @@ function isFakePlaceholderPageAyahs(list: PageAyah[]): boolean {
 
 function sanitizePageAyahsList(list: PageAyah[]): PageAyah[] {
   return list.map((a) => {
-    const cleanByLine: Record<number, string> | undefined = a.byLine
-      ? Object.fromEntries(
-          Object.entries(a.byLine).map(([ln, seg]) => [Number(ln), sanitizeQuranText(seg)])
-        )
-      : undefined;
     return {
       ...a,
-      text: sanitizeQuranText(a.text),
-      ...(cleanByLine ? { byLine: cleanByLine } : {})
+      text: String(a.text || ''),
+      ...(a.byLine ? { byLine: a.byLine } : {})
     };
   });
 }
@@ -1280,15 +1275,11 @@ function mapServerQuranPagePayload(page: number, payload: any): PageAyah[] | nul
     const surahNum = Number(a.surahNumber || a.surah?.number) || 1;
     const surahMeta = SURAHS_LIST.find((s) => s.number === surahNum) || SURAHS_LIST[0];
     const rawByLine = a.byLine && typeof a.byLine === 'object' ? a.byLine : undefined;
-    const cleanByLine = rawByLine
-      ? Object.fromEntries(
-          Object.entries(rawByLine).map(([ln, seg]) => [Number(ln), sanitizeQuranText(String(seg || ''))])
-        )
-      : undefined;
     return {
       number: Number(a.number) || (page - 1) * 10 + Number(a.numberInSurah || 1),
       numberInSurah: Number(a.numberInSurah) || 1,
-      text: sanitizeQuranText(String(a.text || '')),
+      // VERBATIM authentic Tanzil text from data/quran-tanzil-uthmani-1.1.txt
+      text: String(a.text || ''),
       juz: Number(a.juz) || Math.min(30, Math.floor((page - 1) / 20) + 1),
       hizbQuarter: Number(a.hizbQuarter) || 1,
       surah: {
@@ -1296,79 +1287,19 @@ function mapServerQuranPagePayload(page: number, payload: any): PageAyah[] | nul
         name: surahMeta.name,
         englishName: surahMeta.englishName
       },
-      ...(cleanByLine && Object.keys(cleanByLine).length > 0 ? { byLine: cleanByLine } : {})
-    };
-  });
-}
-
-function mapQuranComPayload(page: number, qcomJson: any): PageAyah[] | null {
-  if (!Array.isArray(qcomJson?.verses) || qcomJson.verses.length === 0) return null;
-  return qcomJson.verses.map((v: any) => {
-    const chapterId = Number(v.chapter_id) || Number(String(v.verse_key).split(':')[0]) || 1;
-    const verseNum = Number(v.verse_number) || Number(String(v.verse_key).split(':')[1]) || 1;
-    const surahMeta = SURAHS_LIST.find((s) => s.number === chapterId) || SURAHS_LIST[0];
-
-    const byLine: Record<number, string> = {};
-    const wordStrings: string[] = [];
-
-    if (Array.isArray(v.words)) {
-      let lastWordLine = 1;
-      for (const w of v.words) {
-        if (w.page_number && Number(w.page_number) !== page) continue;
-        const rawLn = Number(w.line_number) || lastWordLine || 1;
-        const txt = sanitizeQuranText(String(w.text_uthmani || ''));
-        if (!txt) continue;
-        if (w.char_type_name === 'end') {
-          const targetLn = byLine[rawLn] ? rawLn : lastWordLine;
-          byLine[targetLn] = byLine[targetLn] ? `${byLine[targetLn]} ${txt}` : txt;
-        } else {
-          lastWordLine = rawLn;
-          byLine[rawLn] = byLine[rawLn] ? `${byLine[rawLn]} ${txt}` : txt;
-          wordStrings.push(txt);
-        }
-      }
-    }
-
-    return {
-      number: Number(v.id) || (page - 1) * 10 + verseNum,
-      numberInSurah: verseNum,
-      text: sanitizeQuranText(String(v.text_uthmani || wordStrings.join(' '))),
-      juz: Number(v.juz_number) || Math.min(30, Math.floor((page - 1) / 20) + 1),
-      hizbQuarter: Number(v.rub_el_hizb_number || v.hizb_number || 1),
-      surah: {
-        number: surahMeta.number,
-        name: surahMeta.name,
-        englishName: surahMeta.englishName
-      },
-      byLine
-    };
-  });
-}
-
-function mapAlQuranCloudPayload(cloudJson: any): PageAyah[] | null {
-  if (!Array.isArray(cloudJson?.data?.ayahs) || cloudJson.data.ayahs.length === 0) return null;
-  return (cloudJson.data.ayahs as PageAyah[]).map((a) => {
-    const surahMeta = SURAHS_LIST.find((s) => s.number === a.surah.number);
-    return {
-      ...a,
-      text: sanitizeQuranText(a.text),
-      surah: {
-        number: a.surah.number,
-        name: surahMeta ? surahMeta.name : a.surah.name,
-        englishName: surahMeta ? surahMeta.englishName : a.surah.englishName
-      }
+      ...(rawByLine && Object.keys(rawByLine).length > 0 ? { byLine: rawByLine } : {})
     };
   });
 }
 
 /**
- * Fetch exact word-by-word & line_number (1..15) data across ALL 604 pages:
- * Races our cached server route (/api/quran/page/:page) with api.quran.com and api.alquran.cloud
- * so real Quran text renders immediately without ever falling back to placeholder text.
+ * Deterministic Tanzil Quran Page Fetch (1..604):
+ * Sourced strictly & verbatim from data/quran-tanzil-uthmani-1.1.txt via /api/quran/page/:page.
+ * External APIs (quran.com, alquran.cloud) and Promise.race are completely eliminated.
  */
 async function fetchAndCacheMushafPage(page: number): Promise<PageAyah[]> {
   const cached = getCachedMushafPageSync(page);
-  if (cached && cached.some((a) => a.byLine && Object.keys(a.byLine).length > 0)) {
+  if (cached && cached.length > 0) {
     return cached;
   }
 
@@ -1377,58 +1308,15 @@ async function fetchAndCacheMushafPage(page: number): Promise<PageAyah[]> {
   }
 
   const promise = (async (): Promise<PageAyah[]> => {
-    const serverAttempt = fetchJsonWithTimeout(apiUrl(`/api/quran/page/${page}`), 4500)
-      .then((json) => mapServerQuranPagePayload(page, json))
-      .catch(() => null);
-
-    const qcomAttempt = fetchJsonWithTimeout(
-      `https://api.quran.com/api/v4/verses/by_page/${page}?words=true&word_fields=text_uthmani,line_number,page_number,position,char_type_name&fields=text_uthmani,chapter_id,juz_number,hizb_number,rub_el_hizb_number&per_page=50`,
-      5000
-    )
-      .then((json) => mapQuranComPayload(page, json))
-      .catch(() => null);
-
-    const cloudAttempt = fetchJsonWithTimeout(
-      `https://api.alquran.cloud/v1/page/${page}/quran-uthmani`,
-      5000
-    )
-      .then((json) => mapAlQuranCloudPayload(json))
-      .catch(() => null);
-
-    // Return the first valid real Quran response immediately
-    const firstValid = await new Promise<PageAyah[] | null>((resolve) => {
-      let settled = false;
-      let remaining = 3;
-      const onCandidate = (res: PageAyah[] | null) => {
-        remaining--;
-        if (!settled && res && res.length > 0) {
-          settled = true;
-          resolve(res);
-          return;
-        }
-        if (!settled && remaining <= 0) {
-          resolve(null);
-        }
-      };
-      void serverAttempt.then(onCandidate);
-      void qcomAttempt.then(onCandidate);
-      void cloudAttempt.then(onCandidate);
-    });
-
-    if (firstValid && firstValid.length > 0) {
-      saveMushafPageToCache(page, firstValid);
-      // If alquran.cloud won first without byLine, upgrade cache silently when server/qcom finishes
-      if (!firstValid.some((a) => a.byLine && Object.keys(a.byLine).length > 0)) {
-        void Promise.all([serverAttempt, qcomAttempt]).then(([srvRes, qcRes]) => {
-          const richer =
-            (srvRes && srvRes.some((a) => a.byLine && Object.keys(a.byLine).length > 0) && srvRes) ||
-            (qcRes && qcRes.some((a) => a.byLine && Object.keys(a.byLine).length > 0) && qcRes);
-          if (richer) {
-            saveMushafPageToCache(page, richer);
-          }
-        });
+    try {
+      const resp = await fetchJsonWithTimeout(apiUrl(`/api/quran/page/${page}`), 6000);
+      const mapped = mapServerQuranPagePayload(page, resp);
+      if (mapped && mapped.length > 0) {
+        saveMushafPageToCache(page, mapped);
+        return mapped;
       }
-      return firstValid;
+    } catch {
+      // Fallback to cache on error
     }
 
     if (cached && cached.length > 0) return cached;
@@ -1442,6 +1330,7 @@ async function fetchAndCacheMushafPage(page: number): Promise<PageAyah[]> {
     inFlightPageFetchMap.delete(page);
   }
 }
+
 
 // Shared offscreen Canvas for exact typographical width measurement of Uthmani words on each line
 let sharedMeasureCtx: CanvasRenderingContext2D | null = null;
@@ -1483,7 +1372,7 @@ export function computePageLineSegments(
   const getLineTopPct = (lineNum: number) => 1.35 + (lineNum - 1) * 6.585;
   const LINE_HEIGHT_PCT = 6.45;
 
-  // Check if ayahs have exact `byLine` data from api.quran.com
+  // Check if ayahs have exact `byLine` line layout metadata
   const hasExactLineData = ayahs.some(
     (a) => a.byLine && Object.keys(a.byLine).length > 0
   );
@@ -5007,6 +4896,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
                           نبذة: {activeLibraryTab.description}
                         </div>
                       )}
+                      <div
+                        className={`pt-2 mt-1.5 border-t border-dashed text-[11px] leading-relaxed ${
+                          isDark ? 'border-white/10 text-neutral-400' : 'border-[#dfd2b5] text-[#7c7365]'
+                        }`}
+                      >
+                        نص القرآن الكريم: <span className="font-semibold text-amber-600 dark:text-amber-400">مشروع تنزيل (Tanzil Project — Uthmani text, v1.1, CC BY 3.0)</span>، موثق في <span className="font-mono text-[10px]">data/quran-tanzil-ATTRIBUTION.md</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -5702,6 +5598,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 );
               }}
             />
+
+            <div
+              className={`mt-2.5 pt-2 border-t text-[11px] text-center leading-relaxed ${
+                isDark ? 'border-white/10 text-neutral-400' : 'border-stone-200 text-stone-600'
+              }`}
+            >
+              نص القرآن الكريم يُقدَّم حرفياً من <span className="font-semibold text-amber-600 dark:text-amber-400">مشروع تنزيل (Tanzil Project — Uthmani text, v1.1, CC BY 3.0)</span> — مراجعته الكاملة في <span className="font-mono text-[10.5px]">data/quran-tanzil-ATTRIBUTION.md</span>
+            </div>
           </div>
         </div>
       )}

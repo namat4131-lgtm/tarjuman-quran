@@ -33,6 +33,7 @@ import {
   getPersonalFatwaDisclaimer,
   getTanzilAttribution
 } from './src/data/sourceRegistry.ts';
+import { tanzilQuranEngine } from './src/server/tanzilQuranEngine.ts';
 
 function resolveServerPort(): number {
   const portFlagIdx = process.argv.indexOf('--port');
@@ -1623,158 +1624,52 @@ export function createApiRouter() {
     }
   });
 
-  // Cached Mushaf Page Endpoint (1..604) — eliminates per-page API latency & guarantees real Quran text immediately
-  const quranPageMemCache = new Map<number, { ayahs: unknown[]; source: string; cachedAt: number }>();
-  const quranPageInFlight = new Map<number, Promise<{ ayahs: unknown[]; source: string } | null>>();
-  const quranPagesCacheDir = path.resolve(DATA_DIR, 'quran-pages-cache');
-  try {
-    if (!fs.existsSync(quranPagesCacheDir)) {
-      fs.mkdirSync(quranPagesCacheDir, { recursive: true });
-    }
-  } catch {
-    // ignore if filesystem is read-only; memory cache still works
-  }
-
-  async function fetchUpstreamJson(url: string, timeoutMs = 6000): Promise<any | null> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const resp = await fetch(url, {
-        signal: controller.signal,
-        headers: { Accept: 'application/json' }
-      });
-      if (!resp.ok) return null;
-      return await resp.json();
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  async function loadMushafPageServer(page: number): Promise<{ ayahs: unknown[]; source: string } | null> {
-    const mem = quranPageMemCache.get(page);
-    if (mem && Array.isArray(mem.ayahs) && mem.ayahs.length > 0) {
-      return { ayahs: mem.ayahs, source: mem.source };
-    }
-
-    const diskPath = path.resolve(quranPagesCacheDir, `page-${page}.json`);
-    try {
-      if (fs.existsSync(diskPath)) {
-        const raw = fs.readFileSync(diskPath, 'utf8');
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed?.ayahs) && parsed.ayahs.length > 0) {
-          quranPageMemCache.set(page, {
-            ayahs: parsed.ayahs,
-            source: parsed.source || 'disk-cache',
-            cachedAt: Date.now()
-          });
-          return { ayahs: parsed.ayahs, source: parsed.source || 'disk-cache' };
-        }
-      }
-    } catch {
-      // ignore corrupt cache file
-    }
-
-    const existingPromise = quranPageInFlight.get(page);
-    if (existingPromise) return existingPromise;
-
-    const work = (async (): Promise<{ ayahs: unknown[]; source: string } | null> => {
-      // Fetch api.quran.com (with exact 15-line word coordinates) and api.alquran.cloud in parallel
-      const qcomUrl = `https://api.quran.com/api/v4/verses/by_page/${page}?words=true&word_fields=text_uthmani,line_number,page_number,position,char_type_name&fields=text_uthmani,chapter_id,juz_number,hizb_number,rub_el_hizb_number&per_page=50`;
-      const cloudUrl = `https://api.alquran.cloud/v1/page/${page}/quran-uthmani`;
-
-      const [qcomJson, cloudJson] = await Promise.all([
-        fetchUpstreamJson(qcomUrl, 6500),
-        fetchUpstreamJson(cloudUrl, 6500)
-      ]);
-
-      let ayahs: unknown[] | null = null;
-      let source = '';
-
-      if (Array.isArray(qcomJson?.verses) && qcomJson.verses.length > 0) {
-        ayahs = qcomJson.verses.map((v: any) => {
-          const chapterId = Number(v.chapter_id) || Number(String(v.verse_key || '').split(':')[0]) || 1;
-          const verseNum = Number(v.verse_number) || Number(String(v.verse_key || '').split(':')[1]) || 1;
-          const byLine: Record<number, string> = {};
-          const wordStrings: string[] = [];
-
-          if (Array.isArray(v.words)) {
-            let lastWordLine = 1;
-            for (const w of v.words) {
-              if (w.page_number && Number(w.page_number) !== page) continue;
-              const rawLn = Number(w.line_number) || lastWordLine || 1;
-              const txt = String(w.text_uthmani || '').trim();
-              if (!txt) continue;
-              if (w.char_type_name === 'end') {
-                const targetLn = byLine[rawLn] ? rawLn : lastWordLine;
-                byLine[targetLn] = byLine[targetLn] ? `${byLine[targetLn]} ${txt}` : txt;
-              } else {
-                lastWordLine = rawLn;
-                byLine[rawLn] = byLine[rawLn] ? `${byLine[rawLn]} ${txt}` : txt;
-                wordStrings.push(txt);
-              }
-            }
-          }
-
-          return {
-            number: Number(v.id) || (page - 1) * 10 + verseNum,
-            numberInSurah: verseNum,
-            text: String(v.text_uthmani || wordStrings.join(' ')),
-            juz: Number(v.juz_number) || Math.min(30, Math.floor((page - 1) / 20) + 1),
-            hizbQuarter: Number(v.rub_el_hizb_number || v.hizb_number || 1),
-            surahNumber: chapterId,
-            byLine
-          };
-        });
-        source = 'quran.com';
-      } else if (Array.isArray(cloudJson?.data?.ayahs) && cloudJson.data.ayahs.length > 0) {
-        ayahs = cloudJson.data.ayahs.map((a: any) => ({
-          number: Number(a.number) || 1,
-          numberInSurah: Number(a.numberInSurah) || 1,
-          text: String(a.text || ''),
-          juz: Number(a.juz) || Math.min(30, Math.floor((page - 1) / 20) + 1),
-          hizbQuarter: Number(a.hizbQuarter) || 1,
-          surahNumber: Number(a.surah?.number) || 1
-        }));
-        source = 'alquran.cloud';
-      }
-
-      if (ayahs && ayahs.length > 0) {
-        quranPageMemCache.set(page, { ayahs, source, cachedAt: Date.now() });
-        try {
-          fs.writeFileSync(diskPath, JSON.stringify({ page, source, ayahs }), 'utf8');
-        } catch {
-          // ignore write error on read-only disk
-        }
-        return { ayahs, source };
-      }
-
-      return null;
-    })();
-
-    quranPageInFlight.set(page, work);
-    try {
-      return await work;
-    } finally {
-      quranPageInFlight.delete(page);
-    }
-  }
-
-  router.get('/quran/page/:page', async (req, res) => {
+  // Deterministic Mushaf Page Endpoint (1..604) — Served 100% verbatim from data/quran-tanzil-uthmani-1.1.txt
+  router.get('/quran/page/:page', (req, res) => {
     const rawPage = Number(req.params.page);
     if (!Number.isInteger(rawPage) || rawPage < 1 || rawPage > 604) {
       res.status(400).json({ ok: false, error: 'Invalid page number (1..604)' });
       return;
     }
-    const result = await loadMushafPageServer(rawPage);
-    if (!result) {
-      res.status(503).json({ ok: false, error: 'Could not load Quran page right now' });
+    const ayahs = tanzilQuranEngine.getPageAyahs(rawPage);
+    if (!ayahs || ayahs.length === 0) {
+      res.status(503).json({ ok: false, error: 'Could not load Quran page from Tanzil dataset' });
       return;
     }
     res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
-    res.json({ ok: true, page: rawPage, source: result.source, ayahs: result.ayahs });
+    res.json({
+      ok: true,
+      page: rawPage,
+      source: 'tanzil-uthmani-1.1',
+      attribution: 'Tanzil Project — Uthmani text, v1.1, CC BY 3.0 (data/quran-tanzil-ATTRIBUTION.md)',
+      ayahs
+    });
   });
+
+  // Complete Surah Ayahs Endpoint (1..114) — Served 100% verbatim from data/quran-tanzil-uthmani-1.1.txt
+  router.get('/quran/surah/:surah', (req, res) => {
+    const surahNum = Number(req.params.surah);
+    if (!Number.isInteger(surahNum) || surahNum < 1 || surahNum > 114) {
+      res.status(400).json({ ok: false, error: 'Invalid surah number (1..114)' });
+      return;
+    }
+    const ayahs = tanzilQuranEngine.getSurahAyahs(surahNum);
+    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    res.json({
+      ok: true,
+      surah: surahNum,
+      source: 'tanzil-uthmani-1.1',
+      attribution: 'Tanzil Project — Uthmani text, v1.1, CC BY 3.0 (data/quran-tanzil-ATTRIBUTION.md)',
+      ayahs
+    });
+  });
+
+  // Automated Tanzil Integrity & Verification Endpoint
+  router.get('/quran/verify-tanzil', (_req, res) => {
+    const verification = tanzilQuranEngine.getVerificationData();
+    res.json({ ok: true, ...verification });
+  });
+
 
   const ALLOWED_SHARE_AUDIO_FOLDERS = new Set<string>([
     'Alafasy_128kbps',

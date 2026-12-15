@@ -16,7 +16,7 @@ import { getLocalizedCityName } from '../utils/locationI18n';
 interface NavbarProps {
   currentView: ViewType;
   setCurrentView: (view: ViewType) => void;
-  selectedCity: CityLocation;
+  selectedCity: CityLocation | null;
   onOpenCitySelector: () => void;
   isPlayingAudio: boolean;
   theme: Theme;
@@ -291,17 +291,26 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Location button */}
           <button
             type="button"
+            data-testid="navbar-city-btn"
             onClick={onOpenCitySelector}
             className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs transition-all shadow-2xs cursor-pointer"
             style={{
-              backgroundColor: 'var(--bg-card)',
-              borderColor: 'var(--border-color)',
-              color: 'var(--text-primary)',
+              backgroundColor: selectedCity ? 'var(--bg-card)' : 'var(--primary-soft)',
+              borderColor: selectedCity ? 'var(--border-color)' : 'var(--primary-color)',
+              color: selectedCity ? 'var(--text-primary)' : 'var(--primary-color)',
             }}
           >
             <MapPin className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--primary-color)' }} />
-            <span className="font-medium max-w-[72px] sm:max-w-none truncate">
-              {getLocalizedCityName(selectedCity, language)}
+            <span className="font-medium max-w-[92px] sm:max-w-none truncate">
+              {selectedCity
+                ? getLocalizedCityName(selectedCity, language)
+                : language === 'en'
+                ? 'Select City'
+                : language === 'tr'
+                ? 'Şehir Seç'
+                : language === 'ku'
+                ? 'شار هەڵبژێرە'
+                : 'اختر المدينة'}
             </span>
           </button>
         </div>

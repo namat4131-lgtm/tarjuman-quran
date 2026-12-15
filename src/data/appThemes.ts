@@ -752,9 +752,11 @@ export function loadSavedThemeMode(userId?: string | null): Theme {
       if (userVal === 'light' || userVal === 'dark') return userVal;
     }
     const globalVal = localStorage.getItem(GLOBAL_THEME_MODE_KEY);
-    return globalVal === 'light' ? 'light' : 'dark';
+    if (globalVal === 'dark' || globalVal === 'light') return globalVal;
+    // Default to light/day mode when no preference is saved
+    return 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 

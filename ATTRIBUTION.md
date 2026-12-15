@@ -3,17 +3,17 @@
 يوثّق هذا الملف المصادر العلمية، والخطوط، وواجهات البرمجة الخارجية، والبرمجيات مفتوحة المصدر المعتمدة في مشروع **ترجمان القرآن**.
 
 ## 1. القرآن الكريم والتلاوات والتفاسير
+- **نص القرآن العثماني الحتمي (`data/quran-tanzil-uthmani-1.1.txt`):** Tanzil Quran Text (Uthmani, Version 1.1)، مشروع Tanzil — https://tanzil.net — Copyright (C) 2007-2026 Tanzil Project، برخصة Creative Commons Attribution 3.0 (CC BY 3.0). هو المصدر الحتمي والوحيد المعتمد لنص القرآن في التطبيق كاملاً، ويُقدّم حرفياً verbatim دون أي تعديل أو تطبيع نصوص، مع إبقاء إشعار حقوق النشر وذكر المصدر. التفاصيل الكاملة في `data/quran-tanzil-ATTRIBUTION.md`.
 - **خط المصحف العثماني (`public/fonts/UthmanicHafs1Ver18.woff2`):** خط حفص العثماني (الإصدار 18) الصادر عن مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة.
-- **بيانات الآيات والتفاسير والمصحف:**
-  - `https://api.quran.com`
+- **صور صفحات مصحف المدينة:**
   - `https://files.quran.app`
+- **مراجع التفاسير اللغوية وأسباب النزول (نصوص التفاسير فقط):**
+  - `https://api.quran.com`
   - `https://api.alquran.cloud`
 - **بث التلاوات الصوتية (مصادر خارجية):**
   - `https://cdn.mp3quran.net`
   - `https://everyayah.com`
   - `https://download.quranicaudio.com`
-
-- **نص القرآن العثماني (`data/quran-tanzil-uthmani-1.1.txt`):** Tanzil Quran Text (Uthmani, Version 1.1)، مشروع Tanzil — https://tanzil.net — Copyright (C) 2007-2026 Tanzil Project، برخصة Creative Commons Attribution 3.0 (CC BY 3.0). يُنسخ حرفياً فقط دون أي تغيير، مع إبقاء إشعار حقوق النشر في نهاية الملف وذكر المصدر مع رابط tanzil.net. التفاصيل في `data/quran-tanzil-ATTRIBUTION.md`.
 
 ## 2. قواعد بيانات الحديث الشريف والأسانيد والعلوم الشرعية (`data/`)
 - **موسوعة الحديث الشريف والأسانيد (`data/hadith-isnad/`):** تضم الكتب الستة والمسانيد والموطآت والمتون المعتمدة (صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، سنن الدارمي، موطأ مالك، مسند أحمد، الأدب المفرد، رياض الصالحين، بلوغ المرام، الأربعين النووية، الأربعين القدسية، الشمائل المحمدية) إضافة إلى فهرس الرواة (`narrator-index.json`) وتقارير التدقيق (`summary.json`, `supplement-audit-report.json`, `supplement-baseline-snapshot.json`).
