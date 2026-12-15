@@ -1049,7 +1049,9 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       'malul',
       'mawdu',
       'disputed',
-      'unverified'
+      'unverified',
+      'mauquf',
+      'maqtu'
     ];
     if (fullBrowserTargets.includes(filterTarget as HadithSectionFilterKey)) {
       openEncyclopediaBrowser({ grade: filterTarget as HadithSectionFilterKey });

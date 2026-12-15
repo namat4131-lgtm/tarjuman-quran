@@ -1,6 +1,15 @@
 import type { JarhWaTadilQuote, NarratorRecord } from './hadithEncyclopediaTypes.ts';
 
 export interface NarratorScholarlyEnrichment {
+  fullName?: string;
+  kunyahAndLaqab?: string;
+  nisbahAndCity?: string;
+  birthYear?: string;
+  deathYear?: string;
+  tabaqahLabel?: string;
+  extraAliases?: string[];
+  extraTeachers?: string[];
+  extraStudents?: string[];
   tadlisInfo?: NarratorRecord['tadlisInfo'];
   ikhtilatInfo?: NarratorRecord['ikhtilatInfo'];
   extraJarhWaTadil?: JarhWaTadilQuote[];
@@ -464,6 +473,336 @@ export const NARRATOR_SCHOLARLY_ENRICHMENTS: Record<string, NarratorScholarlyEnr
       'تقريب التهذيب (ترجمة 5539)',
       'ميزان الاعتدال للذهبي (3/393)'
     ]
+  },
+  'abdullah-ibn-yusuf-altanisi': {
+    fullName: 'عبد الله بن يوسف التنيسي الدمشقي الكلاعي',
+    kunyahAndLaqab: 'أبو محمد التنيسي (أصله دمشقي وسكن تنيس بمصر)',
+    nisbahAndCity: 'التنيسي الكلاعي — دمشق ثم تنيس (مصر)',
+    deathYear: '218 هـ',
+    tabaqahLabel: 'الطبقة العاشرة — شيوخ الإمام البخاري (كبار الآخذين عن تبع الأتباع)',
+    extraAliases: ['عبد الله بن يوسف', 'أبو محمد التنيسي', 'عبد الله بن يوسف الكلاعي', 'التنيسي'],
+    extraTeachers: ['الإمام مالك بن أنس', 'الليث بن سعد', 'الوليد بن مسلم', 'يحيى بن حمزة الحضرمي'],
+    extraStudents: ['الإمام البخاري', 'يحيى بن معين', 'أبو حاتم الرازي', 'الذهلي'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة متقن، من أثبت الناس في الموطأ، من العاشرة، مات سنة ثماني عشرة ومائتين.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 3706)'
+      },
+      {
+        scholar: 'يحيى بن معين وأبو حاتم',
+        statement: 'أثبت الناس في موطأ مالك، ثقة لا بأس به، أخرج له البخاري كثيراً.',
+        source: 'تهذيب التهذيب لابن حجر (ج 6، ص 81)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 3706)',
+      'تهذيب التهذيب لابن حجر (6/81)',
+      'تهذيب الكمال للمزي (16/313)'
+    ]
+  },
+  alhumaydi: {
+    kunyahAndLaqab: 'أبو بكر الحميدي (شيخ الإمام البخاري وصاحب المسند)',
+    nisbahAndCity: 'القرشي الأسدي الحميدي — مكة المكرمة',
+    deathYear: '219 هـ (بمكة)',
+    tabaqahLabel: 'الطبقة العاشرة — شيوخ الإمام البخاري',
+    extraAliases: ['الحميدي', 'الحميدي عبد الله بن الزبير', 'أبو بكر الحميدي', 'عبد الله بن الزبير الحميدي'],
+    extraTeachers: ['سفيان بن عيينة', 'الفضيل بن عياض', 'وكيع بن الجراح', 'الوليد بن مسلم'],
+    extraStudents: ['الإمام البخاري', 'أبو زرعة الرازي', 'أبو حاتم الرازي', 'محمد بن يحيى الذهلي'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة حافظ فقيه، أجلّ أصحاب ابن عيينة، من العاشرة، مات سنة تسع عشرة ومائتين.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 3328)'
+      },
+      {
+        scholar: 'أبو حاتم الرازي',
+        statement: 'أثبت الناس في ابن عيينة الحميدي، وهو رئيس أصحابه، وهو ثقة إمام.',
+        source: 'تهذيب التهذيب لابن حجر (ج 5، ص 215)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 3328)',
+      'تهذيب التهذيب لابن حجر (5/215)'
+    ]
+  },
+  'urwah-ibn-alzubayr': {
+    kunyahAndLaqab: 'أبو عبد الله (أحد الفقهاء السبعة بالمدينة، وابن أخت أم المؤمنين عائشة)',
+    nisbahAndCity: 'القرشي الأسدي — المدينة المنورة',
+    birthYear: '23 هـ (في أواخر خلافة عمر رضي الله عنه)',
+    deathYear: '94 هـ',
+    tabaqahLabel: 'الطبقة الثالثة — الوسطى من التابعين',
+    extraAliases: ['عروة', 'عروة بن الزبير', 'أبو عبد الله عروة'],
+    extraTeachers: ['أم المؤمنين عائشة (خالته)', 'الزبير بن العوام (أبوه)', 'أسماء بنت أبي بكر (أمه)', 'أبو هريرة', 'زيد بن ثابت'],
+    extraStudents: ['ابنه هشام بن عروة', 'ابن شهاب الزهري', 'أبو الزناد', 'صالح بن كيسان'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة فقيه مشهور، من الثالثة، مات سنة أربع وتسعين على الصحيح.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 4561)'
+      },
+      {
+        scholar: 'ابن سعد والعجلي',
+        statement: 'كان ثقة كثير الحديث فقيهاً عالماً مأموناً ثبتاً، أحد الفقهاء السبعة.',
+        source: 'تهذيب التهذيب لابن حجر (ج 7، ص 180)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 4561)',
+      'تهذيب التهذيب لابن حجر (7/180)'
+    ]
+  },
+  'hisham-ibn-urwah': {
+    kunyahAndLaqab: 'أبو المنذر (أثبت الناس في أبيه عروة بن الزبير)',
+    nisbahAndCity: 'القرشي الأسدي — المدينة المنورة ثم بغداد',
+    birthYear: '61 هـ',
+    deathYear: '146 هـ (ببغداد)',
+    tabaqahLabel: 'الطبقة الخامسة — صغار التابعين',
+    extraAliases: ['هشام بن عروة', 'أبو المنذر هشام'],
+    extraTeachers: ['أبوه عروة بن الزبير', 'عمه عبد الله بن الزبير', 'فاطمة بنت المنذر (زوجته)', 'وهب بن كيسان'],
+    extraStudents: ['الإمام مالك بن أنس', 'سفيان الثوري', 'سفيان بن عيينة', 'شعبة بن الحجاج', 'الليث بن سعد', 'حماد بن سلمة', 'يحيى بن سعيد القطان'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة فقيه ربما دلّس، من الخامسة، مات سنة خمس أو ست وأربعين ومائة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 7302)'
+      },
+      {
+        scholar: 'أبو حاتم الرازي وابن سعد',
+        statement: 'ثقة إمام في الحديث، حجة كثير الحديث، وقدّم أئمة النقد رواية أهل المدينة عنه كمالك وابن عيينة.',
+        source: 'تهذيب التهذيب لابن حجر (ج 11، ص 48)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 7302)',
+      'تهذيب التهذيب لابن حجر (11/48)'
+    ]
+  },
+  'malik-ibn-anas': {
+    kunyahAndLaqab: 'أبو عبد الله — إمام دار الهجرة وصاحب الموطأ',
+    nisbahAndCity: 'الأصبحي الحميري المدني — المدينة المنورة',
+    birthYear: '93 هـ',
+    deathYear: '179 هـ (بالمدينة المنورة)',
+    tabaqahLabel: 'الطبقة السابعة — كبار أتباع التابعين',
+    extraAliases: ['مالك', 'مالك بن أنس', 'الإمام مالك', 'أبو عبد الله مالك'],
+    extraTeachers: ['نافع مولى ابن عمر', 'ابن شهاب الزهري', 'هشام بن عروة', 'يحيى بن سعيد الأنصاري', 'أبو الزناد', 'عبد الله بن دينار'],
+    extraStudents: ['عبد الله بن يوسف التنيسي', 'القعنبي', 'عبد الله بن المبارك', 'الشافعي', 'يحيى بن يحيى الليثي', 'عبد الرحمن بن مهدي'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'رأس المتقنين وكبير المتثبتين، إمام دار الهجرة، من السابعة، مات سنة تسع وسبعين ومائة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 6425)'
+      },
+      {
+        scholar: 'الإمام البخاري',
+        statement: 'أصح الأسانيد كلها: مالك عن نافع عن ابن عمر.',
+        source: 'تهذيب التهذيب لابن حجر (ج 10، ص 5)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 6425)',
+      'تهذيب التهذيب لابن حجر (10/5)'
+    ]
+  },
+  'yahya-ibn-said-alansari': {
+    kunyahAndLaqab: 'أبو سعيد القاضي — قاضي المدينة',
+    nisbahAndCity: 'الأنصاري النجاري — المدينة المنورة',
+    deathYear: '143 هـ (وقيل 144 هـ بالهاشمية)',
+    tabaqahLabel: 'الطبقة الخامسة — صغار التابعين',
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة ثبت، من الخامسة، مات سنة أربع وأربعين ومائة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 7559)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 7559)',
+      'تهذيب التهذيب لابن حجر (11/221)'
+    ]
+  },
+  'muhammad-ibn-ibrahim-altaymi': {
+    kunyahAndLaqab: 'أبو عبد الله التيمي',
+    nisbahAndCity: 'التيمي القرشي — المدينة المنورة',
+    deathYear: '120 هـ',
+    tabaqahLabel: 'الطبقة الرابعة — التابعون',
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة له أفراد، من الرابعة، مات سنة عشرين ومائة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 5701)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 5701)',
+      'تهذيب التهذيب لابن حجر (9/5)'
+    ]
+  },
+  'alqamah-ibn-waqqas': {
+    kunyahAndLaqab: 'أبو وقاص الليثي',
+    nisbahAndCity: 'الليثي العتواري — المدينة المنورة',
+    tabaqahLabel: 'الطبقة الثانية — كبار التابعين',
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة ثبت، من الثانية، مات في خلافة عبد الملك بن مروان.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 4688)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 4688)',
+      'تهذيب التهذيب لابن حجر (7/280)'
+    ]
+  },
+  'abdullah-ibn-numayr': {
+    fullName: 'عبد الله بن نمير الهمداني الخارفي الكوفي',
+    kunyahAndLaqab: 'أبو هشام الكوفي',
+    nisbahAndCity: 'الهمداني الخارفي — الكوفة',
+    birthYear: '115 هـ',
+    deathYear: '199 هـ',
+    tabaqahLabel: 'الطبقة التاسعة — صغار أتباع التابعين',
+    extraAliases: ['ابن نمير', 'عبد الله بن نمير', 'أبو هشام بن نمير'],
+    extraTeachers: ['هشام بن عروة', 'الأعمش', 'إسماعيل بن أبي خالد', 'عبيد الله بن عمر'],
+    extraStudents: ['أحمد بن حنبل', 'إسحاق بن راهويه', 'ابن أبي شيبة', 'يحيى بن معين'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة حافظ، من أهل السنة، من التاسعة، مات سنة تسع وتسعين ومائة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 3678)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 3678)',
+      'تهذيب التهذيب لابن حجر (6/57)'
+    ]
+  },
+  'ismail-ibn-abi-khalid': {
+    fullName: 'إسماعيل بن أبي خالد البجلي الأحمسي الكوفي',
+    kunyahAndLaqab: 'أبو عبد الله البجلي',
+    nisbahAndCity: 'الأحمسي البجلي — الكوفة',
+    deathYear: '146 هـ',
+    tabaqahLabel: 'الطبقة الرابعة — التابعون',
+    extraAliases: ['إسماعيل بن أبي خالد', 'إسماعيل يعني ابن أبي خالد'],
+    extraTeachers: ['قيس بن أبي حازم', 'عامر الشعبي', 'عبد الله بن أبي أوفى', 'أبو جحيفة'],
+    extraStudents: ['سفيان الثوري', 'شعبة بن الحجاج', 'وكيع بن الجراح', 'عبد الله بن نمير'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة ثبت، من الرابعة، مات سنة ست وأربعين ومائة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 442)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 442)',
+      'تهذيب التهذيب لابن حجر (1/291)'
+    ]
+  },
+  'qays-ibn-abi-hazim': {
+    fullName: 'قيس بن أبي حازم البجلي الأحمسي الكوفي',
+    kunyahAndLaqab: 'أبو عبد الله (مخضرم أدرك الجاهلية والإسلام وروى عن العشرة)',
+    nisbahAndCity: 'البجلي الأحمسي — الكوفة',
+    deathYear: '98 هـ (وقيل 84 هـ)',
+    tabaqahLabel: 'الطبقة الثانية — كبار التابعين (المخضرمون)',
+    extraAliases: ['قيس بن أبي حازم', 'قيس البجلي'],
+    extraTeachers: ['أبو بكر الصديق', 'عمر بن الخطاب', 'عثمان بن عفان', 'علي بن أبي طالب', 'جرير بن عبد الله'],
+    extraStudents: ['إسماعيل بن أبي خالد', 'الحكم بن عتيبة', 'بيان بن بشر', 'المسيب بن رافع'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة من الثانية، مخضرم، لم يروِ عن العشرة غيره، مات بعد التسعين وقد جاز المائة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 5569)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 5569)',
+      'تهذيب التهذيب لابن حجر (8/386)'
+    ]
+  },
+  'alhakam-ibn-utaybah': {
+    fullName: 'الحكم بن عتيبة الكندي الكوفي',
+    kunyahAndLaqab: 'أبو محمد (فقيه أهل الكوفة)',
+    nisbahAndCity: 'الكندي — الكوفة',
+    birthYear: '50 هـ',
+    deathYear: '115 هـ',
+    tabaqahLabel: 'الطبقة الخامسة — صغار التابعين',
+    extraAliases: ['الحكم بن عتيبة', 'الحكم الكوفي'],
+    extraTeachers: ['إبراهيم النخعي', 'شريح القاضي', 'عبد الرحمن بن أبي ليلى', 'أبو جحيفة'],
+    extraStudents: ['شعبة بن الحجاج', 'منصور بن المعتمر', 'الأعمش', 'الأوزاعي'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة ثبت فقيه إلا أنه ربما دلّس، من الخامسة، مات سنة خمس عشرة ومائة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 1451)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 1451)',
+      'تهذيب التهذيب لابن حجر (2/432)'
+    ]
+  },
+  'mughirah-ibn-miqsam': {
+    fullName: 'مغيرة بن مقسم الضبي الكوفي',
+    kunyahAndLaqab: 'أبو هشام الضبي الأعمى',
+    nisbahAndCity: 'الضبي — الكوفة',
+    deathYear: '136 هـ',
+    tabaqahLabel: 'الطبقة السادسة — معاصرو صغار التابعين',
+    extraAliases: ['مغيرة بن مقسم', 'مغيرة الضبي'],
+    extraTeachers: ['إبراهيم النخعي', 'عامر الشعبي', 'أبو وائل شقيق بن سلمة'],
+    extraStudents: ['شعبة بن الحجاج', 'سفيان الثوري', 'جرير بن عبد الحميد', 'هشيم بن بشير'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة متقن إلا أنه كان يدلس ولا سيما عن إبراهيم، من السادسة، مات سنة ست وثلاثين ومائة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 6838)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 6838)',
+      'تهذيب التهذيب لابن حجر (10/269)'
+    ]
+  },
+  'thabit-albunani': {
+    fullName: 'ثابت بن أسلم البناني البصري',
+    kunyahAndLaqab: 'أبو محمد البناني (أثبت الناس في أنس بن مالك)',
+    nisbahAndCity: 'البناني — البصرة',
+    deathYear: '127 هـ',
+    tabaqahLabel: 'الطبقة الرابعة — التابعون',
+    extraAliases: ['ثابت البناني', 'ثابت بن أسلم البناني'],
+    extraTeachers: ['أنس بن مالك (لازمه أربعين سنة)', 'عبد الله بن الزبير', 'عبد الله بن مغفل'],
+    extraStudents: ['حماد بن سلمة', 'سليمان بن المغيرة', 'شعبة بن الحجاج', 'معمر بن راشد'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة عابد، من الرابعة، مات سنة سبع وعشرين ومائة وله ست وثمانون سنة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 822)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 822)',
+      'تهذيب التهذيب لابن حجر (2/2)'
+    ]
+  },
+  'humayd-altawil': {
+    fullName: 'حميد بن أبي حميد الطويل الخزاعي البصري',
+    kunyahAndLaqab: 'أبو عبيدة الطويل',
+    nisbahAndCity: 'الخزاعي — البصرة',
+    birthYear: '68 هـ',
+    deathYear: '142 هـ (وقيل 143 هـ)',
+    tabaqahLabel: 'الطبقة الخامسة — صغار التابعين',
+    extraAliases: ['حميد الطويل', 'حميد بن أبي حميد الطويل'],
+    extraTeachers: ['أنس بن مالك', 'ثابت البناني', 'الحسن البصري', 'بكر بن عبد الله المزني'],
+    extraStudents: ['مالك بن أنس', 'شعبة بن الحجاج', 'سفيان الثوري', 'حماد بن سلمة', 'إسماعيل بن علية'],
+    extraJarhWaTadil: [
+      {
+        scholar: 'الحافظ ابن حجر العسقلاني',
+        statement: 'ثقة مدلس، من الخامسة، وأكثر روايته عن أنس بواسطة ثابت البناني، مات سنة اثنتين أو ثلاث وأربعين ومائة.',
+        source: 'تقريب التهذيب لابن حجر (ترجمة 1546)'
+      }
+    ],
+    extraBiographySources: [
+      'تقريب التهذيب لابن حجر (ترجمة 1546)',
+      'تهذيب التهذيب لابن حجر (3/38)'
+    ]
   }
 };
 
@@ -474,6 +813,9 @@ export function applyNarratorScholarlyEnrichments(
   narrators: Record<string, NarratorRecord>
 ): Record<string, NarratorRecord> {
   const result: Record<string, NarratorRecord> = { ...narrators };
+
+  const isMissingField = (val?: string) =>
+    !val || !val.trim() || val.includes('لم تتوفر بيانات');
 
   for (const [id, enrich] of Object.entries(NARRATOR_SCHOLARLY_ENRICHMENTS)) {
     const existing = result[id];
@@ -492,9 +834,39 @@ export function applyNarratorScholarlyEnrichments(
     const mergedSources = Array.from(
       new Set([...(existing.biographySources || []), ...(enrich.extraBiographySources || [])])
     );
+    const mergedAliases = Array.from(
+      new Set([...(existing.aliases || []), ...(enrich.extraAliases || [])])
+    );
+    const mergedTeachers = Array.from(
+      new Set([...(existing.documentedTeachers || []), ...(enrich.extraTeachers || [])])
+    );
+    const mergedStudents = Array.from(
+      new Set([...(existing.documentedStudents || []), ...(enrich.extraStudents || [])])
+    );
 
     result[id] = {
       ...existing,
+      fullName: enrich.fullName || existing.fullName,
+      kunyahAndLaqab:
+        enrich.kunyahAndLaqab && isMissingField(existing.kunyahAndLaqab)
+          ? enrich.kunyahAndLaqab
+          : enrich.kunyahAndLaqab || existing.kunyahAndLaqab,
+      nisbahAndCity:
+        enrich.nisbahAndCity && isMissingField(existing.nisbahAndCity)
+          ? enrich.nisbahAndCity
+          : enrich.nisbahAndCity || existing.nisbahAndCity,
+      birthYear:
+        enrich.birthYear && isMissingField(existing.birthYear)
+          ? enrich.birthYear
+          : existing.birthYear,
+      deathYear:
+        enrich.deathYear && isMissingField(existing.deathYear)
+          ? enrich.deathYear
+          : existing.deathYear,
+      tabaqahLabel: enrich.tabaqahLabel || existing.tabaqahLabel,
+      aliases: mergedAliases,
+      documentedTeachers: mergedTeachers,
+      documentedStudents: mergedStudents,
       tadlisInfo: existing.tadlisInfo || enrich.tadlisInfo,
       ikhtilatInfo: existing.ikhtilatInfo || enrich.ikhtilatInfo,
       jarhWaTadil: mergedQuotes,

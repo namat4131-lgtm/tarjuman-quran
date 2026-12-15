@@ -39,6 +39,11 @@ import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
 import { DhikrItem, DhikrCategoryId, HadithGrade, Theme } from '../types';
 import { IslamicOrnament } from '../components/IslamicIcons';
 import { RuqyahView } from './RuqyahView';
+import {
+  copyTextToClipboardSafe,
+  formatDuaOrTextForShare,
+  shareTextWithBrandFallback
+} from '../utils/copyHadithHelper';
 
 interface AdhkarViewProps {
   initialCategory?: DhikrCategoryId;
@@ -363,29 +368,33 @@ export const AdhkarView: React.FC<AdhkarViewProps> = ({
     });
   };
 
-  // Copy Dhikr with full scholarly attribution
-  const handleCopy = (dhikr: DhikrItem) => {
-    const fullCopy = `${dhikr.text}\nالمصدر: ${dhikr.source}\n• التكرار: ${dhikr.count} ${dhikr.count === 1 ? 'مرة' : 'مرات'}`;
-    navigator.clipboard.writeText(fullCopy);
+  // Copy Dhikr with full scholarly attribution and official brand stamp
+  const handleCopy = async (dhikr: DhikrItem) => {
+    const fullCopy = formatDuaOrTextForShare({
+      title: dhikr.topic,
+      body: dhikr.text,
+      reference: `${dhikr.source} • التكرار: ${dhikr.count} ${dhikr.count === 1 ? 'مرة' : 'مرات'}`
+    });
+    await copyTextToClipboardSafe(fullCopy);
     setCopiedId(dhikr.id);
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  // Share Dhikr
+  // Share Dhikr with official brand stamp and automatic copy fallback
   const handleShare = async (dhikr: DhikrItem) => {
-    const shareText = `${dhikr.text}\nالمصدر: ${dhikr.source}\n\nتطبيق ترجمان القرآن`;
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'ذكر ودعاء من تطبيق ترجمان القرآن',
-          text: shareText
-        });
-        return;
-      } catch {
-        // fallback to copy
-      }
+    const shareText = formatDuaOrTextForShare({
+      title: dhikr.topic,
+      body: dhikr.text,
+      reference: dhikr.source
+    });
+    const res = await shareTextWithBrandFallback({
+      title: dhikr.topic || 'ذكر ودعاء',
+      text: shareText
+    });
+    if (!res.shared && res.copied) {
+      setCopiedId(dhikr.id);
+      setTimeout(() => setCopiedId(null), 2000);
     }
-    handleCopy(dhikr);
   };
 
   // Toggle Takhrij Drawer

@@ -126,6 +126,20 @@ export const VERIFIED_SOURCE_REGISTRY: readonly VerifiedSourceRegistryItem[] = [
     scopeAr: 'مجموعة بحثية مفتوحة الترخيص لأسانيد ومتون الحديث النبوي.',
     noteAr:
       'تم التحقق من رخصتها المفتوحة (CC BY 4.0)، ولكن حزمة البيانات الخام الكبيرة (>100MB على Mendeley Data) غير مدمجة محلياً حالياً، لذا لا تُنسب إليها أي نتائج أو درجات إلا بعد استيرادها فعلياً.'
+  },
+  {
+    id: 'foundation-binothaimeen',
+    nameAr: 'مؤسسة الشيخ محمد بن صالح العثيمين الخيرية (الدروس والفتاوى المجانية)',
+    url: 'https://foundation.binothaimeen.net',
+    license: 'روابط رسمية مجانية للتوجيه والإحالة المباشرة',
+    attributionAr:
+      'مؤسسة الشيخ محمد بن صالح العثيمين الخيرية — روابط رسمية مجانية للدروس والفتاوى المعتمدة دون نسخ محتوى أو متجر مدفوع.',
+    status: 'active-open-api',
+    statusLabelAr: 'رابط خارجي رسمي مجاني',
+    scopeAr:
+      'الدروس العلمية والفتاوى الصوتية والمفرغة المتاحة مجاناً عبر البوابة الرسمية لمؤسسة الشيخ رحمه الله.',
+    noteAr:
+      'روابط رسمية مجانية فقط دون أي روابط لمتجر مدفوع أو محتوى بمقابل، ودون كشط أو نسخ للمحتوى.'
   }
 ];
 
@@ -182,6 +196,18 @@ const LOCALIZED_SOURCE_REGISTRY_MAP: Record<Exclude<Language, 'ar'>, readonly Lo
       scope: 'Open-licensed scholarly dataset of Prophetic Hadith chains and texts.',
       note: 'Its open license (CC BY 4.0) is verified, but the large raw dataset (>100MB on Mendeley Data) is not currently bundled locally, so no results or grades are attributed to it unless imported.',
     },
+    {
+      id: 'foundation-binothaimeen',
+      name: 'Sheikh Ibn Uthaymeen Charity Foundation (Free Lessons & Fatwas)',
+      url: 'https://foundation.binothaimeen.net',
+      license: 'Official Free Outbound Reference Link',
+      attribution:
+        'Sheikh Muhammad ibn Salih al-Uthaymeen Charitable Foundation — direct official links to free authorized lessons and audio fatwas without store/paid content or scraping.',
+      status: 'active-open-api',
+      statusLabel: 'Official Free Outbound Link',
+      scope: 'Scholarly lessons and recorded/transcribed fatwas available for free on the official foundation portal.',
+      note: 'Direct official free link only without commercial store links or scraped content.',
+    },
   ],
   tr: [
     {
@@ -235,6 +261,18 @@ const LOCALIZED_SOURCE_REGISTRY_MAP: Record<Exclude<Language, 'ar'>, readonly Lo
       scope: 'Hadis isnad ve metinleri için açık lisanslı akademik veri kümesi.',
       note: 'Açık lisansı (CC BY 4.0) doğrulanmıştır; ancak büyük ham veri paketi (>100MB) şu anda yerel olarak dahil edilmediğinden, içe aktarılmadan hiçbir sonuç ona atfedilmez.',
     },
+    {
+      id: 'foundation-binothaimeen',
+      name: 'Şeyh İbn Useymîn Hayır Vakfı (Ücretsiz Ders ve Fetvalar)',
+      url: 'https://foundation.binothaimeen.net',
+      license: 'Resmi Ücretsiz Doğrudan Bağlantı',
+      attribution:
+        'Şeyh Muhammed bin Sâlih el-Useymîn Vakfı — ücretli mağaza veya içerik kopyalama olmaksızın ücretsiz ders ve fetvalara resmi doğrudan bağlantı.',
+      status: 'active-open-api',
+      statusLabel: 'Resmi Ücretsiz Dış Bağlantı',
+      scope: 'Vakfın resmi portalında ücretsiz sunulan ilmî dersler ve sesli/yazılı fetvalar.',
+      note: 'Ticari mağaza bağlantısı veya içerik kopyalama olmaksızın sadece resmi ücretsiz dış bağlantı.',
+    },
   ],
   ku: [
     {
@@ -287,6 +325,18 @@ const LOCALIZED_SOURCE_REGISTRY_MAP: Record<Exclude<Language, 'ar'>, readonly Lo
       statusLabel: 'مۆڵەتی تۆمارکراوە (هێشتا تێکەڵ نەکراوە)',
       scope: 'کۆمەڵە داتایەکی زانستیی سەرچاوە کراوە بۆ سەنەد و مەتنی فەرموودە.',
       note: 'مۆڵەتە کراوەکەی (CC BY 4.0) پشتڕاستکراوەتەوە، بەڵام پاکێجە خامەکە (>100MB) لە ئێستادا لە ناوخۆدا تێکەڵ نەکراوە، بۆیە هیچ ئەنجامێک ناخرێتە پاڵی تا بە کرداری هاوردە نەکرێت.',
+    },
+    {
+      id: 'foundation-binothaimeen',
+      name: 'دەزگای خێرخوازیی شێخ ئیبن عوسەیمین (وانە و فەتوای بێبەرامبەر)',
+      url: 'https://foundation.binothaimeen.net',
+      license: 'بەستەری فەرمیی بێبەرامبەر بۆ ئاراستەکردن',
+      attribution:
+        'دەزگای خێرخوازیی شێخ موحەممەد بن ساڵح ئەلعوسەیمین — بەستەری فەرمیی بێبەرامبەر بۆ وانە و فەتواکان بەبێ فرۆشگای پارەدان یان لەبەرگرتنەوە.',
+      status: 'active-open-api',
+      statusLabel: 'بەستەری دەرەکیی فەرمیی بێبەرامبەر',
+      scope: 'وانە زانستییەکان و فەتوا دەنگی و نووسراوەکان کە بە بێبەرامبەر لە ماڵپەڕی فەرمیی دەزگاکەدا بەردەستن.',
+      note: 'تەنها بەستەری فەرمیی بێبەرامبەر بەبێ بەستەری فرۆشگا یان لەبەرگرتنەوەی ناوەڕۆک.',
     },
   ],
 };

@@ -12,6 +12,7 @@ import {
   Loader2,
   Quote,
   Scale,
+  Share2,
   UserCheck
 } from 'lucide-react';
 import { Theme } from '../types';
@@ -31,7 +32,11 @@ import {
 } from '../data/hadithEncyclopediaThemes';
 import { IslamicOrnament } from './IslamicIcons';
 import { LiveParsedIsnadDiagram, ParsedIsnadNodeItem } from './IsnadTreeDiagram';
-import { copyHadithFormatted } from '../utils/copyHadithHelper';
+import {
+  copyHadithFormatted,
+  formatHadithForCopy,
+  shareTextWithBrandFallback
+} from '../utils/copyHadithHelper';
 import { analyzePerNarrationTadlis } from '../utils/hadithTadlisAnalyzer';
 import {
   cachedFetchJson,
@@ -199,6 +204,33 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
     }
   };
 
+  const handleShareText = async () => {
+    if (!data) return;
+    const companionLabel =
+      data.record.companionId && effectiveNarrators[data.record.companionId]
+        ? effectiveNarrators[data.record.companionId].shortName
+        : data.record.companionNameAr || undefined;
+    const formatted = formatHadithForCopy({
+      text: data.fullText || data.matnText,
+      companionNameAr: companionLabel,
+      bookTitleAr: data.bookTitleAr,
+      hadithNumber: data.idInBook,
+      gradeLabelAr: data.record.primaryGradeLabelAr
+    });
+    const res = await shareTextWithBrandFallback({
+      title: `${data.bookTitleAr} — حديث رقم ${data.idInBook}`,
+      text: formatted
+    });
+    if (!res.shared) {
+      if (res.copied) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2200);
+      } else {
+        setManualCopyText(res.formatted);
+      }
+    }
+  };
+
   if (loading) {
     return (
       <div
@@ -290,6 +322,19 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
           >
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{copied ? 'تم نسخ الحديث' : 'نسخ الحديث'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleShareText}
+            className="px-3.5 py-2 rounded-xl text-xs font-extrabold border flex items-center gap-1.5 cursor-pointer transition-colors hover:brightness-95"
+            style={{
+              backgroundColor: 'var(--he-surface)',
+              borderColor: 'var(--he-border)'
+            }}
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>مشاركة الحديث</span>
           </button>
 
           <div
@@ -389,17 +434,63 @@ export const StandaloneHadithDetailPage: React.FC<StandaloneHadithDetailPageProp
             </div>
 
             <div className="text-left space-y-0.5">
-              <div
-                className="text-sm font-black flex items-center gap-2"
-                style={{ color: isDark ? gradeSpec.textDark : gradeSpec.textLight }}
-              >
-                <span
-                  className="inline-block w-3 h-3 rounded-sm shrink-0"
-                  style={{ backgroundColor: gradeSpec.solidHex }}
-                  aria-hidden="true"
-                />
-                <span>درجة الحديث: {data.record.primaryGradeLabelAr || gradeSpec.label}</span>
-              </div>
+              {(() => {
+                const isMauquf = data.record.attributionKind === 'mauquf' || attributes.includes('mauquf');
+                const isMaqtu = data.record.attributionKind === 'maqtu' || attributes.includes('maqtu');
+                const labelPrefix = isMauquf || isMaqtu ? 'التصنيف الحديثي:' : 'درجة الحديث:';
+                const badgeHex = isMauquf
+                  ? HADITH_ATTRIBUTE_META.mauquf.solidHex
+                  : isMaqtu
+                  ? HADITH_ATTRIBUTE_META.maqtu.solidHex
+                  : gradeSpec.solidHex;
+                const textColor = isMauquf
+                  ? isDark
+                    ? '#7DD3FC'
+                    : '#0369A1'
+                  : isMaqtu
+                  ? isDark
+                    ? '#C4B5FD'
+                    : '#6D28D9'
+                  : isDark
+                  ? gradeSpec.textDark
+                  : gradeSpec.textLight;
+                const displayText = isMauquf
+                  ? data.record.primaryGradeLabelAr?.includes('موقوف')
+                    ? data.record.primaryGradeLabelAr
+                    : 'موقوف (أثر صحابي)'
+                  : isMaqtu
+                  ? data.record.primaryGradeLabelAr?.includes('مقطوع')
+                    ? data.record.primaryGradeLabelAr
+                    : 'مقطوع (أثر تابعي)'
+                  : data.record.primaryGradeLabelAr || gradeSpec.label;
+                return (
+                  <>
+                    <div
+                      className="text-sm font-black flex items-center gap-2"
+                      style={{ color: textColor }}
+                    >
+                      <span
+                        className="inline-block w-3 h-3 rounded-sm shrink-0"
+                        style={{ backgroundColor: badgeHex }}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {labelPrefix} {displayText}
+                      </span>
+                    </div>
+                    {data.record.attributedSpeakerAr && (isMauquf || isMaqtu) && (
+                      <div className="text-[11px] font-bold opacity-85">
+                        القائل المنسوب إليه: {data.record.attributedSpeakerAr}
+                      </div>
+                    )}
+                    {data.record.attributionEvidenceAr && (
+                      <div className="text-[11px] opacity-75">
+                        الدليل النصي: {data.record.attributionEvidenceAr}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
               {attributes.length > 0 && (
                 <div className="text-[11px] font-bold opacity-85">
                   الأوصاف المسجّلة:{' '}

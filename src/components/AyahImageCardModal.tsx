@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toArabicDigits } from '../views/MushafView';
 import { OFFICIAL_APP_LOGO_URL } from '../utils/i18n';
+import { APP_OFFICIAL_URL, copyTextToClipboardSafe } from '../utils/copyHadithHelper';
 import { apiUrl } from '../utils/apiBase';
 
 export interface SharedAyahItem {
@@ -342,7 +343,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     const versesBody = effectiveAyahs
       .map((a) => `${a.text.trim()} ﴿${toArabicDigits(a.numberInSurah)}﴾`)
       .join(' ');
-    return `${versesBody}\n\n[سورة ${surahName} · ${rangeLabel}]\n${DEFAULT_ATTRIBUTION_TEXT}`;
+    return `${versesBody}\n\n[سورة ${surahName} · ${rangeLabel}]\n${DEFAULT_ATTRIBUTION_TEXT}\n${APP_OFFICIAL_URL}`;
   }, [effectiveAyahs, surahName, rangeLabel]);
 
   const audioReciterLabel = useMemo(
@@ -695,30 +696,20 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   };
 
   const handleCopyFormattedText = async () => {
-    if (navigator.clipboard) {
-      try {
-        await navigator.clipboard.writeText(formattedShareText);
-        setIsCopied(true);
-        notify('تم نسخ نص الآيات مع أرقامها للمشاركة');
-        setTimeout(() => setIsCopied(false), 2200);
-      } catch {
-        // ignore
-      }
+    const res = await copyTextToClipboardSafe(formattedShareText);
+    if (res.ok) {
+      setIsCopied(true);
+      notify('تم نسخ نص الآيات مع ختم تطبيق ترجمان القرآن');
+      setTimeout(() => setIsCopied(false), 2200);
     }
   };
 
   const handleShareFormattedText = async () => {
-    if (navigator.clipboard) {
-      try {
-        await navigator.clipboard.writeText(formattedShareText);
-      } catch {
-        // ignore
-      }
-    }
+    await copyTextToClipboardSafe(formattedShareText);
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `سورة ${surahName} — ${rangeLabel}`,
+          title: `سورة ${surahName} — ${rangeLabel} — تطبيق ترجمان القرآن`,
           text: formattedShareText
         });
         return;
@@ -729,7 +720,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       }
     }
     setIsCopied(true);
-    notify('تم نسخ نص الآيات بالتشكيل للمشاركة');
+    notify('تم نسخ نص الآيات بالتشكيل مع ختم تطبيق ترجمان القرآن للمشاركة');
     setTimeout(() => setIsCopied(false), 2200);
   };
 

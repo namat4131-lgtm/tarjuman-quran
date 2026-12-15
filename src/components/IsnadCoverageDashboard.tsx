@@ -503,7 +503,9 @@ export const IsnadCoverageDashboard: React.FC<IsnadCoverageDashboardProps> = ({
                             tag === 'malul' ||
                               tag === 'munkar' ||
                               tag === 'shadh' ||
-                              tag === 'disputed'
+                              tag === 'disputed' ||
+                              tag === 'mauquf' ||
+                              tag === 'maqtu'
                               ? tag
                               : 'all'
                           )
@@ -525,6 +527,83 @@ export const IsnadCoverageDashboard: React.FC<IsnadCoverageDashboardProps> = ({
                   })}
                 </div>
               </div>
+
+              {/* Mutually Exclusive Attribution Reconciliation (Zero Double-Counting) */}
+              {status.attributionReconciliation && (
+                <div
+                  className="rounded-2xl border p-4 space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--he-surface-alt)',
+                    borderColor: 'var(--he-border)'
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+                    <span>
+                      المطابقة الحصرية للتصنيف (المرفوع مقابل الموقوف والمقطوع — دون ازدواجية في العدّ)
+                    </span>
+                    <span className="tabular-nums opacity-80">
+                      المجموع: {status.attributionReconciliation.totalUniqueRecords.toLocaleString('ar-EG')} سجل
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => onOpenEncyclopediaGrade?.('sahih')}
+                      className="rounded-xl border p-2.5 text-right cursor-pointer hover:brightness-95"
+                      style={{ backgroundColor: 'var(--he-surface)', borderColor: 'var(--he-border)' }}
+                    >
+                      <div className="font-black tabular-nums text-sm text-emerald-600 dark:text-emerald-400">
+                        {status.attributionReconciliation.gradedMarfu.toLocaleString('ar-EG')}
+                      </div>
+                      <div className="opacity-80 font-bold">مرفوع مُدرَّج</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenEncyclopediaGrade?.('unverified')}
+                      className="rounded-xl border p-2.5 text-right cursor-pointer hover:brightness-95"
+                      style={{ backgroundColor: 'var(--he-surface)', borderColor: 'var(--he-border)' }}
+                    >
+                      <div className="font-black tabular-nums text-sm text-amber-600 dark:text-amber-400">
+                        {status.attributionReconciliation.ungradedMarfu.toLocaleString('ar-EG')}
+                      </div>
+                      <div className="opacity-80 font-bold">مرفوع بلا درجة</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenEncyclopediaGrade?.('mauquf')}
+                      className="rounded-xl border p-2.5 text-right cursor-pointer hover:brightness-95"
+                      style={{ backgroundColor: 'var(--he-surface)', borderColor: 'var(--he-border)' }}
+                    >
+                      <div className="font-black tabular-nums text-sm text-sky-600 dark:text-sky-400">
+                        {status.attributionReconciliation.mauquf.toLocaleString('ar-EG')}
+                      </div>
+                      <div className="opacity-80 font-bold">موقوف (صحابي)</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenEncyclopediaGrade?.('maqtu')}
+                      className="rounded-xl border p-2.5 text-right cursor-pointer hover:brightness-95"
+                      style={{ backgroundColor: 'var(--he-surface)', borderColor: 'var(--he-border)' }}
+                    >
+                      <div className="font-black tabular-nums text-sm text-violet-600 dark:text-violet-400">
+                        {status.attributionReconciliation.maqtu.toLocaleString('ar-EG')}
+                      </div>
+                      <div className="opacity-80 font-bold">مقطوع (تابعي)</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenEncyclopediaGrade?.('unverified')}
+                      className="rounded-xl border p-2.5 text-right cursor-pointer hover:brightness-95"
+                      style={{ backgroundColor: 'var(--he-surface)', borderColor: 'var(--he-border)' }}
+                    >
+                      <div className="font-black tabular-nums text-sm opacity-85">
+                        {status.attributionReconciliation.undetermined.toLocaleString('ar-EG')}
+                      </div>
+                      <div className="opacity-80 font-bold">غير محسوم النسبة</div>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

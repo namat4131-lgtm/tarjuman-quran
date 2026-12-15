@@ -1892,6 +1892,8 @@ ${groundedContext}
     'malul',
     'mawdu',
     'unverified',
+    'mauquf',
+    'maqtu',
     'disputed'
   ]);
   const ALLOWED_ATTRIBUTES = new Set<HadithAttributeTag>([

@@ -11,6 +11,8 @@
 export type AudioSectionId =
   | 'global-quran'
   | 'mushaf-ayah'
+  | 'quran-surah'
+  | 'reciters'
   | 'adhkar'
   | 'sleep-adhkar'
   | 'ruqyah';
@@ -342,6 +344,8 @@ class UnifiedAudioEngine {
       const sectionLabels: Record<AudioSectionId, string> = {
         'global-quran': 'القرآن الكريم — ترجمان القرآن',
         'mushaf-ayah': 'المصحف الشريف — ترجمان القرآن',
+        'quran-surah': 'تلاوة السور — ترجمان القرآن',
+        reciters: 'المكتبة الصوتية للقرّاء — ترجمان القرآن',
         adhkar: 'الأذكار والأدعية — ترجمان القرآن',
         'sleep-adhkar': 'أذكار النوم — ترجمان القرآن',
         ruqyah: 'الرقية الشرعية — ترجمان القرآن'

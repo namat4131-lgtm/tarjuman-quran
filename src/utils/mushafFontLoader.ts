@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react';
 
-const MUSHAF_FONT_FAMILY = 'UthmanicHafs';
+export const MUSHAF_PRIMARY_FONT_FAMILY = 'KFGQPC Uthmanic Script HAFS';
+const MUSHAF_LEGACY_FONT_FAMILY = 'UthmanicHafs';
 const MUSHAF_FONT_URL = '/fonts/UthmanicHafs1Ver18.woff2';
-const MUSHAF_FONT_CACHE_NAME = 'tarjuman-mushaf-fonts-v1';
+const MUSHAF_FONT_CACHE_NAME = 'tarjuman-mushaf-fonts-v2';
+
+export const MUSHAF_KFGQPC_FONT_STACK =
+  "'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', serif";
+
+/**
+ * Clear Arabic fallback font stack used before or if KFGQPC fails to load,
+ * preserving every Uthmani letter, diacritic, and stop sign intact.
+ */
+export const MUSHAF_FAST_FALLBACK_FONT =
+  "'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', 'Cairo', serif";
 
 let isFontLoaded = false;
 let preloadPromise: Promise<boolean> | null = null;
@@ -24,7 +35,10 @@ function checkFontLoadedSync(): boolean {
   if (isFontLoaded) return true;
   if (typeof document === 'undefined' || !document.fonts) return false;
   try {
-    if (document.fonts.check(`400 24px "${MUSHAF_FONT_FAMILY}"`)) {
+    if (
+      document.fonts.check(`400 24px "${MUSHAF_PRIMARY_FONT_FAMILY}"`) ||
+      document.fonts.check(`400 24px "${MUSHAF_LEGACY_FONT_FAMILY}"`)
+    ) {
       isFontLoaded = true;
       return true;
     }
@@ -35,10 +49,8 @@ function checkFontLoadedSync(): boolean {
 }
 
 /**
- * Preload & cache the UthmanicHafs Mushaf font once when opening the Quran section.
- * - Uses browser Cache API (when available) so the font is cached locally and never re-fetched per page.
- * - Loads the font via FontFaceSet so the UI can render immediately with a fast system fallback Arabic font
- *   and swap seamlessly to UthmanicHafs once ready.
+ * Preload & cache the official KFGQPC Uthmanic Script HAFS (v18) font once
+ * from the locally bundled KFGQPC WOFF2 asset (/fonts/UthmanicHafs1Ver18.woff2).
  */
 export function preloadMushafFont(): Promise<boolean> {
   if (checkFontLoadedSync()) {
@@ -53,7 +65,7 @@ export function preloadMushafFont(): Promise<boolean> {
       return false;
     }
 
-    // 1. Warm Cache API in the background so subsequent visits/pages never re-download the font file
+    // 1. Warm Cache API in the background so subsequent visits never re-download the font file
     try {
       if ('caches' in window && window.caches) {
         const cache = await window.caches.open(MUSHAF_FONT_CACHE_NAME);
@@ -66,20 +78,28 @@ export function preloadMushafFont(): Promise<boolean> {
         }
       }
     } catch {
-      // Cache API may be unavailable in private/sandboxed contexts; fall through to document.fonts.load
+      // ignore Cache API errors in restricted contexts
     }
 
-    // 2. Trigger FontFace load and notify listeners as soon as UthmanicHafs is ready
+    // 2. Trigger FontFace load for KFGQPC Uthmanic Script HAFS + legacy alias and notify listeners
     try {
       if (document.fonts && typeof document.fonts.load === 'function') {
-        const faces = await document.fonts.load(`400 24px "${MUSHAF_FONT_FAMILY}"`, 'بِسْمِ ٱللَّهِ');
-        if (faces.length > 0 || document.fonts.check(`400 24px "${MUSHAF_FONT_FAMILY}"`)) {
+        const [kfgqpcFaces, legacyFaces] = await Promise.all([
+          document.fonts.load(`400 24px "${MUSHAF_PRIMARY_FONT_FAMILY}"`, 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'),
+          document.fonts.load(`400 24px "${MUSHAF_LEGACY_FONT_FAMILY}"`, 'بِسْمِ ٱللَّهِ')
+        ]);
+        if (
+          kfgqpcFaces.length > 0 ||
+          legacyFaces.length > 0 ||
+          document.fonts.check(`400 24px "${MUSHAF_PRIMARY_FONT_FAMILY}"`) ||
+          document.fonts.check(`400 24px "${MUSHAF_LEGACY_FONT_FAMILY}"`)
+        ) {
           notifyListeners(true);
           return true;
         }
       }
     } catch {
-      // ignore and fall back to readable system Arabic font
+      // ignore and fall back cleanly to clear Arabic fallback stack without breaking characters
     }
 
     return isFontLoaded;
@@ -89,9 +109,9 @@ export function preloadMushafFont(): Promise<boolean> {
 }
 
 /**
- * React hook that starts Mushaf font preloading immediately and returns whether UthmanicHafs is ready.
- * While `false`, callers render readable text immediately using a fast fallback Arabic font;
- * once `true`, text swaps seamlessly to UthmanicHafs with zero blank delay.
+ * React hook that starts KFGQPC Mushaf font preloading immediately and returns whether it is ready.
+ * While `false`, callers render readable Tanzil text immediately using MUSHAF_FAST_FALLBACK_FONT;
+ * once `true`, text swaps seamlessly to KFGQPC Uthmanic Script HAFS with zero blank delay.
  */
 export function useMushafFontReady(): boolean {
   const [ready, setReady] = useState<boolean>(() => checkFontLoadedSync());
@@ -113,9 +133,3 @@ export function useMushafFontReady(): boolean {
 
   return ready;
 }
-
-/**
- * Fast readable fallback font stack used before UthmanicHafs finishes loading
- */
-export const MUSHAF_FAST_FALLBACK_FONT =
-  "'Amiri', 'Scheherazade New', 'Cairo', 'Tajawal', system-ui, serif";

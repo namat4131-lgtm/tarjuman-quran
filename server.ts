@@ -1670,6 +1670,24 @@ export function createApiRouter() {
     res.json({ ok: true, ...verification });
   });
 
+  // Verbatim Tanzil Quran Search Endpoint
+  router.get('/quran/search', (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const rawLimit = Number(req.query.limit);
+    const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(50, rawLimit) : 30;
+    if (!q || q.length < 2) {
+      res.json({ ok: true, query: q, results: [] });
+      return;
+    }
+    const results = tanzilQuranEngine.searchTanzilAyahs(q, limit);
+    res.json({
+      ok: true,
+      query: q,
+      source: 'tanzil-uthmani-1.1',
+      results
+    });
+  });
+
 
   const ALLOWED_SHARE_AUDIO_FOLDERS = new Set<string>([
     'Alafasy_128kbps',

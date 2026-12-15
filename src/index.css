@@ -2,9 +2,16 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @font-face {
+  font-family: 'KFGQPC Uthmanic Script HAFS';
+  src: url('/fonts/UthmanicHafs1Ver18.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
   font-family: 'UthmanicHafs';
-  src: url('/fonts/UthmanicHafs1Ver18.woff2') format('woff2'),
-       url('https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2') format('woff2');
+  src: url('/fonts/UthmanicHafs1Ver18.woff2') format('woff2');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -12,7 +19,7 @@
 
 @theme {
   --font-sans: 'Cairo', 'Tajawal', 'Amiri', 'Scheherazade New', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-quran: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
+  --font-quran: 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', serif;
   --font-display: 'Reem Kufi', 'Amiri', serif;
 
   /* Whacka-Inspired Softened Tonal Palette — Preserving Ruh wa Raihan Identity */
@@ -256,14 +263,14 @@ html[data-app-theme="custom"] h3 {
 }
 
 .font-quran {
-  font-family: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', serif;
   font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
 .font-mushaf-uthmani {
-  font-family: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', serif;
   font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -451,8 +458,18 @@ html[dir="ltr"] body {
 .font-quran,
 .font-mushaf-uthmani,
 [data-quran-preserve="true"] {
-  font-family: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif !important;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', serif !important;
   direction: rtl !important;
   unicode-bidi: isolate;
 }
+
+/* Guarantee all written texts (Hadiths, Adhkar, Duas, Quran, Library articles) are selectable and copyable */
+article,
+blockquote,
+p,
+[data-quran-preserve="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 

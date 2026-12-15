@@ -63,6 +63,8 @@ async function main() {
     'daif-jiddan',
     'mawdu',
     'unverified',
+    'mauquf',
+    'maqtu',
     'malul',
     'munkar',
     'shadh',

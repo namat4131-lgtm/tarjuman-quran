@@ -10,8 +10,9 @@ belong to their original authors and institutions:
    Licensed under the MIT License (see public/qibla-finder/LICENSE).
 
 2. Uthmani Mushaf Font (public/fonts/UthmanicHafs1Ver18.woff2)
-   KFGQPC Uthmanic Script HAFS — King Fahd Glorious Qur'an Printing Complex (مجمع الملك فهد لطباعة المصحف الشريف).
-   Used exclusively for faithful rendering of the Holy Qur'an in Uthmani script.
+   KFGQPC Uthmanic Script HAFS (Ver. 18) — King Fahd Glorious Qur'an Printing Complex (مجمع الملك فهد لطباعة المصحف الشريف).
+   Official source: https://fonts.qurancomplex.gov.sa/
+   Used exclusively for faithful, verbatim rendering of the Holy Qur'an (Tanzil Uthmani 1.1, CC BY 3.0) in Uthmani script.
 
 3. Open-Source Libraries (see package.json)
    - React & React DOM (MIT License)
@@ -23,7 +24,7 @@ belong to their original authors and institutions:
    - PDF.js / pdfjs-dist (Apache License 2.0)
    - @google/genai SDK (Apache License 2.0)
 
-4. External Audio, Qur'an & Hadith APIs
-   Qur'an recitations, Mushaf page APIs, prayer times, and external PDF book
+4. External Audio & Scholarly APIs
+   Qur'an recitations, Tafsir commentaries, prayer times, and external PDF book
    links are streamed or referenced from their official external providers as
    documented in ATTRIBUTION.md.

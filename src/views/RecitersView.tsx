@@ -19,12 +19,18 @@ import {
   SkipForward,
   SkipBack,
   X,
-  Layers
+  Layers,
+  Wifi,
+  WifiOff,
+  Trash2,
+  Clock,
+  HardDrive
 } from 'lucide-react';
 import {
   FULL_RECITERS_CATALOG,
   LIBRARY_AUDIT_REPORT,
   QIRAAT_TREE,
+  RECITERS_LIST,
   FullReciterItem,
   ReciterMushafItem,
   LibraryAuditReport,
@@ -41,6 +47,18 @@ import {
   getLocalizedReciterStatus,
   getLocalizedRiwayahName
 } from '../utils/reciterNamesI18n';
+import {
+  CachedSurahAudioRecord,
+  EXPIRY_DAYS,
+  buildCacheKey,
+  deleteCachedSurahAudio,
+  downloadSurahFor10Days,
+  formatExpiryDateAr,
+  getPlayableSurahAudioUrl,
+  getRemainingDays,
+  loadValidCachedSurahs
+} from '../utils/reciterAudioCache';
+import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
 
 interface RecitersViewProps {
   onPlaySurahAudio: (surahNumber: number, surahName: string, reciterName: string, audioUrl: string) => void;
@@ -138,6 +156,104 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
       // ignore
     }
   }, [favoritesList]);
+
+  // 10-Day Temporary Offline Downloads Cache & Connection State
+  const [cachedSurahs, setCachedSurahs] = useState<CachedSurahAudioRecord[]>([]);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [showDownloadsPanel, setShowDownloadsPanel] = useState<boolean>(false);
+  const [playbackChoiceSurah, setPlaybackChoiceSurah] = useState<SurahMeta | null>(null);
+  const [choiceStartAyah, setChoiceStartAyah] = useState<number>(1);
+  const [isDownloadingSurah, setIsDownloadingSurah] = useState<boolean>(false);
+  const [downloadStatusMsg, setDownloadStatusMsg] = useState<string | null>(null);
+  const [playingFromAyahInfo, setPlayingFromAyahInfo] = useState<{
+    surahNumber: number;
+    surahName: string;
+    ayahNumber: number;
+    totalAyahs: number;
+    reciterName: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadValidCachedSurahs().then((valid) => {
+      if (active) setCachedSurahs(valid);
+    });
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      active = false;
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const cachedSurahsMap = useMemo(() => {
+    const map = new Map<string, CachedSurahAudioRecord>();
+    for (const item of cachedSurahs) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [cachedSurahs]);
+
+  const resolveEveryAyahFolderForReciter = (reciterName: string): string => {
+    const clean = reciterName.replace(/[أإآ]/g, 'ا').trim();
+    const matched = RECITERS_LIST.find(
+      (r) => r.everyAyahFolder && clean.includes(r.name.replace(/[أإآ]/g, 'ا').split(' ')[0])
+    );
+    return matched?.everyAyahFolder || 'Alafasy_128kbps';
+  };
+
+  const playReciterFromSelectedAyah = (surah: SurahMeta, startAyah: number, reciterLabel: string) => {
+    const safeStart = Math.max(1, Math.min(surah.numberOfAyahs || 1, Math.floor(startAyah || 1)));
+    const folder = resolveEveryAyahFolderForReciter(reciterLabel);
+    const playStep = (ayahNum: number) => {
+      const s = String(surah.number).padStart(3, '0');
+      const a = String(ayahNum).padStart(3, '0');
+      const url = `https://everyayah.com/data/${folder}/${s}${a}.mp3`;
+      setPlayingFromAyahInfo({
+        surahNumber: surah.number,
+        surahName: surah.name,
+        ayahNumber: ayahNum,
+        totalAyahs: surah.numberOfAyahs,
+        reciterName: reciterLabel
+      });
+      unifiedAudioEngine.playTrack(
+        {
+          id: `reciters-ayah-${surah.number}-${ayahNum}-${folder}`,
+          section: 'reciters',
+          title: `سورة ${surah.name} — الآية ${ayahNum}`,
+          reciterName: reciterLabel,
+          primaryUrl: url
+        },
+        {
+          onEnded: () => {
+            if (ayahNum < surah.numberOfAyahs) {
+              playStep(ayahNum + 1);
+            } else {
+              setPlayingFromAyahInfo(null);
+            }
+          },
+          onError: () => {
+            setPlayingFromAyahInfo(null);
+          },
+          onSectionPreempted: () => {
+            setPlayingFromAyahInfo(null);
+          }
+        }
+      );
+    };
+    playStep(safeStart);
+  };
+
+  const handleDeleteDownload = async (id: string) => {
+    await deleteCachedSurahAudio(id);
+    const refreshed = await loadValidCachedSurahs();
+    setCachedSurahs(refreshed);
+  };
 
   // Distinct Riwayah counts across the entire catalog
   const riwayahDistribution = useMemo(() => {
@@ -245,23 +361,42 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
     setSearchQuery('');
   };
 
-  // Play Surah Audio
-  const handlePlaySurah = (surah: SurahMeta) => {
+  // Open Playback Choice Modal (Online Stream vs 10-Day Temporary Offline Download)
+  const handleSurahClick = (surah: SurahMeta) => {
+    if (!selectedReciter || !selectedMushaf) return;
+    if (!availableSurahSet.has(surah.number)) return;
+    setSelectedSurahMeta(surah);
+    setChoiceStartAyah(1);
+    setDownloadStatusMsg(null);
+    setPlaybackChoiceSurah(surah);
+  };
+
+  // Direct Play Surah Audio (online stream or cached offline blob)
+  const handlePlaySurah = async (surah: SurahMeta, opts?: { preferOffline?: boolean; startAyah?: number }) => {
     if (!selectedReciter || !selectedMushaf) return;
     if (!availableSurahSet.has(surah.number)) return;
 
     setSelectedSurahMeta(surah);
     const displayReciterLabel = `${selectedReciter.name} (${selectedMushaf.shortRiwayah})`;
-    const isSameTrack =
-      currentlyPlayingSurah === surah.number &&
-      (currentlyPlayingReciterName === displayReciterLabel || currentlyPlayingReciterName === selectedReciter.name);
 
-    if (isSameTrack && onTogglePlay && !audioError) {
-      onTogglePlay();
+    if (opts?.startAyah && opts.startAyah > 1) {
+      playReciterFromSelectedAyah(surah, opts.startAyah, displayReciterLabel);
+      setPlaybackChoiceSurah(null);
       return;
     }
 
-    const audioUrl = getSurahAudioUrl(selectedMushaf.server, surah.number);
+    const remoteUrl = getSurahAudioUrl(selectedMushaf.server, surah.number);
+    let finalUrl = remoteUrl;
+    if (opts?.preferOffline) {
+      const resolved = await getPlayableSurahAudioUrl(
+        selectedReciter.id,
+        selectedMushaf.id,
+        surah.number,
+        remoteUrl
+      );
+      finalUrl = resolved.url;
+    }
+
     const session: LastPlayedSession = {
       reciterId: selectedReciter.id,
       reciterName: selectedReciter.name,
@@ -269,7 +404,7 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
       mushafName: selectedMushaf.name,
       surahNumber: surah.number,
       surahName: surah.name,
-      audioUrl
+      audioUrl: remoteUrl
     };
     setLastSession(session);
     try {
@@ -278,7 +413,39 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
       // ignore
     }
 
-    onPlaySurahAudio(surah.number, surah.name, displayReciterLabel, audioUrl);
+    setPlayingFromAyahInfo(null);
+    setPlaybackChoiceSurah(null);
+    onPlaySurahAudio(surah.number, surah.name, displayReciterLabel, finalUrl);
+  };
+
+  const handleDownloadAndPlay10Days = async (surah: SurahMeta) => {
+    if (!selectedReciter || !selectedMushaf) return;
+    const remoteUrl = getSurahAudioUrl(selectedMushaf.server, surah.number);
+    setIsDownloadingSurah(true);
+    setDownloadStatusMsg('جارٍ تنزيل السورة مؤقتاً على جهازك لمدة 10 أيام...');
+    try {
+      await downloadSurahFor10Days({
+        reciterId: selectedReciter.id,
+        reciterName: selectedReciter.name,
+        mushafId: selectedMushaf.id,
+        mushafName: selectedMushaf.name,
+        surahNumber: surah.number,
+        surahName: surah.name,
+        remoteAudioUrl: remoteUrl
+      });
+      const valid = await loadValidCachedSurahs();
+      setCachedSurahs(valid);
+      setDownloadStatusMsg(`تم التنزيل المؤقت بنجاح — يُحذف تلقائياً بعد ${EXPIRY_DAYS} أيام.`);
+      await handlePlaySurah(surah, { preferOffline: true });
+    } catch (err) {
+      setDownloadStatusMsg(
+        err instanceof Error
+          ? `${err.message} — يمكنك استخدام البث المباشر أونلاين.`
+          : 'تعذّر التنزيل حالياً — يمكنك الاستماع بالبث المباشر أونلاين.'
+      );
+    } finally {
+      setIsDownloadingSurah(false);
+    }
   };
 
   // Resume from last position
@@ -414,7 +581,41 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+          <span
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold ${
+              isOnline
+                ? isLight
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                  : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                : isLight
+                ? 'bg-amber-50 border-amber-300 text-amber-900'
+                : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+            }`}
+            title={isOnline ? 'متصل بالإنترنت' : 'وضع دون اتصال'}
+          >
+            {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isOnline ? 'متصل' : 'دون اتصال'}</span>
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setShowDownloadsPanel((prev) => !prev)}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs font-bold transition-all cursor-pointer ${
+              showDownloadsPanel
+                ? isLight
+                  ? 'bg-amber-100 border-amber-400 text-amber-950'
+                  : 'bg-amber-500/25 border-amber-400 text-amber-200'
+                : isLight
+                ? 'bg-white hover:bg-amber-50 border-stone-200 text-stone-800 shadow-2xs'
+                : 'bg-white/5 hover:bg-white/10 border-white/10 text-amber-200'
+            }`}
+            title="التنزيلات المؤقتة (10 أيام)"
+          >
+            <HardDrive className="w-4 h-4" />
+            <span>تنزيلاتي ({cachedSurahs.length})</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setShowAuditReportModal(prev => !prev)}
@@ -448,6 +649,129 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Temporary 10-Day Downloads Management Panel */}
+      {showDownloadsPanel && (
+        <div
+          className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${
+            isLight
+              ? 'bg-[#fffdf9] border-amber-300 shadow-sm text-stone-900'
+              : 'bg-[#161b18] border-amber-500/25 text-neutral-100'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 border-b pb-2.5 border-stone-200/70 dark:border-white/10">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <div>
+                <h3 className="font-extrabold text-sm">التنزيلات المؤقتة على الجهاز (حذف تلقائي بعد {EXPIRY_DAYS} أيام)</h3>
+                <p className="text-[11px] opacity-75">
+                  تُحفظ التلاوات المختارة مؤقتاً للاستماع دون اتصال ثم تُحذف تلقائياً بعد مرور 10 أيام دون المساس ببقية بياناتك.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowDownloadsPanel(false)}
+              className="p-1.5 rounded-xl cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+              aria-label="إغلاق"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {cachedSurahs.length === 0 ? (
+            <p className="text-xs opacity-75 py-2">
+              لا توجد سور مُنزّلة مؤقتاً حالياً. عند اختيار أي سورة يمكنك اختيار «بث مباشر أونلاين» أو «تنزيل مؤقت لمدة 10 أيام».
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {cachedSurahs.map((item) => {
+                const remDays = getRemainingDays(item.expiresAt);
+                const sizeMb = item.fileSizeBytes > 0 ? (item.fileSizeBytes / (1024 * 1024)).toFixed(1) : '—';
+                return (
+                  <div
+                    key={item.id}
+                    className={`p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 ${
+                      isLight ? 'bg-stone-50 border-stone-200' : 'bg-black/30 border-white/10'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="font-extrabold text-xs sm:text-sm">
+                        سورة {item.surahName} — {item.reciterName}
+                      </div>
+                      <div className="text-[11px] opacity-75 flex flex-wrap items-center gap-2">
+                        <span>متبقٍ {remDays} {remDays === 1 ? 'يوم' : 'أيام'}</span>
+                        <span>·</span>
+                        <span>تاريخ الحذف التلقائي: {formatExpiryDateAr(item.expiresAt)}</span>
+                        <span>·</span>
+                        <span>{sizeMb} MB</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const resolved = await getPlayableSurahAudioUrl(
+                            item.reciterId,
+                            item.mushafId,
+                            item.surahNumber,
+                            item.remoteAudioUrl
+                          );
+                          onPlaySurahAudio(
+                            item.surahNumber,
+                            item.surahName,
+                            `${item.reciterName} (دون اتصال)`,
+                            resolved.url
+                          );
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer hover:bg-emerald-700"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        <span>تشغيل</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteDownload(item.id)}
+                        className="p-1.5 rounded-xl border border-rose-300 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
+                        title="حذف التنزيل الآن"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Active Selected-Ayah Playback Strip */}
+      {playingFromAyahInfo && (
+        <div
+          className={`p-3 rounded-2xl border flex items-center justify-between gap-2 text-xs font-bold ${
+            isLight
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+              : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <Volume2 className="w-4 h-4 animate-pulse shrink-0" />
+            <span>
+              تلاوة من الآية المحددة: سورة {playingFromAyahInfo.surahName} — الآية {playingFromAyahInfo.ayahNumber} من {playingFromAyahInfo.totalAyahs} ({playingFromAyahInfo.reciterName})
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              unifiedAudioEngine.stopSection('reciters');
+              setPlayingFromAyahInfo(null);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
+          >
+            إيقاف
+          </button>
+        </div>
+      )}
 
       {/* Collapsible Admin Verification Report Panel */}
       {showAuditReportModal && (
@@ -1373,13 +1697,17 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
                 const isThisPlaying =
                   currentlyPlayingSurah === surah.number &&
                   (currentlyPlayingReciterName?.includes(selectedReciter.name) ?? false);
+                const cachedRec = cachedSurahsMap.get(
+                  buildCacheKey(selectedReciter.id, selectedMushaf.id, surah.number)
+                );
+                const remDays = cachedRec ? getRemainingDays(cachedRec.expiresAt) : 0;
 
                 return (
                   <button
                     key={surah.number}
                     type="button"
                     disabled={!isAvailable}
-                    onClick={() => handlePlaySurah(surah)}
+                    onClick={() => handleSurahClick(surah)}
                     className={`p-3.5 rounded-2xl border text-right transition-all flex items-center justify-between gap-2 ${
                       !isAvailable
                         ? isLight
@@ -1408,14 +1736,21 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
                       </span>
                       <div className="truncate">
                         <div className="font-bold text-xs sm:text-sm truncate">{surah.name}</div>
-                        {!isAvailable && (
+                        {!isAvailable ? (
                           <div className={`text-[10px] ${isLight ? 'text-stone-400' : 'text-neutral-500'}`}>غير مسجلة</div>
-                        )}
+                        ) : cachedRec ? (
+                          <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 truncate">
+                            مُنزّلة مؤقتاً · {remDays} {remDays === 1 ? 'يوم' : 'أيام'}
+                          </div>
+                        ) : null}
                       </div>
                     </div>
 
                     {isAvailable && (
-                      <div className="shrink-0">
+                      <div className="shrink-0 flex items-center gap-1">
+                        {cachedRec && (
+                          <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        )}
                         {isThisPlaying && isPlaying ? (
                           <Volume2 className={`w-4 h-4 animate-pulse ${isLight ? 'text-[#325c49]' : 'text-emerald-300'}`} />
                         ) : (
@@ -1430,6 +1765,183 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Stream vs 10-Day Temporary Download Choice Modal */}
+      {playbackChoiceSurah && selectedReciter && selectedMushaf && (() => {
+        const cacheId = buildCacheKey(selectedReciter.id, selectedMushaf.id, playbackChoiceSurah.number);
+        const existingCache = cachedSurahsMap.get(cacheId);
+        const remDays = existingCache ? getRemainingDays(existingCache.expiresAt) : 0;
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={() => !isDownloadingSurah && setPlaybackChoiceSurah(null)}
+          >
+            <div
+              className={`w-full max-w-md rounded-3xl border p-5 space-y-4 shadow-2xl ${
+                isLight
+                  ? 'bg-[#fffdf9] border-amber-300 text-stone-900'
+                  : 'bg-[#161b18] border-amber-500/30 text-neutral-100'
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-extrabold text-base">
+                    سورة {playbackChoiceSurah.name} — {selectedReciter.name}
+                  </h3>
+                  <p className="text-xs opacity-75 mt-0.5">
+                    {selectedMushaf.name} · {playbackChoiceSurah.numberOfAyahs} آية
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isDownloadingSurah}
+                  onClick={() => setPlaybackChoiceSurah(null)}
+                  className="p-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  aria-label="إغلاق"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Optional Start From Specific Ayah */}
+              <div
+                className={`p-3 rounded-2xl border space-y-2 ${
+                  isLight ? 'bg-stone-50 border-stone-200' : 'bg-black/30 border-white/10'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                  <label htmlFor="reciter-start-ayah-input">البدء من آية محددة (اختياري):</label>
+                  <span className="opacity-75">1 — {playbackChoiceSurah.numberOfAyahs}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="reciter-start-ayah-input"
+                    type="number"
+                    min={1}
+                    max={playbackChoiceSurah.numberOfAyahs}
+                    value={choiceStartAyah}
+                    onChange={(e) =>
+                      setChoiceStartAyah(
+                        Math.max(1, Math.min(playbackChoiceSurah.numberOfAyahs, Number(e.target.value) || 1))
+                      )
+                    }
+                    className={`w-24 px-3 py-1.5 rounded-xl border text-sm font-bold text-center ${
+                      isLight ? 'bg-white border-amber-300 text-stone-900' : 'bg-neutral-900 border-amber-500/30 text-amber-100'
+                    }`}
+                  />
+                  <span className="text-[11px] opacity-80">
+                    {choiceStartAyah > 1
+                      ? `ستبدأ التلاوة مباشرة من الآية رقم ${choiceStartAyah} وتستمر تتابعياً.`
+                      : 'اتركها 1 لتشغيل السورة كاملة، أو اختر رقم الآية للبدء منها.'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Option A: Online Stream without Download */}
+              <button
+                type="button"
+                disabled={isDownloadingSurah || !isOnline}
+                onClick={() =>
+                  void handlePlaySurah(playbackChoiceSurah, {
+                    preferOffline: false,
+                    startAyah: choiceStartAyah
+                  })
+                }
+                className={`w-full p-3.5 rounded-2xl border text-right flex items-center justify-between gap-3 transition-all cursor-pointer disabled:opacity-50 ${
+                  isLight
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-400/40'
+                }`}
+              >
+                <div className="space-y-0.5">
+                  <div className="font-extrabold text-sm flex items-center gap-1.5">
+                    <Wifi className="w-4 h-4" />
+                    <span>
+                      {choiceStartAyah > 1
+                        ? `بث مباشر من الآية ${choiceStartAyah} (دون تنزيل)`
+                        : 'بث مباشر أونلاين (دون تنزيل)'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] opacity-90">
+                    استماع فوري عبر الإنترنت دون استهلاك مساحة التخزين على جهازك.
+                  </div>
+                </div>
+                <Play className="w-5 h-5 shrink-0" />
+              </button>
+
+              {/* Option B: Temporary 10-Day Download on Device */}
+              {existingCache ? (
+                <div
+                  className={`p-3.5 rounded-2xl border space-y-2.5 ${
+                    isLight ? 'bg-amber-50 border-amber-300' : 'bg-amber-500/10 border-amber-500/30'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
+                    <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>مُنزّلة مؤقتاً على جهازك</span>
+                    </span>
+                    <span className="opacity-80">
+                      متبقٍ {remDays} {remDays === 1 ? 'يوم' : 'أيام'} · يُحذف {formatExpiryDateAr(existingCache.expiresAt)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handlePlaySurah(playbackChoiceSurah, { preferOffline: true })}
+                      className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      <span>تشغيل دون اتصال</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteDownload(existingCache.id)}
+                      className="py-2 px-3 rounded-xl border border-rose-400 text-rose-600 dark:text-rose-400 font-bold text-xs flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>حذف</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isDownloadingSurah || !isOnline}
+                  onClick={() => void handleDownloadAndPlay10Days(playbackChoiceSurah)}
+                  className={`w-full p-3.5 rounded-2xl border text-right flex items-center justify-between gap-3 transition-all cursor-pointer disabled:opacity-50 ${
+                    isLight
+                      ? 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-950'
+                      : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/30 text-amber-100'
+                  }`}
+                >
+                  <div className="space-y-0.5">
+                    <div className="font-extrabold text-sm flex items-center gap-1.5">
+                      {isDownloadingSurah ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Download className="w-4 h-4" />
+                      )}
+                      <span>تنزيل مؤقت على الجهاز لمدة {EXPIRY_DAYS} أيام</span>
+                    </div>
+                    <div className="text-[11px] opacity-80">
+                      للاستماع دون اتصال بالإنترنت، مع حذف تلقائي بعد مرور 10 أيام وإمكانية الحذف اليدوي في أي وقت.
+                    </div>
+                  </div>
+                  <Clock className="w-5 h-5 shrink-0 opacity-75" />
+                </button>
+              )}
+
+              {downloadStatusMsg && (
+                <div className="text-xs font-bold text-amber-800 dark:text-amber-300 text-center">
+                  {downloadStatusMsg}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 5. Official Source Attribution Footer Card */}
       <div

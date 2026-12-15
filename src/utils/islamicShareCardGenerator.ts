@@ -1,8 +1,22 @@
 /**
  * High-resolution Islamic Share Card Generator (HTML5 Canvas)
- * Renders an elegant RTL card branded with «روح وريحان» for sharing or downloading
- * any Sunnah or Bid'ah / Shari'ah Caution entry.
+ * Renders an elegant RTL card branded with «تطبيق ترجمان القرآن» and the official app logo.
  */
+import { OFFICIAL_APP_LOGO_URL } from './i18n';
+import {
+  APP_OFFICIAL_STAMP,
+  drawTarjumanLogoEmblem
+} from './copyHadithHelper';
+
+function loadLogoImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
 
 export interface ShareCardPayload {
   kind: 'sunnah' | 'bidah';
@@ -90,12 +104,33 @@ export async function generateIslamicShareCardBlob(
   ctx.fillStyle = primaryAccent;
   ctx.fillRect(56, 56, width - 112, 138);
 
+  // Official App Logo inside header (RTL right side)
+  const logoImg = await loadLogoImage(OFFICIAL_APP_LOGO_URL);
+  const logoCenterX = width - 126;
+  const logoCenterY = 125;
+  if (logoImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(logoCenterX, logoCenterY, 34, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(logoImg, logoCenterX - 34, logoCenterY - 34, 68, 68);
+    ctx.restore();
+    ctx.strokeStyle = '#FDE68A';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(logoCenterX, logoCenterY, 34, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    drawTarjumanLogoEmblem(ctx, logoCenterX, logoCenterY, 30, '#FDE68A');
+  }
+
   // Brand lockup inside header (RTL)
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
   ctx.fillStyle = '#FDE68A';
   ctx.font = '700 32px Cairo, Tajawal, sans-serif';
-  ctx.fillText('ترجمان القرآن', width - 96, 114);
+  ctx.fillText('تطبيق ترجمان القرآن', width - 178, 114);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '600 24px Cairo, Tajawal, sans-serif';
@@ -103,7 +138,7 @@ export async function generateIslamicShareCardBlob(
     isSunnah
       ? `موسوعة ١٠٠ سُنّة نبوية مهجورة · بطاقة رقم ${payload.number}`
       : `موسوعة ١٠٠ بدعة ومحذور شرعي · مسألة رقم ${payload.number}`,
-    width - 96,
+    width - 178,
     160
   );
 
@@ -230,6 +265,8 @@ export function buildPlainShareText(payload: ShareCardPayload): string {
     payload.kind === 'sunnah' ? `الحديث النبوي:` : `الدليل الشرعي:`,
     payload.evidenceText,
     '',
-    `المصدر: ${payload.sourceLine}`
+    `المصدر: ${payload.sourceLine}`,
+    '',
+    APP_OFFICIAL_STAMP
   ].join('\n');
 }

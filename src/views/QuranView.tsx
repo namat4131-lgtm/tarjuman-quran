@@ -9,11 +9,21 @@ import {
   ChevronLeft,
   Info,
   FileText,
-  X
+  X,
+  Copy,
+  Share2,
+  Volume2,
+  Check
 } from 'lucide-react';
 import { IslamicOrnament, IslamicRibbon } from '../components/IslamicIcons';
 import { SURAHS_LIST, FAMOUS_SURAHS_OFFLINE, getSurahBannerCirclesMeta } from '../data/quranData';
 import { RECITERS_LIST, getSurahAudioUrl } from '../data/recitersData';
+import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
+import {
+  copyTextToClipboardSafe,
+  formatDuaOrTextForShare,
+  shareTextWithBrandFallback
+} from '../utils/copyHadithHelper';
 import {
   LINGUISTIC_OPTIONS,
   LinguisticOption,
@@ -151,6 +161,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [isLoadingAyahs, setIsLoadingAyahs] = useState(false);
   const [selectedReciter, setSelectedReciter] = useState(RECITERS_LIST[0]);
   const [fontSize, setFontSize] = useState<number>(24);
+  const [selectedAyahNumber, setSelectedAyahNumber] = useState<number | null>(null);
+  const [playingAyahNum, setPlayingAyahNum] = useState<number | null>(null);
+  const [isPlayingSurahAyah, setIsPlayingSurahAyah] = useState<boolean>(false);
+  const [copiedAyahKey, setCopiedAyahKey] = useState<string | null>(null);
   const [selectedTafsirAyah, setSelectedTafsirAyah] = useState<{ number: number; text: string; tafsir: string } | null>(null);
   const [activeTafsirTab, setActiveTafsirTab] = useState<LinguisticOption>(() => LINGUISTIC_OPTIONS[1] || LINGUISTIC_OPTIONS[0]);
   const [tafsirContent, setTafsirContent] = useState<string>('');
@@ -312,7 +326,85 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   };
 
+  const selectAyahForSurah = (surahNum: number, ayahNum: number) => {
+    setSelectedAyahNumber(ayahNum);
+    try {
+      localStorage.setItem(`tarjuman_quran_last_ayah_s${surahNum}`, String(ayahNum));
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    if (!activeSurah) {
+      setSelectedAyahNumber(null);
+      setPlayingAyahNum(null);
+      setIsPlayingSurahAyah(false);
+      return;
+    }
+    try {
+      const saved = Number(localStorage.getItem(`tarjuman_quran_last_ayah_s${activeSurah.number}`));
+      if (saved >= 1 && saved <= activeSurah.numberOfAyahs) {
+        setSelectedAyahNumber(saved);
+      } else {
+        setSelectedAyahNumber(null);
+      }
+    } catch {
+      setSelectedAyahNumber(null);
+    }
+  }, [activeSurah]);
+
+  const playFromSelectedAyah = (surah: SurahMeta, startAyahNum: number) => {
+    const safeStart = Math.max(1, Math.min(surah.numberOfAyahs || 1, startAyahNum));
+    const folder = selectedReciter.everyAyahFolder || 'Alafasy_128kbps';
+
+    const playStep = (ayahNum: number) => {
+      const s = String(surah.number).padStart(3, '0');
+      const a = String(ayahNum).padStart(3, '0');
+      const url = `https://everyayah.com/data/${folder}/${s}${a}.mp3`;
+      selectAyahForSurah(surah.number, ayahNum);
+      setPlayingAyahNum(ayahNum);
+      setIsPlayingSurahAyah(true);
+
+      unifiedAudioEngine.playTrack(
+        {
+          id: `quran-surah-ayah-${surah.number}-${ayahNum}-${folder}`,
+          section: 'quran-surah',
+          title: `سورة ${surah.name}: الآية ${ayahNum}`,
+          reciterName: selectedReciter.name,
+          primaryUrl: url
+        },
+        {
+          onPlay: () => setIsPlayingSurahAyah(true),
+          onPause: () => setIsPlayingSurahAyah(false),
+          onEnded: () => {
+            if (ayahNum < surah.numberOfAyahs) {
+              playStep(ayahNum + 1);
+            } else {
+              setIsPlayingSurahAyah(false);
+              setPlayingAyahNum(null);
+            }
+          },
+          onError: () => {
+            setIsPlayingSurahAyah(false);
+            setPlayingAyahNum(null);
+          },
+          onSectionPreempted: () => {
+            setIsPlayingSurahAyah(false);
+            setPlayingAyahNum(null);
+          }
+        }
+      );
+    };
+
+    playStep(safeStart);
+  };
+
   const playActiveSurah = (surah: SurahMeta) => {
+    if (selectedAyahNumber && selectedAyahNumber >= 1) {
+      playFromSelectedAyah(surah, selectedAyahNumber);
+      return;
+    }
     const audioUrl = getSurahAudioUrl(selectedReciter.server, surah.number);
     onPlaySurahAudio(surah.number, surah.name, selectedReciter.name, audioUrl);
   };
@@ -377,23 +469,29 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
               <button
                 onClick={() => {
-                  if (currentlyPlayingSurah === activeSurah.number && onTogglePlay) {
+                  if (isPlayingSurahAyah) {
+                    unifiedAudioEngine.stopSection('quran-surah');
+                    setIsPlayingSurahAyah(false);
+                    setPlayingAyahNum(null);
+                  } else if (currentlyPlayingSurah === activeSurah.number && onTogglePlay && !selectedAyahNumber) {
                     onTogglePlay();
                   } else {
                     playActiveSurah(activeSurah);
                   }
                 }}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-neutral-950 font-bold text-xs shadow-md shadow-amber-500/20"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-neutral-950 font-bold text-xs shadow-md shadow-amber-500/20 cursor-pointer"
               >
-                {currentlyPlayingSurah === activeSurah.number && isPlaying ? (
+                {(isPlayingSurahAyah || (currentlyPlayingSurah === activeSurah.number && isPlaying)) ? (
                   <>
                     <Pause className="w-3.5 h-3.5 fill-current" />
-                    <span>إيقاف</span>
+                    <span>{playingAyahNum ? `إيقاف (آية ${playingAyahNum})` : 'إيقاف'}</span>
                   </>
                 ) : (
                   <>
                     <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>استماع</span>
+                    <span>
+                      {selectedAyahNumber ? `استماع من آية ${selectedAyahNumber}` : 'استماع'}
+                    </span>
                   </>
                 )}
               </button>
@@ -549,19 +647,32 @@ export const QuranView: React.FC<QuranViewProps> = ({
               </div>
             ) : (
               <div className="space-y-4">
-                {surahAyahs.map((ayah) => (
+                {surahAyahs.map((ayah) => {
+                  const isSelected = selectedAyahNumber === ayah.numberInSurah;
+                  const isThisPlaying = isPlayingSurahAyah && playingAyahNum === ayah.numberInSurah;
+                  const ayahKey = `${activeSurah.number}:${ayah.numberInSurah}`;
+                  return (
                   <div
                     key={ayah.numberInSurah}
-                    className={`p-3 rounded-2xl transition-colors border border-transparent group ${
-                      isLight
-                        ? 'hover:bg-amber-50/50 hover:border-amber-200'
-                        : 'hover:bg-white/[0.02] hover:border-amber-500/10'
+                    onClick={() => selectAyahForSurah(activeSurah.number, ayah.numberInSurah)}
+                    className={`p-3 rounded-2xl transition-colors border group cursor-pointer select-text ${
+                      isThisPlaying
+                        ? isLight
+                          ? 'bg-emerald-50/80 border-emerald-400 shadow-xs'
+                          : 'bg-emerald-500/10 border-emerald-500/40'
+                        : isSelected
+                        ? isLight
+                          ? 'bg-amber-50/90 border-amber-400'
+                          : 'bg-amber-500/10 border-amber-500/40'
+                        : isLight
+                        ? 'border-transparent hover:bg-amber-50/50 hover:border-amber-200'
+                        : 'border-transparent hover:bg-white/[0.02] hover:border-amber-500/10'
                     }`}
                   >
                     <p 
                       data-quran-preserve="true"
                       dir="rtl"
-                      className={`font-mushaf-uthmani leading-[2.3] text-justify ${isLight ? 'text-[#141210]' : 'text-amber-50'}`}
+                      className={`font-mushaf-uthmani leading-[2.3] text-justify select-text ${isLight ? 'text-[#141210]' : 'text-amber-50'}`}
                       style={{ fontSize: `${fontSize}px`, wordSpacing: '0.05em' }}
                     >
                       <span>{ayah.text} </span>
@@ -572,17 +683,98 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     </p>
 
                     <div
-                      className={`flex items-center justify-end gap-2 mt-2 pt-2 border-t opacity-80 group-hover:opacity-100 transition-opacity ${
+                      className={`flex flex-wrap items-center justify-end gap-2 mt-2 pt-2 border-t opacity-85 group-hover:opacity-100 transition-opacity ${
                         isLight ? 'border-stone-200/80' : 'border-white/5'
                       }`}
+                      onClick={(e) => e.stopPropagation()}
                     >
                       <button
+                        type="button"
+                        onClick={() => {
+                          if (isThisPlaying) {
+                            unifiedAudioEngine.stopSection('quran-surah');
+                            setIsPlayingSurahAyah(false);
+                            setPlayingAyahNum(null);
+                          } else {
+                            playFromSelectedAyah(activeSurah, ayah.numberInSurah);
+                          }
+                        }}
+                        className={`flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
+                          isThisPlaying
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : isLight
+                            ? 'text-emerald-900 hover:bg-emerald-100 bg-emerald-50 border-emerald-300'
+                            : 'text-emerald-300 hover:bg-emerald-500/20 bg-emerald-500/10 border-emerald-500/25'
+                        }`}
+                      >
+                        {isThisPlaying ? (
+                          <>
+                            <Volume2 className="w-3.5 h-3.5 animate-pulse" />
+                            <span>إيقاف</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5" />
+                            <span>استماع من هنا</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const formatted = formatDuaOrTextForShare({
+                            body: `﴿${ayah.text}﴾`,
+                            reference: `سورة ${activeSurah.name} — الآية ${ayah.numberInSurah}`
+                          });
+                          await copyTextToClipboardSafe(formatted);
+                          setCopiedAyahKey(ayahKey);
+                          window.setTimeout(() => setCopiedAyahKey(null), 1800);
+                        }}
+                        className={`flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
+                          isLight
+                            ? 'text-stone-700 hover:bg-stone-100 bg-white border-stone-200'
+                            : 'text-neutral-300 hover:bg-white/10 bg-white/5 border-white/10'
+                        }`}
+                      >
+                        {copiedAyahKey === ayahKey ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedAyahKey === ayahKey ? 'تم النسخ' : 'نسخ'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const formatted = formatDuaOrTextForShare({
+                            body: `﴿${ayah.text}﴾`,
+                            reference: `سورة ${activeSurah.name} — الآية ${ayah.numberInSurah}`
+                          });
+                          const res = await shareTextWithBrandFallback({
+                            title: `سورة ${activeSurah.name}: الآية ${ayah.numberInSurah}`,
+                            text: formatted
+                          });
+                          if (!res.shared && res.copied) {
+                            setCopiedAyahKey(ayahKey);
+                            window.setTimeout(() => setCopiedAyahKey(null), 1800);
+                          }
+                        }}
+                        className={`flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
+                          isLight
+                            ? 'text-stone-700 hover:bg-stone-100 bg-white border-stone-200'
+                            : 'text-neutral-300 hover:bg-white/10 bg-white/5 border-white/10'
+                        }`}
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>مشاركة</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => setSelectedTafsirAyah({
                           number: ayah.numberInSurah,
                           text: ayah.text,
                           tafsir: ayah.tafsirMuyassar || `تفسير الآية ${ayah.numberInSurah} من سورة ${activeSurah.name}.`
                         })}
-                        className={`flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg border font-bold ${
+                        className={`flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
                           isLight
                             ? 'text-amber-900 hover:bg-amber-200/70 bg-amber-100/70 border-amber-300'
                             : 'text-amber-300 hover:text-amber-100 bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/20'
@@ -593,7 +785,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

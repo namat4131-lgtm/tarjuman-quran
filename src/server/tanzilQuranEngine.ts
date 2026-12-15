@@ -87,6 +87,7 @@ class TanzilQuranEngine {
   private ayahsBySurah = new Map<number, TanzilAyahRecord[]>();
   private pagesMetadata: PageMetadataEntry[] = [];
   private pagesMetadataMap = new Map<number, PageMetadataEntry>();
+  private versePageMap = new Map<string, number>();
 
   public fileSha256 = '';
   public fileSizeBytes = 0;
@@ -155,6 +156,9 @@ class TanzilQuranEngine {
         this.pagesMetadata = JSON.parse(rawMeta);
         for (const p of this.pagesMetadata) {
           this.pagesMetadataMap.set(p.page, p);
+          for (const v of p.verses || []) {
+            this.versePageMap.set(v.verseKey, p.page);
+          }
         }
       } catch (err) {
         console.error('[TanzilEngine] Error loading pages metadata:', err);
@@ -256,19 +260,61 @@ class TanzilQuranEngine {
   public searchTanzilAyahs(query: string, limit = 20) {
     const q = query.trim();
     if (!q) return [];
-    const results: Array<{ surahNumber: number; surahNameAr: string; ayahNumber: number; textUthmani: string }> = [];
+    const results: Array<{
+      surahNumber: number;
+      surahName: string;
+      surahNameAr: string;
+      ayahNumber: number;
+      page: number;
+      juz: number;
+      textUthmani: string;
+    }> = [];
 
-    // Simple strip tashkeel helper for search matching
-    const stripMarks = (s: string) => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '');
-    const cleanQ = stripMarks(q);
+    // Strip tashkeel & normalize ONLY for matching user search input; returned text remains 100% verbatim
+    const normalizeCore = (s: string, daggerToAlif: boolean) =>
+      (daggerToAlif ? s.replace(/\u0670/g, 'ا') : s.replace(/\u0670/g, ''))
+        .replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u0640]/g, '')
+        .replace(/ء(?=[ٱأإآا])/g, '')
+        .replace(/[ٱأإآ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const cleanQNoDagger = normalizeCore(q, false);
+    const cleanQDaggerAlif = normalizeCore(q, true);
+    const qTokens = cleanQNoDagger.split(' ').filter((t) => t.length >= 2);
+    if (!cleanQNoDagger) return [];
+
+    const metaPageJuz = new Map<string, number>();
+    for (const p of this.pagesMetadata) {
+      for (const v of p.verses || []) {
+        metaPageJuz.set(v.verseKey, v.juz);
+      }
+    }
 
     for (const rec of this.ayahsByGlobalNum) {
-      const cleanAyah = stripMarks(rec.text);
-      if (cleanAyah.includes(cleanQ)) {
+      const cleanAyahStrip = normalizeCore(rec.text, false);
+      const cleanAyahAlif = normalizeCore(rec.text, true);
+      const isDirectMatch =
+        cleanAyahAlif.includes(cleanQDaggerAlif) ||
+        cleanAyahStrip.includes(cleanQNoDagger) ||
+        cleanAyahAlif.includes(cleanQNoDagger);
+      const isTokenMatch =
+        !isDirectMatch &&
+        qTokens.length > 1 &&
+        qTokens.every((tok) => cleanAyahAlif.includes(tok) || cleanAyahStrip.includes(tok));
+
+      if (isDirectMatch || isTokenMatch) {
+        const key = `${rec.surah}:${rec.ayah}`;
+        const sName = SURAH_NAMES_AR[rec.surah] || `سورة ${rec.surah}`;
         results.push({
           surahNumber: rec.surah,
-          surahNameAr: SURAH_NAMES_AR[rec.surah] || `سورة ${rec.surah}`,
+          surahName: sName,
+          surahNameAr: sName,
           ayahNumber: rec.ayah,
+          page: this.versePageMap.get(key) || 1,
+          juz: metaPageJuz.get(key) || 1,
           textUthmani: rec.text
         });
         if (results.length >= limit) break;

@@ -116,6 +116,8 @@ export type HadithAttributeTag =
   | 'mutawatir'
   | 'agreed-upon';
 
+export type HadithAttributionKind = 'marfu' | 'mauquf' | 'maqtu' | 'undetermined';
+
 export type HadithSectionFilterKey =
   | 'all'
   | 'sahih'
@@ -126,6 +128,8 @@ export type HadithSectionFilterKey =
   | 'shadh'
   | 'malul'
   | 'mawdu'
+  | 'mauquf'
+  | 'maqtu'
   | 'unverified'
   | 'disputed';
 
@@ -234,6 +238,9 @@ export interface IndexedIsnadNode {
   tabaqah?: NarratorTabaqah;
   transmissionLabel?: string;
   auditionKind?: TransmissionAuditionKind;
+  resolutionStatus?: 'verified' | 'kinship-resolved' | 'unresolved-reference' | 'ambiguous' | 'unknown';
+  resolutionNoteAr?: string;
+  candidateNarratorIds?: string[];
 }
 
 export interface IndexedIsnadRoute {
@@ -271,6 +278,12 @@ export interface IndexedHadithIsnadRecord {
   hasDisagreement?: boolean;
   /** Per-narration Tadlis audition inspection (NEVER auto-downgrades Hadith grade) */
   tadlisFindings?: PerNarrationTadlisItem[];
+  /** Explicit Hadith attribution classification (مرفوع / موقوف / مقطوع / غير محسوم) */
+  attributionKind?: HadithAttributionKind;
+  /** Documented speaker to whom a Mauquf/Maqtu narration is attributed */
+  attributedSpeakerAr?: string;
+  /** Documentary basis for the attribution classification */
+  attributionEvidenceAr?: string;
 }
 
 export interface BookIsnadProgressSummary {
@@ -327,6 +340,17 @@ export interface IsnadCoverageStatusResponse {
     allSahihScanned: boolean;
   };
   gradeBreakdown?: EncyclopediaGradeBreakdown;
+  /** Strictly mutually exclusive reconciliation table (sum === totalHadithsInDatabase, zero double-counting) */
+  attributionReconciliation?: {
+    totalUniqueRecords: number;
+    gradedMarfu: number;
+    ungradedMarfu: number;
+    mauquf: number;
+    maqtu: number;
+    undetermined: number;
+    /** Explicit verification flag: gradedMarfu + ungradedMarfu + mauquf + maqtu + undetermined === totalUniqueRecords */
+    isBalanced: boolean;
+  };
   narratorsSummary: {
     totalCanonicalNarrators: number;
     maleNarratorsCount: number;
@@ -349,6 +373,9 @@ export interface EncyclopediaBrowseItem {
   primaryGrade: PrimaryHadithGrade;
   primaryGradeLabelAr: string;
   attributes: HadithAttributeTag[];
+  attributionKind?: HadithAttributionKind;
+  attributedSpeakerAr?: string;
+  attributionEvidenceAr?: string;
   hasDisagreement: boolean;
   companionNameAr?: string;
   companionId?: string;

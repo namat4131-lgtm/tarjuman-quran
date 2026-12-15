@@ -313,9 +313,21 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
       },
       {
         key: 'unverified',
-        label: 'لم يتحدد حكمها بعد',
+        label: 'مرفوع/غير محسوم لم يتحدد حكمه',
         count: gb?.primaryGrades.unverified ?? 0,
         accentHex: PRIMARY_HADITH_GRADE_META.unverified.solidHex
+      },
+      {
+        key: 'mauquf',
+        label: 'الموقوفة (آثار الصحابة)',
+        count: coverageStatus?.attributionReconciliation?.mauquf ?? gb?.attributes.mauquf ?? 0,
+        accentHex: HADITH_ATTRIBUTE_META.mauquf.solidHex
+      },
+      {
+        key: 'maqtu',
+        label: 'المقطوعة (آثار التابعين)',
+        count: coverageStatus?.attributionReconciliation?.maqtu ?? gb?.attributes.maqtu ?? 0,
+        accentHex: HADITH_ATTRIBUTE_META.maqtu.solidHex
       },
       {
         key: 'disputed',
@@ -1004,11 +1016,38 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
       ) : (
         <div className="space-y-3 scroll-smooth-isolated">
           {items.map((item) => {
+            const isMauquf = item.attributionKind === 'mauquf' || item.attributes?.includes('mauquf');
+            const isMaqtu = item.attributionKind === 'maqtu' || item.attributes?.includes('maqtu');
             const gSpec = PRIMARY_HADITH_GRADE_META[item.primaryGrade || 'unverified'];
+            const badgeColor = isMauquf
+              ? HADITH_ATTRIBUTE_META.mauquf.solidHex
+              : isMaqtu
+              ? HADITH_ATTRIBUTE_META.maqtu.solidHex
+              : gSpec.solidHex;
+            const badgeTextColor = isMauquf
+              ? isDark
+                ? '#7DD3FC'
+                : '#0369A1'
+              : isMaqtu
+              ? isDark
+                ? '#C4B5FD'
+                : '#6D28D9'
+              : isDark
+              ? gSpec.textDark
+              : gSpec.textLight;
+            const displayGradeLabel = isMauquf
+              ? item.primaryGradeLabelAr?.includes('موقوف')
+                ? item.primaryGradeLabelAr
+                : 'موقوف (أثر صحابي)'
+              : isMaqtu
+              ? item.primaryGradeLabelAr?.includes('مقطوع')
+                ? item.primaryGradeLabelAr
+                : 'مقطوع (أثر تابعي)'
+              : item.primaryGradeLabelAr;
             return (
               <article
                 key={`${item.bookId}-${item.idInBook}`}
-                className="rounded-2xl border p-5 space-y-3 virtual-row-isolated"
+                className="rounded-2xl border p-5 space-y-3 virtual-row-isolated select-text"
                 style={{ backgroundColor: 'var(--he-surface)', borderColor: 'var(--he-border)' }}
               >
                 {/* Clean unboxed metadata row */}
@@ -1027,14 +1066,14 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
 
                   <div
                     className="font-black flex items-center gap-1.5"
-                    style={{ color: isDark ? gSpec.textDark : gSpec.textLight }}
+                    style={{ color: badgeTextColor }}
                   >
                     <span
                       className="w-2.5 h-2.5 rounded-sm shrink-0"
-                      style={{ backgroundColor: gSpec.solidHex }}
+                      style={{ backgroundColor: badgeColor }}
                       aria-hidden="true"
                     />
-                    <span>{item.primaryGradeLabelAr}</span>
+                    <span>{displayGradeLabel}</span>
                   </div>
                 </div>
 
