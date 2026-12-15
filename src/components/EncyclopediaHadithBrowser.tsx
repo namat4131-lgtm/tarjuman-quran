@@ -313,21 +313,23 @@ export const EncyclopediaHadithBrowser: React.FC<EncyclopediaHadithBrowserProps>
       },
       {
         key: 'unverified',
-        label: 'مرفوع/غير محسوم لم يتحدد حكمه',
+        label: 'غير المُدرَّجة (لم يتحدد حكمها)',
         count: gb?.primaryGrades.unverified ?? 0,
         accentHex: PRIMARY_HADITH_GRADE_META.unverified.solidHex
       },
       {
         key: 'mauquf',
         label: 'الموقوفة (آثار الصحابة)',
-        count: coverageStatus?.attributionReconciliation?.mauquf ?? gb?.attributes.mauquf ?? 0,
-        accentHex: HADITH_ATTRIBUTE_META.mauquf.solidHex
+        count: gb?.attributes.mauquf ?? 0,
+        accentHex: HADITH_ATTRIBUTE_META.mauquf.solidHex,
+        isOverlap: true
       },
       {
         key: 'maqtu',
         label: 'المقطوعة (آثار التابعين)',
-        count: coverageStatus?.attributionReconciliation?.maqtu ?? gb?.attributes.maqtu ?? 0,
-        accentHex: HADITH_ATTRIBUTE_META.maqtu.solidHex
+        count: gb?.attributes.maqtu ?? 0,
+        accentHex: HADITH_ATTRIBUTE_META.maqtu.solidHex,
+        isOverlap: true
       },
       {
         key: 'disputed',

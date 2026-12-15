@@ -98,6 +98,9 @@ async function main() {
   const narratorsMap = getEnrichedNarratorsMap();
   const allCanonical = Object.values(narratorsMap).filter((n) => n.id !== 'prophet-muhammad');
 
+  const femaleCanonical = allCanonical.filter((n) => n.gender === 'female');
+  const femaleSahabiyat = femaleCanonical.filter((n) => n.tabaqah === 'sahabi');
+
   // Narrator biography completeness stats
   let narratorsWithFullBio = 0;
   let narratorsWithJarh = 0;
@@ -385,6 +388,11 @@ async function main() {
     books: summaryBooks,
     narratorsSummary: {
       totalCanonicalNarrators: allCanonical.length,
+      narratorsWithFullBio,
+      maleNarratorsCount: allCanonical.length - femaleCanonical.length,
+      femaleNarratorsCount: femaleCanonical.length,
+      femaleSahabiyatCount: femaleSahabiyat.length,
+      femaleTabiiyatAndLaterCount: femaleCanonical.length - femaleSahabiyat.length,
       linkedNodes: afterNodes.linkedNodes
     }
   };

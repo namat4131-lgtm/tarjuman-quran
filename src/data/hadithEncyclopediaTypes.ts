@@ -353,6 +353,7 @@ export interface IsnadCoverageStatusResponse {
   };
   narratorsSummary: {
     totalCanonicalNarrators: number;
+    narratorsWithFullBio?: number;
     maleNarratorsCount: number;
     femaleNarratorsCount: number;
     femaleSahabiyatCount: number;
@@ -525,9 +526,17 @@ export interface LiveCatalogResponse {
   books: LiveCatalogBookStats[];
   indexedSummary?: {
     totalUniqueHadiths: number;
+    gradedHadiths?: number;
+    ungradedHadiths?: number;
+    gradedPercent?: number;
     completeIsnadCount: number;
     totalVerifiedRoutes: number;
     totalCanonicalNarrators: number;
+    narratorsWithFullBio?: number;
+    maleNarratorsCount?: number;
+    femaleNarratorsCount?: number;
+    femaleSahabiyatCount?: number;
+    femaleTabiiyatAndLaterCount?: number;
     updatedAt: string;
     gradeBreakdown: IsnadCoverageStatusResponse['gradeBreakdown'];
   };
@@ -1083,7 +1092,7 @@ export const PRIMARY_HADITH_GRADE_META: Record<
   },
   unverified: {
     key: 'unverified',
-    label: 'لم يتحدد حكمها بعد',
+    label: 'غير المُدرَّجة (لم يتحدد حكمها)',
     shortDesc: 'سجلات حقيقية لم تتوفر لها أحكام محققة مرتبطة في المصادر بعد',
     solidHex: '#64748B',
     bgLight: '#F1F5F9',

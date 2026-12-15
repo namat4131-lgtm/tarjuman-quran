@@ -6,6 +6,17 @@ data/*
 !data/quran-tanzil-uthmani-1.1.txt
 !data/quran-tanzil-ATTRIBUTION.md
 !data/quran-pages-metadata.json
+!data/hadith-isnad/
+data/hadith-isnad/*
+!data/hadith-isnad/summary.json
+!data/hadith-isnad/audit-round3-report.json
+!data/hadith-isnad/shards/
+data/hadith-isnad/shards/*
+!data/hadith-isnad/shards/status-compact.json
+!data/hadith-isnad/shards/status-full.json.gz
+!data/hadith-isnad/shards/manifest.json
+!data/hadith-isnad/shards/narrators-page1.json
+!data/hadith-isnad/shards/browse-page1-*.json
 *.pdf
 
 # Standard build & environment exclusions

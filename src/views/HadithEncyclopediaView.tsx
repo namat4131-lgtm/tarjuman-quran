@@ -601,9 +601,11 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
   useEffect(() => {
     refreshOfflineMetrics();
     fetchLiveCatalog();
+    fetchIsnadCoverageStatus();
     const onOnline = () => {
       setIsOnline(true);
       fetchLiveCatalog(true);
+      fetchIsnadCoverageStatus();
     };
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
@@ -688,15 +690,34 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       isnadCoverageStatus?.narratorsSummary?.totalCanonicalNarrators ||
       idxSummary?.totalCanonicalNarrators ||
       Math.max(0, allNarratorsList.length - 1); // excluding Prophet ﷺ root node
+    const narratorsWithFullBio =
+      isnadCoverageStatus?.narratorsSummary?.narratorsWithFullBio ??
+      idxSummary?.narratorsWithFullBio ??
+      null;
+    const femaleNarratorsCount =
+      isnadCoverageStatus?.narratorsSummary?.femaleNarratorsCount ??
+      idxSummary?.femaleNarratorsCount ??
+      allNarratorsList.filter((n) => n.gender === 'female').length;
 
     const completeIsnadCount =
       isnadCoverageStatus?.overall.completeIsnadCount ?? idxSummary?.completeIsnadCount ?? null;
     const totalVerifiedRoutes =
       isnadCoverageStatus?.overall.totalVerifiedRoutes ?? idxSummary?.totalVerifiedRoutes ?? null;
     const totalOpenRawRecords = catalogData?.totalOpenHadiths ?? null;
+    const ungradedHadiths =
+      gb?.primaryGrades.unverified ??
+      isnadCoverageStatus?.overall.ungradedHadiths ??
+      idxSummary?.ungradedHadiths ??
+      0;
+    const gradedHadiths =
+      isnadCoverageStatus?.overall.gradedHadiths ??
+      idxSummary?.gradedHadiths ??
+      Math.max(0, totalHadiths - ungradedHadiths);
 
     return {
       totalHadiths,
+      gradedHadiths,
+      ungradedHadiths,
       totalSahih,
       totalOpenRawRecords,
       completeIsnadCount,
@@ -704,6 +725,8 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       hasGradeBreakdown: Boolean(gb),
       totalBooks,
       totalNarrators,
+      narratorsWithFullBio,
+      femaleNarratorsCount,
       realGrades: {
         sahih: gb?.primaryGrades.sahih ?? totalSahih,
         hasan: gb?.primaryGrades.hasan ?? 0,
@@ -1456,7 +1479,11 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       title: 'الرواة والجرح والتعديل',
       subtitle:
         catalogData || isnadCoverageStatus
-          ? `${formatCountLtr(realStats.totalNarrators)} راوياً وصحابية ومحدّثة بأقوال النقاد ومراتب الجرح والتعديل ومروياتهم`
+          ? `${formatCountLtr(realStats.totalNarrators)} راوياً وصحابية ومحدّثة${
+              realStats.narratorsWithFullBio !== null
+                ? ` (${formatCountLtr(realStats.narratorsWithFullBio)} بتراجم كاملة)`
+                : ''
+            } بأقوال النقاد ومراتب الجرح والتعديل ومروياتهم`
           : 'تراجم الرواة والصحابيات ومراتب الجرح والتعديل ومروياتهم...',
       icon: <Users className="w-5 h-5" />,
       accentBg: '#593259',
@@ -1466,7 +1493,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
       },
       subActions: [
         {
-          label: `الصحابيات والراويات (${formatCountLtr(allNarratorsList.filter((n) => n.gender === 'female').length)})`,
+          label: `الصحابيات والراويات (${formatCountLtr(realStats.femaleNarratorsCount)})`,
           onClick: () => {
             setSelectedFemaleNarratorId(null);
             setPage('female-narrators');
@@ -1816,7 +1843,19 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                   </div>
                   <div className="text-xs sm:text-sm text-[#F8F5EE]/80 font-medium">
                     {catalogData || isnadCoverageStatus ? (
-                      realStats.totalOpenRawRecords && realStats.totalOpenRawRecords !== realStats.totalHadiths ? (
+                      realStats.hasGradeBreakdown ? (
+                        <>
+                          المُدرَّجة:{' '}
+                          <span dir="ltr" className="inline-block font-bold tabular-nums">
+                            {formatCountLtr(realStats.gradedHadiths)}
+                          </span>{' '}
+                          · غير المُدرَّجة:{' '}
+                          <span dir="ltr" className="inline-block font-bold tabular-nums">
+                            {formatCountLtr(realStats.ungradedHadiths)}
+                          </span>
+                        </>
+                      ) : realStats.totalOpenRawRecords &&
+                        realStats.totalOpenRawRecords !== realStats.totalHadiths ? (
                         <>
                           أحاديث فريدة بعد توحيد الترقيم من{' '}
                           <span dir="ltr" className="inline-block tabular-nums">
@@ -1867,7 +1906,7 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                     المصنفات
                   </div>
                   <div className="text-xs sm:text-sm text-[#F8F5EE]/80 font-medium">
-                    مجموع كتب الحديث (25 مصنفاً مفهرساً)
+                    مجموع كتب الحديث ({formatCountLtr(realStats.totalBooks)} مصنفاً مفهرساً)
                   </div>
                 </div>
               </button>
@@ -1942,16 +1981,27 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                     رواة الحديث
                   </div>
                   <div className="text-xs sm:text-sm text-[#F8F5EE]/80 font-medium">
-                    رجالاً ونساءً ·{' '}
+                    {realStats.narratorsWithFullBio !== null ? (
+                      <>
+                        <span dir="ltr" className="inline-block font-bold tabular-nums">
+                          {formatCountLtr(realStats.narratorsWithFullBio)}
+                        </span>{' '}
+                        بتراجم كاملة
+                      </>
+                    ) : (
+                      'رجالاً ونساءً'
+                    )}
                     {realStats.totalVerifiedRoutes !== null ? (
                       <>
+                        {' '}
+                        ·{' '}
                         <span dir="ltr" className="inline-block tabular-nums">
                           {formatCountLtr(realStats.totalVerifiedRoutes)}
                         </span>{' '}
                         طريقاً
                       </>
                     ) : (
-                      'أعلام الأسانيد'
+                      ' · أعلام الأسانيد'
                     )}
                   </div>
                 </div>
@@ -1979,31 +2029,33 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                 <p className="text-xs opacity-75 leading-relaxed">
                   {catalogData || isnadCoverageStatus ? (
                     <>
-                      أرقام حقيقية مستخرجة مباشرة من الفهرس الموحّد (
+                      أرقام حقيقية مستخرجة مباشرة من الفهرس الموحّد: المجموع{' '}
                       <span dir="ltr" className="inline-block font-bold tabular-nums">
                         {formatCountLtr(realStats.totalHadiths)}
                       </span>{' '}
-                      حديثاً فريداً
-                      {realStats.totalOpenRawRecords && realStats.totalOpenRawRecords !== realStats.totalHadiths ? (
+                      (المُدرَّجة{' '}
+                      <span dir="ltr" className="inline-block font-bold tabular-nums">
+                        {formatCountLtr(realStats.gradedHadiths)}
+                      </span>{' '}
+                      · غير المُدرَّجة{' '}
+                      <span dir="ltr" className="inline-block font-bold tabular-nums">
+                        {formatCountLtr(realStats.ungradedHadiths)}
+                      </span>
+                      {realStats.completeIsnadCount !== null && (
                         <>
-                          {' '}من أصل{' '}
+                          {' '}
+                          ·{' '}
                           <span dir="ltr" className="inline-block tabular-nums">
-                            {formatCountLtr(realStats.totalOpenRawRecords)}
+                            {formatCountLtr(realStats.completeIsnadCount)}
                           </span>{' '}
-                          سجل في الكتب المفتوحة قبل توحيد الترقيم
+                          بشجرة إسناد مكتملة
                         </>
-                      ) : (
-                        ''
                       )}
-                      ، منها{' '}
-                      {realStats.completeIsnadCount !== null ? (
-                        <span dir="ltr" className="inline-block tabular-nums">
-                          {formatCountLtr(realStats.completeIsnadCount)}
-                        </span>
-                      ) : (
-                        '—'
-                      )}{' '}
-                      بشجرة إسناد مكتملة). مجموع الأحكام الأساسية الستة يساوي الإجمالي بدقة دون ازدواجية، وتُعرض الأوصاف المتداخلة في صف مستقل.
+                      ). مجموع الفئات الأساسية الست يساوي{' '}
+                      <span dir="ltr" className="inline-block font-bold tabular-nums">
+                        {formatCountLtr(realStats.totalHadiths)}
+                      </span>{' '}
+                      بدقة دون أي عدّ مزدوج، وتُعرض الأوصاف المتداخلة في صف مستقل.
                     </>
                   ) : catalogLoading ? (
                     'جارٍ تحميل أعداد الأحاديث وتوزيع الأحكام من الخادم...'
@@ -4192,7 +4244,18 @@ export const HadithEncyclopediaView: React.FC<HadithEncyclopediaViewProps> = ({
                 <span dir="ltr" style={{ unicodeBidi: 'isolate' }} className="whitespace-nowrap">
                   {formatCountLtr(realStats.totalNarrators)}
                 </span>{' '}
-                راوياً)
+                راوياً
+                {realStats.narratorsWithFullBio !== null && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <span dir="ltr" style={{ unicodeBidi: 'isolate' }} className="whitespace-nowrap">
+                      {formatCountLtr(realStats.narratorsWithFullBio)}
+                    </span>{' '}
+                    بتراجم كاملة
+                  </>
+                )}
+                )
               </h2>
               <p className="text-xs sm:text-sm opacity-75 mt-1">
                 اضغط على أي راوٍ لفتح بطاقته الكاملة المتضمنة الطبقة والشيوخ والتلاميذ وأقوال علماء الجرح والتعديل ومصادر الترجمة

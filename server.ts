@@ -43,6 +43,13 @@ function resolveServerPort(): number {
       return cliPort;
     }
   }
+  if (process.env.NODE_ENV !== 'production' && process.env.NGINX_PORT) {
+    const defaultAppPort = Number(process.env.DEFAULT_APP_PORT);
+    if (Number.isInteger(defaultAppPort) && defaultAppPort > 0 && defaultAppPort < 65536) {
+      return defaultAppPort;
+    }
+    return 3000;
+  }
   const envPort = Number(process.env.PORT);
   if (Number.isInteger(envPort) && envPort > 0 && envPort < 65536) {
     return envPort;

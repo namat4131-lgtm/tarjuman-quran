@@ -955,46 +955,110 @@ export function createHadithApiRouter(): express.Router {
 
     let indexedSummary: {
       totalUniqueHadiths: number;
+      gradedHadiths?: number;
+      ungradedHadiths?: number;
+      gradedPercent?: number;
       completeIsnadCount: number;
       totalVerifiedRoutes: number;
       totalCanonicalNarrators: number;
+      narratorsWithFullBio?: number;
+      maleNarratorsCount?: number;
+      femaleNarratorsCount?: number;
+      femaleSahabiyatCount?: number;
+      femaleTabiiyatAndLaterCount?: number;
       updatedAt: string;
       gradeBreakdown: ReturnType<typeof getIsnadCoverageStatus>['gradeBreakdown'];
     } | undefined;
     try {
+      const compactShardJson = readPrebuiltStatusShardJson(true);
+      const compactShard = compactShardJson ? JSON.parse(compactShardJson) : null;
       const summaryFilePath = resolveExistingDataFileSync('data/hadith-isnad/summary.json');
-      if (summaryFilePath && fs.existsSync(summaryFilePath)) {
-        const rawSummary = JSON.parse(fs.readFileSync(summaryFilePath, 'utf8'));
-        const pg = rawSummary?.gradeBreakdown?.primaryGrades;
-        const totalUnique = Number(rawSummary?.overall?.totalHadithsInDatabase) || 0;
-        if (totalUnique > 0 && pg) {
+      const rawSummary =
+        summaryFilePath && fs.existsSync(summaryFilePath)
+          ? JSON.parse(fs.readFileSync(summaryFilePath, 'utf8'))
+          : null;
+      const reportFilePath = resolveExistingDataFileSync('data/hadith-isnad/audit-round3-report.json');
+      const auditReport =
+        reportFilePath && fs.existsSync(reportFilePath)
+          ? JSON.parse(fs.readFileSync(reportFilePath, 'utf8'))
+          : null;
+
+      const sourceData = compactShard?.gradeBreakdown?.primaryGrades
+        ? compactShard
+        : rawSummary?.gradeBreakdown?.primaryGrades
+        ? rawSummary
+        : null;
+
+      if (sourceData) {
+        const pg = sourceData.gradeBreakdown.primaryGrades;
+        const attrs = sourceData.gradeBreakdown.attributes || {};
+        const ov = sourceData.overall || {};
+        const ns = sourceData.narratorsSummary || {};
+        const primaryGrades = {
+          sahih: Number(pg.sahih) || 0,
+          hasan: Number(pg.hasan) || 0,
+          daif: Number(pg.daif) || 0,
+          'daif-jiddan': Number(pg['daif-jiddan']) || 0,
+          mawdu: Number(pg.mawdu) || 0,
+          unverified: Number(pg.unverified) || 0
+        };
+        const totalUnique =
+          Number(ov.totalHadithsInDatabase) ||
+          Object.values(primaryGrades).reduce((sum, count) => sum + count, 0);
+        const gradedHadiths =
+          Number(ov.gradedHadiths) || Math.max(0, totalUnique - primaryGrades.unverified);
+        const ungradedHadiths =
+          ov.ungradedHadiths !== undefined ? Number(ov.ungradedHadiths) : primaryGrades.unverified;
+        const totalCanonicalNarrators = Number(
+          ns.totalCanonicalNarrators ??
+            ov.totalCanonicalNarrators ??
+            auditReport?.narrators?.totalCanonicalNarrators ??
+            0
+        );
+        const narratorsWithFullBio = Number(
+          ns.narratorsWithFullBio ?? auditReport?.narrators?.narratorsWithFullBio ?? 0
+        );
+
+        if (totalUnique > 0) {
           indexedSummary = {
             totalUniqueHadiths: totalUnique,
-            completeIsnadCount: Number(rawSummary?.overall?.completeIsnadCount) || 138221,
-            totalVerifiedRoutes: Number(rawSummary?.overall?.totalVerifiedRoutes) || 217000,
-            totalCanonicalNarrators: Number(rawSummary?.overall?.totalCanonicalNarrators) || 1756,
-            updatedAt: String(rawSummary?.updatedAt || new Date().toISOString()),
+            gradedHadiths,
+            ungradedHadiths,
+            gradedPercent:
+              ov.gradedPercent !== undefined
+                ? Number(ov.gradedPercent)
+                : Number(((gradedHadiths / totalUnique) * 100).toFixed(2)),
+            completeIsnadCount: Number(ov.completeIsnadCount) || 0,
+            totalVerifiedRoutes: Number(ov.totalVerifiedRoutes) || 0,
+            totalCanonicalNarrators,
+            ...(narratorsWithFullBio > 0 ? { narratorsWithFullBio } : {}),
+            ...(ns.maleNarratorsCount !== undefined
+              ? { maleNarratorsCount: Number(ns.maleNarratorsCount) }
+              : {}),
+            ...(ns.femaleNarratorsCount !== undefined
+              ? { femaleNarratorsCount: Number(ns.femaleNarratorsCount) }
+              : {}),
+            ...(ns.femaleSahabiyatCount !== undefined
+              ? { femaleSahabiyatCount: Number(ns.femaleSahabiyatCount) }
+              : {}),
+            ...(ns.femaleTabiiyatAndLaterCount !== undefined
+              ? { femaleTabiiyatAndLaterCount: Number(ns.femaleTabiiyatAndLaterCount) }
+              : {}),
+            updatedAt: String(sourceData.updatedAt || new Date().toISOString()),
             gradeBreakdown: {
               totalUniqueHadiths: totalUnique,
-              primaryGrades: {
-                sahih: Number(pg.sahih) || 0,
-                hasan: Number(pg.hasan) || 0,
-                daif: Number(pg.daif) || 0,
-                'daif-jiddan': Number(pg['daif-jiddan']) || 0,
-                mawdu: Number(pg.mawdu) || 0,
-                unverified: Number(pg.unverified) || 0
-              },
+              primaryGrades,
               attributes: {
-                munkar: Number(rawSummary?.gradeBreakdown?.attributes?.munkar) || 0,
-                shadh: Number(rawSummary?.gradeBreakdown?.attributes?.shadh) || 0,
-                malul: Number(rawSummary?.gradeBreakdown?.attributes?.malul) || 0,
-                disputed: Number(rawSummary?.gradeBreakdown?.attributes?.disputed) || 0,
-                'agreed-upon': Number(rawSummary?.gradeBreakdown?.attributes?.['agreed-upon']) || 0,
-                maqtu: Number(rawSummary?.gradeBreakdown?.attributes?.maqtu) || 0,
-                mauquf: Number(rawSummary?.gradeBreakdown?.attributes?.mauquf) || 0,
-                muallaq: Number(rawSummary?.gradeBreakdown?.attributes?.muallaq) || 0,
-                mursal: Number(rawSummary?.gradeBreakdown?.attributes?.mursal) || 0,
-                mutawatir: Number(rawSummary?.gradeBreakdown?.attributes?.mutawatir) || 0
+                munkar: Number(attrs.munkar) || 0,
+                shadh: Number(attrs.shadh) || 0,
+                malul: Number(attrs.malul) || 0,
+                disputed: Number(attrs.disputed) || 0,
+                'agreed-upon': Number(attrs['agreed-upon']) || 0,
+                maqtu: Number(attrs.maqtu) || 0,
+                mauquf: Number(attrs.mauquf) || 0,
+                muallaq: Number(attrs.muallaq) || 0,
+                mursal: Number(attrs.mursal) || 0,
+                mutawatir: Number(attrs.mutawatir) || 0
               }
             }
           };
@@ -1032,8 +1096,11 @@ export function createHadithApiRouter(): express.Router {
   } catch (err) {
     console.warn('[HadithCache] Instant shard warm-up warning:', err);
   }
-  // Delayed non-blocking background warm-up for cross-book search index (never blocks first HTTP requests)
-  warmEncyclopediaIndexInBackground();
+  // Keep startup memory lean (~150MB vs ~1.2GB); lightweight shards serve boot & page-1 tabs in <5ms,
+  // while cross-book search loads the full index lazily on demand unless WARM_HADITH_INDEX=1.
+  if (process.env.WARM_HADITH_INDEX === '1') {
+    warmEncyclopediaIndexInBackground();
+  }
 
   // 1. Live Open-Licensed Library Catalog & Real Verified Counts (in-memory cached, on-demand summary.json)
   router.get('/library/catalog', async (_req, res) => {

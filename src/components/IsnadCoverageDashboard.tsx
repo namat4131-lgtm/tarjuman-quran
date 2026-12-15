@@ -418,7 +418,12 @@ export const IsnadCoverageDashboard: React.FC<IsnadCoverageDashboardProps> = ({
                 <div>
                   <h3 className="text-base sm:text-lg font-black">
                     التصنيف الفعلي لجميع الأحاديث وفق الحكم الحديثي الموثّق (
-                    {status.gradeBreakdown.totalUniqueHadiths.toLocaleString('ar-EG')} حديثاً فريداً)
+                    {status.gradeBreakdown.totalUniqueHadiths.toLocaleString('ar-EG')} حديثاً فريداً
+                    {status.overall.gradedHadiths !== undefined &&
+                    status.overall.ungradedHadiths !== undefined
+                      ? ` · المُدرَّجة ${status.overall.gradedHadiths.toLocaleString('ar-EG')} · غير المُدرَّجة ${status.overall.ungradedHadiths.toLocaleString('ar-EG')}`
+                      : ''}
+                    )
                   </h3>
                   <p className="text-xs opacity-75 mt-1">
                     كل حديث يحمل حكماً أساسياً واحداً (مجموعها يطابق الإجمالي دون ازدواجية)، وتُحسب
@@ -627,6 +632,11 @@ export const IsnadCoverageDashboard: React.FC<IsnadCoverageDashboardProps> = ({
                   <div className="text-xs font-bold opacity-75">إجمالي الرواة الموثّقين في المعجم</div>
                   <div className="text-xl font-black tabular-nums">
                     {status.narratorsSummary.totalCanonicalNarrators.toLocaleString('ar-EG')} راوياً وراوية
+                    {status.narratorsSummary.narratorsWithFullBio !== undefined && (
+                      <span className="text-sm font-bold opacity-80 mr-2">
+                        ({status.narratorsSummary.narratorsWithFullBio.toLocaleString('ar-EG')} بتراجم كاملة)
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

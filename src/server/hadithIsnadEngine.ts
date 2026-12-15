@@ -2805,6 +2805,14 @@ export function rebuildCoverageSummaryAndNarratorIndex(
   );
   const femaleAll = allCanonical.filter((n) => n.gender === 'female');
   const femaleSahabiyat = femaleAll.filter((n) => n.tabaqah === 'sahabi');
+  const narratorsWithFullBio = allCanonical.filter(
+    (n) =>
+      Array.isArray(n.jarhWaTadil) &&
+      n.jarhWaTadil.length > 0 &&
+      Array.isArray(n.biographySources) &&
+      n.biographySources.length > 0 &&
+      Boolean(n.fullName && n.tabaqahLabel)
+  ).length;
 
   const round2 = (num: number, den: number) =>
     den > 0 ? Number(((num / den) * 100).toFixed(2)) : 0;
@@ -2814,6 +2822,7 @@ export function rebuildCoverageSummaryAndNarratorIndex(
     attributes,
     totalUniqueHadiths: processedHadiths
   };
+  const gradedHadiths = Math.max(0, totalHadithsInDatabase - primaryGrades.unverified);
 
   const summary: IsnadCoverageStatusResponse = {
     ok: true,
@@ -2827,7 +2836,10 @@ export function rebuildCoverageSummaryAndNarratorIndex(
       totalVerifiedRoutes,
       completionPercent: round2(completeIsnadCount, totalHadithsInDatabase),
       auditedPercent: round2(processedHadiths, totalHadithsInDatabase),
-      allScanned: totalHadithsInDatabase > 0 && processedHadiths >= totalHadithsInDatabase
+      allScanned: totalHadithsInDatabase > 0 && processedHadiths >= totalHadithsInDatabase,
+      gradedHadiths,
+      ungradedHadiths: primaryGrades.unverified,
+      gradedPercent: round2(gradedHadiths, totalHadithsInDatabase)
     },
     sahihScope: {
       totalSahihHadiths,
@@ -2843,6 +2855,7 @@ export function rebuildCoverageSummaryAndNarratorIndex(
     gradeBreakdown,
     narratorsSummary: {
       totalCanonicalNarrators: allCanonical.length,
+      narratorsWithFullBio,
       maleNarratorsCount: allCanonical.length - femaleAll.length,
       femaleNarratorsCount: femaleAll.length,
       femaleSahabiyatCount: femaleSahabiyat.length,
@@ -3111,6 +3124,15 @@ function hydrateCoverageStatusFromDiskSummary(
   );
   const femaleAll = allCanonical.filter((n) => n.gender === 'female');
   const femaleSahabiyat = femaleAll.filter((n) => n.tabaqah === 'sahabi');
+  const computedFullBioCount = allCanonical.filter(
+    (n) =>
+      Array.isArray(n.jarhWaTadil) &&
+      n.jarhWaTadil.length > 0 &&
+      Array.isArray(n.biographySources) &&
+      n.biographySources.length > 0 &&
+      Boolean(n.fullName && n.tabaqahLabel)
+  ).length;
+  const computedGradedHadiths = Math.max(0, totalHadithsInDatabase - primaryGrades.unverified);
 
   return {
     ok: true,
@@ -3138,15 +3160,11 @@ function hydrateCoverageStatusFromDiskSummary(
       allScanned:
         rawSummary.overall?.allScanned ??
         (totalHadithsInDatabase > 0 && processedHadiths >= totalHadithsInDatabase),
-      ...(rawSummary.overall?.gradedHadiths !== undefined
-        ? { gradedHadiths: rawSummary.overall.gradedHadiths }
-        : {}),
-      ...(rawSummary.overall?.ungradedHadiths !== undefined
-        ? { ungradedHadiths: rawSummary.overall.ungradedHadiths }
-        : {}),
-      ...(rawSummary.overall?.gradedPercent !== undefined
-        ? { gradedPercent: rawSummary.overall.gradedPercent }
-        : {})
+      gradedHadiths: rawSummary.overall?.gradedHadiths ?? computedGradedHadiths,
+      ungradedHadiths: rawSummary.overall?.ungradedHadiths ?? primaryGrades.unverified,
+      gradedPercent:
+        rawSummary.overall?.gradedPercent ??
+        round2(computedGradedHadiths, totalHadithsInDatabase)
     },
     sahihScope: rawSummary.sahihScope || {
       totalSahihHadiths,
@@ -3171,6 +3189,8 @@ function hydrateCoverageStatusFromDiskSummary(
     narratorsSummary: {
       totalCanonicalNarrators:
         rawSummary.narratorsSummary?.totalCanonicalNarrators ?? allCanonical.length,
+      narratorsWithFullBio:
+        rawSummary.narratorsSummary?.narratorsWithFullBio ?? computedFullBioCount,
       maleNarratorsCount:
         rawSummary.narratorsSummary?.maleNarratorsCount ??
         allCanonical.length - femaleAll.length,
@@ -4590,9 +4610,6 @@ function truncateExcerptAtWordBoundary(text: string, max = 420): { excerpt: stri
         effectiveGrade === 'maqtu'
       ) {
         if (!e.a.includes(effectiveGrade)) continue;
-      } else if (effectiveGrade === 'unverified') {
-        // Strictly separate Mauquf and Maqtu Athar from ungraded Marfu Hadiths
-        if (e.g !== 'unverified' || e.a.includes('mauquf') || e.a.includes('maqtu')) continue;
       } else {
         if (e.g !== effectiveGrade) continue;
       }
