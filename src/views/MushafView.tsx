@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Volume2,
   Pause,
@@ -24,9 +24,7 @@ import {
   Repeat,
   Mic,
   MicOff,
-  ArrowRight,
-  ZoomIn,
-  ZoomOut
+  ArrowRight
 } from 'lucide-react';
 import {
   IslamicOrnament,
@@ -281,11 +279,9 @@ export const OrnateSurahInfoCircle: React.FC<{
 };
 
 /**
- * Canonical Mushaf Page Number Frame Template (قالب ترقيم صفحات المصحف الأساسي الموحّد لـ 604 صفحة):
- * - Preserves the calm golden geometric rectangle frame as-is.
- * - Completely removes the ornate circular medallions and their decorations.
- * - Renders ONLY the sequential page number in clear Western Arabic Numerals (1, 2, 3 ... 604)
- *   centered dead-center inside the rectangle across all 604 pages.
+ * Canonical Mushaf Page Number Oval Frame (إطار بيضاوي كلاسيكي لرقم الصفحة في أسفل المصحف):
+ * - Double-ring golden oval frame with delicate classical side botanical finials.
+ * - Centered cleanly at the bottom of the Mushaf page.
  */
 export const MushafPageNumberBadge: React.FC<{
   page: number;
@@ -296,41 +292,67 @@ export const MushafPageNumberBadge: React.FC<{
   return (
     <button
       type="button"
+      data-testid="mushaf-page-oval"
       onClick={onClick}
-      className="relative inline-flex items-center justify-center w-[92px] sm:w-[102px] h-[32px] sm:h-[34px] cursor-pointer group select-none"
+      className="relative inline-flex items-center justify-center w-[98px] sm:w-[110px] h-[34px] sm:h-[36px] cursor-pointer group select-none"
       title="اضغط للانتقال إلى صفحة"
       aria-label={`Page ${westernPageStr}`}
     >
       <svg
         className={`w-full h-full transition-colors ${
           isDark
-            ? 'text-[#b99b66] group-hover:text-[#d8bc86]'
-            : 'text-[#b39868] group-hover:text-[#8c734b]'
+            ? 'text-[#cfa95d] group-hover:text-[#e6c781]'
+            : 'text-[#b58932] group-hover:text-[#8c651c]'
         }`}
-        viewBox="0 0 112 34"
+        viewBox="0 0 120 38"
         fill="none"
       >
-        {/* Outer ornate Islamic geometric rectangular frame ONLY (strictly no circles or stars) */}
+        {/* Delicate horizontal botanical side finials */}
         <path
-          d="M7 17 L16 4.5 H96 L105 17 L96 29.5 H16 L7 17 Z"
-          fill={isDark ? '#1c1914' : '#f6efe0'}
-          stroke="currentColor"
-          strokeWidth="1.45"
+          d="M14 19 C9.5 15.5 6 16.5 3.5 19 C6 21.5 9.5 22.5 14 19 Z"
+          fill="currentColor"
+          opacity="0.82"
         />
-        {/* Subtle geometric diamond finials on right and left tips */}
-        <polygon points="7,17 4.5,14.5 2,17 4.5,19.5" fill="currentColor" />
-        <polygon points="105,17 107.5,14.5 110,17 107.5,19.5" fill="currentColor" />
+        <path
+          d="M106 19 C110.5 15.5 114 16.5 116.5 19 C114 21.5 110.5 22.5 106 19 Z"
+          fill="currentColor"
+          opacity="0.82"
+        />
+        {/* Outer classic oval frame */}
+        <ellipse
+          cx="60"
+          cy="19"
+          rx="44"
+          ry="15.5"
+          fill={isDark ? '#1d1810' : '#fdf7e7'}
+          stroke="currentColor"
+          strokeWidth="1.65"
+        />
+        {/* Inner fine double oval ring */}
+        <ellipse
+          cx="60"
+          cy="19"
+          rx="39.5"
+          ry="12.2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="0.85"
+          opacity="0.72"
+        />
+        {/* Subtle top & bottom cardinal gold accents */}
+        <circle cx="60" cy="4.2" r="1.2" fill="currentColor" />
+        <circle cx="60" cy="33.8" r="1.2" fill="currentColor" />
       </svg>
       <span
         dir="ltr"
         data-no-dom-translate="true"
         style={{
-          fontFamily: "'Cairo', 'Tajawal', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+          fontFamily: "'Amiri', 'Cairo', 'Tajawal', serif",
           fontVariantNumeric: 'tabular-nums lining-nums',
           fontFeatureSettings: '"calt" 0, "liga" 0, "clig" 0'
         }}
-        className={`absolute inset-0 flex items-center justify-center text-center text-[15.5px] sm:text-[16.5px] font-bold leading-none tracking-normal ${
-          isDark ? 'text-[#f0e4ca]' : 'text-[#3d311f]'
+        className={`absolute inset-0 flex items-center justify-center text-center text-[16px] sm:text-[17px] font-bold leading-none tracking-normal ${
+          isDark ? 'text-[#f6e6c0]' : 'text-[#3c2a0f]'
         }`}
       >
         {westernPageStr}
@@ -914,39 +936,182 @@ const PREBUNDLED_MUSHAF_PAGES: Record<number, PageAyah[]> = {
 };
 
 /**
- * Ornate Uthmani Ayah End Medallion (الأقواس المزخرفة التي تحتوي على أرقام الآيات)
- * Designed to integrate inline within the 15-line Uthmani Mushaf flow without breaking line alignment.
+ * Display-only verbatim Tanzil renderer:
+ * - Preserves 100% of Tanzil text characters without altering any Quranic letter or diacritic.
+ * - Visually hides U+06DE (۞ Rub' al-Hizb black 8-pointed star) from text flow so no black star dot disrupts reading.
+ * - Emphasizes U+0670 (Dagger Alif الألف الخنجرية) cleanly via .mushaf-dagger-alif without breaking cursive Arabic joining.
+ * - Styles U+06E9 (۩ Sajdah) in refined antique gold.
+ */
+function renderMushafDisplayText(text: string): React.ReactNode {
+  if (!text) return null;
+  const parts = text.split(/(\u0670|\u06DE\s?|\u06E9)/g);
+  if (parts.length === 1) return text;
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (part === '\u0670') {
+      return (
+        <span key={idx} className="mushaf-dagger-alif">
+          {part}
+        </span>
+      );
+    }
+    if (part.startsWith('\u06DE')) {
+      return (
+        <span key={idx} className="sr-only" aria-hidden="true">
+          {part}
+        </span>
+      );
+    }
+    if (part === '\u06E9') {
+      return (
+        <span key={idx} className="mushaf-sajdah-mark" aria-label="علامة سجدة التلاوة">
+          {part}
+        </span>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+/**
+ * Refined Golden Ayah Start Marker (إطار/علامة بداية الآية):
+ * - Visually marks the opening of every ayah with an authentic golden Islamic finial
+ *   without covering or touching any letter or diacritic.
+ * - Scales proportionally with the fitted Mushaf font size and pairs harmoniously with the gold end medallion.
+ */
+export const AyahStartMarker: React.FC<{
+  ayahNumber: number;
+  isDark?: boolean;
+}> = ({ ayahNumber, isDark = false }) => {
+  const strokeMain = isDark ? '#dfbb68' : '#b48328';
+  const fillAccent = isDark ? '#f1d488' : '#c99738';
+  return (
+    <span
+      data-ayah-start={ayahNumber}
+      aria-hidden="true"
+      className="inline-flex items-center justify-center select-none shrink-0 pointer-events-none"
+      style={{
+        width: '0.44em',
+        height: '0.94em',
+        marginLeft: '0.16em',
+        marginRight: '0.04em',
+        verticalAlign: '-0.12em'
+      }}
+    >
+      <svg viewBox="0 0 12 24" className="w-full h-full overflow-visible" fill="none">
+        {/* Classical curved opening bracket toward the RTL ayah start */}
+        <path
+          d="M9.6 2.8 C4.8 5.2 3.2 8.4 3.2 12 C3.2 15.6 4.8 18.8 9.6 21.2"
+          stroke={strokeMain}
+          strokeWidth="1.55"
+          strokeLinecap="round"
+        />
+        <path
+          d="M9.4 5.8 C6.8 7.6 5.9 9.7 5.9 12 C5.9 14.3 6.8 16.4 9.4 18.2"
+          stroke={fillAccent}
+          strokeWidth="0.9"
+          strokeLinecap="round"
+          opacity="0.82"
+        />
+        {/* Delicate center gold diamond jewel */}
+        <polygon points="2.2,12 4.1,10.3 6.0,12 4.1,13.7" fill={fillAccent} />
+      </svg>
+    </span>
+  );
+};
+
+/**
+ * Gold Numbered Ayah End Medallion (علامة نهاية الآية الذهبية المرقّمة):
+ * - Renders crisp, legible Eastern Arabic numerals (١، ٢، ...، ٢٨٦) inside a rich antique-gold scalloped rosette.
+ * - Explicitly uses 'Amiri Quran' / 'Amiri' for the numeral inside the rosette so KFGQPC v18 never draws
+ *   a tiny nested double-circle over the digit.
  */
 export const UthmaniAyahMedallion: React.FC<{
   ayahNumber: number | string;
   className?: string;
-}> = ({ ayahNumber, className = 'w-[22px] h-[22px] sm:w-[24px] sm:h-[24px]' }) => {
+  isDark?: boolean;
+  fluid?: boolean;
+}> = ({ ayahNumber, className, isDark = false, fluid = false }) => {
   const label =
     typeof ayahNumber === 'number' ? toArabicDigits(ayahNumber) : String(ayahNumber).trim();
+  const digitCount = label.length;
+
+  const numeralSizeStyle = fluid
+    ? {
+        fontSize: digitCount >= 3 ? '0.41em' : digitCount === 2 ? '0.49em' : '0.57em',
+        lineHeight: 1
+      }
+    : undefined;
+
   return (
     <span
-      className={`inline-flex items-center justify-center relative align-middle mx-[3px] select-none shrink-0 ${className}`}
-      style={{ verticalAlign: 'middle' }}
+      data-ayah-end={label}
+      className={`inline-flex items-center justify-center relative select-none shrink-0 ${
+        fluid ? '' : className || 'w-[24px] h-[24px] sm:w-[26px] sm:h-[26px]'
+      }`}
+      style={
+        fluid
+          ? {
+              width: '1.26em',
+              height: '1.26em',
+              marginRight: '0.18em',
+              marginLeft: '0.1em',
+              verticalAlign: '-0.2em'
+            }
+          : { verticalAlign: 'middle', marginLeft: '3px', marginRight: '3px' }
+      }
       aria-label={`آية ${label}`}
     >
       <svg viewBox="0 0 36 36" className="w-full h-full overflow-visible" fill="none">
-        {/* Scalloped 8-point rosette outer frame inspired by Madinah Mushaf */}
+        {/* Rich antique-gold 8-petal scalloped rosette */}
         <path
-          d="M18 1.8 L22.2 4.6 L27.2 4.2 L29.6 8.6 L33.8 11.4 L32.8 16.3 L34.8 20.9 L31.4 24.7 L30.6 29.6 L25.7 30.8 L22.2 34.4 L18 32.2 L13.8 34.4 L10.3 30.8 L5.4 29.6 L4.6 24.7 L1.2 20.9 L3.2 16.3 L2.2 11.4 L6.4 8.6 L8.8 4.2 L13.8 4.6 Z"
-          fill="#f2ead7"
-          stroke="#9e8252"
-          strokeWidth="1.35"
+          d="M18 1.5 L22.2 4.5 L27.3 4.1 L29.7 8.5 L34.0 11.4 L32.9 16.3 L34.9 20.9 L31.5 24.8 L30.7 29.7 L25.8 30.9 L22.2 34.5 L18 32.3 L13.8 34.5 L10.2 30.9 L5.3 29.7 L4.5 24.8 L1.1 20.9 L3.1 16.3 L2.0 11.4 L6.3 8.5 L8.7 4.1 L13.8 4.5 Z"
+          fill={isDark ? '#332714' : '#f1dca2'}
+          stroke={isDark ? '#dfba63' : '#b28226'}
+          strokeWidth="1.5"
         />
-        {/* Inner double ring */}
-        <circle cx="18" cy="18" r="11.6" fill="#fbf8ef" stroke="#b59a6a" strokeWidth="1.05" />
-        <circle cx="18" cy="18" r="9.8" stroke="#cbb489" strokeWidth="0.55" strokeDasharray="1.5 1.5" />
-        {/* Four cardinal gold dots */}
-        <circle cx="18" cy="4.8" r="1.1" fill="#8b6f3e" />
-        <circle cx="18" cy="31.2" r="1.1" fill="#8b6f3e" />
-        <circle cx="4.8" cy="18" r="1.1" fill="#8b6f3e" />
-        <circle cx="31.2" cy="18" r="1.1" fill="#8b6f3e" />
+        {/* Inner luminous gold ring & warm cream numeral disk */}
+        <circle
+          cx="18"
+          cy="18"
+          r="11.8"
+          fill={isDark ? '#1a150c' : '#fdf8ea'}
+          stroke={isDark ? '#cba24d' : '#c69738'}
+          strokeWidth="1.2"
+        />
+        <circle
+          cx="18"
+          cy="18"
+          r="9.9"
+          stroke={isDark ? '#e8c87a' : '#d8b464'}
+          strokeWidth="0.6"
+          strokeDasharray="1.4 1.3"
+        />
+        {/* Four cardinal burnished-gold pearls */}
+        <circle cx="18" cy="4.4" r="1.25" fill={isDark ? '#e8c673' : '#9c6e1b'} />
+        <circle cx="18" cy="31.6" r="1.25" fill={isDark ? '#e8c673' : '#9c6e1b'} />
+        <circle cx="4.4" cy="18" r="1.25" fill={isDark ? '#e8c673' : '#9c6e1b'} />
+        <circle cx="31.6" cy="18" r="1.25" fill={isDark ? '#e8c673' : '#9c6e1b'} />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center font-quran font-extrabold text-[#2b2216] text-[11px] sm:text-[12px] leading-none pt-[1px]">
+      <span
+        data-no-dom-translate="true"
+        style={{
+          fontFamily: "'Amiri Quran', 'Amiri', 'Scheherazade New', serif",
+          fontFeatureSettings: '"calt" 0, "liga" 0, "clig" 0',
+          ...numeralSizeStyle
+        }}
+        className={`absolute inset-0 flex items-center justify-center font-bold leading-none pt-[0.04em] ${
+          isDark ? 'text-[#fff2cc]' : 'text-[#2a1b08]'
+        } ${
+          fluid
+            ? ''
+            : digitCount >= 3
+            ? 'text-[9.5px] sm:text-[10.5px]'
+            : digitCount === 2
+            ? 'text-[11px] sm:text-[12px]'
+            : 'text-[12.5px] sm:text-[13.5px]'
+        }`}
+      >
         {label}
       </span>
     </span>
@@ -954,8 +1119,212 @@ export const UthmaniAyahMedallion: React.FC<{
 };
 
 /**
- * Replaces trailing Arabic-Indic verse numbers and Rub' al-Hizb markers (۞) inside a line segment
- * with compact, clearly bordered inline badges that never overlap adjacent letters or diacritics.
+ * Ornate Classic Floral Surah Header Band (شريط ترويسة السورة المزخرف بالورود والنباتات الكلاسيكية):
+ * - Inspired by classic illuminated Mushaf banners (e.g. page 601 floral surah headers).
+ * - Displays centered «سُورَةُ ...» in the EXACT current Mushaf font (KFGQPC Uthmanic Script HAFS).
+ * - Uses non-stretched crisp floral rose & botanical vine SVG wings + compact metadata (مكية/مدنية + آياتها)
+ *   rendered in clean Amiri/Cairo numerals so KFGQPC never replaces metadata digits with circles.
+ */
+export const SurahFloralHeaderBand: React.FC<{
+  surahNumber: number;
+  surahName: string;
+  isDark: boolean;
+  compactLevel?: 0 | 1 | 2;
+  onOpenVirtue: () => void;
+  onOpenReason: () => void;
+}> = ({ surahNumber, surahName, isDark, compactLevel = 0, onOpenVirtue, onOpenReason }) => {
+  const surahMeta = SURAHS_LIST.find((s) => s.number === surahNumber);
+  const revelationArabic = surahMeta?.revelationType === 'Medinan' ? 'مدنية' : 'مكية';
+  const ayatCount = surahMeta?.numberOfAyahs;
+
+  const goldStroke = isDark ? '#d8b460' : '#b08024';
+  const goldLight = isDark ? '#f0d38b' : '#dfc06e';
+  const bandBg = isDark ? '#1e1911' : '#f7edd2';
+  const cartoucheBg = isDark ? '#15120c' : '#fffdf6';
+  const leafDark = isDark ? '#6f9c65' : '#4a7752';
+  const leafLight = isDark ? '#8bb87f' : '#739f72';
+  const roseOuter = isDark ? '#d18872' : '#c67860';
+  const roseInner = isDark ? '#f0b89e' : '#e7ab92';
+
+  const bandHeightClass =
+    compactLevel === 2
+      ? 'h-[32px]'
+      : compactLevel === 1
+      ? 'h-[36px] sm:h-[40px]'
+      : 'h-[42px] sm:h-[46px]';
+
+  const titleSizeClass =
+    compactLevel === 2
+      ? 'text-[15.5px] sm:text-[17.5px]'
+      : compactLevel === 1
+      ? 'text-[17.5px] sm:text-[19.5px]'
+      : 'text-[19px] sm:text-[22px]';
+
+  const metaSizeClass =
+    compactLevel === 2 ? 'text-[9.5px] sm:text-[10.5px]' : 'text-[10.5px] sm:text-[11.5px]';
+
+  const FloralWingSvg: React.FC<{ flip?: boolean }> = ({ flip = false }) => (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 110 44"
+      preserveAspectRatio="xMidYMid meet"
+      className={`h-full w-[64px] sm:w-[96px] shrink-0 pointer-events-none ${flip ? 'scale-x-[-1]' : ''}`}
+      fill="none"
+    >
+      {/* Flowing golden arabesque stem */}
+      <path
+        d="M4 22 C18 8 36 9 52 22 C68 35 86 35 104 22"
+        stroke={goldStroke}
+        strokeWidth="1.25"
+        strokeLinecap="round"
+      />
+      <path
+        d="M4 22 C18 36 36 35 52 22 C68 9 86 9 104 22"
+        stroke={goldLight}
+        strokeWidth="0.95"
+        strokeLinecap="round"
+        opacity="0.9"
+      />
+      {/* Botanical sage leaves along the vine */}
+      <path d="M22 14 C25 7 34 6 38 11 C32 14 27 16 22 14 Z" fill={leafDark} opacity="0.82" />
+      <path d="M22 30 C25 37 34 38 38 33 C32 30 27 28 22 30 Z" fill={leafDark} opacity="0.82" />
+      <path d="M64 13 C69 7 78 7 82 12 C76 15 70 15 64 13 Z" fill={leafLight} opacity="0.82" />
+      <path d="M64 31 C69 37 78 37 82 32 C76 29 70 29 64 31 Z" fill={leafLight} opacity="0.82" />
+      {/* Primary 6-petal illuminated rose blossom */}
+      <g transform="translate(52, 22)">
+        <circle cx="0" cy="-5.2" r="3.4" fill={roseOuter} opacity="0.85" />
+        <circle cx="4.5" cy="-2.6" r="3.4" fill={roseOuter} opacity="0.85" />
+        <circle cx="4.5" cy="2.6" r="3.4" fill={roseOuter} opacity="0.85" />
+        <circle cx="0" cy="5.2" r="3.4" fill={roseOuter} opacity="0.85" />
+        <circle cx="-4.5" cy="2.6" r="3.4" fill={roseOuter} opacity="0.85" />
+        <circle cx="-4.5" cy="-2.6" r="3.4" fill={roseOuter} opacity="0.85" />
+        <circle cx="0" cy="0" r="3.6" fill={roseInner} />
+        <circle cx="0" cy="0" r="1.8" fill={goldStroke} />
+      </g>
+      {/* Secondary bud blossom */}
+      <g transform="translate(88, 22)">
+        <circle cx="0" cy="-3.4" r="2.3" fill={roseOuter} opacity="0.8" />
+        <circle cx="3" cy="1.8" r="2.3" fill={roseOuter} opacity="0.8" />
+        <circle cx="-3" cy="1.8" r="2.3" fill={roseOuter} opacity="0.8" />
+        <circle cx="0" cy="0" r="2" fill={goldLight} />
+      </g>
+      {/* Delicate gold pearl accents */}
+      <circle cx="14" cy="22" r="2" fill={goldStroke} />
+      <circle cx="35" cy="22" r="1.4" fill={goldLight} />
+    </svg>
+  );
+
+  return (
+    <div
+      data-surah-banner={surahNumber}
+      data-no-page-tap="true"
+      dir="rtl"
+      className={`relative mx-auto w-full select-none flex items-center justify-between overflow-hidden rounded-[12px] border-[1.5px] px-1.5 sm:px-2.5 ${bandHeightClass}`}
+      style={{
+        backgroundColor: bandBg,
+        borderColor: goldStroke,
+        boxShadow: isDark
+          ? 'inset 0 0 0 2px rgba(216,180,96,0.16)'
+          : 'inset 0 0 0 2px rgba(176,128,36,0.16)'
+      }}
+    >
+      {/* Right Wing: Clickable (ف) فضل السورة + مكية/مدنية + Floral Rose Vine */}
+      <div className="relative z-10 flex items-center gap-1 shrink-0 h-full">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenVirtue();
+          }}
+          title={`فضل سورة ${surahName}`}
+          className={`inline-flex items-center gap-1 cursor-pointer group font-bold ${metaSizeClass} ${
+            isDark ? 'text-[#efd79d]' : 'text-[#55380f]'
+          }`}
+          style={{ fontFamily: "'Amiri', 'Cairo', serif" }}
+        >
+          <span
+            className={`inline-flex items-center justify-center rounded-full border font-extrabold leading-none transition-transform group-hover:scale-105 ${
+              compactLevel === 2 ? 'w-[17px] h-[17px] text-[9.5px]' : 'w-[20px] h-[20px] text-[10.5px]'
+            } ${
+              isDark
+                ? 'bg-[#251e12] border-[#d2aa5a] text-[#f4d890]'
+                : 'bg-[#fdf8ea] border-[#b48428] text-[#6d4912]'
+            }`}
+          >
+            ف
+          </span>
+          <span className="leading-none whitespace-nowrap">{revelationArabic}</span>
+        </button>
+        <FloralWingSvg />
+      </div>
+
+      {/* Center Illuminated Scalloped Cartouche: Surah Name in the EXACT current Mushaf font */}
+      <div
+        className="relative z-10 flex items-center justify-center px-3 sm:px-5 h-[80%] rounded-full border shrink min-w-0"
+        style={{
+          backgroundColor: cartoucheBg,
+          borderColor: goldStroke,
+          boxShadow: isDark
+            ? 'inset 0 0 0 1px rgba(240,211,139,0.28)'
+            : 'inset 0 0 0 1px rgba(223,192,110,0.55)'
+        }}
+      >
+        <span
+          className={`text-center font-mushaf-uthmani font-bold tracking-normal leading-none whitespace-nowrap ${titleSizeClass} ${
+            isDark ? 'text-[#f8e6ba]' : 'text-[#2b1a06]'
+          }`}
+          style={{ fontFamily: MUSHAF_KFGQPC_FONT_STACK }}
+        >
+          سُورَةُ {surahName}
+        </span>
+      </div>
+
+      {/* Left Wing: Mirrored Floral Rose Vine + آياتها + Clickable (س) سبب النزول */}
+      <div className="relative z-10 flex items-center gap-1 shrink-0 h-full">
+        <FloralWingSvg flip />
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenReason();
+          }}
+          title={`سبب نزول سورة ${surahName}`}
+          className={`inline-flex items-center gap-1 cursor-pointer group font-bold ${metaSizeClass} ${
+            isDark ? 'text-[#efd79d]' : 'text-[#55380f]'
+          }`}
+          style={{ fontFamily: "'Amiri', 'Cairo', serif" }}
+        >
+          {typeof ayatCount === 'number' && (
+            <span
+              className="leading-none whitespace-nowrap"
+              style={{
+                fontFamily: "'Amiri', 'Cairo', serif",
+                fontFeatureSettings: '"calt" 0, "liga" 0, "clig" 0'
+              }}
+            >
+              آياتها {toArabicDigits(ayatCount)}
+            </span>
+          )}
+          <span
+            className={`inline-flex items-center justify-center rounded-full border font-extrabold leading-none transition-transform group-hover:scale-105 ${
+              compactLevel === 2 ? 'w-[17px] h-[17px] text-[9.5px]' : 'w-[20px] h-[20px] text-[10.5px]'
+            } ${
+              isDark
+                ? 'bg-[#251e12] border-[#d2aa5a] text-[#f4d890]'
+                : 'bg-[#fdf8ea] border-[#b48428] text-[#6d4912]'
+            }`}
+          >
+            س
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Replaces trailing Arabic-Indic verse numbers inside a standalone text segment
+ * with gold numbered ayah medallions (keeping U+06DE hidden from visual flow).
  */
 function renderTextWithOrnateMedallions(text: string): React.ReactNode {
   const tokens = text.trim().split(/\s+/);
@@ -974,21 +1343,14 @@ function renderTextWithOrnateMedallions(text: string): React.ReactNode {
     }
     if (tok === '۞' || tok === '\u06DE') {
       return (
-        <React.Fragment key={i}>
-          <span
-            className="inline-flex items-center justify-center w-[20px] h-[20px] sm:w-[22px] sm:h-[22px] mx-[4px] rounded-[6px] border border-[#9e8252] bg-[#f6efe0] text-[#6e5326] text-[12px] sm:text-[13px] font-bold leading-none select-none shrink-0 align-middle shadow-[inset_0_0_0_1px_rgba(255,255,255,0.6)]"
-            style={{ verticalAlign: 'middle' }}
-            aria-label="علامة الحزب أو الربع"
-          >
-            ۞
-          </span>
-          {!isLast ? ' ' : ''}
-        </React.Fragment>
+        <span key={i} className="sr-only" aria-hidden="true">
+          {tok}
+        </span>
       );
     }
     return (
       <React.Fragment key={i}>
-        {tok}
+        {renderMushafDisplayText(tok)}
         {!isLast ? ' ' : ''}
       </React.Fragment>
     );
@@ -1440,31 +1802,17 @@ export const MushafView: React.FC<MushafViewProps> = ({
     void preloadMushafFont();
   }, []);
 
-  // Text Zoom Scale (0.85 .. 1.5) persisted locally
-  const [mushafZoom, setMushafZoom] = useState<number>(() => {
-    try {
-      const saved = parseFloat(localStorage.getItem('nur_mushaf_zoom_v1') || '1');
-      if (!isNaN(saved) && saved >= 0.85 && saved <= 1.5) return Number(saved.toFixed(2));
-    } catch {
-      // ignore
-    }
-    return 1;
+  // Auto-fitted 15-line page typography state (zero scroll, zero clipping across all 604 pages & screens)
+  const [fittedLayout, setFittedLayout] = useState<{
+    fontSize: number;
+    lineHeight: number;
+    compactLevel: 0 | 1 | 2;
+  }>({
+    fontSize: 20,
+    lineHeight: 1.88,
+    compactLevel: 0
   });
-
-  const handleAdjustZoom = useCallback((delta: number | 'reset') => {
-    setMushafZoom((prev) => {
-      const next =
-        delta === 'reset'
-          ? 1
-          : Math.max(0.85, Math.min(1.5, Number((prev + delta).toFixed(2))));
-      try {
-        localStorage.setItem('nur_mushaf_zoom_v1', String(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, []);
+  const playingAudioModeRef = useRef<'ayah' | 'surah'>('ayah');
 
   // Free Tarteel Voice Recitation Training Mode (100% free, independent of normal Mushaf view & audio player)
   const [isTarteelMode, setIsTarteelMode] = useState<boolean>(false);
@@ -2257,7 +2605,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     }
   };
 
-  // Play single Ayah or Range of Ayahs
+  // Play single Ayah (if reciter has EveryAyah folder) or genuine Surah audio from reciter's own server (NEVER silently substitute Alafasy!)
   const handlePlayAyahAudio = (ayah: PageAyah, customReciter?: Reciter, keepRange = false) => {
     const reciterToUse = customReciter || selectedReciter;
     if (!keepRange) {
@@ -2275,12 +2623,23 @@ export const MushafView: React.FC<MushafViewProps> = ({
       return;
     }
 
-    // Guarantee playback ALWAYS starts from the exact selected Ayah itself (never full-surah 00:00)
-    const audioUrl = reciterToUse.everyAyahFolder
-      ? getReciterAyahOrSurahAudioUrl(reciterToUse, ayah.surah.number, ayah.numberInSurah)
-      : `https://everyayah.com/data/Alafasy_128kbps/${String(ayah.surah.number).padStart(3, '0')}${String(
-          ayah.numberInSurah
-        ).padStart(3, '0')}.mp3`;
+    const hasAyahAudio = Boolean(reciterToUse.everyAyahFolder);
+    let audioUrl = '';
+    if (hasAyahAudio) {
+      playingAudioModeRef.current = 'ayah';
+      audioUrl = getReciterAyahOrSurahAudioUrl(reciterToUse, ayah.surah.number, ayah.numberInSurah);
+    } else if (reciterToUse.server) {
+      playingAudioModeRef.current = 'surah';
+      setIsRangePlaying(false);
+      audioUrl = getSurahAudioUrl(reciterToUse.server, ayah.surah.number);
+      showToast(`تلاوة سورة ${ayah.surah.name} كاملة بصوت ${reciterToUse.name}`);
+    } else {
+      setIsPlayingAyahAudio(false);
+      setIsRangePlaying(false);
+      showToast('لا يتوفر تسجيل صوتي متاح لهذا القارئ حالياً');
+      return;
+    }
+
     setSelectedAyah(ayah);
     setPlayingAyahNumber(ayah.number);
     setIsPlayingAyahAudio(true);
@@ -2299,9 +2658,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
     unifiedAudioEngine.playTrack(
       {
-        id: `mushaf-ayah-${ayah.surah.number}-${ayah.numberInSurah}-${reciterToUse.id}`,
+        id: hasAyahAudio
+          ? `mushaf-ayah-${ayah.surah.number}-${ayah.numberInSurah}-${reciterToUse.id}`
+          : `mushaf-surah-${ayah.surah.number}-${reciterToUse.id}`,
         section: 'mushaf-ayah',
-        title: `${ayah.surah.name}: ${toArabicDigits(ayah.numberInSurah)}`,
+        title: hasAyahAudio
+          ? `${ayah.surah.name}: ${toArabicDigits(ayah.numberInSurah)}`
+          : `سورة ${ayah.surah.name} كاملة`,
         reciterName: reciterToUse.name,
         primaryUrl: audioUrl
       },
@@ -2323,6 +2686,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
   };
 
   const handleAyahAudioEnded = () => {
+    if (playingAudioModeRef.current === 'surah') {
+      setIsRangePlaying(false);
+      setIsPlayingAyahAudio(false);
+      return;
+    }
     if (isRangePlaying && playRangeQueueRef.current.length > 0) {
       const nextIndex = playRangeIndexRef.current + 1;
       if (nextIndex < playRangeQueueRef.current.length) {
@@ -2360,6 +2728,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
   const handleStartPlayUntil = () => {
     if (!selectedAyah || pageAyahs.length === 0) return;
+    if (!selectedReciter.everyAyahFolder) {
+      setIsPlayUntilOpen(false);
+      handlePlayAyahAudio(selectedAyah, selectedReciter, false);
+      return;
+    }
     const sameSurahAyahs = pageAyahs.filter(
       (a) =>
         a.surah.number === selectedAyah.surah.number &&
@@ -2489,6 +2862,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const pageBoxRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const pageContentRef = useRef<HTMLDivElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
   const touchLastX = useRef<number | null>(null);
@@ -2501,12 +2875,102 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const lastTouchTapTimeRef = useRef<number>(0);
   const activePointerIdRef = useRef<number | null>(null);
 
-  // Scroll back to top of page paper whenever page changes
-  useEffect(() => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
+  // Auto-fit all 15 lines + floral Surah headers cleanly inside the Tarjuman frame (zero scroll, zero clipping)
+  const runAutoFitMushafPage = useCallback(() => {
+    const container = scrollContainerRef.current;
+    const content = pageContentRef.current;
+    if (!container || !content) return;
+    if (pageAyahsPageNum !== currentPage || pageSurahGroups.length === 0) return;
+
+    const availHeight = container.clientHeight;
+    const availWidth = container.clientWidth;
+    if (availHeight < 120 || availWidth < 120) return;
+
+    const surahHeaderCount = pageSurahGroups.filter((g) => g.startsSurahHere).length;
+    const defaultCompact: 0 | 1 | 2 =
+      surahHeaderCount >= 3 ? 2 : surahHeaderCount === 2 ? 1 : 0;
+
+    const maxFont = currentPage <= 2 ? 30 : Math.min(28, Math.max(23.5, availWidth * 0.062));
+    const minFont = 10.5;
+
+    const computeLineHeight = (fs: number): number => {
+      if (currentPage <= 2) return 2.02;
+      if (surahHeaderCount >= 3) return fs >= 18 ? 1.78 : fs >= 15 ? 1.72 : 1.64;
+      if (fs >= 21) return 1.92;
+      if (fs >= 17) return 1.84;
+      if (fs >= 14) return 1.76;
+      return 1.68;
+    };
+
+    const applyMeasure = (fs: number) => {
+      const lh = computeLineHeight(fs);
+      content.style.setProperty('--mushaf-fs', `${fs.toFixed(2)}px`);
+      content.style.setProperty('--mushaf-basmalah-fs', `${Math.max(12, fs * 0.96).toFixed(2)}px`);
+      content.style.setProperty('--mushaf-lh', String(lh));
+      return lh;
+    };
+
+    const fitsContainer = (): boolean => {
+      return container.scrollHeight <= container.clientHeight + 1 && container.scrollWidth <= container.clientWidth + 1;
+    };
+
+    let lo = minFont;
+    let hi = maxFont;
+    let bestFs = minFont;
+    let bestLh = computeLineHeight(minFont);
+
+    for (let iter = 0; iter < 13; iter++) {
+      const mid = (lo + hi) / 2;
+      const lh = applyMeasure(mid);
+      if (fitsContainer()) {
+        bestFs = mid;
+        bestLh = lh;
+        lo = mid;
+      } else {
+        hi = mid;
+      }
     }
-  }, [currentPage]);
+
+    // Apply tiny safety margin (0.35px) so subpixel font hinting never triggers clipping
+    const safeFs = Math.max(minFont, Number((bestFs - 0.35).toFixed(2)));
+    const safeLh = applyMeasure(safeFs);
+    const nextCompact: 0 | 1 | 2 =
+      defaultCompact === 2 ? 2 : safeFs < 15.5 ? 2 : safeFs < 18.5 ? Math.max(defaultCompact, 1) as 0 | 1 | 2 : defaultCompact;
+
+    setFittedLayout((prev) => {
+      if (
+        Math.abs(prev.fontSize - safeFs) < 0.15 &&
+        Math.abs(prev.lineHeight - safeLh) < 0.02 &&
+        prev.compactLevel === nextCompact
+      ) {
+        return prev;
+      }
+      return { fontSize: safeFs, lineHeight: safeLh, compactLevel: nextCompact };
+    });
+  }, [currentPage, pageAyahsPageNum, pageSurahGroups]);
+
+  useLayoutEffect(() => {
+    runAutoFitMushafPage();
+  }, [runAutoFitMushafPage, isUthmaniFontReady, isControlsVisible, isTarteelMode]);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    let rafId = 0;
+    const scheduleFit = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => runAutoFitMushafPage());
+    };
+    const ro = new ResizeObserver(scheduleFit);
+    ro.observe(container);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(scheduleFit).catch(() => {});
+    }
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [runAutoFitMushafPage]);
 
   // Register a single non-passive touchmove listener on the Mushaf viewport so mobile browsers / Android WebViews
   // allow vertical scrolling inside zoomed pages while locking horizontal page-flip gestures smoothly!
@@ -2933,9 +3397,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       dir="rtl"
       data-preserve-dir="true"
       data-mushaf-root="true"
-      className={`fixed inset-0 z-30 flex flex-col justify-between overflow-hidden select-none transition-colors duration-200 ${
-        isDark ? 'bg-[#12110f] text-[#ece6d8]' : 'bg-[#fbf9f1] text-[#141210]'
-      }`}
+      className="fixed inset-0 z-30 flex flex-col justify-between overflow-hidden select-none transition-colors duration-200 bg-[#f6eedb] text-[#16110a]"
     >
       {/* Floating Feedback Toast */}
       {toastMessage && (
@@ -3064,41 +3526,6 @@ export const MushafView: React.FC<MushafViewProps> = ({
               <Search className={`w-4 h-4 ${isDark ? 'text-amber-300' : 'text-[#8b734b]'}`} />
               <span className="hidden sm:inline">بحث / صفحة</span>
             </button>
-
-            <div
-              className={`hidden sm:inline-flex items-center gap-0.5 px-1.5 py-1 rounded-xl border ${
-                isDark
-                  ? 'bg-white/5 border-white/10 text-amber-200'
-                  : 'bg-white/80 border-[#dfd1b2] text-[#4a381d]'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => handleAdjustZoom(-0.1)}
-                title="تصغير خط المصحف"
-                aria-label="تصغير خط المصحف"
-                className="p-1 rounded-lg hover:bg-amber-500/15 cursor-pointer"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleAdjustZoom('reset')}
-                title="إعادة حجم خط المصحف للافتراضي"
-                className="px-1 text-[11px] font-mono font-bold cursor-pointer"
-              >
-                {Math.round(mushafZoom * 100)}%
-              </button>
-              <button
-                type="button"
-                onClick={() => handleAdjustZoom(0.1)}
-                title="تكبير خط المصحف"
-                aria-label="تكبير خط المصحف"
-                className="p-1 rounded-lg hover:bg-amber-500/15 cursor-pointer"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-            </div>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -3159,69 +3586,55 @@ export const MushafView: React.FC<MushafViewProps> = ({
           WebkitUserSelect: 'none',
           userSelect: 'none'
         }}
-        className={`relative flex-1 min-h-0 w-full h-[100dvh] flex flex-col items-center justify-between overflow-hidden transition-all duration-300 ease-out pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] ${
-          isDark ? 'bg-[#12110f]' : 'bg-[#fbf9f1]'
-        } ${
+        className={`relative flex-1 min-h-0 w-full h-[100dvh] flex flex-col items-center justify-between overflow-hidden transition-all duration-300 ease-out pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] bg-[#f6eedb] text-[#16110a] ${
           isControlsVisible
-            ? 'pt-[calc(64px+env(safe-area-inset-top,0px))] pb-[calc(68px+env(safe-area-inset-bottom,0px))]'
-            : 'pt-[calc(env(safe-area-inset-top,0px)+4px)] pb-[calc(env(safe-area-inset-bottom,0px)+6px)]'
+            ? 'pt-[calc(62px+env(safe-area-inset-top,0px))] pb-[calc(66px+env(safe-area-inset-bottom,0px))]'
+            : 'pt-[calc(env(safe-area-inset-top,0px)+3px)] pb-[calc(env(safe-area-inset-bottom,0px)+4px)]'
         }`}
       >
-        {/* TOP HEADER OF EVERY MUSHAF PAGE (1..604 WITHOUT EXCEPTION) */}
+        {/* TOP CORNERS OF EVERY MUSHAF PAGE (Right: Surah Name | Center: (ف)(س) | Left: Juz Name) */}
         <div
           dir="rtl"
           data-no-dom-translate="true"
           data-no-page-tap="true"
-          className="relative w-full max-w-[568px] mx-auto px-3 sm:px-4 pt-1 pb-0.5 flex items-center justify-between gap-2 z-25 shrink-0"
+          className="relative w-full max-w-[600px] mx-auto px-3 sm:px-4 pt-1 pb-1 flex items-center justify-between gap-2 z-25 shrink-0"
         >
-          {/* جهة اليمين: اسم السورة ورقم ترتيبها */}
+          {/* الزاوية اليمنى العليا: اسم السورة */}
           <button
             type="button"
+            data-testid="mushaf-top-surah-corner"
             onClick={(e) => {
               e.stopPropagation();
               if (isControlsVisible) toggleControls(false);
               setIsSurahModalOpen(true);
             }}
-            title={`سورة ${currentSurahName} ${currentSurahNumber} — اضغط لفتح فهرس السور`}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[13px] sm:text-[14.5px] font-extrabold transition-colors cursor-pointer select-none ${
-              isDark
-                ? 'bg-[#1a1713]/90 border-[#b99b66]/35 text-[#e6cf9e] hover:border-[#d4b67d]'
-                : 'bg-[#f6efe0]/95 border-[#c8b282] text-[#4a381d] hover:border-[#9e814d]'
-            }`}
+            title={`سورة ${currentSurahName} — اضغط لفتح فهرس السور`}
+            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-[13.5px] sm:text-[15px] font-bold transition-colors cursor-pointer select-none bg-[#fffbf0] border-[#c8a355] text-[#453011] hover:border-[#9e7424]"
+            style={{ fontFamily: "'Amiri', 'Cairo', serif" }}
           >
             <span>سورة {currentSurahName}</span>
-            <span
-              dir="ltr"
-              data-no-dom-translate="true"
-              style={{
-                fontFamily: "'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif",
-                fontVariantNumeric: 'tabular-nums lining-nums'
-              }}
-              className="font-extrabold"
-            >
-              {currentSurahNumber}
-            </span>
           </button>
 
-          {/* المنتصف: دائرتا فضل السورة (ف) وسبب النزول (س) والحرفان في المركز تماماً */}
-          <div className="inline-flex items-center gap-2 shrink-0">
+          {/* المنتصف: دائرتا فضل السورة (ف) وسبب النزول (س) */}
+          <div className="inline-flex items-center gap-1.5 shrink-0">
             <OrnateSurahInfoCircle
               side="right"
-              isDark={isDark}
+              isDark={false}
               size="sm"
               onClick={() => openSurahScholarlyModal(currentSurahNumber, 'virtue')}
             />
             <OrnateSurahInfoCircle
               side="left"
-              isDark={isDark}
+              isDark={false}
               size="sm"
               onClick={() => openSurahScholarlyModal(currentSurahNumber, 'reason')}
             />
           </div>
 
-          {/* جهة اليسار: رقم الجزء */}
+          {/* الزاوية اليسرى العليا: اسم ورقم الجزء */}
           <button
             type="button"
+            data-testid="mushaf-top-juz-corner"
             onClick={(e) => {
               e.stopPropagation();
               if (isControlsVisible) toggleControls(false);
@@ -3229,113 +3642,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
               setIsJuzModalOpen(true);
             }}
             title={`${currentJuzVerbal} — اضغط لفتح فهرس الأجزاء الثلاثين`}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[13px] sm:text-[14.5px] font-extrabold transition-colors cursor-pointer select-none ${
-              isDark
-                ? 'bg-[#1a1713]/90 border-[#b99b66]/35 text-[#e6cf9e] hover:border-[#d4b67d]'
-                : 'bg-[#f6efe0]/95 border-[#c8b282] text-[#4a381d] hover:border-[#9e814d]'
-            }`}
+            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-[13.5px] sm:text-[15px] font-bold transition-colors cursor-pointer select-none bg-[#fffbf0] border-[#c8a355] text-[#453011] hover:border-[#9e7424]"
+            style={{ fontFamily: "'Amiri', 'Cairo', serif" }}
           >
             <span>{currentJuzVerbal}</span>
           </button>
         </div>
 
-        {/* COMPACT READING TOOLS STRIP: Search + Zoom (- / % / +) + Controls Toggle */}
-        <div
-          dir="rtl"
-          data-no-dom-translate="true"
-          data-no-page-tap="true"
-          className="relative w-full max-w-[568px] mx-auto px-3 sm:px-4 pb-1 flex items-center justify-between gap-2 z-25 shrink-0"
-        >
-          <button
-            type="button"
-            data-testid="mushaf-search-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (isControlsVisible) toggleControls(false);
-              setJumpModalTab('search');
-              setIsJumpModalOpen(true);
-            }}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11.5px] font-bold transition-colors cursor-pointer ${
-              isDark
-                ? 'bg-[#1a1713]/85 border-[#b99b66]/25 text-[#e6cf9e] hover:border-[#d4b67d]'
-                : 'bg-[#f6efe0]/90 border-[#d5c197] text-[#4a381d] hover:border-[#9e814d]'
-            }`}
-            title="البحث في آيات القرآن أو الانتقال إلى صفحة"
-          >
-            <Search className="w-3.5 h-3.5" />
-            <span>بحث في الآيات</span>
-          </button>
-
-          <div
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[11px] font-bold ${
-              isDark
-                ? 'bg-[#1a1713]/85 border-[#b99b66]/25 text-[#e6cf9e]'
-                : 'bg-[#f6efe0]/90 border-[#d5c197] text-[#4a381d]'
-            }`}
-          >
-            <button
-              type="button"
-              data-testid="mushaf-zoom-out"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleAdjustZoom(-0.1);
-              }}
-              disabled={mushafZoom <= 0.85}
-              className="p-1 rounded hover:bg-amber-500/15 disabled:opacity-35 cursor-pointer"
-              title="تصغير الخط"
-              aria-label="تصغير الخط"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              data-testid="mushaf-zoom-reset"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleAdjustZoom('reset');
-              }}
-              dir="ltr"
-              className="px-1 font-mono font-extrabold text-[11px] cursor-pointer"
-              title="إعادة التكبير إلى ١٠٠٪"
-            >
-              {Math.round(mushafZoom * 100)}%
-            </button>
-            <button
-              type="button"
-              data-testid="mushaf-zoom-in"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleAdjustZoom(0.1);
-              }}
-              disabled={mushafZoom >= 1.5}
-              className="p-1 rounded hover:bg-amber-500/15 disabled:opacity-35 cursor-pointer"
-              title="تكبير الخط"
-              aria-label="تكبير الخط"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleControls();
-            }}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11.5px] font-bold transition-colors cursor-pointer ${
-              isDark
-                ? 'bg-[#1a1713]/85 border-[#b99b66]/25 text-[#e6cf9e] hover:border-[#d4b67d]'
-                : 'bg-[#f6efe0]/90 border-[#d5c197] text-[#4a381d] hover:border-[#9e814d]'
-            }`}
-            title="القراء والفواصل والانتقال"
-          >
-            <Volume2 className="w-3.5 h-3.5" />
-            <span>{isControlsVisible ? 'إخفاء القوائم' : 'القراء والفواصل'}</span>
-          </button>
-        </div>
-
         {/* Hanging Colored Bookmark Ribbons at Top Edge (الأحمر، الأخضر، الأزرق) */}
-        <div className="absolute top-[calc(2.25rem+env(safe-area-inset-top,0px))] left-6 sm:left-12 z-25 flex items-start gap-1.5 pointer-events-none">
+        <div className="absolute top-[calc(2.35rem+env(safe-area-inset-top,0px))] left-6 sm:left-12 z-25 flex items-start gap-1.5 pointer-events-none">
           {hasRedRibbon && (
             <button
               type="button"
@@ -3381,10 +3696,12 @@ export const MushafView: React.FC<MushafViewProps> = ({
         </div>
 
         {/* =================================================================
-            ORNATE MUSHAF TEXT FRAME & VERBATIM TANZIL PAGE BODY:
-            - 100% pure verbatim Tanzil text — zero external page images
-            - Styled with local KFGQPC Uthmanic Script HAFS font + Arabic fallbacks
-            - Ornate double-gold Islamic border frame with corner rosettes
+            CLASSIC TARJUMAN ORNATE FRAME & WARM CREAM (#FFF9EC) VERBATIM TANZIL PAGE:
+            - Always warm light cream (#FFF9EC) with deep high-contrast dark ink (#16110A)
+              across ALL global app themes (even when the rest of the app is in dark mode)
+            - 100% pure verbatim Tanzil text — zero altered letters or diacritics
+            - Keeps KFGQPC Uthmanic Script HAFS font intact
+            - Auto-fitted 15-line layout: zero scrollbars, zero clipping across all 604 pages
            ================================================================= */}
         <div className="relative flex-1 min-h-0 w-full max-w-[600px] mx-auto px-2 sm:px-3 py-0.5 flex items-center justify-center overflow-hidden">
           <div
@@ -3401,30 +3718,21 @@ export const MushafView: React.FC<MushafViewProps> = ({
               }
               handlePageTapAtClientCoords(e.clientX, e.clientY, e.target as HTMLElement | null);
             }}
-            className={`relative w-full h-full mx-auto select-none cursor-pointer rounded-[20px] p-[5px] sm:p-[7px] transition-colors ${
-              isDark
-                ? 'bg-[#191612] border-2 border-[#b99b66]/65 shadow-[0_10px_30px_rgba(0,0,0,0.45)]'
-                : 'bg-[#f7f0dc] border-2 border-[#b3945b]/80 shadow-[0_10px_28px_rgba(122,95,43,0.12)]'
-            }`}
+            className="relative w-full h-full mx-auto select-none cursor-pointer rounded-[18px] p-[5px] sm:p-[6px] transition-colors bg-[#f3e6c8] border-2 border-[#b58932]/85 shadow-[0_10px_28px_rgba(122,90,34,0.14)]"
           >
-            {/* Inner double hairline ornate gold frame + corner geometric rosettes */}
+            {/* Inner double-hairline Tarjuman gold frame on warm light cream (#FFF9EC) paper */}
             <div
-              className={`relative w-full h-full rounded-[14px] border overflow-hidden flex flex-col ${
-                isDark
-                  ? 'bg-[#13110e] border-[#b99b66]/35'
-                  : 'bg-[#fcf9ef] border-[#cbb27c]'
-              }`}
+              data-mushaf-paper="true"
+              className="relative w-full h-full rounded-[13px] border overflow-hidden flex flex-col bg-[#fff9ec] border-[#c8a355] shadow-[inset_0_0_0_2px_rgba(181,137,50,0.14)]"
             >
-              {/* Ornate 4 Corner Geometric Flourishes */}
+              {/* Original Tarjuman Ornate 4-Corner Geometric & Floral Flourishes */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 36 36"
                 fill="none"
-                className={`pointer-events-none absolute top-1.5 right-1.5 w-6 h-6 sm:w-7 sm:h-7 z-20 ${
-                  isDark ? 'text-[#c2a46d]/65' : 'text-[#b3945b]/75'
-                }`}
+                className="pointer-events-none absolute top-1.5 right-1.5 w-6 h-6 sm:w-7 sm:h-7 z-20 text-[#b58932]/85"
               >
-                <path d="M33 3 H14 C9 3 5 7 3 13 V33" stroke="currentColor" strokeWidth="1.35" />
+                <path d="M33 3 H14 C9 3 5 7 3 13 V33" stroke="currentColor" strokeWidth="1.4" />
                 <circle cx="25" cy="9" r="2.2" stroke="currentColor" strokeWidth="1.1" />
                 <path d="M18 6 L20.5 8.5 L18 11 L15.5 8.5 Z" fill="currentColor" />
               </svg>
@@ -3432,11 +3740,9 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 aria-hidden="true"
                 viewBox="0 0 36 36"
                 fill="none"
-                className={`pointer-events-none absolute top-1.5 left-1.5 w-6 h-6 sm:w-7 sm:h-7 z-20 scale-x-[-1] ${
-                  isDark ? 'text-[#c2a46d]/65' : 'text-[#b3945b]/75'
-                }`}
+                className="pointer-events-none absolute top-1.5 left-1.5 w-6 h-6 sm:w-7 sm:h-7 z-20 scale-x-[-1] text-[#b58932]/85"
               >
-                <path d="M33 3 H14 C9 3 5 7 3 13 V33" stroke="currentColor" strokeWidth="1.35" />
+                <path d="M33 3 H14 C9 3 5 7 3 13 V33" stroke="currentColor" strokeWidth="1.4" />
                 <circle cx="25" cy="9" r="2.2" stroke="currentColor" strokeWidth="1.1" />
                 <path d="M18 6 L20.5 8.5 L18 11 L15.5 8.5 Z" fill="currentColor" />
               </svg>
@@ -3444,11 +3750,9 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 aria-hidden="true"
                 viewBox="0 0 36 36"
                 fill="none"
-                className={`pointer-events-none absolute bottom-1.5 right-1.5 w-6 h-6 sm:w-7 sm:h-7 z-20 scale-y-[-1] ${
-                  isDark ? 'text-[#c2a46d]/65' : 'text-[#b3945b]/75'
-                }`}
+                className="pointer-events-none absolute bottom-1.5 right-1.5 w-6 h-6 sm:w-7 sm:h-7 z-20 scale-y-[-1] text-[#b58932]/85"
               >
-                <path d="M33 3 H14 C9 3 5 7 3 13 V33" stroke="currentColor" strokeWidth="1.35" />
+                <path d="M33 3 H14 C9 3 5 7 3 13 V33" stroke="currentColor" strokeWidth="1.4" />
                 <circle cx="25" cy="9" r="2.2" stroke="currentColor" strokeWidth="1.1" />
                 <path d="M18 6 L20.5 8.5 L18 11 L15.5 8.5 Z" fill="currentColor" />
               </svg>
@@ -3456,11 +3760,9 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 aria-hidden="true"
                 viewBox="0 0 36 36"
                 fill="none"
-                className={`pointer-events-none absolute bottom-1.5 left-1.5 w-6 h-6 sm:w-7 sm:h-7 z-20 scale-[-1] ${
-                  isDark ? 'text-[#c2a46d]/65' : 'text-[#b3945b]/75'
-                }`}
+                className="pointer-events-none absolute bottom-1.5 left-1.5 w-6 h-6 sm:w-7 sm:h-7 z-20 scale-[-1] text-[#b58932]/85"
               >
-                <path d="M33 3 H14 C9 3 5 7 3 13 V33" stroke="currentColor" strokeWidth="1.35" />
+                <path d="M33 3 H14 C9 3 5 7 3 13 V33" stroke="currentColor" strokeWidth="1.4" />
                 <circle cx="25" cy="9" r="2.2" stroke="currentColor" strokeWidth="1.1" />
                 <path d="M18 6 L20.5 8.5 L18 11 L15.5 8.5 Z" fill="currentColor" />
               </svg>
@@ -3471,26 +3773,37 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   currentPage={currentPage}
                   pageAyahs={pageAyahsPageNum === currentPage ? pageAyahs : []}
                   isLoadingPage={pageAyahsPageNum !== currentPage || pageAyahs.length === 0}
-                  isDark={isDark}
+                  isDark={false}
                   onExit={() => setIsTarteelMode(false)}
                   onGoToPage={(targetPage) => goToPage(targetPage)}
                 />
               )}
 
-              {/* Scrollable Verbatim Tanzil Text Canvas */}
+              {/* Zero-Scroll Auto-Fitted 15-Line Verbatim Tanzil Text Canvas */}
               {!isTarteelMode && (
                 <div
                   ref={scrollContainerRef}
                   dir="rtl"
-                  data-quran-preserve="true"
                   data-mushaf-text-canvas="true"
-                  className="relative flex-1 min-h-0 overflow-y-auto px-4 sm:px-7 py-4 sm:py-6 flex flex-col justify-between gap-3"
+                  className="relative flex-1 min-h-0 overflow-hidden px-4 sm:px-6 py-3 sm:py-4 flex flex-col justify-center text-[#16110a]"
                 >
                   {pageAyahsPageNum === currentPage && pageSurahGroups.length > 0 ? (
                     <div
-                      className={`w-full my-auto space-y-3.5 ${
-                        currentPage === 1 || currentPage === 2 ? 'max-w-[460px] mx-auto' : ''
-                      }`}
+                      ref={pageContentRef}
+                      style={
+                        {
+                          '--mushaf-fs': `${fittedLayout.fontSize}px`,
+                          '--mushaf-basmalah-fs': `${Math.max(12, fittedLayout.fontSize * 0.96)}px`,
+                          '--mushaf-lh': String(fittedLayout.lineHeight)
+                        } as React.CSSProperties
+                      }
+                      className={`w-full ${
+                        fittedLayout.compactLevel === 2
+                          ? 'space-y-1.5'
+                          : fittedLayout.compactLevel === 1
+                          ? 'space-y-2'
+                          : 'space-y-2.5'
+                      } ${currentPage === 1 || currentPage === 2 ? 'max-w-[460px] mx-auto' : ''}`}
                     >
                       {pageSurahGroups.map((group) => {
                         const firstAyahSplit = group.startsSurahHere
@@ -3500,72 +3813,63 @@ export const MushafView: React.FC<MushafViewProps> = ({
                               group.ayahs[0].text
                             )
                           : null;
-                        const isCenteredShortPage =
-                          currentPage <= 2 || (currentPage >= 597 && pageAyahs.length <= 16);
+                        const isCenteredShortPage = currentPage <= 2;
 
                         return (
                           <div
                             key={`surah-block-${currentPage}-${group.surahNumber}-${group.ayahs[0].numberInSurah}`}
-                            className="space-y-2.5"
+                            className={
+                              fittedLayout.compactLevel === 2
+                                ? 'space-y-1'
+                                : fittedLayout.compactLevel === 1
+                                ? 'space-y-1.5'
+                                : 'space-y-2'
+                            }
                           >
-                            {/* Ornate Surah Header Banner with (ف) & (س) Circles */}
+                            {/* Classic Ornate Floral Surah Header Band (Always warm gold/emerald-sage on cream) */}
                             {group.startsSurahHere && (
-                              <div
-                                data-surah-banner={group.surahNumber}
-                                className={`relative mx-auto w-full rounded-xl border px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 shadow-2xs ${
-                                  isDark
-                                    ? 'bg-[#201b14] border-[#b99b66]/65 text-[#f0dca8]'
-                                    : 'bg-[#f4ebd3] border-[#b3945b] text-[#3d2d14]'
-                                }`}
-                              >
-                                <OrnateSurahInfoCircle
-                                  side="right"
-                                  isDark={isDark}
-                                  size="sm"
-                                  onClick={() => openSurahScholarlyModal(group.surahNumber, 'virtue')}
-                                />
-                                <div className="flex-1 text-center font-mushaf-uthmani font-bold text-[18px] sm:text-[21px] tracking-normal leading-snug">
-                                  سُورَةُ {group.surahName}
-                                </div>
-                                <OrnateSurahInfoCircle
-                                  side="left"
-                                  isDark={isDark}
-                                  size="sm"
-                                  onClick={() => openSurahScholarlyModal(group.surahNumber, 'reason')}
-                                />
-                              </div>
+                              <SurahFloralHeaderBand
+                                surahNumber={group.surahNumber}
+                                surahName={group.surahName}
+                                isDark={false}
+                                compactLevel={fittedLayout.compactLevel}
+                                onOpenVirtue={() =>
+                                  openSurahScholarlyModal(group.surahNumber, 'virtue')
+                                }
+                                onOpenReason={() =>
+                                  openSurahScholarlyModal(group.surahNumber, 'reason')
+                                }
+                              />
                             )}
 
                             {/* Verbatim Tanzil Basmalah Line (skipped automatically for Surah 1:1 & Surah 9) */}
                             {firstAyahSplit?.basmalahText && (
                               <div
+                                data-quran-preserve="true"
                                 data-tanzil-verbatim="true"
                                 data-kfgqpc-ready={isUthmaniFontReady ? 'true' : 'false'}
-                                className={`text-center py-0.5 leading-relaxed font-mushaf-uthmani ${
-                                  isDark ? 'text-[#f2ead8]' : 'text-[#1c1710]'
-                                }`}
+                                className="text-center leading-snug font-mushaf-uthmani text-[#1b140b]"
                                 style={{
                                   fontFamily: MUSHAF_KFGQPC_FONT_STACK,
-                                  fontSize: `calc(clamp(19px, 3.1vw, 25px) * ${mushafZoom})`
+                                  fontSize: 'var(--mushaf-basmalah-fs, 19px)'
                                 }}
                               >
-                                {firstAyahSplit.basmalahText}
+                                {renderMushafDisplayText(firstAyahSplit.basmalahText)}
                               </div>
                             )}
 
-                            {/* Continuous RTL Ayah Flow with Direct Click/Tap & Exact Highlighting */}
+                            {/* Continuous RTL Ayah Flow with Anchored Start Markers, Gold End Medallions & Direct Click/Tap Highlighting */}
                             <div
+                              data-quran-preserve="true"
                               data-kfgqpc-ready={isUthmaniFontReady ? 'true' : 'false'}
                               className={`${
                                 isCenteredShortPage ? 'text-center' : 'text-justify'
-                              } font-mushaf-uthmani ${
-                                isDark ? 'text-[#f1eadc]' : 'text-[#17130d]'
-                              }`}
+                              } font-mushaf-uthmani text-[#16110a]`}
                               style={{
                                 fontFamily: MUSHAF_KFGQPC_FONT_STACK,
-                                fontSize: `calc(clamp(19.5px, 3.2vw, 26px) * ${mushafZoom})`,
-                                lineHeight: 2.05,
-                                textAlignLast: isCenteredShortPage ? 'center' : 'center'
+                                fontSize: 'var(--mushaf-fs, 20px)',
+                                lineHeight: 'var(--mushaf-lh, 1.88)',
+                                textAlignLast: 'center'
                               }}
                             >
                               {group.ayahs.map((ayah, idx) => {
@@ -3577,6 +3881,20 @@ export const MushafView: React.FC<MushafViewProps> = ({
                                     ? firstAyahSplit.ayahText
                                     : ayah.text;
 
+                                // Anchor start marker to the first word and end medallion to the last word so neither wraps onto an orphan line
+                                const trimmed = renderedAyahText.trim();
+                                const firstSpace = trimmed.indexOf(' ');
+                                const lastSpace = trimmed.lastIndexOf(' ');
+                                const isSingleWord = firstSpace === -1;
+                                const firstWord = isSingleWord ? trimmed : trimmed.slice(0, firstSpace);
+                                const middleSegment =
+                                  !isSingleWord && lastSpace > firstSpace
+                                    ? trimmed.slice(firstSpace, lastSpace + 1)
+                                    : !isSingleWord
+                                    ? ' '
+                                    : '';
+                                const lastWord = isSingleWord ? '' : trimmed.slice(lastSpace + 1);
+
                                 return (
                                   <React.Fragment key={verseKey}>
                                     <span
@@ -3585,14 +3903,51 @@ export const MushafView: React.FC<MushafViewProps> = ({
                                       data-ayah={ayah.numberInSurah}
                                       className={`inline transition-colors duration-150 ${
                                         isActive
-                                          ? isDark
-                                            ? 'ayah-highlight-active bg-[#d6b462]/25 ring-1 ring-[#d6b462]/45'
-                                            : 'ayah-highlight-active'
+                                          ? 'ayah-highlight-active'
                                           : 'hover:bg-[#c4ae78]/15 rounded-[6px]'
                                       }`}
                                     >
-                                      <span data-tanzil-verbatim="true">{renderedAyahText}</span>
-                                      <UthmaniAyahMedallion ayahNumber={ayah.numberInSurah} />
+                                      {isSingleWord ? (
+                                        <span className="whitespace-nowrap inline">
+                                          <AyahStartMarker
+                                            ayahNumber={ayah.numberInSurah}
+                                            isDark={false}
+                                          />
+                                          <span data-tanzil-verbatim="true">
+                                            {renderMushafDisplayText(firstWord)}
+                                          </span>
+                                          <UthmaniAyahMedallion
+                                            ayahNumber={ayah.numberInSurah}
+                                            isDark={false}
+                                            fluid
+                                          />
+                                        </span>
+                                      ) : (
+                                        <>
+                                          <span className="whitespace-nowrap inline">
+                                            <AyahStartMarker
+                                              ayahNumber={ayah.numberInSurah}
+                                              isDark={false}
+                                            />
+                                            <span data-tanzil-verbatim="true">
+                                              {renderMushafDisplayText(firstWord)}
+                                            </span>
+                                          </span>
+                                          <span data-tanzil-verbatim="true">
+                                            {renderMushafDisplayText(middleSegment)}
+                                          </span>
+                                          <span className="whitespace-nowrap inline">
+                                            <span data-tanzil-verbatim="true">
+                                              {renderMushafDisplayText(lastWord)}
+                                            </span>
+                                            <UthmaniAyahMedallion
+                                              ayahNumber={ayah.numberInSurah}
+                                              isDark={false}
+                                              fluid
+                                            />
+                                          </span>
+                                        </>
+                                      )}
                                     </span>{' '}
                                   </React.Fragment>
                                 );
@@ -3608,9 +3963,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                       {Array.from({ length: 12 }, (_, idx) => (
                         <div
                           key={`skel-${idx}`}
-                          className={`h-4 rounded-full animate-pulse ${
-                            isDark ? 'bg-[#2a251d]' : 'bg-[#ece3cf]'
-                          }`}
+                          className="h-4 rounded-full animate-pulse bg-[#ece3cf]"
                           style={{ width: idx === 0 || idx === 11 ? '68%' : '96%' }}
                         />
                       ))}
@@ -3624,16 +3977,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
         {/* =================================================================
             DEDICATED BOTTOM FOOTER ROW (OUTSIDE THE 15 VERSE LINES):
-            1. Center: Page Number inside its single ornate Islamic frame (٥٠٥)
-            2. Left beside it (matching Screenshot_٢٠٢٦١١١٤_١٧١٠١٧_Ayah.jpg):
-               Independent, compact, clearly bordered Hizb & Quarter frame (e.g. ١/٤ الحزب ٥١)
-               with crisp readable numbers and ZERO overlap with any verse letter, diacritic, or ayah number!
+            1. Center: Page Number inside classic double-ring golden oval frame
+            2. Left beside it: Independent Hizb & Quarter badge
+            3. Right beside it: Back arrow + Free Tarteel Voice Recitation button
            ================================================================= */}
         <div
           data-no-page-tap="true"
-          className="relative w-full max-w-[568px] mx-auto pt-1 pb-2 flex items-center justify-center px-4 z-20 shrink-0"
+          className="relative w-full max-w-[600px] mx-auto pt-1 pb-2 flex items-center justify-center px-4 z-20 shrink-0"
         >
-          {/* Back Arrow + Free Tarteel Voice Recitation Training Button (Bottom-Right beside Page Number, never covering ayahs) */}
+          {/* Back Arrow + Free Tarteel Voice Recitation Training Button */}
           <div className="absolute right-2.5 sm:right-5 flex items-center gap-1.5">
             <button
               type="button"
@@ -3651,11 +4003,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
               }}
               title="رجوع للقائمة السابقة"
               aria-label="رجوع للقائمة السابقة"
-              className={`relative w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-full border flex items-center justify-center transition-all cursor-pointer select-none active:scale-95 after:content-[''] after:absolute after:-inset-1.5 ${
-                isDark
-                  ? 'bg-[#1c1914] border-[#b99b66] text-[#e6cf9e] hover:border-[#d8bc86] shadow-[inset_0_0_0_1.5px_rgba(185,155,102,0.28)]'
-                  : 'bg-[#f6efe0] border-[#b39868] text-[#4a381d] hover:border-[#8c734b] shadow-[inset_0_0_0_1.5px_rgba(179,152,104,0.32)]'
-              }`}
+              className="relative w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-full border flex items-center justify-center transition-all cursor-pointer select-none active:scale-95 after:content-[''] after:absolute after:-inset-1.5 bg-[#fffbf0] border-[#b58932] text-[#4a3412] hover:border-[#8c651c] shadow-[inset_0_0_0_1.5px_rgba(181,137,50,0.24)]"
             >
               <ArrowRight className="w-4 h-4" />
             </button>
@@ -3686,9 +4034,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
               className={`relative w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-full border flex items-center justify-center transition-all cursor-pointer select-none after:content-[''] after:absolute after:-inset-1.5 ${
                 isTarteelMode
                   ? 'bg-emerald-600 border-emerald-400 text-white shadow-md ring-4 ring-emerald-500/25'
-                  : isDark
-                  ? 'bg-[#1c1914] border-[#b99b66] text-[#e6cf9e] hover:border-[#d8bc86] shadow-[inset_0_0_0_1.5px_rgba(185,155,102,0.28)]'
-                  : 'bg-[#f6efe0] border-[#b39868] text-[#4a381d] hover:border-[#8c734b] shadow-[inset_0_0_0_1.5px_rgba(179,152,104,0.32)]'
+                  : 'bg-[#fffbf0] border-[#b58932] text-[#4a3412] hover:border-[#8c651c] shadow-[inset_0_0_0_1.5px_rgba(181,137,50,0.24)]'
               }`}
             >
               {isTarteelMode ? (
@@ -3699,10 +4045,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
             </button>
           </div>
 
-          {/* Centered Page Number Frame (منتصف أسفل صفحة المصحف تماماً — 1..604 Western Arabic Numerals) */}
+          {/* Centered Classic Oval Page Number Frame */}
           <MushafPageNumberBadge
             page={currentPage}
-            isDark={isDark}
+            isDark={false}
             onClick={(e) => {
               e.stopPropagation();
               if (isControlsVisible) toggleControls(false);
@@ -3711,7 +4057,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
             }}
           />
 
-          {/* Independent, Compact, Clearly Bordered Hizb & Quarter Badge (ترقيم الحزب بالأرقام الإنجليزية الواضحة 1, 2, 3, 4 ... 60) */}
+          {/* Independent, Compact, Clearly Bordered Hizb & Quarter Badge */}
           <button
             type="button"
             onClick={(e) => {
@@ -3751,40 +4097,25 @@ export const MushafView: React.FC<MushafViewProps> = ({
             title={`${currentHizbQuarterDisplay.fullLabel} — اضغط للانتقال إلى بداية الحزب أو فتح فهرس الأحزاب`}
             aria-label={currentHizbQuarterDisplay.fullLabel}
           >
-            {/* Neat double-bordered Islamic frame separating the Hizb & Quarter marker clearly */}
-            <span
-              className={`absolute inset-0 rounded-full border transition-colors ${
-                isDark
-                  ? 'bg-[#1c1914] border-[#b99b66] group-hover:border-[#d8bc86] shadow-[inset_0_0_0_1.5px_rgba(185,155,102,0.28)]'
-                  : 'bg-[#f6efe0] border-[#b39868] group-hover:border-[#8c734b] shadow-[inset_0_0_0_1.5px_rgba(179,152,104,0.32)]'
-              }`}
-            />
+            <span className="absolute inset-0 rounded-full border transition-colors bg-[#fffbf0] border-[#b58932] group-hover:border-[#8c651c] shadow-[inset_0_0_0_1.5px_rgba(181,137,50,0.24)]" />
             <span
               style={{
                 fontFamily: "'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif",
                 fontVariantNumeric: 'tabular-nums lining-nums',
                 fontFeatureSettings: '"calt" 0, "liga" 0, "clig" 0'
               }}
-              className={`relative z-10 flex items-center gap-1.5 text-[13px] sm:text-[14px] font-bold leading-none whitespace-nowrap ${
-                isDark ? 'text-[#f0e4ca]' : 'text-[#3d311f]'
-              }`}
+              className="relative z-10 flex items-center gap-1.5 text-[13px] sm:text-[14px] font-bold leading-none whitespace-nowrap text-[#3c2a0f]"
             >
               {currentHizbQuarterDisplay.quarterFraction && (
                 <>
                   <span
                     dir="ltr"
                     data-no-dom-translate="true"
-                    className={`font-extrabold ${
-                      isDark ? 'text-[#e5c888]' : 'text-[#6e5225]'
-                    }`}
+                    className="font-extrabold text-[#6e5225]"
                   >
                     {currentHizbQuarterDisplay.quarterFraction}
                   </span>
-                  <span
-                    className={`w-[1px] h-3.5 ${
-                      isDark ? 'bg-[#b99b66]/45' : 'bg-[#b39868]/55'
-                    }`}
-                  />
+                  <span className="w-[1px] h-3.5 bg-[#b58932]/50" />
                 </>
               )}
               <span className="inline-flex items-center gap-1">

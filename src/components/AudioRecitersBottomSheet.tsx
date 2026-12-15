@@ -106,7 +106,7 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
                 </span>
               </div>
               <p className="text-[11px] text-stone-600 dark:text-neutral-400 mt-0.5">
-                {selectedReciter.riwayahName || 'رواية حفص عن عاصم'}
+                {selectedReciter.riwayahName || 'رواية حفص عن عاصم'} · {selectedReciter.everyAyahFolder ? 'تلاوة آية بآية' : 'تلاوة السورة كاملة'}
               </p>
             </div>
           </div>
@@ -203,10 +203,14 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-stone-600 dark:text-neutral-400 mt-0.5 flex items-center gap-2">
+                    <p className="text-[11px] text-stone-600 dark:text-neutral-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
                       <span>{reciter.riwayahName || 'حفص عن عاصم'}</span>
                       <span>·</span>
                       <span className="opacity-75">{reciter.country}</span>
+                      <span>·</span>
+                      <span className={reciter.everyAyahFolder ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'opacity-75'}>
+                        {reciter.everyAyahFolder ? 'آية بآية' : 'سورة كاملة'}
+                      </span>
                     </p>
                   </div>
                 </div>

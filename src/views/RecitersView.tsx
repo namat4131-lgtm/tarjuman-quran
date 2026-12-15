@@ -199,17 +199,30 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
     return map;
   }, [cachedSurahs]);
 
-  const resolveEveryAyahFolderForReciter = (reciterName: string): string => {
-    const clean = reciterName.replace(/[أإآ]/g, 'ا').trim();
-    const matched = RECITERS_LIST.find(
-      (r) => r.everyAyahFolder && clean.includes(r.name.replace(/[أإآ]/g, 'ا').split(' ')[0])
-    );
-    return matched?.everyAyahFolder || 'Alafasy_128kbps';
+  const resolveEveryAyahFolderForReciter = (reciterName: string): string | null => {
+    const normalizeAr = (s: string) =>
+      s
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const clean = normalizeAr(reciterName);
+    if (!clean) return null;
+    const matched = RECITERS_LIST.find((r) => {
+      if (!r.everyAyahFolder) return false;
+      const candidate = normalizeAr(r.name);
+      return candidate === clean || (candidate.length >= 6 && (clean.includes(candidate) || candidate.includes(clean)));
+    });
+    return matched?.everyAyahFolder || null;
   };
 
-  const playReciterFromSelectedAyah = (surah: SurahMeta, startAyah: number, reciterLabel: string) => {
+  const playReciterFromSelectedAyah = (surah: SurahMeta, startAyah: number, reciterLabel: string): boolean => {
     const safeStart = Math.max(1, Math.min(surah.numberOfAyahs || 1, Math.floor(startAyah || 1)));
     const folder = resolveEveryAyahFolderForReciter(reciterLabel);
+    if (!folder) return false;
     const playStep = (ayahNum: number) => {
       const s = String(surah.number).padStart(3, '0');
       const a = String(ayahNum).padStart(3, '0');
@@ -247,6 +260,7 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
       );
     };
     playStep(safeStart);
+    return true;
   };
 
   const handleDeleteDownload = async (id: string) => {
@@ -380,9 +394,11 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
     const displayReciterLabel = `${selectedReciter.name} (${selectedMushaf.shortRiwayah})`;
 
     if (opts?.startAyah && opts.startAyah > 1) {
-      playReciterFromSelectedAyah(surah, opts.startAyah, displayReciterLabel);
-      setPlaybackChoiceSurah(null);
-      return;
+      const startedAyahMode = playReciterFromSelectedAyah(surah, opts.startAyah, displayReciterLabel);
+      if (startedAyahMode) {
+        setPlaybackChoiceSurah(null);
+        return;
+      }
     }
 
     const remoteUrl = getSurahAudioUrl(selectedMushaf.server, surah.number);
@@ -1804,39 +1820,41 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
                 </button>
               </div>
 
-              {/* Optional Start From Specific Ayah */}
-              <div
-                className={`p-3 rounded-2xl border space-y-2 ${
-                  isLight ? 'bg-stone-50 border-stone-200' : 'bg-black/30 border-white/10'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                  <label htmlFor="reciter-start-ayah-input">البدء من آية محددة (اختياري):</label>
-                  <span className="opacity-75">1 — {playbackChoiceSurah.numberOfAyahs}</span>
+              {/* Optional Start From Specific Ayah (only when authentic per-ayah recordings exist for this reciter) */}
+              {resolveEveryAyahFolderForReciter(selectedReciter.name) && (
+                <div
+                  className={`p-3 rounded-2xl border space-y-2 ${
+                    isLight ? 'bg-stone-50 border-stone-200' : 'bg-black/30 border-white/10'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                    <label htmlFor="reciter-start-ayah-input">البدء من آية محددة (اختياري):</label>
+                    <span className="opacity-75">1 — {playbackChoiceSurah.numberOfAyahs}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="reciter-start-ayah-input"
+                      type="number"
+                      min={1}
+                      max={playbackChoiceSurah.numberOfAyahs}
+                      value={choiceStartAyah}
+                      onChange={(e) =>
+                        setChoiceStartAyah(
+                          Math.max(1, Math.min(playbackChoiceSurah.numberOfAyahs, Number(e.target.value) || 1))
+                        )
+                      }
+                      className={`w-24 px-3 py-1.5 rounded-xl border text-sm font-bold text-center ${
+                        isLight ? 'bg-white border-amber-300 text-stone-900' : 'bg-neutral-900 border-amber-500/30 text-amber-100'
+                      }`}
+                    />
+                    <span className="text-[11px] opacity-80">
+                      {choiceStartAyah > 1
+                        ? `ستبدأ التلاوة مباشرة من الآية رقم ${choiceStartAyah} وتستمر تتابعياً.`
+                        : 'اتركها 1 لتشغيل السورة كاملة، أو اختر رقم الآية للبدء منها.'}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    id="reciter-start-ayah-input"
-                    type="number"
-                    min={1}
-                    max={playbackChoiceSurah.numberOfAyahs}
-                    value={choiceStartAyah}
-                    onChange={(e) =>
-                      setChoiceStartAyah(
-                        Math.max(1, Math.min(playbackChoiceSurah.numberOfAyahs, Number(e.target.value) || 1))
-                      )
-                    }
-                    className={`w-24 px-3 py-1.5 rounded-xl border text-sm font-bold text-center ${
-                      isLight ? 'bg-white border-amber-300 text-stone-900' : 'bg-neutral-900 border-amber-500/30 text-amber-100'
-                    }`}
-                  />
-                  <span className="text-[11px] opacity-80">
-                    {choiceStartAyah > 1
-                      ? `ستبدأ التلاوة مباشرة من الآية رقم ${choiceStartAyah} وتستمر تتابعياً.`
-                      : 'اتركها 1 لتشغيل السورة كاملة، أو اختر رقم الآية للبدء منها.'}
-                  </span>
-                </div>
-              </div>
+              )}
 
               {/* Option A: Online Stream without Download */}
               <button

@@ -356,7 +356,14 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
   const playFromSelectedAyah = (surah: SurahMeta, startAyahNum: number) => {
     const safeStart = Math.max(1, Math.min(surah.numberOfAyahs || 1, startAyahNum));
-    const folder = selectedReciter.everyAyahFolder || 'Alafasy_128kbps';
+    const folder = selectedReciter.everyAyahFolder;
+    if (!folder) {
+      if (selectedReciter.server) {
+        const audioUrl = getSurahAudioUrl(selectedReciter.server, surah.number);
+        onPlaySurahAudio(surah.number, surah.name, selectedReciter.name, audioUrl);
+      }
+      return;
+    }
 
     const playStep = (ayahNum: number) => {
       const s = String(surah.number).padStart(3, '0');
