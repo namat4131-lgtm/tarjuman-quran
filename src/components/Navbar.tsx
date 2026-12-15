@@ -32,7 +32,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   selectedCity,
   onOpenCitySelector,
   isPlayingAudio,
-  theme,
+  theme = 'light',
   onToggleTheme,
   onOpenThemesModal,
   language,

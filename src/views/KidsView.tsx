@@ -178,7 +178,7 @@ interface KidsQuizProgressState {
   lastScore: { correct: number; total: number; date: string } | null;
 }
 
-export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'dark' }) => {
+export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'light' }) => {
   const isLight = theme === 'light';
   const [subScreen, setSubScreen] = useState<KidsSubScreen>('encyclopedia');
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);

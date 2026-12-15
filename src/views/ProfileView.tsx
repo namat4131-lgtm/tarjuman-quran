@@ -74,7 +74,7 @@ interface ProfileViewProps {
 export const ProfileView: React.FC<ProfileViewProps> = ({
   initialSection = 'profile',
   setCurrentView,
-  theme = 'dark',
+  theme = 'light',
   onToggleTheme,
   appColorTheme = 'gold',
   previewColorTheme = null,

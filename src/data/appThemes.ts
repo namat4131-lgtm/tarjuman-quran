@@ -762,9 +762,10 @@ export function loadSavedThemeMode(userId?: string | null): Theme {
 
 export function saveThemeMode(mode: Theme, userId?: string | null): void {
   try {
-    localStorage.setItem(GLOBAL_THEME_MODE_KEY, mode);
     if (userId) {
       localStorage.setItem(userScopedKey(GLOBAL_THEME_MODE_KEY, userId), mode);
+    } else {
+      localStorage.setItem(GLOBAL_THEME_MODE_KEY, mode);
     }
   } catch {
     // ignore storage errors
@@ -787,9 +788,10 @@ export function loadSavedAppColorTheme(userId?: string | null): AppColorThemeId 
 
 export function saveAppColorTheme(id: AppColorThemeId, userId?: string | null): void {
   try {
-    localStorage.setItem(GLOBAL_COLOR_THEME_KEY, id);
     if (userId) {
       localStorage.setItem(userScopedKey(GLOBAL_COLOR_THEME_KEY, userId), id);
+    } else {
+      localStorage.setItem(GLOBAL_COLOR_THEME_KEY, id);
     }
   } catch {
     // ignore
@@ -852,4 +854,13 @@ export function applyAppThemeToDocument(
       root.style.setProperty(`--color-amber-${shade}`, tokens.accentScale[shade]);
     }
   );
+
+  if (document.body) {
+    document.body.style.backgroundColor = tokens.bgPrimary;
+    document.body.style.color = tokens.textPrimary;
+  }
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', tokens.bgPrimary);
+  }
 }

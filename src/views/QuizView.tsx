@@ -92,7 +92,7 @@ function trimOuterSpaces(input: string | null | undefined): string {
   return String(input ?? '').replace(/^\s+|\s+$/g, '');
 }
 
-export const QuizView: React.FC<QuizViewProps> = ({ theme = 'dark', onBack }) => {
+export const QuizView: React.FC<QuizViewProps> = ({ theme = 'light', onBack }) => {
   const isLight = theme === 'light';
 
   // Player Name & Independent User ID with direct DOM refs for guaranteed sync

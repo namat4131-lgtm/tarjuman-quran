@@ -77,7 +77,7 @@ const GRADE_OPTIONS: HadithGrade[] = [
 
 export const AdhkarView: React.FC<AdhkarViewProps> = ({
   initialCategory = 'morning',
-  theme = 'dark',
+  theme = 'light',
   onOpenMushafPage
 }) => {
   const isLight = theme === 'light';

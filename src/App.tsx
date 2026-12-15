@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { ViewType, Theme, Language } from './types';
 import { CityLocation, isValidSavedCity, normalizeToMainCity } from './data/geoDatabase';
 import { 
@@ -323,10 +323,10 @@ export default function App() {
   const [currentlyPlayingSurah, setCurrentlyPlayingSurah] = useState<number | null>(null);
   const [currentlyPlayingReciterName, setCurrentlyPlayingReciterName] = useState<string>('');
 
-  // Sync Day/Night mode & active/preview color theme to root html tag & storage
-  useEffect(() => {
-    saveThemeMode(theme, authUser?.id);
+  // Synchronously apply Day/Night mode & active/preview color theme to root html tag before paint
+  useLayoutEffect(() => {
     applyAppThemeToDocument(theme, previewColorTheme ?? appColorTheme, undefined, authUser?.id);
+    saveThemeMode(theme, authUser?.id);
   }, [theme, appColorTheme, previewColorTheme, authUser?.id]);
 
   // Sync language and direction to html tag

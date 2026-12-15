@@ -36,7 +36,7 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
   onSeek,
   onNext,
   onPrev,
-  theme = 'dark',
+  theme = 'light',
   language = 'ar'
 }) => {
   const isLight = theme === 'light';

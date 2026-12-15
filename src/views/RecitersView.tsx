@@ -85,7 +85,7 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
   audioError = null,
   onTogglePlay,
   onRetryAudio,
-  theme = 'dark',
+  theme = 'light',
   language = 'ar'
 }) => {
   const isLight = theme === 'light';

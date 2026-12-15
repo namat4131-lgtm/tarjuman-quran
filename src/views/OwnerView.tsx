@@ -181,7 +181,7 @@ function toQuizQuestionView(rec: ImportedQuestionRecord): QuizQuestion {
 }
 
 export const OwnerView: React.FC<OwnerViewProps> = ({
-  theme = 'dark',
+  theme = 'light',
   language = 'ar',
   authUser,
   onAuthUserChange,

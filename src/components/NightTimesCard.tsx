@@ -25,7 +25,7 @@ interface NightTimesCardProps {
 export const NightTimesCard: React.FC<NightTimesCardProps> = ({
   selectedCity,
   prayerSettings = DEFAULT_PRAYER_SETTINGS,
-  theme = 'dark',
+  theme = 'light',
   language = 'ar',
   currentTime,
   compact = false,

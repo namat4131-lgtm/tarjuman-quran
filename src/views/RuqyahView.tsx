@@ -46,7 +46,7 @@ const STORAGE_KEY_FAVORITES = 'rooh_ruqyah_favorites_v4';
 const STORAGE_KEY_RECITER = 'rooh_ruqyah_selected_reciter_v3';
 const AUDIO_CACHE_NAME = 'rooh-ruqyah-audio-cache-v1';
 
-export const RuqyahView: React.FC<RuqyahViewProps> = ({ theme = 'dark' }) => {
+export const RuqyahView: React.FC<RuqyahViewProps> = ({ theme = 'light' }) => {
   // Respect Night Mode (dark) and Day Mode (light) while preserving the design
   const isDark = theme === 'dark';
 

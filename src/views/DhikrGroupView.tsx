@@ -214,7 +214,7 @@ const INITIAL_COLLECTIVE_CAMPAIGNS: CollectiveCampaign[] = [
   }
 ];
 
-export const DhikrGroupView: React.FC<DhikrGroupViewProps> = ({ onBack, theme = 'dark' }) => {
+export const DhikrGroupView: React.FC<DhikrGroupViewProps> = ({ onBack, theme = 'light' }) => {
   const isLight = theme === 'light';
   // User Name in Campaigns
   const [userName, setUserName] = useState<string>(() => {

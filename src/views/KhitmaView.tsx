@@ -28,7 +28,7 @@ interface DailyRecord {
 export const KhitmaView: React.FC<KhitmaViewProps> = ({
   onOpenMushafPage,
   setCurrentView,
-  theme = 'dark'
+  theme = 'light'
 }) => {
   const isLight = theme === 'light';
   const [currentPage, setCurrentPage] = useState<number>(() => {

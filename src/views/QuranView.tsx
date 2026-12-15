@@ -60,7 +60,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   onToggleControlsVisibility,
   onViewModeChange,
   onBack,
-  theme = 'dark',
+  theme = 'light',
   language = 'ar'
 }) => {
   const isLight = theme === 'light';

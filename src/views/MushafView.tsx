@@ -1553,11 +1553,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
   onPageChange,
   isControlsVisible: externalControlsVisible,
   onToggleControls,
-  theme = 'dark'
+  theme = 'light'
 }) => {
   // Automatically follow the main app's Dark / Light mode (no separate dark-mode toggle inside Mushaf)
   const [domDark, setDomDark] = useState<boolean>(() =>
-    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
   );
 
   useEffect(() => {
