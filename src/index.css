@@ -2,27 +2,32 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @font-face {
-  font-family: 'KFGQPC Uthmanic Script HAFS';
-  src: url('/fonts/UthmanicHafs1Ver18.woff2') format('woff2');
+  font-family: 'KFGQPC HAFS Uthmanic Script';
+  src: url('/fonts/UthmanicHafs-v-3.0.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
-  /* Exclude U+0670 (dagger alif, invisible after tatweel in KFGQPC v18) and U+06DE/U+06DF (render as giant black star dots in KFGQPC v18) so they fall through cleanly to Amiri Quran in the existing Mushaf stack without changing any Tanzil text */
-  unicode-range: U+0000-066F, U+0671-06DD, U+06E0-FFFF;
+}
+
+@font-face {
+  font-family: 'KFGQPC Uthmanic Script HAFS';
+  src: url('/fonts/UthmanicHafs-v-3.0.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
   font-family: 'UthmanicHafs';
-  src: url('/fonts/UthmanicHafs1Ver18.woff2') format('woff2');
+  src: url('/fonts/UthmanicHafs-v-3.0.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-066F, U+0671-06DD, U+06E0-FFFF;
 }
 
 @theme {
   --font-sans: 'Cairo', 'Tajawal', 'Amiri', 'Scheherazade New', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-quran: 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', serif;
+  --font-quran: 'KFGQPC HAFS Uthmanic Script', 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
   --font-display: 'Reem Kufi', 'Amiri', serif;
 
   /* Whacka-Inspired Softened Tonal Palette — Preserving Ruh wa Raihan Identity */
@@ -222,6 +227,24 @@ html.light {
   --subtle-green-touch: #3d7259;
   --input-bg: #f8f3e8;
   --icon-color: #8a6d37;
+  /* Mushaf Page Theme Tokens (synced dynamically via applyAppThemeToDocument) */
+  --mushaf-bg: #faf5e8;
+  --mushaf-ink: #16130e;
+  --mushaf-basmalah: #1c1710;
+  --mushaf-meta-text: #3d311c;
+  --mushaf-meta-muted: #6c5938;
+  --mushaf-meta-bg: #f3ead5;
+  --mushaf-meta-border: #cbb485;
+  --mushaf-surah-bg: #efe4c8;
+  --mushaf-surah-black: #161411;
+  --mushaf-surah-accent: #9a7428;
+  --mushaf-surah-text: #14110d;
+  --mushaf-surah-cartouche: #fcf8ee;
+  --mushaf-ayah-ring: #9d7524;
+  --mushaf-ayah-fill: #f3e4bd;
+  --mushaf-ayah-inner: #fdf9ef;
+  --mushaf-ayah-num: #1c1509;
+  --mushaf-highlight: rgba(181, 146, 68, 0.24);
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
@@ -266,14 +289,14 @@ html[data-app-theme="custom"] h3 {
 }
 
 .font-quran {
-  font-family: 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', serif;
+  font-family: 'KFGQPC HAFS Uthmanic Script', 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
   font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
 .font-mushaf-uthmani {
-  font-family: 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', serif;
+  font-family: 'KFGQPC HAFS Uthmanic Script', 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
   font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -281,13 +304,12 @@ html[data-app-theme="custom"] h3 {
 
 /* Exact inline Ayah highlight that wraps strictly around the selected Ayah's words across 1, 2, or 3+ lines */
 .ayah-highlight-active {
-  background-color: rgba(196, 174, 120, 0.32);
-  box-shadow: 0 0 0 1px rgba(168, 142, 85, 0.26);
+  background-color: var(--mushaf-highlight, rgba(181, 146, 68, 0.24));
   border-radius: 6px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-  padding-right: 3px;
-  padding-left: 3px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+  padding-right: 2px;
+  padding-left: 2px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
@@ -485,7 +507,7 @@ html[dir="ltr"] body {
 .font-quran,
 .font-mushaf-uthmani,
 [data-quran-preserve="true"] {
-  font-family: 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', serif !important;
+  font-family: 'KFGQPC HAFS Uthmanic Script', 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif !important;
   direction: rtl !important;
   unicode-bidi: isolate;
 }

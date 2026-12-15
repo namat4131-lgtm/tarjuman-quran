@@ -1661,6 +1661,22 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <span>{isCopiedShare ? 'تم نسخ الرابط' : 'مشاركة التطبيق للأجر والثواب'}</span>
             </button>
           </div>
+
+          <p
+            data-testid="about-quran-attribution"
+            className={`pt-2 border-t border-black/5 dark:border-white/5 text-[11px] leading-relaxed ${mutedText}`}
+          >
+            النص والخط: مجمع الملك فهد لطباعة المصحف الشريف عبر{' '}
+            <a
+              href="https://github.com/quran-ws/quran-text"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:opacity-80"
+            >
+              quran-text by quran-ws — https://github.com/quran-ws/quran-text
+            </a>{' '}
+            — CC BY 4.0
+          </p>
         </div>
       )}
     </div>

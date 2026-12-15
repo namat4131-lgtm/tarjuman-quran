@@ -618,6 +618,7 @@ export default function App() {
             onToggleControlsVisibility={(vis) => setIsMushafControlsVisible(vis)}
             onViewModeChange={(mode) => setQuranViewMode(mode)}
             onBack={handleBackFromQuran}
+            onOpenThemeModal={() => setIsThemeModalOpen(true)}
             theme={theme}
             language={language}
           />

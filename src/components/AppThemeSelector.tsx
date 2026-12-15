@@ -11,6 +11,8 @@ import {
   getDefaultCustomAppTheme,
   loadSavedCustomAppPresets,
   loadSavedCustomAppTheme,
+  MUSHAF_REQUIRED_THEME_IDS,
+  MUSHAF_THEME_PALETTES,
   RICH_CUSTOM_COLOR_SWATCHES,
   sanitizeHexColor,
   saveCustomAppPresets,
@@ -250,7 +252,7 @@ export const AppThemeSelector: React.FC<AppThemeSelectorProps> = ({
                 className="text-xs leading-relaxed"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                ٥ سمات جاهزة إضافة إلى سمة التخصيص اليدوي الكامل مع معاينة فورية في الوضعين النهاري والليلي
+                اختر مظهر التطبيق وخلفية المصحف (أبيض، كريمي فاتح، فستقي فاتح، نعناعي، أصفر زبدي) أو إحدى السمات الكلاسيكية والتخصيص اليدوي
               </p>
             </div>
           </div>
@@ -340,9 +342,74 @@ export const AppThemeSelector: React.FC<AppThemeSelectorProps> = ({
         )}
       </div>
 
-      {/* 6 Theme Cards Grid (5 Built-In Themes Preserved + 6th Manual Custom Theme) */}
+      {/* Quick 5 Mushaf & App Paper Themes Strip (أبيض، كريمي فاتح، فستقي فاتح، نعناعي، أصفر زبدي) */}
+      <div
+        className="rounded-2xl border p-3.5 space-y-2.5"
+        style={{
+          backgroundColor: 'var(--bg-card)',
+          borderColor: 'var(--border-color)',
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="text-xs sm:text-sm font-extrabold"
+            style={{ color: 'var(--heading-color, var(--text-primary))' }}
+          >
+            مظاهر صفحة المصحف والخلفية
+          </span>
+          <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+            تتغيّر خلفية المصحف وشريط السورة والأرقام فورًا
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {MUSHAF_REQUIRED_THEME_IDS.map((themeId) => {
+            const item = APP_COLOR_THEMES.find((t) => t.id === themeId);
+            const pal = MUSHAF_THEME_PALETTES[themeId as keyof typeof MUSHAF_THEME_PALETTES];
+            if (!item || !pal) return null;
+            const isSelected = activeVisualId === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-mushaf-theme-choice={item.id}
+                onClick={() => {
+                  setIsCustomStudioOpen(false);
+                  onApplyTheme(item.id);
+                }}
+                className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl border-2 transition-transform active:scale-95 cursor-pointer text-center"
+                style={{
+                  backgroundColor: pal.bg,
+                  borderColor: isSelected ? pal.surahBlack : pal.metaBorder,
+                  color: pal.ink,
+                  boxShadow: isSelected ? `0 0 0 2px ${pal.surahAccent}` : undefined,
+                }}
+              >
+                <div className="w-full h-5 rounded-md border flex items-center justify-center text-[10px] font-bold"
+                  style={{
+                    backgroundColor: pal.surahBg,
+                    borderColor: pal.surahBlack,
+                    color: pal.surahText,
+                  }}
+                >
+                  سُورَةُ البقرة
+                </div>
+                <span className="text-xs font-extrabold leading-tight">{item.name}</span>
+                <span
+                  dir="ltr"
+                  className="text-[10px] font-mono opacity-75"
+                  style={{ color: pal.metaMuted }}
+                >
+                  {pal.bg}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* All Built-In Themes Grid + Manual Custom Theme */}
       <div className={`grid grid-cols-1 ${compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'} gap-3`}>
-        {APP_COLOR_THEMES.map((item) => {
+        {APP_COLOR_THEMES.filter((item) => !MUSHAF_REQUIRED_THEME_IDS.includes(item.id)).map((item) => {
           const isApplied = appliedTheme === item.id;
           const isCurrentlyVisual = activeVisualId === item.id;
           const modeTokens = isDark ? item.dark : item.light;

@@ -1,30 +1,23 @@
-ترجمان القرآن (Tarjuman Al-Quran)
-Copyright (c) 2026 Tarjuman Al-Quran Project
+NOTICE — Quran Text & Font Attribution and Licensing
 
-This software includes or integrates third-party open-source components, fonts,
-and external Islamic scholarly services. All respective copyrights and licenses
-belong to their original authors and institutions:
+1. Dataset and Library (@quran.ws/text v0.1.0)
+- Source: quran-text by quran-ws
+- Repository: https://github.com/quran-ws/quran-text
+- NPM Package: @quran.ws/text@0.1.0 (Hafs dataset: data/hafs.json)
+- License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  with a permanent waiver of attribution when used inside a product, as
+  stated in NOTICE.md of the quran-ws/quran-text repository.
 
-1. Qibla Finder Module (public/qibla-finder/)
-   Copyright (c) 2026 S3eidat
-   Licensed under the MIT License (see public/qibla-finder/LICENSE).
-
-2. Uthmani Mushaf Font (public/fonts/UthmanicHafs1Ver18.woff2)
-   KFGQPC Uthmanic Script HAFS (Ver. 18) — King Fahd Glorious Qur'an Printing Complex (مجمع الملك فهد لطباعة المصحف الشريف).
-   Official source: https://fonts.qurancomplex.gov.sa/
-   Used exclusively for faithful, verbatim rendering of the Holy Qur'an (Tanzil Uthmani 1.1, CC BY 3.0) in Uthmani script.
-
-3. Open-Source Libraries (see package.json)
-   - React & React DOM (MIT License)
-   - Vite & @vitejs/plugin-react (MIT License)
-   - Tailwind CSS & @tailwindcss/vite (MIT License)
-   - Express (MIT License)
-   - Lucide React Icons (ISC License)
-   - Motion (MIT License)
-   - PDF.js / pdfjs-dist (Apache License 2.0)
-   - @google/genai SDK (Apache License 2.0)
-
-4. External Audio & Scholarly APIs
-   Qur'an recitations, Tafsir commentaries, prayer times, and external PDF book
-   links are streamed or referenced from their official external providers as
-   documented in ATTRIBUTION.md.
+2. Quranic Text and KFGQPC Font (UthmanicHafs-v-3.0.ttf)
+- Source: King Fahd Glorious Quran Printing Complex (مجمع الملك فهد لطباعة المصحف الشريف)
+- Font Family: KFGQPC HAFS Uthmanic Script (unmodified UthmanicHafs-v-3.0.ttf
+  bundled in @quran.ws/text@0.1.0, derived from the official KFGQPC packages)
+- Terms: The Quranic text and the KFGQPC fonts are NOT owned by quran-ws;
+  they remain subject to the terms of the King Fahd Glorious Quran Printing
+  Complex (مجمع الملك فهد لطباعة المصحف الشريف). Under KFGQPC terms, the
+  digital Mushaf is free to use in digital publishing, websites, software,
+  building the text into an application or website, and redistributing the
+  files, both inside and outside the Kingdom of Saudi Arabia. The sole
+  restriction applies to printing physical copies of the Mushaf inside the
+  Kingdom of Saudi Arabia by parties other than the Complex and importing
+  printed copies for commercial sale within the Kingdom.

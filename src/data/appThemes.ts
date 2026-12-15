@@ -1,6 +1,45 @@
 import { Theme } from '../types';
 
-export type AppColorThemeId = 'gold' | 'rose' | 'blue' | 'green' | 'purple' | 'custom';
+export type AppColorThemeId =
+  | 'white'
+  | 'cream'
+  | 'pistachio'
+  | 'mint'
+  | 'butter'
+  | 'gold'
+  | 'rose'
+  | 'blue'
+  | 'green'
+  | 'purple'
+  | 'custom';
+
+export const MUSHAF_REQUIRED_THEME_IDS: AppColorThemeId[] = [
+  'white',
+  'cream',
+  'pistachio',
+  'mint',
+  'butter',
+];
+
+export interface MushafThemePalette {
+  bg: string;
+  ink: string;
+  basmalah: string;
+  metaText: string;
+  metaMuted: string;
+  metaBg: string;
+  metaBorder: string;
+  surahBg: string;
+  surahBlack: string;
+  surahAccent: string;
+  surahText: string;
+  surahCartouche: string;
+  ayahRing: string;
+  ayahFill: string;
+  ayahInner: string;
+  ayahNum: string;
+  highlight: string;
+}
 
 export interface AppThemeModeTokens {
   bgPrimary: string;
@@ -32,6 +71,7 @@ export interface AppColorThemeDefinition {
   shortName: string;
   description: string;
   swatches: [string, string, string];
+  mushaf?: MushafThemePalette;
   light: AppThemeModeTokens;
   dark: AppThemeModeTokens;
 }
@@ -357,18 +397,478 @@ const PURPLE_SCALE: AppThemeModeTokens['accentScale'] = {
   '950': '#26173b',
 };
 
+const WHITE_SCALE: AppThemeModeTokens['accentScale'] = {
+  '50': '#f8fafc',
+  '100': '#f1f5f9',
+  '200': '#e2e8f0',
+  '300': '#cbd5e1',
+  '400': '#94a3b8',
+  '500': '#475569',
+  '600': '#334155',
+  '700': '#1e293b',
+  '800': '#161f2e',
+  '900': '#0f172a',
+  '950': '#090d16',
+};
+
+const PISTACHIO_SCALE: AppThemeModeTokens['accentScale'] = {
+  '50': '#f2f8ed',
+  '100': '#e3f0d8',
+  '200': '#c9e0b7',
+  '300': '#a4c98b',
+  '400': '#77ab5b',
+  '500': '#4f8638',
+  '600': '#3b6a28',
+  '700': '#2f5421',
+  '800': '#26431c',
+  '900': '#1f3617',
+  '950': '#101d0c',
+};
+
+const MINT_SCALE: AppThemeModeTokens['accentScale'] = {
+  '50': '#eefaf2',
+  '100': '#ddf2e4',
+  '200': '#bce4ca',
+  '300': '#8ccfa7',
+  '400': '#57b281',
+  '500': '#2f8f61',
+  '600': '#1f704b',
+  '700': '#1a593d',
+  '800': '#164731',
+  '900': '#133a29',
+  '950': '#0a2016',
+};
+
+const BUTTER_SCALE: AppThemeModeTokens['accentScale'] = {
+  '50': '#fffceb',
+  '100': '#fff3c4',
+  '200': '#f9e28c',
+  '300': '#ecc755',
+  '400': '#d7a42b',
+  '500': '#b68018',
+  '600': '#916311',
+  '700': '#734d0e',
+  '800': '#5d3e0f',
+  '900': '#4d3310',
+  '950': '#2a1a07',
+};
+
+export const MUSHAF_THEME_PALETTES: Record<Exclude<AppColorThemeId, 'custom'>, MushafThemePalette> = {
+  white: {
+    bg: '#FFFFFF',
+    ink: '#111317',
+    basmalah: '#16181D',
+    metaText: '#1F242D',
+    metaMuted: '#4B5563',
+    metaBg: '#F4F5F7',
+    metaBorder: '#CBD5E1',
+    surahBg: '#F2F4F7',
+    surahBlack: '#111214',
+    surahAccent: '#334155',
+    surahText: '#0F1115',
+    surahCartouche: '#FFFFFF',
+    ayahRing: '#1E293B',
+    ayahFill: '#E5E9F0',
+    ayahInner: '#FFFFFF',
+    ayahNum: '#0F172A',
+    highlight: 'rgba(30, 41, 59, 0.13)',
+  },
+  cream: {
+    bg: '#FAF5E8',
+    ink: '#16120C',
+    basmalah: '#1D170F',
+    metaText: '#3B2D17',
+    metaMuted: '#6E5834',
+    metaBg: '#F2E9D3',
+    metaBorder: '#C9B17E',
+    surahBg: '#EFE4C7',
+    surahBlack: '#15120E',
+    surahAccent: '#9A7228',
+    surahText: '#14100B',
+    surahCartouche: '#FCF8EE',
+    ayahRing: '#9A7228',
+    ayahFill: '#F1E1B8',
+    ayahInner: '#FDF9EE',
+    ayahNum: '#1C1509',
+    highlight: 'rgba(181, 140, 58, 0.22)',
+  },
+  pistachio: {
+    bg: '#E3F0D8',
+    ink: '#121810',
+    basmalah: '#172014',
+    metaText: '#233A1E',
+    metaMuted: '#42623B',
+    metaBg: '#D4E6C5',
+    metaBorder: '#97B981',
+    surahBg: '#CFE2BF',
+    surahBlack: '#111610',
+    surahAccent: '#396631',
+    surahText: '#10170F',
+    surahCartouche: '#EFF7E8',
+    ayahRing: '#386330',
+    ayahFill: '#C7DEB5',
+    ayahInner: '#F1F8EA',
+    ayahNum: '#122010',
+    highlight: 'rgba(56, 99, 48, 0.19)',
+  },
+  mint: {
+    bg: '#DDF2E4',
+    ink: '#0E1813',
+    basmalah: '#13221B',
+    metaText: '#153D2E',
+    metaMuted: '#2D6651',
+    metaBg: '#CAE8D4',
+    metaBorder: '#84C1A0',
+    surahBg: '#C4E5D0',
+    surahBlack: '#0F1613',
+    surahAccent: '#1D6E51',
+    surahText: '#0C1713',
+    surahCartouche: '#ECF8F0',
+    ayahRing: '#1D6E51',
+    ayahFill: '#BAE0C9',
+    ayahInner: '#EEF9F2',
+    ayahNum: '#0E231A',
+    highlight: 'rgba(29, 110, 81, 0.19)',
+  },
+  butter: {
+    bg: '#FFF3C4',
+    ink: '#1A1408',
+    basmalah: '#21190A',
+    metaText: '#4A350C',
+    metaMuted: '#7A5A1A',
+    metaBg: '#F7E6A4',
+    metaBorder: '#CFA94A',
+    surahBg: '#F4DF95',
+    surahBlack: '#16120A',
+    surahAccent: '#8E6313',
+    surahText: '#171207',
+    surahCartouche: '#FFF9DF',
+    ayahRing: '#8E6313',
+    ayahFill: '#F2D87C',
+    ayahInner: '#FFF9E0',
+    ayahNum: '#201606',
+    highlight: 'rgba(142, 99, 19, 0.20)',
+  },
+  gold: {
+    bg: '#FAF5E8',
+    ink: '#16120C',
+    basmalah: '#1D170F',
+    metaText: '#3B2D17',
+    metaMuted: '#6E5834',
+    metaBg: '#F2E9D3',
+    metaBorder: '#C9B17E',
+    surahBg: '#EFE4C7',
+    surahBlack: '#15120E',
+    surahAccent: '#9A7228',
+    surahText: '#14100B',
+    surahCartouche: '#FCF8EE',
+    ayahRing: '#9A7228',
+    ayahFill: '#F1E1B8',
+    ayahInner: '#FDF9EE',
+    ayahNum: '#1C1509',
+    highlight: 'rgba(181, 140, 58, 0.22)',
+  },
+  green: {
+    bg: '#E3F0D8',
+    ink: '#121810',
+    basmalah: '#172014',
+    metaText: '#233A1E',
+    metaMuted: '#42623B',
+    metaBg: '#D4E6C5',
+    metaBorder: '#97B981',
+    surahBg: '#CFE2BF',
+    surahBlack: '#111610',
+    surahAccent: '#22724D',
+    surahText: '#10170F',
+    surahCartouche: '#EFF7E8',
+    ayahRing: '#22724D',
+    ayahFill: '#C7DEB5',
+    ayahInner: '#F1F8EA',
+    ayahNum: '#122010',
+    highlight: 'rgba(34, 114, 77, 0.19)',
+  },
+  blue: {
+    bg: '#F4F8FC',
+    ink: '#101824',
+    basmalah: '#162131',
+    metaText: '#1E3A5F',
+    metaMuted: '#4B6482',
+    metaBg: '#E6EFF8',
+    metaBorder: '#ACC6E0',
+    surahBg: '#E2ECF6',
+    surahBlack: '#11151C',
+    surahAccent: '#2B63A8',
+    surahText: '#0E1724',
+    surahCartouche: '#F8FBFE',
+    ayahRing: '#2B63A8',
+    ayahFill: '#D6E6F5',
+    ayahInner: '#F9FCFF',
+    ayahNum: '#132742',
+    highlight: 'rgba(43, 99, 168, 0.16)',
+  },
+  rose: {
+    bg: '#FDF5F7',
+    ink: '#201216',
+    basmalah: '#29171C',
+    metaText: '#5E273A',
+    metaMuted: '#7E4A5C',
+    metaBg: '#F6E5EA',
+    metaBorder: '#D8B1BF',
+    surahBg: '#F4DFE6',
+    surahBlack: '#191114',
+    surahAccent: '#A85170',
+    surahText: '#1D1014',
+    surahCartouche: '#FFF9FA',
+    ayahRing: '#A85170',
+    ayahFill: '#F0D5DF',
+    ayahInner: '#FFF9FA',
+    ayahNum: '#361522',
+    highlight: 'rgba(168, 81, 112, 0.16)',
+  },
+  purple: {
+    bg: '#F8F5FC',
+    ink: '#181224',
+    basmalah: '#20182E',
+    metaText: '#432B66',
+    metaMuted: '#655182',
+    metaBg: '#EDE5F7',
+    metaBorder: '#C7B4DF',
+    surahBg: '#EAE0F5',
+    surahBlack: '#15111C',
+    surahAccent: '#724CA9',
+    surahText: '#161021',
+    surahCartouche: '#FCF9FF',
+    ayahRing: '#724CA9',
+    ayahFill: '#E1D4F1',
+    ayahInner: '#FCF9FF',
+    ayahNum: '#271740',
+    highlight: 'rgba(114, 76, 169, 0.16)',
+  },
+};
+
 /**
- * 5 Built-In Unified App Themes («السمات والألوان») — Preserved 100% Untouched:
- * 1. الوردية  2. الزرقاء  3. الخضراء  4. البنفسجية  5. الذهبية
- * Plus the 6th theme: «تخصيص يدوي» (id: 'custom').
+ * Unified App & Mushaf Themes («السمات والألوان»):
+ * Includes the 5 dedicated Mushaf paper themes (أبيض، كريمي فاتح، فستقي فاتح #E3F0D8،
+ * نعناعي #DDF2E4، أصفر زبدي #FFF3C4) plus the classic app themes and manual customizer.
  */
 export const APP_COLOR_THEMES: AppColorThemeDefinition[] = [
+  {
+    id: 'white',
+    name: 'أبيض',
+    shortName: 'أبيض',
+    description: 'خلفية بيضاء صافية (#FFFFFF) بوضوح فائق وتباين حاد لقراءة مريحة',
+    swatches: ['#FFFFFF', '#111214', '#334155'],
+    mushaf: MUSHAF_THEME_PALETTES.white,
+    light: {
+      bgPrimary: '#ffffff',
+      bgSurface: '#f8f9fa',
+      bgCard: '#ffffff',
+      bgSubcard: '#f1f3f5',
+      navBg: 'rgba(255, 255, 255, 0.95)',
+      textPrimary: '#111317',
+      textSecondary: '#4b5563',
+      borderColor: '#d8dee6',
+      primaryColor: '#1e293b',
+      primaryHover: '#0f172a',
+      primarySoft: 'rgba(30, 41, 59, 0.10)',
+      accentColor: '#334155',
+      iconColor: '#1e293b',
+      inputBg: '#f3f4f6',
+      accentScale: WHITE_SCALE,
+    },
+    dark: {
+      bgPrimary: '#101215',
+      bgSurface: '#171a1f',
+      bgCard: '#1e2229',
+      bgSubcard: '#262b33',
+      navBg: 'rgba(20, 23, 28, 0.95)',
+      textPrimary: '#f3f4f6',
+      textSecondary: '#aeb6c2',
+      borderColor: 'rgba(203, 213, 225, 0.16)',
+      primaryColor: '#cbd5e1',
+      primaryHover: '#e2e8f0',
+      primarySoft: 'rgba(203, 213, 225, 0.15)',
+      accentColor: '#94a3b8',
+      iconColor: '#e2e8f0',
+      inputBg: '#191d23',
+      accentScale: WHITE_SCALE,
+    },
+  },
+  {
+    id: 'cream',
+    name: 'كريمي فاتح',
+    shortName: 'كريمي فاتح',
+    description: 'ورق كريمي فاتح دافئ (#FAF5E8) مريح للعين على طراز مصاحف القراءة الكلاسيكية',
+    swatches: ['#FAF5E8', '#15120E', '#9A7228'],
+    mushaf: MUSHAF_THEME_PALETTES.cream,
+    light: {
+      bgPrimary: '#faf5e8',
+      bgSurface: '#fbf7ec',
+      bgCard: '#fdfaf1',
+      bgSubcard: '#f1e9d5',
+      navBg: 'rgba(250, 245, 232, 0.95)',
+      textPrimary: '#1c1710',
+      textSecondary: '#5f513b',
+      borderColor: '#ddd0b3',
+      primaryColor: '#9a7228',
+      primaryHover: '#7c5a1e',
+      primarySoft: 'rgba(154, 114, 40, 0.13)',
+      accentColor: '#b58d3d',
+      iconColor: '#8a6522',
+      inputBg: '#f5eedc',
+      accentScale: GOLD_SCALE,
+    },
+    dark: {
+      bgPrimary: '#13110e',
+      bgSurface: '#1a1814',
+      bgCard: '#221f19',
+      bgSubcard: '#2b2720',
+      navBg: 'rgba(22, 20, 16, 0.95)',
+      textPrimary: '#f4efe4',
+      textSecondary: '#b6ad9d',
+      borderColor: 'rgba(217, 200, 161, 0.16)',
+      primaryColor: '#cfb378',
+      primaryHover: '#dec897',
+      primarySoft: 'rgba(207, 179, 120, 0.16)',
+      accentColor: '#b59657',
+      iconColor: '#d9c8a1',
+      inputBg: '#1c1a15',
+      accentScale: GOLD_SCALE,
+    },
+  },
+  {
+    id: 'pistachio',
+    name: 'فستقي فاتح',
+    shortName: 'فستقي فاتح',
+    description: 'خلفية فستقية فاتحة (#E3F0D8) مهدئة للبصر ومناسبة لجلسات القراءة الطويلة',
+    swatches: ['#E3F0D8', '#111610', '#396631'],
+    mushaf: MUSHAF_THEME_PALETTES.pistachio,
+    light: {
+      bgPrimary: '#e3f0d8',
+      bgSurface: '#ebf4e3',
+      bgCard: '#f4f9ef',
+      bgSubcard: '#d6e7c8',
+      navBg: 'rgba(227, 240, 216, 0.95)',
+      textPrimary: '#141e12',
+      textSecondary: '#41593c',
+      borderColor: '#b3cca0',
+      primaryColor: '#396631',
+      primaryHover: '#2b5025',
+      primarySoft: 'rgba(57, 102, 49, 0.13)',
+      accentColor: '#4f8638',
+      iconColor: '#355f2e',
+      inputBg: '#dcebd0',
+      accentScale: PISTACHIO_SCALE,
+    },
+    dark: {
+      bgPrimary: '#0e140d',
+      bgSurface: '#151e13',
+      bgCard: '#1b2619',
+      bgSubcard: '#233120',
+      navBg: 'rgba(18, 26, 16, 0.95)',
+      textPrimary: '#edf5e7',
+      textSecondary: '#a8bfa0',
+      borderColor: 'rgba(164, 201, 139, 0.18)',
+      primaryColor: '#8ec076',
+      primaryHover: '#a4c98b',
+      primarySoft: 'rgba(142, 192, 118, 0.16)',
+      accentColor: '#77ab5b',
+      iconColor: '#a4c98b',
+      inputBg: '#162014',
+      accentScale: PISTACHIO_SCALE,
+    },
+  },
+  {
+    id: 'mint',
+    name: 'نعناعي',
+    shortName: 'نعناعي',
+    description: 'خلفية نعناعية هادئة (#DDF2E4) بلمسة زمردية نقية وتباين مريح',
+    swatches: ['#DDF2E4', '#0F1613', '#1D6E51'],
+    mushaf: MUSHAF_THEME_PALETTES.mint,
+    light: {
+      bgPrimary: '#ddf2e4',
+      bgSurface: '#e7f6ec',
+      bgCard: '#f2faf5',
+      bgSubcard: '#cde8d7',
+      navBg: 'rgba(221, 242, 228, 0.95)',
+      textPrimary: '#101d17',
+      textSecondary: '#355c4c',
+      borderColor: '#a3d1b7',
+      primaryColor: '#1d6e51',
+      primaryHover: '#16573f',
+      primarySoft: 'rgba(29, 110, 81, 0.13)',
+      accentColor: '#2f8f61',
+      iconColor: '#1d6e51',
+      inputBg: '#d4ecdd',
+      accentScale: MINT_SCALE,
+    },
+    dark: {
+      bgPrimary: '#0c1511',
+      bgSurface: '#121f19',
+      bgCard: '#182821',
+      bgSubcard: '#1f332a',
+      navBg: 'rgba(16, 28, 23, 0.95)',
+      textPrimary: '#eaf7ef',
+      textSecondary: '#a0c3b2',
+      borderColor: 'rgba(140, 207, 167, 0.18)',
+      primaryColor: '#6bc499',
+      primaryHover: '#8ccfa7',
+      primarySoft: 'rgba(107, 196, 153, 0.16)',
+      accentColor: '#57b281',
+      iconColor: '#8ccfa7',
+      inputBg: '#13211b',
+      accentScale: MINT_SCALE,
+    },
+  },
+  {
+    id: 'butter',
+    name: 'أصفر زبدي',
+    shortName: 'أصفر زبدي',
+    description: 'خلفية صفراء زبدية ناعمة (#FFF3C4) تخفف إجهاد العين في القراءة المسائية والنهارية',
+    swatches: ['#FFF3C4', '#16120A', '#8E6313'],
+    mushaf: MUSHAF_THEME_PALETTES.butter,
+    light: {
+      bgPrimary: '#fff3c4',
+      bgSurface: '#fff7d6',
+      bgCard: '#fffbe8',
+      bgSubcard: '#f6e49e',
+      navBg: 'rgba(255, 243, 196, 0.95)',
+      textPrimary: '#1e1709',
+      textSecondary: '#614a1d',
+      borderColor: '#dec270',
+      primaryColor: '#8e6313',
+      primaryHover: '#704d0e',
+      primarySoft: 'rgba(142, 99, 19, 0.14)',
+      accentColor: '#b68018',
+      iconColor: '#8e6313',
+      inputBg: '#f9ebae',
+      accentScale: BUTTER_SCALE,
+    },
+    dark: {
+      bgPrimary: '#15120b',
+      bgSurface: '#1d190f',
+      bgCard: '#252014',
+      bgSubcard: '#2f2819',
+      navBg: 'rgba(24, 20, 12, 0.95)',
+      textPrimary: '#fbf4de',
+      textSecondary: '#c4b386',
+      borderColor: 'rgba(236, 199, 85, 0.18)',
+      primaryColor: '#e5be54',
+      primaryHover: '#f0cf72',
+      primarySoft: 'rgba(229, 190, 84, 0.16)',
+      accentColor: '#d7a42b',
+      iconColor: '#ecc755',
+      inputBg: '#1e1a10',
+      accentScale: BUTTER_SCALE,
+    },
+  },
   {
     id: 'rose',
     name: 'السمة الوردية',
     shortName: 'وردي',
     description: 'وردي هادئ مع درجات ناعمة وخلفية كريمية مريحة للعين',
     swatches: ['#c26b89', '#e4b2c3', '#f7eef0'],
+    mushaf: MUSHAF_THEME_PALETTES.rose,
     light: {
       bgPrimary: '#f7f0f1',
       bgSurface: '#faf4f5',
@@ -580,6 +1080,11 @@ const userScopedKey = (baseKey: string, userId?: string | null) =>
 
 export function isValidAppColorTheme(value: unknown): value is AppColorThemeId {
   return (
+    value === 'white' ||
+    value === 'cream' ||
+    value === 'pistachio' ||
+    value === 'mint' ||
+    value === 'butter' ||
     value === 'gold' ||
     value === 'rose' ||
     value === 'blue' ||
@@ -587,6 +1092,37 @@ export function isValidAppColorTheme(value: unknown): value is AppColorThemeId {
     value === 'purple' ||
     value === 'custom'
   );
+}
+
+export function getMushafThemePalette(
+  colorThemeId: AppColorThemeId,
+  customTokens?: AppThemeModeTokens
+): MushafThemePalette {
+  if (colorThemeId === 'custom' && customTokens) {
+    return {
+      bg: customTokens.bgPrimary,
+      ink: customTokens.textPrimary,
+      basmalah: customTokens.headingColor || customTokens.textPrimary,
+      metaText: customTokens.textPrimary,
+      metaMuted: customTokens.textSecondary,
+      metaBg: customTokens.bgSubcard,
+      metaBorder: customTokens.borderColor,
+      surahBg: customTokens.bgSubcard,
+      surahBlack: '#141414',
+      surahAccent: customTokens.primaryColor,
+      surahText: customTokens.headingColor || customTokens.textPrimary,
+      surahCartouche: customTokens.bgCard,
+      ayahRing: customTokens.primaryColor,
+      ayahFill: customTokens.bgSubcard,
+      ayahInner: customTokens.bgCard,
+      ayahNum: customTokens.textPrimary,
+      highlight: customTokens.primarySoft,
+    };
+  }
+  if (colorThemeId !== 'custom' && MUSHAF_THEME_PALETTES[colorThemeId]) {
+    return MUSHAF_THEME_PALETTES[colorThemeId];
+  }
+  return MUSHAF_THEME_PALETTES.cream;
 }
 
 export function buildTokensFromCustomConfig(
@@ -742,7 +1278,7 @@ export function getAppColorTheme(
       dark: buildTokensFromCustomConfig(darkCfg, 'dark'),
     };
   }
-  return APP_COLOR_THEMES.find((t) => t.id === id) || APP_COLOR_THEMES[4];
+  return APP_COLOR_THEMES.find((t) => t.id === id) || APP_COLOR_THEMES[1];
 }
 
 export function loadSavedThemeMode(userId?: string | null): Theme {
@@ -783,7 +1319,7 @@ export function loadSavedAppColorTheme(userId?: string | null): AppColorThemeId 
   } catch {
     // ignore
   }
-  return 'gold';
+  return 'cream';
 }
 
 export function saveAppColorTheme(id: AppColorThemeId, userId?: string | null): void {
@@ -847,6 +1383,26 @@ export function applyAppThemeToDocument(
   root.style.setProperty('--accent-color', tokens.accentColor);
   root.style.setProperty('--icon-color', tokens.iconColor);
   root.style.setProperty('--input-bg', tokens.inputBg);
+
+  // Sync Mushaf page & Surah header palette tokens directly with the active app theme
+  const mushafPalette = getMushafThemePalette(colorThemeId, colorThemeId === 'custom' ? tokens : undefined);
+  root.style.setProperty('--mushaf-bg', mushafPalette.bg);
+  root.style.setProperty('--mushaf-ink', mushafPalette.ink);
+  root.style.setProperty('--mushaf-basmalah', mushafPalette.basmalah);
+  root.style.setProperty('--mushaf-meta-text', mushafPalette.metaText);
+  root.style.setProperty('--mushaf-meta-muted', mushafPalette.metaMuted);
+  root.style.setProperty('--mushaf-meta-bg', mushafPalette.metaBg);
+  root.style.setProperty('--mushaf-meta-border', mushafPalette.metaBorder);
+  root.style.setProperty('--mushaf-surah-bg', mushafPalette.surahBg);
+  root.style.setProperty('--mushaf-surah-black', mushafPalette.surahBlack);
+  root.style.setProperty('--mushaf-surah-accent', mushafPalette.surahAccent);
+  root.style.setProperty('--mushaf-surah-text', mushafPalette.surahText);
+  root.style.setProperty('--mushaf-surah-cartouche', mushafPalette.surahCartouche);
+  root.style.setProperty('--mushaf-ayah-ring', mushafPalette.ayahRing);
+  root.style.setProperty('--mushaf-ayah-fill', mushafPalette.ayahFill);
+  root.style.setProperty('--mushaf-ayah-inner', mushafPalette.ayahInner);
+  root.style.setProperty('--mushaf-ayah-num', mushafPalette.ayahNum);
+  root.style.setProperty('--mushaf-highlight', mushafPalette.highlight);
 
   // Sync Tailwind v4 amber-* utility shades to active color theme so buttons, icons, headings, and borders across every page harmonize cleanly
   (Object.keys(tokens.accentScale) as Array<keyof AppThemeModeTokens['accentScale']>).forEach(
