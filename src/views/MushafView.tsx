@@ -25,7 +25,9 @@ import {
   Mic,
   MicOff,
   ArrowRight,
-  Palette
+  Palette,
+  Loader2,
+  RotateCcw
 } from 'lucide-react';
 import {
   IslamicOrnament,
@@ -209,6 +211,13 @@ export function toEnglishHizbNumber(hizb: number | string): string {
   const parsed = parseInt(normalized, 10);
   const validHizb = !isNaN(parsed) ? Math.max(1, Math.min(60, parsed)) : 1;
   return String(validHizb);
+}
+
+const QURAN_FOUNDATION_MADANI_CDN_BASE = 'https://files.quran.app/hafs/madani/width_1024';
+
+export function getMadinahMushafPageImageUrl(page: number): string {
+  const safePage = Math.max(1, Math.min(604, Math.floor(page) || 1));
+  return `${QURAN_FOUNDATION_MADANI_CDN_BASE}/page${String(safePage).padStart(3, '0')}.png`;
 }
 
 /**
@@ -1118,6 +1127,49 @@ export const MushafView: React.FC<MushafViewProps> = ({
     }
     return 504;
   });
+
+  // Runtime Quran Foundation CDN page image state (URL-only, zero local bundled page images)
+  const [pageImageStatus, setPageImageStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const [pageImageRetry, setPageImageRetry] = useState<{ page: number; count: number }>({
+    page: currentPage,
+    count: 0
+  });
+  const mushafImgRef = useRef<HTMLImageElement | null>(null);
+  const preloadedAdjacentImgsRef = useRef<HTMLImageElement[]>([]);
+
+  const currentRetryCount = pageImageRetry.page === currentPage ? pageImageRetry.count : 0;
+  const currentPageImageUrl = useMemo(() => {
+    const baseUrl = getMadinahMushafPageImageUrl(currentPage);
+    return currentRetryCount > 0 ? `${baseUrl}?retry=${currentRetryCount}` : baseUrl;
+  }, [currentPage, currentRetryCount]);
+
+  useEffect(() => {
+    const imgEl = mushafImgRef.current;
+    if (
+      imgEl &&
+      imgEl.complete &&
+      imgEl.naturalWidth > 0 &&
+      imgEl.getAttribute('src') === currentPageImageUrl
+    ) {
+      setPageImageStatus('loaded');
+    } else {
+      setPageImageStatus('loading');
+    }
+  }, [currentPageImageUrl]);
+
+  // Preload the 2 adjacent pages (currentPage - 1 and currentPage + 1) at runtime
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const adjacentPages = [currentPage - 1, currentPage + 1].filter(
+      (p) => p >= 1 && p <= 604 && p !== currentPage
+    );
+    preloadedAdjacentImgsRef.current = adjacentPages.map((p) => {
+      const img = new window.Image();
+      img.decoding = 'async';
+      img.src = getMadinahMushafPageImageUrl(p);
+      return img;
+    });
+  }, [currentPage]);
 
   // Top/Bottom Mushaf Navigation Bars visibility
   const [internalControlsVisible, setInternalControlsVisible] = useState<boolean>(false);
@@ -3056,11 +3108,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
         </div>
 
         {/* =================================================================
-            ORIGINAL «روح وريحان» DOUBLE-LINE MUSHAF FRAME + 15-LINE CANVAS:
-            - Classic double-line golden/botanical Mushaf border with corner flourishes
-            - Compact margins preserve maximum reading width for larger KFGQPC font
-            - Exact printed Madinah Mushaf lines from @quran.ws/text (hafs.json)
-            - Unmodified KFGQPC HAFS Uthmanic Script font, zero clipping, zero overlap
+            «روح وريحان» MADINAH MUSHAF PAGE IMAGE VIEWER:
+            - Runtime-loaded official Quran Foundation Madinah Mushaf PNG (001..604)
+            - Single vertical centered page inside a thin dark-green frame with subtle margins
+            - Proportional maximum scaling via container queries (1024:1656), zero clipping/scroll
+            - mix-blend-mode: multiply applies the 3 independent Mushaf themes cleanly
            ================================================================= */}
         <div
           ref={pageBoxRef}
@@ -3077,195 +3129,119 @@ export const MushafView: React.FC<MushafViewProps> = ({
             }
             handlePageTapAtClientCoords(e.clientX, e.clientY, e.target as HTMLElement | null);
           }}
-          className="relative flex-1 min-h-0 w-full max-w-[700px] mx-auto px-1.5 sm:px-4 py-0.5 flex flex-col overflow-hidden select-none cursor-pointer"
+          className="relative flex-1 min-h-0 w-full mx-auto px-2 sm:px-5 py-1 flex items-center justify-center overflow-hidden select-none cursor-pointer"
         >
-          {/* Outer Double-Line Ruh wa Raihan Frame */}
-          <div
-            data-mushaf-frame="true"
-            className="relative flex-1 min-h-0 w-full rounded-[18px] border-[1.75px] p-[2.5px] flex flex-col overflow-hidden transition-colors duration-200"
-            style={{
-              backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
-              borderColor: 'var(--mushaf-frame-outer, #B28F46)'
-            }}
-          >
-            {/* Inner Line Frame + 4 Corner Flourishes */}
+          {/* Free Tarteel Recitation Training Mode Overlay */}
+          {isTarteelMode ? (
             <div
-              className="relative flex-1 min-h-0 w-full rounded-[14px] border px-1.5 sm:px-4 py-1 flex flex-col overflow-hidden transition-colors duration-200"
+              data-mushaf-frame="true"
+              className="relative w-full max-w-[700px] h-full rounded-[12px] border-[1.5px] p-2 flex flex-col overflow-hidden transition-colors duration-200"
               style={{
                 backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
-                borderColor: 'var(--mushaf-frame-inner, #D1B87D)'
+                borderColor: '#1E5236'
               }}
             >
-              {/* 4 Classical Corner Flourishes (matching original Ruh wa Raihan frame) */}
-              {(['tr', 'tl', 'br', 'bl'] as const).map((corner) => (
-                <svg
-                  key={corner}
-                  aria-hidden="true"
-                  viewBox="0 0 26 26"
-                  fill="none"
-                  className={`pointer-events-none absolute w-[20px] h-[20px] sm:w-[24px] sm:h-[24px] ${
-                    corner === 'tr'
-                      ? 'top-[2px] right-[2px]'
-                      : corner === 'tl'
-                      ? 'top-[2px] left-[2px] scale-x-[-1]'
-                      : corner === 'br'
-                      ? 'bottom-[2px] right-[2px] scale-y-[-1]'
-                      : 'bottom-[2px] left-[2px] scale-x-[-1] scale-y-[-1]'
-                  }`}
-                >
-                  <path
-                    d="M2 1.5 H17 C21 1.5 24.5 5 24.5 9 V24"
-                    stroke="var(--mushaf-frame-corner, #93702B)"
-                    strokeWidth="1"
-                    strokeOpacity="0.72"
-                  />
-                  <circle cx="17.5" cy="7.5" r="1.2" fill="var(--mushaf-frame-corner, #93702B)" fillOpacity="0.65" />
-                  <circle cx="14" cy="7.5" r="1.1" fill="var(--mushaf-frame-corner, #93702B)" fillOpacity="0.45" />
-                </svg>
-              ))}
-
-              {/* Free Tarteel Recitation Training Mode Overlay */}
-              {isTarteelMode && (
-                <TarteelTrainingOverlay
-                  currentPage={currentPage}
-                  pageAyahs={pageAyahsPageNum === currentPage ? pageAyahs : []}
-                  isLoadingPage={pageAyahsPageNum !== currentPage || pageAyahs.length === 0}
-                  isDark={false}
-                  onExit={() => setIsTarteelMode(false)}
-                  onGoToPage={(targetPage) => goToPage(targetPage)}
-                />
-              )}
-
-              {/* Zero-Scroll Exact 15-Line KFGQPC Hafs Canvas */}
-              {!isTarteelMode && (
-                <div
-                  ref={scrollContainerRef}
-                  dir="rtl"
-                  data-mushaf-text-canvas="true"
-                  className="relative flex-1 min-h-0 w-full overflow-hidden flex flex-col justify-center"
-                  style={{ color: 'var(--mushaf-ink, #16120C)' }}
-                >
-                  {renderedPage && renderedPage.page === currentPage && renderedPage.rows.length > 0 ? (
-                    <div
-                      ref={pageContentRef}
-                      data-quran-preserve="true"
-                      data-kfgqpc-ready={isUthmaniFontReady ? 'true' : 'false'}
-                      style={
-                        {
-                          '--mushaf-fs': `${fittedLayout.fontSize}px`,
-                          '--mushaf-basmalah-fs': `${Math.max(15, fittedLayout.fontSize * 0.96)}px`,
-                          '--mushaf-lh': String(fittedLayout.lineHeight)
-                        } as React.CSSProperties
-                      }
-                      className={`w-full h-full flex flex-col ${
-                        currentPage <= 2
-                          ? 'justify-center gap-3 max-w-[560px] mx-auto'
-                          : 'justify-between py-1.5'
-                      }`}
-                    >
-                  {renderedPage.rows.map((row) => {
-                    if (row.type === 'surah-header') {
-                      return (
-                        <div key={row.key} className="w-full shrink-0">
-                          <SurahFloralHeaderBand
-                            surahNumber={row.surahNumber}
-                            surahName={row.surahName}
-                            isDark={false}
-                            compactLevel={fittedLayout.compactLevel}
-                            onOpenVirtue={() =>
-                              openSurahScholarlyModal(row.surahNumber, 'virtue')
-                            }
-                            onOpenReason={() =>
-                              openSurahScholarlyModal(row.surahNumber, 'reason')
-                            }
-                          />
-                        </div>
-                      );
-                    }
-
-                    if (row.type === 'basmalah') {
-                      return (
-                        <div
-                          key={row.key}
-                          data-mushaf-line-row="true"
-                          className="w-full text-center font-mushaf-uthmani whitespace-nowrap leading-tight shrink-0"
-                          style={{
-                            fontFamily: MUSHAF_KFGQPC_FONT_STACK,
-                            fontSize: 'var(--mushaf-basmalah-fs, 22px)',
-                            color: 'var(--mushaf-basmalah, #1D170F)'
-                          }}
-                        >
-                          {renderMushafDisplayText(row.text)}
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <div
-                        key={row.key}
-                        dir="rtl"
-                        data-mushaf-line-row="true"
-                        data-line-number={row.lineNumber}
-                        className={`w-full flex items-baseline whitespace-nowrap font-mushaf-uthmani shrink-0 ${
-                          row.isCentered ? 'justify-center gap-[0.34em]' : 'justify-between'
-                        }`}
-                        style={{
-                          fontFamily: MUSHAF_KFGQPC_FONT_STACK,
-                          fontSize: 'var(--mushaf-fs, 23px)',
-                          lineHeight: 'var(--mushaf-lh, 1.48)',
-                          color: 'var(--mushaf-ink, #16120C)'
-                        }}
-                      >
-                        {row.tokens.map((tok) => {
-                          const isActive =
-                            isHighlightVisible && selectedVerseKey === tok.verseKey;
-                          return (
-                            <span
-                              key={tok.position}
-                              data-verse-key={tok.verseKey}
-                              data-surah={tok.surahNumber}
-                              data-ayah={tok.ayahNumber}
-                              className={`inline-flex items-baseline transition-colors duration-150 ${
-                                isActive
-                                  ? 'ayah-highlight-active'
-                                  : 'hover:opacity-85 rounded-[4px]'
-                              }`}
-                            >
-                              <span>{renderMushafDisplayText(tok.text)}</span>
-                              {tok.endAyahNumber !== undefined && (
-                                <UthmaniAyahMedallion
-                                  ayahNumber={tok.endAyahNumber}
-                                  isDark={false}
-                                  fluid
-                                />
-                              )}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                /* Clean Loading Skeleton while lazy-loading @quran.ws/text hafs.json once */
-                <div className="w-full my-auto space-y-3.5 py-2">
-                  {Array.from({ length: 15 }, (_, idx) => (
-                    <div
-                      key={`skel-${idx}`}
-                      className="h-4 rounded-full animate-pulse"
-                      style={{
-                        width: idx === 0 || idx === 14 ? '68%' : '98%',
-                        marginInline: 'auto',
-                        backgroundColor: 'var(--mushaf-meta-bg, #EFE4C7)'
-                      }}
-                    />
-                  ))}
-                </div>
-                  )}
-                </div>
-              )}
+              <TarteelTrainingOverlay
+                currentPage={currentPage}
+                pageAyahs={pageAyahsPageNum === currentPage ? pageAyahs : []}
+                isLoadingPage={pageAyahsPageNum !== currentPage || pageAyahs.length === 0}
+                isDark={false}
+                onExit={() => setIsTarteelMode(false)}
+                onGoToPage={(targetPage) => goToPage(targetPage)}
+              />
             </div>
-          </div>
+          ) : (
+            <div
+              className="relative w-full h-full flex items-center justify-center overflow-hidden"
+              style={{ containerType: 'size' }}
+            >
+              {/* Thin dark-green framed vertical Mushaf page sized proportionally to viewport maximum */}
+              <div
+                data-mushaf-frame="true"
+                data-mushaf-image-status={pageImageStatus}
+                className="relative flex items-center justify-center rounded-[10px] border-[1.5px] p-[4px] sm:p-[6px] overflow-hidden shadow-[0_2px_12px_rgba(20,55,34,0.08)] transition-colors duration-200 box-border"
+                style={{
+                  width: 'min(100cqw, calc(100cqh * 1024 / 1656))',
+                  height: 'min(100cqh, calc(100cqw * 1656 / 1024))',
+                  backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
+                  borderColor: '#1E5236'
+                }}
+              >
+                <img
+                  ref={mushafImgRef}
+                  data-testid="mushaf-page-image"
+                  data-mushaf-page-img={currentPage}
+                  src={currentPageImageUrl}
+                  alt={`صفحة ${currentPage} من المصحف الشريف - سورة ${currentSurahName}`}
+                  draggable={false}
+                  decoding="async"
+                  onLoad={() => setPageImageStatus('loaded')}
+                  onError={() => setPageImageStatus('error')}
+                  className={`w-full h-full object-contain block select-none pointer-events-none transition-opacity duration-150 ${
+                    pageImageStatus === 'loaded' ? 'opacity-100' : 'opacity-0'
+                  }`}
+                  style={{
+                    mixBlendMode: 'multiply'
+                  }}
+                />
+
+                {pageImageStatus === 'loading' && (
+                  <div
+                    data-testid="mushaf-img-loading"
+                    className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-4 text-center"
+                    style={{
+                      backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
+                      color: 'var(--mushaf-meta-text, #3A2C16)'
+                    }}
+                  >
+                    <Loader2 className="w-7 h-7 animate-spin text-[#1E5236]" />
+                    <p className="text-sm font-bold">
+                      جاري تحميل الصفحة {toWesternPageNumber(currentPage)}...
+                    </p>
+                  </div>
+                )}
+
+                {pageImageStatus === 'error' && (
+                  <div
+                    data-testid="mushaf-img-error"
+                    data-no-page-tap="true"
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center"
+                    style={{
+                      backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
+                      color: 'var(--mushaf-meta-text, #3A2C16)'
+                    }}
+                  >
+                    <p className="text-sm sm:text-base font-extrabold">
+                      تعذّر تحميل صورة الصفحة {toWesternPageNumber(currentPage)}
+                    </p>
+                    <p
+                      className="text-xs max-w-[240px] leading-relaxed"
+                      style={{ color: 'var(--mushaf-meta-muted, #6D5733)' }}
+                    >
+                      تحقّق من الاتصال بالإنترنت ثم أعد المحاولة.
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="mushaf-img-retry-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPageImageStatus('loading');
+                        setPageImageRetry((prev) => ({
+                          page: currentPage,
+                          count: prev.page === currentPage ? prev.count + 1 : 1
+                        }));
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1E5236] hover:bg-[#163F29] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer active:scale-95 shadow-sm"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      <span>إعادة المحاولة</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* =================================================================
@@ -3276,7 +3252,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
            ================================================================= */}
         <div
           data-no-page-tap="true"
-          className="relative w-full max-w-[700px] mx-auto pt-1 pb-2 flex items-center justify-center px-3 sm:px-6 z-20 shrink-0"
+          className="relative w-full max-w-[700px] mx-auto pt-1 pb-1 flex items-center justify-center px-3 sm:px-6 z-20 shrink-0"
         >
           {/* Back Arrow + Free Tarteel Voice Recitation + Theme Switcher Button */}
           <div className="absolute right-3 sm:right-6 flex items-center gap-1.5">
@@ -3442,6 +3418,30 @@ export const MushafView: React.FC<MushafViewProps> = ({
               </span>
             </span>
           </button>
+        </div>
+
+        {/* Visible Compact Attribution for Madinah Mushaf Page Images */}
+        <div
+          data-no-page-tap="true"
+          className="w-full max-w-[700px] mx-auto pb-1 pt-0 text-center shrink-0 leading-none"
+        >
+          <span
+            className="text-[10.5px] font-medium"
+            style={{ color: 'var(--mushaf-meta-muted, #6D5733)' }}
+          >
+            صور صفحات المصحف:{' '}
+            <a
+              href="https://quran.foundation"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="quran-foundation-attribution"
+              onClick={(e) => e.stopPropagation()}
+              className="underline decoration-dotted underline-offset-2 font-bold hover:opacity-80"
+              style={{ color: 'var(--mushaf-meta-text, #3A2C16)' }}
+            >
+              Quran Foundation
+            </a>
+          </span>
         </div>
       </div>
 
@@ -5409,6 +5409,23 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   </button>
                 );
               })}
+            </div>
+
+            <div
+              className={`pt-2.5 border-t text-center text-[11px] ${
+                isDark ? 'border-white/10 text-neutral-400' : 'border-stone-200 text-stone-600'
+              }`}
+            >
+              صور صفحات المصحف:{' '}
+              <a
+                href="https://quran.foundation"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="quran-foundation-attribution-modal"
+                className="underline decoration-dotted underline-offset-2 font-bold hover:opacity-80"
+              >
+                Quran Foundation
+              </a>
             </div>
           </div>
         </div>
