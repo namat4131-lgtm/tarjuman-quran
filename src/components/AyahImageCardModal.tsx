@@ -91,11 +91,18 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   surahName,
   ayahNumber,
   pageNumber,
+  endAyahNumber: initialEndAyahNumber,
+  availableAyahs,
+  ayahsList,
   initialReciterFolder,
   selectedReciter,
   onToast
 }) => {
   const themeCatalog = useMemo(() => getApprovedVideoThemeOptions(), [isOpen]);
+  const [endAyah, setEndAyah] = useState<number>(ayahNumber);
+  const [surahAyahs, setSurahAyahs] = useState<Array<{ ayahNumber: number; text: string }>>([]);
+  const [totalAyahs, setTotalAyahs] = useState<number>(0);
+  const [rangeTranslations, setRangeTranslations] = useState<Record<number, string>>({});
   const [selectedThemeId, setSelectedThemeId] = useState<AppColorThemeId>(
     () => themeCatalog.activeThemeId
   );
@@ -106,6 +113,50 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       setSelectedThemeId(themeCatalog.activeThemeId);
     }
   }, [isOpen, themeCatalog.activeThemeId]);
+
+  // نطاق الآيات المتتالية: إعادة الضبط عند الفتح وجلب آيات السورة
+  useEffect(() => {
+    if (!isOpen) return;
+    setEndAyah(Math.max(ayahNumber, initialEndAyahNumber || ayahNumber));
+    const local = (availableAyahs?.length ? availableAyahs : ayahsList) || [];
+    if (local.length) {
+      setSurahAyahs(local.map((a) => ({ ayahNumber: a.numberInSurah, text: a.text })));
+      setTotalAyahs(Math.max(...local.map((a) => a.numberInSurah)));
+    }
+    let cancelled = false;
+    fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/quran-uthmani`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (cancelled) return;
+        const arr = j?.data?.ayahs;
+        if (Array.isArray(arr) && arr.length) {
+          setSurahAyahs(arr.map((a: any) => ({ ayahNumber: a.numberInSurah, text: a.text })));
+          setTotalAyahs(j.data.numberOfAyahs || arr.length);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isOpen, surahNumber, ayahNumber, initialEndAyahNumber]);
+
+  // جلب ترجمة كل آية إضافية في النطاق
+  useEffect(() => {
+    if (!isOpen || endAyah <= ayahNumber) return;
+    let cancelled = false;
+    const missing: number[] = [];
+    for (let n = ayahNumber + 1; n <= endAyah; n++) if (!rangeTranslations[n]) missing.push(n);
+    if (!missing.length) return;
+    Promise.all(
+      missing.map(async (n) => [n, await fetchAyahEnglishTranslation(surahNumber, n).catch(() => '')] as const)
+    ).then((entries) => {
+      if (cancelled) return;
+      setRangeTranslations((prev) => {
+        const next = { ...prev };
+        entries.forEach(([n, t]) => { if (t) next[n] = t; });
+        return next;
+      });
+    });
+    return () => { cancelled = true; };
+  }, [isOpen, surahNumber, ayahNumber, endAyah]);
 
   const activeThemeOption = useMemo(
     () =>
@@ -148,7 +199,22 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   const abortControllerRef = useRef<AbortController | null>(null);
   const generatedVideoUrlRef = useRef<string | null>(null);
 
-  const phrases = useMemo(() => segmentArabicAyahIntoPhrases(ayahText), [ayahText]);
+  const rangeAyahs = useMemo(() => {
+    const inRange = surahAyahs.filter((a) => a.ayahNumber >= ayahNumber && a.ayahNumber <= endAyah);
+    return inRange.length ? inRange : [{ ayahNumber, text: ayahText }];
+  }, [surahAyahs, ayahNumber, endAyah, ayahText]);
+  const phrases = useMemo(
+    () =>
+      rangeAyahs.flatMap((a) => {
+        const parts = segmentArabicAyahIntoPhrases(a.text);
+        const englishParts = splitEnglishForPhrases(
+          a.ayahNumber === ayahNumber ? englishTranslation : rangeTranslations[a.ayahNumber] || '',
+          parts.map((p) => p.text)
+        );
+        return parts.map((p, i) => ({ ...p, ayahNumber: a.ayahNumber, englishText: englishParts[i] || '' }));
+      }),
+    [rangeAyahs, ayahNumber, englishTranslation, rangeTranslations]
+  );
 
   const previewWaveform = useMemo(() => {
     const bars: number[] = [];
@@ -246,6 +312,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         surahNumber,
         surahName,
         ayahNumber,
+        endAyahNumber: endAyah,
         pageNumber: exactPageNumber,
         reciterName: effectiveReciter.name,
         englishTranslation: englishTranslation || 'Loading translation...',
@@ -302,16 +369,22 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       const loadedLogo = logoImg || (await loadOfficialLogoImage());
       if (!logoImg && loadedLogo) setLogoImg(loadedLogo);
 
-      audioClip = await prepareAyahAudioClip(effectiveReciter, surahNumber, ayahNumber);
+      audioClip = await prepareAyahAudioClip(effectiveReciter, surahNumber, ayahNumber, endAyah);
       if (controller.signal.aborted) {
         audioClip.dispose();
         return;
       }
 
+      const joinedEnglish = rangeAyahs
+        .map((a) => (a.ayahNumber === ayahNumber ? translation : rangeTranslations[a.ayahNumber] || ''))
+        .filter(Boolean)
+        .join(' ');
       const { timed, syncMethod } = buildTimedPhrases(
         phrases,
         audioClip.durationSec,
-        audioClip.wordSegments
+        audioClip.wordSegments,
+        joinedEnglish || translation,
+        audioClip.ayahBoundaries
       );
 
       setDurationSec(audioClip.durationSec);
@@ -328,7 +401,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
           ayahNumber,
           pageNumber: exactPageNumber,
           reciterName: effectiveReciter.name,
-          englishTranslation: translation,
+          englishTranslation: joinedEnglish || translation,
           phrases: timed,
           fontInfo: resolvedFont,
           themeTokens: activeThemeOption.tokens,

@@ -920,7 +920,7 @@ function fitArabicPhraseLayout(
   maxWidth: number,
   maxHeight: number, chunkCount?: number, chunkIdx?: number
 ): { fontSize: number; lineHeight: number; lines: string[] } {
-  for (let size = 66; size >= 34; size -= 2) {
+  for (let size = 124; size >= 44; size -= 2) {
     const lh = Math.round(size * 1.95);
     ctx.font = `${size}px ${fontFamily}`;
     const lines = wrapArabicWordsToLines(ctx, text, maxWidth);
@@ -928,7 +928,7 @@ function fitArabicPhraseLayout(
       return { fontSize: size, lineHeight: lh, lines };
     }
   }
-  const fallbackSize = 32;
+  const fallbackSize = 40;
   const fallbackLh = Math.round(fallbackSize * 1.85);
   ctx.font = `${fallbackSize}px ${fontFamily}`;
   return {
@@ -945,7 +945,7 @@ function fitEnglishTranslationLayout(
   maxHeight: number, chunkCount?: number, chunkIdx?: number
 ): { fontSize: number; lineHeight: number; lines: string[] } {
   text = splitTranslationChunks(text, chunkCount || 1)[chunkIdx || 0] || text;
-  for (let size = 32; size >= 18; size -= 1) {
+  for (let size = 44; size >= 24; size -= 1) {
     const lh = Math.round(size * 1.46);
     ctx.font = `500 ${size}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
     const lines = wrapEnglishWordsToLines(ctx, text, maxWidth);
@@ -953,7 +953,7 @@ function fitEnglishTranslationLayout(
       return { fontSize: size, lineHeight: lh, lines };
     }
   }
-  const fallbackSize = 17;
+  const fallbackSize = 22;
   const fallbackLh = Math.round(fallbackSize * 1.4);
   ctx.font = `500 ${fallbackSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
   return {
@@ -1120,7 +1120,9 @@ export function drawAyahVideoFrame(
     ctx,
     phrases[activePhraseIdx]?.englishText || englishTranslation,
     maxContentW,
-    enBoxH - 16, phrases.length, activePhraseIdx
+    enBoxH - 16,
+    phrases[activePhraseIdx]?.englishText ? 1 : phrases.length,
+    phrases[activePhraseIdx]?.englishText ? 0 : activePhraseIdx
   );
   ctx.save();
   ctx.direction = 'ltr';
