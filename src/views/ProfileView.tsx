@@ -1693,8 +1693,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </a>
           </p>
 
-          <p
-            data-testid="about-reciters-audio-attribution"
+          <div
+            data-testid="about-sources-list" className="pt-2 border-t border-black/5 dark:border-white/5 text-[11px] leading-relaxed"><strong>المصادر المستخدمة في التطبيق:</strong><ul className="list-disc pr-5 space-y-1 mt-1"><li>نص القرآن وصفحات المصحف والخط العثماني: Quran Foundation / Quran.com وquran-ws/quran-text (CC BY 4.0) ومجمع الملك فهد لطباعة المصحف الشريف (KFGQPC) حيث ينطبق.</li><li>خط الشمرلي ومصحف الشمرلي: أحمد الغريب — elgharibshamarly.site؛ يُستخدم دون أي تعديل للأعمال الخيرية/التطوعية فقط، ويُحظر الاستخدام التجاري والتعديل، مع بديل عثماني عند تعذر التحميل أو عدم دعم الترميز/الصفحات.</li><li>الترجمات والتفسير: Quran.com / Quran Foundation وAlQuran Cloud (منها ترجمة Sahih International الإنجليزية) ومصادر التفسير المعروضة داخل كل قسم.</li><li>الصوت والقراء والتوقيتات: MP3Quran وEveryAyah وQuran.com، والتسجيلات تُبث من خوادم مصادرها دون تغيير.</li><li>الحديث والكتب والمكتبة: Sunnah.com ومجموعات الكتب والمخطوطات والمصادر المذكورة في صفحات كل كتاب/قسم، وتبقى الحقوق لأصحابها ومحققيها وناشريها.</li><li>الأذكار والرقية والأدعية: حصن المسلم والمصادر الشرعية المذكورة داخل الأقسام.</li><li>مواقيت الصلاة والقبلة والتقويم والموقع: AlAdhan وواجهات الموقع/الخرائط المعروضة في التطبيق (منها OpenStreetMap/Google Maps عند استخدامها)، وتبقى البيانات لأصحابها.</li><li>أسماء الله والأنبياء والصحابة والموسوعات: المصادر والكتب المذكورة داخل كل موسوعة/بطاقة.</li><li>الخطوط والأيقونات والمكتبات البرمجية: خطوط KFGQPC/Amiri وغيرها ومكتبات مفتوحة المصدر وفق تراخيصها (React وVite وغيرهما)، وتفاصيل الإسناد في ملف ATTRIBUTION.md بالمشروع.</li></ul></div><p data-testid="about-reciters-audio-attribution"
             className={`pt-2 border-t border-black/5 dark:border-white/5 text-[11px] leading-relaxed ${mutedText}`}
           >
             المصدر الصوتي وفهرس القراء:{' '}

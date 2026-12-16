@@ -1795,7 +1795,9 @@ export function createApiRouter() {
     throw new Error(lastError);
   }
 
-  router.get('/quran/share-audio', async (req, res) => {
+  // Elgharib Shamarli: byte-for-byte unmodified; charitable/voluntary use only, no commercial use/modification. Attribution: Ahmed Elgharib, elgharibshamarly.site
+router.get('/font/Elgharib-A001.ttf', async (_req, res) => { try { const upstream = await fetch('https://elgharibshamarly.site/Elgharib-A001.ttf'); if (!upstream.ok) return res.status(502).json({ error: 'Elgharib font source unavailable' }); const buf = Buffer.from(await upstream.arrayBuffer()); res.setHeader('Content-Type', 'font/ttf'); res.setHeader('Cache-Control', 'public, max-age=86400'); res.setHeader('X-Font-Attribution', 'Elgharib Shamarli by Ahmed Elgharib - elgharibshamarly.site'); return res.send(buf); } catch { return res.status(502).json({ error: 'Elgharib font source unavailable' }); } });
+router.get('/quran/share-audio', async (req, res) => {
     const surah = Number(req.query.surah);
     const from = Number(req.query.from);
     const to = req.query.to !== undefined ? Number(req.query.to) : from;
@@ -1815,11 +1817,11 @@ export function createApiRouter() {
       !Number.isInteger(to) ||
       to < from ||
       to > 286 ||
-      to - from > 19
+      to - from > 39
     ) {
       res.status(400).json({
         ok: false,
-        error: 'Invalid surah or ayah range (max 20 ayahs per audio share)'
+        error: 'Invalid surah or ayah range (max 40 ayahs per audio share)'
       });
       return;
     }

@@ -17,6 +17,8 @@ export interface AyahVideoPhrase {
   text: string;
   startWordIdx: number;
   endWordIdx: number;
+  ayahNumber?: number;
+  englishText?: string;
 }
 
 export interface TimedAyahVideoPhrase extends AyahVideoPhrase {
@@ -42,6 +44,7 @@ export interface PreparedAyahAudioClip {
   durationSec: number;
   waveformPeaks: number[];
   audioBuffer?: AudioBuffer;
+  audioBuffers?: AudioBuffer[];
   audioElement?: HTMLAudioElement;
   sliceStartSec?: number;
   sliceEndSec?: number;
@@ -49,6 +52,8 @@ export interface PreparedAyahAudioClip {
   syncMethod: AyahSyncMethod;
   syncDescriptionAr: string;
   wordSegments?: Array<{ wordPos: number; startSec: number; endSec: number }>;
+  endAyahNumber?: number;
+  ayahBoundaries?: Array<{ ayahNumber: number; startSec: number; endSec: number }>;
   dispose: () => void;
 }
 
@@ -64,6 +69,7 @@ export interface AyahVideoRenderPayload {
   surahNumber: number;
   surahName: string;
   ayahNumber: number;
+  endAyahNumber?: number;
   pageNumber: number;
   reciterName: string;
   englishTranslation: string;
@@ -211,7 +217,7 @@ async function tryLoadShamarliFromProjectAssets(sampleText: string): Promise<boo
   if (verifyFontSupportsUthmaniGlyphs('Shamarli', sampleText)) {
     return true;
   }
-  const candidateUrls = ['/fonts/Shamarli.woff2', '/fonts/Shamarli.ttf'];
+  const candidateUrls = ['/api/font/Elgharib-A001.ttf', 'https://elgharibshamarly.site/Elgharib-A001.ttf']; // Elgharib Shamarli unmodified; charitable/voluntary only. Attribution: elgharibshamarly.site
   for (const fontUrl of candidateUrls) {
     try {
       const headRes = await fetch(fontUrl, { method: 'HEAD' });
@@ -558,11 +564,23 @@ async function fetchQuranComVerseWordSegments(
 export function buildTimedPhrases(
   phrases: AyahVideoPhrase[],
   durationSec: number,
-  wordSegments?: Array<{ wordPos: number; startSec: number; endSec: number }>
+  wordSegments?: Array<{ wordPos: number; startSec: number; endSec: number }>,
+  ayahBoundaries?: Array<{ ayahNumber: number; startSec: number; endSec: number }>
 ): { timed: TimedAyahVideoPhrase[]; syncMethod: AyahSyncMethod } {
   const totalDur = Math.max(0.5, durationSec);
   if (phrases.length === 0) {
     return { timed: [], syncMethod: 'proportional' };
+  }
+  if (ayahBoundaries && ayahBoundaries.length > 1) {
+    const timed: TimedAyahVideoPhrase[] = [];
+    for (const b of ayahBoundaries) {
+      const group = phrases.filter((p) => p.ayahNumber === b.ayahNumber);
+      const weights = group.map((p) => Math.max(1, countBaseChars(p.text)));
+      const totalWeight = weights.reduce((s, w) => s + w, 0) || 1;
+      let cursor = b.startSec;
+      group.forEach((p, i) => { const endSec = i === group.length - 1 ? b.endSec : cursor + ((b.endSec - b.startSec) * weights[i]) / totalWeight; timed.push({ ...p, startSec: cursor, endSec }); cursor = endSec; });
+    }
+    if (timed.length === phrases.length) return { timed, syncMethod: 'proportional' };
   }
   if (phrases.length === 1) {
     return {
@@ -698,13 +716,20 @@ function generateDefaultWaveformShape(barCount = WAVEFORM_BAR_COUNT): number[] {
 export async function prepareAyahAudioClip(
   reciter: Reciter,
   surahNumber: number,
-  ayahNumber: number
+  ayahNumber: number,
+  endAyahNumber: number = ayahNumber
 ): Promise<PreparedAyahAudioClip> {
+  const endAyah = Math.max(ayahNumber, Math.min(endAyahNumber, ayahNumber + 39));
   const sss = String(surahNumber).padStart(3, '0');
-  const aaa = String(ayahNumber).padStart(3, '0');
 
   if (reciter.everyAyahFolder) {
-    const directUrl = `https://everyayah.com/data/${reciter.everyAyahFolder}/${sss}${aaa}.mp3`;
+    const audioBuffers: AudioBuffer[] = [];
+    const ayahBoundaries: Array<{ ayahNumber: number; startSec: number; endSec: number }> = [];
+    let offsetSec = 0;
+    let directUrl = '';
+    for (let a = ayahNumber; a <= endAyah; a++) {
+    const aaa = String(a).padStart(3, '0');
+    directUrl = `https://everyayah.com/data/${reciter.everyAyahFolder}/${sss}${aaa}.mp3`;
     const proxyUrl = `/api/quran/audio-proxy?url=${encodeURIComponent(directUrl)}`;
 
     let arrayBuffer: ArrayBuffer | null = null;
@@ -736,12 +761,17 @@ export async function prepareAyahAudioClip(
       void decodeCtx.close().catch(() => {});
     }
 
-    const durationSec = Math.max(0.5, audioBuffer.duration);
+    audioBuffers.push(audioBuffer);
+    ayahBoundaries.push({ ayahNumber: a, startSec: offsetSec, endSec: offsetSec + audioBuffer.duration });
+    offsetSec += audioBuffer.duration;
+    }
+    const audioBuffer = audioBuffers[0];
+    const durationSec = Math.max(0.5, offsetSec);
     const waveformPeaks = computeWaveformPeaksFromBuffer(audioBuffer, WAVEFORM_BAR_COUNT);
 
     // Check if Quran.com has real word-level segments for this reciter
     const quranComId = QURAN_COM_RECITATION_ID_BY_FOLDER[reciter.everyAyahFolder];
-    const wordSegments = quranComId
+    const wordSegments = quranComId && endAyah === ayahNumber
       ? (await fetchQuranComVerseWordSegments(quranComId, surahNumber, ayahNumber)) || undefined
       : undefined;
 
@@ -750,6 +780,9 @@ export async function prepareAyahAudioClip(
       durationSec,
       waveformPeaks,
       audioBuffer,
+      audioBuffers,
+      endAyahNumber: endAyah,
+      ayahBoundaries,
       sourceLabel: directUrl,
       syncMethod: wordSegments && wordSegments.length > 0 ? 'word-timestamps' : 'proportional',
       syncDescriptionAr:
@@ -803,8 +836,8 @@ export async function prepareAyahAudioClip(
       });
 
       const clampedEnd = Number.isFinite(audioEl.duration)
-        ? Math.min(match.endSec, audioEl.duration)
-        : match.endSec;
+        ? Math.min(endMatch.endSec, audioEl.duration)
+        : endMatch.endSec;
       const durationSec = Math.max(1.2, clampedEnd - match.startSec);
 
       return {
@@ -814,6 +847,8 @@ export async function prepareAyahAudioClip(
         audioElement: audioEl,
         sliceStartSec: match.startSec,
         sliceEndSec: clampedEnd,
+      endAyahNumber: endAyah,
+      ayahBoundaries: timings.filter((t) => t.ayah >= ayahNumber && t.ayah <= endAyah).map((t) => ({ ayahNumber: t.ayah, startSec: Math.max(0, t.startSec - match.startSec), endSec: Math.max(0, Math.min(t.endSec, clampedEnd) - match.startSec) })),
         sourceLabel: rawSurahUrl,
         syncMethod: 'proportional',
         syncDescriptionAr:
@@ -1040,8 +1075,8 @@ export function drawAyahVideoFrame(
       : 1;
 
   // 3A. Top inside card: Active Arabic Ayah Phrase (crossfaded cleanly in place)
-  const arabicBoxTop = cardY + 54;
-  const arabicBoxH = 600;
+  const arabicBoxTop = cardY + 130;
+  const arabicBoxH = 540;
   const maxContentW = cardW - 110; // 842px
 
   if (activePhrase) {
@@ -1080,10 +1115,10 @@ export function drawAyahVideoFrame(
 
   // 3B. Middle inside card: Full English Translation (always complete & auto-scaled)
   const enBoxTop = dividerY + 34;
-  const enBoxH = 440;
+  const enBoxH = 350;
   const fittedEn = fitEnglishTranslationLayout(
     ctx,
-    englishTranslation,
+    phrases[activePhraseIdx]?.englishText || englishTranslation,
     maxContentW,
     enBoxH - 16, phrases.length, activePhraseIdx
   );
@@ -1111,7 +1146,7 @@ export function drawAyahVideoFrame(
   ctx.fillStyle = t.primaryColor;
   ctx.font = '800 32px "Cairo", "Noto Sans Arabic", sans-serif';
   ctx.fillText(
-    `سورة ${surahName} · الآية ${toArabicDigitsStr(ayahNumber)}`,
+    `سورة ${surahName} · ${payload.endAyahNumber && payload.endAyahNumber > ayahNumber ? `الآيات ${toArabicDigitsStr(ayahNumber)}–${toArabicDigitsStr(payload.endAyahNumber)}` : `الآية ${toArabicDigitsStr(ayahNumber)}`}`,
     W / 2,
     metaY
   );
@@ -1248,13 +1283,13 @@ export async function recordAyahVideo(params: {
   analyser.fftSize = 128;
 
   let bufferSource: AudioBufferSourceNode | null = null;
+  const bufferSources: AudioBufferSourceNode[] = [];
   let elementSource: MediaElementAudioSourceNode | null = null;
 
   if (audioClip.kind === 'buffer' && audioClip.audioBuffer) {
-    bufferSource = audioCtx.createBufferSource();
-    bufferSource.buffer = audioClip.audioBuffer;
-    bufferSource.connect(analyser);
     analyser.connect(dest);
+    for (const buf of audioClip.audioBuffers?.length ? audioClip.audioBuffers : [audioClip.audioBuffer]) { const src = audioCtx.createBufferSource(); src.buffer = buf; src.connect(analyser); bufferSources.push(src); }
+    bufferSource = bufferSources[0] ?? null;
   } else if (audioClip.kind === 'element' && audioClip.audioElement) {
     audioClip.audioElement.currentTime = audioClip.sliceStartSec || 0;
     elementSource = audioCtx.createMediaElementSource(audioClip.audioElement);
@@ -1350,7 +1385,7 @@ export async function recordAyahVideo(params: {
         reject(new Error('تعذر إخراج ملف فيديو مكتمل، يُرجى إعادة المحاولة'));
         return;
       }
-      const fileName = `tarjuman-surah-${payload.surahNumber}-ayah-${payload.ayahNumber}.${extension}`;
+      const fileName = `tarjuman-surah-${payload.surahNumber}-ayah-${payload.ayahNumber}${payload.endAyahNumber && payload.endAyahNumber > payload.ayahNumber ? `-${payload.endAyahNumber}` : ''}.${extension}`;
       resolve({
         blob,
         mimeType,
@@ -1365,11 +1400,11 @@ export async function recordAyahVideo(params: {
       });
     };
 
-    recorder.start();
+    recorder.start(1000);
     const startWallTime = performance.now();
 
     if (bufferSource) {
-      bufferSource.start(0);
+      let when = audioCtx.currentTime + 0.05; for (const src of bufferSources) { src.start(when); when += src.buffer?.duration ?? 0; }
     } else if (audioClip.kind === 'element' && audioClip.audioElement) {
       void audioClip.audioElement.play().catch(() => {});
     }
@@ -1381,7 +1416,7 @@ export async function recordAyahVideo(params: {
       if (audioClip.kind === 'element' && audioClip.audioElement) {
         const sliceStart = audioClip.sliceStartSec || 0;
         const elElapsed = audioClip.audioElement.currentTime - sliceStart;
-        if (elElapsed > 0) elapsed = elElapsed;
+        elapsed = elElapsed;
       }
 
       const clampedElapsed = Math.min(durationSec, Math.max(0, elapsed));
@@ -1420,7 +1455,9 @@ export async function recordAyahVideo(params: {
     // Keep frames advancing smoothly even if rAF pauses briefly when tab loses focus
     intervalId = window.setInterval(() => {
       if (!finished && !signal.aborted) {
-        const elapsed = (performance.now() - startWallTime) / 1000;
+        const wallElapsed = (performance.now() - startWallTime) / 1000;
+        let elapsed = wallElapsed;
+        if (audioClip.kind === 'element' && audioClip.audioElement) { const el = audioClip.audioElement; elapsed = el.currentTime - (audioClip.sliceStartSec ?? 0); if (elapsed < durationSec - 0.15 && (el.paused || el.ended)) { try { if (el.ended || elapsed < -0.5) el.currentTime = audioClip.sliceStartSec ?? 0; void el.play(); } catch {} } if (wallElapsed > durationSec + 180 && elapsed < durationSec - 1) elapsed = durationSec + 1; }
         if (elapsed >= durationSec + 0.25 && recorder.state !== 'inactive') {
           drawAyahVideoFrame(ctx, payload, durationSec);
           onProgress(100, durationSec, durationSec);

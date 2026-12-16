@@ -37,6 +37,8 @@ import {
   VIDEO_WIDTH
 } from '../utils/ayahVideoGenerator';
 
+function splitEnglishForPhrases(translation: string, phraseTexts: string[]): string[] { const words = translation.trim().split(/\s+/).filter(Boolean); if (!words.length) return phraseTexts.map(() => ''); const weights = phraseTexts.map((t) => Math.max(1, t.replace(/[^\u0621-\u064A]/g, '').length)); const total = weights.reduce((s, w) => s + w, 0); let cursor = 0; return weights.map((w, i) => { const end = i === weights.length - 1 ? words.length : Math.min(words.length, Math.max(cursor + 1, Math.round((words.length * weights.slice(0, i + 1).reduce((s, x) => s + x, 0)) / total))); const chunk = words.slice(cursor, end).join(' '); cursor = end; return chunk; }); }
+
 export interface SharedAyahItem {
   numberInSurah: number;
   text: string;
@@ -691,6 +693,14 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 py-2" dir="rtl">
+          <label className="text-xs font-bold" htmlFor="end-ayah-select">إلى الآية</label>
+          <select id="end-ayah-select" data-testid="end-ayah-select" value={endAyah} onChange={(e) => { setEndAyah(Number(e.target.value)); setGeneratedVideo(null); }} className="min-h-[40px] rounded-lg border px-2 text-sm">
+            {Array.from({ length: Math.max(1, Math.min(totalAyahs || ayahNumber, ayahNumber + 39) - ayahNumber + 1) }, (_, i) => ayahNumber + i).map((n) => (<option key={n} value={n}>{n}</option>))}
+          </select>
+          <span className="text-xs">{endAyah > ayahNumber ? `فيديو واحد للآيات ${ayahNumber}–${endAyah}` : 'آية واحدة'}</span>
+          {totalAyahs > ayahNumber && totalAyahs - ayahNumber < 40 && (<button type="button" data-testid="whole-surah-to-end-btn" onClick={() => { setEndAyah(totalAyahs); setGeneratedVideo(null); }} className="min-h-[40px] rounded-lg border px-3 text-xs font-bold">حتى نهاية السورة</button>)}
+        </div>
         {/* Bottom Action Bar */}
         <div className="pt-2.5 border-t border-[var(--border-color,#d8d1c0)] shrink-0">
           {isRecording ? (

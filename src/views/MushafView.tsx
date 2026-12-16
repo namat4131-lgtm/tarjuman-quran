@@ -45,6 +45,7 @@ import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
 
 const ALL_30_JUZS = Array.from({ length: 30 }, (_, i) => i + 1);
 const ALL_604_PAGES = Array.from({ length: 604 }, (_, i) => i + 1);
+const mushafFontStack = MUSHAF_KFGQPC_FONT_STACK;
 import {
   LINGUISTIC_OPTIONS,
   LinguisticOption,
@@ -776,7 +777,7 @@ export const SurahFloralHeaderBand: React.FC<{
         <span
           className={`text-center font-mushaf-uthmani font-bold tracking-normal leading-none whitespace-nowrap ${titleSizeClass}`}
           style={{
-            fontFamily: MUSHAF_KFGQPC_FONT_STACK,
+            fontFamily: mushafFontStack,
             color: 'var(--mushaf-surah-text, #15110B)'
           }}
         >
@@ -1432,6 +1433,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const isDark = theme ? theme === 'dark' : domDark;
 
   // Current Page (1 - 604)
+  const [mushafEdition, setMushafEdition] = useState<'madinah' | 'shamarli'>(() => (typeof localStorage !== 'undefined' && localStorage.getItem('mushafEdition') === 'shamarli' ? 'shamarli' : 'madinah'));
+  const [shamarliReady, setShamarliReady] = useState(false);
+  const [shamarliFailed, setShamarliFailed] = useState(false);
+  useEffect(() => { try { localStorage.setItem('mushafEdition', mushafEdition); } catch {} if (mushafEdition !== 'shamarli' || shamarliReady) return; let cancelled = false; const face = new FontFace('ElgharibShamarli', "url(/api/font/Elgharib-A001.ttf) format('truetype')"); face.load().then((loaded) => { if (cancelled) return; document.fonts.add(loaded); setShamarliReady(true); setShamarliFailed(false); }).catch(() => { if (!cancelled) setShamarliFailed(true); }); return () => { cancelled = true; }; }, [mushafEdition, shamarliReady]);
+  const mushafFontStack = mushafEdition === 'shamarli' && shamarliReady ? "'ElgharibShamarli', 'KFGQPC Uthmanic Script HAFS', 'Amiri Quran', serif" : MUSHAF_KFGQPC_FONT_STACK;
   const [currentPage, setCurrentPage] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem('nur_mushaf_last_page'));
@@ -4168,7 +4174,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   data-quran-preserve="true"
                   data-testid="ayah-sheet-verbatim-text"
                   className="font-mushaf-uthmani text-[20px] sm:text-[22px] leading-[1.95] text-center select-text"
-                  style={{ fontFamily: MUSHAF_KFGQPC_FONT_STACK }}
+                  style={{ fontFamily: mushafFontStack }}
                 >
                   {selectedAyah.text}{' '}
                   <UthmaniAyahMedallion
@@ -5474,6 +5480,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
         activeRiwayahName={selectedRiwayah.name}
       />
 
+      <div className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-white/95 p-1 shadow-lg dark:bg-neutral-900/95" dir="rtl" role="group" aria-label="اختيار المصحف">
+        <button type="button" data-testid="mushaf-madinah-btn" onClick={() => setMushafEdition('madinah')} className={`min-h-[40px] rounded-full px-3 text-xs font-bold ${mushafEdition === 'madinah' ? 'bg-emerald-700 text-white' : ''}`}>مصحف المدينة</button>
+        <button type="button" data-testid="mushaf-shamarli-btn" onClick={() => setMushafEdition('shamarli')} className={`min-h-[40px] rounded-full px-3 text-xs font-bold ${mushafEdition === 'shamarli' ? 'bg-emerald-700 text-white' : ''}`}>مصحف الشمرلي</button>
+        {mushafEdition === 'shamarli' && shamarliFailed && <span className="px-2 text-[11px]">تعذر تحميل خط الشمرلي؛ يُعرض خط المدينة بديلاً</span>}
+      </div>
       {/* Hierarchical Qira'at Tree Modal */}
       <QiraatTreeModal
         isOpen={isQiraatModalOpen}
