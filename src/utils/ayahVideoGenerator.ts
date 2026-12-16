@@ -835,7 +835,8 @@ export async function prepareAyahAudioClip(
         audioEl.load();
       });
 
-      const clampedEnd = Number.isFinite(audioEl.duration)
+      const endMatch = timings.find((t) => t.ayah === endAyah) || match;
+    const clampedEnd = Number.isFinite(audioEl.duration)
         ? Math.min(endMatch.endSec, audioEl.duration)
         : endMatch.endSec;
       const durationSec = Math.max(1.2, clampedEnd - match.startSec);
