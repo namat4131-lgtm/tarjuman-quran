@@ -79,7 +79,7 @@ export interface GeneratedAyahVideoResult {
   blob: Blob;
   mimeType: string;
   extension: 'mp4' | 'webm';
-  fileName: string;
+  fileName: string; verifiedDurationSec?: number;
   durationSec: number;
   width: number;
   height: number;
@@ -1188,7 +1188,7 @@ export function drawAyahVideoFrame(
   ctx.restore();
 }
 
-function selectSupportedVideoMimeType(): { mimeType: string; extension: 'mp4' | 'webm' } {
+async function patchMp4DurationMetadata(blob: Blob, durationSec: number): Promise<Blob> { try { const buf = await blob.arrayBuffer(); const view = new DataView(buf); const u8 = new Uint8Array(buf); let movieTimescale = 1000; const setDur = (off: number, version: number, timescale: number) => { const v = Math.round(durationSec * timescale); if (version === 1) view.setBigUint64(off, BigInt(v)); else view.setUint32(off, v); }; const walk = (start: number, end: number): void => { let o = start; while (o + 8 <= end) { let size = view.getUint32(o); const type = String.fromCharCode(u8[o + 4], u8[o + 5], u8[o + 6], u8[o + 7]); let header = 8; if (size === 1) { size = Number(view.getBigUint64(o + 8)); header = 16; } else if (size === 0) { size = end - o; } if (size < header || o + size > end) break; const body = o + header; const version = u8[body]; if (type === 'mvhd' || type === 'mdhd') { const tsOff = body + (version === 1 ? 20 : 12); const timescale = view.getUint32(tsOff); if (type === 'mvhd' && timescale > 0) movieTimescale = timescale; if (timescale > 0) setDur(tsOff + 4, version, timescale); } else if (type === 'tkhd') { setDur(body + (version === 1 ? 28 : 20), version, movieTimescale); } else if (type === 'mehd') { setDur(body + 4, version, movieTimescale); } else if (type === 'elst') { const count = view.getUint32(body + 4); if (count === 1) setDur(body + 8, version, movieTimescale); } else if (type === 'moov' || type === 'trak' || type === 'mdia' || type === 'mvex' || type === 'edts') { walk(body, o + size); } o += size; } }; walk(0, buf.byteLength); return new Blob([buf], { type: blob.type || 'video/mp4' }); } catch { return blob; } } async function probeGeneratedVideoDuration(blob: Blob): Promise<number> { return new Promise((resolve) => { const url = URL.createObjectURL(blob); const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; const done = (d: number) => { URL.revokeObjectURL(url); resolve(d); }; const timer = window.setTimeout(() => done(NaN), 8000); v.onloadedmetadata = () => { window.clearTimeout(timer); done(v.duration); }; v.onerror = () => { window.clearTimeout(timer); done(NaN); }; v.src = url; }); } function selectSupportedVideoMimeType(): { mimeType: string; extension: 'mp4' | 'webm' } {
   if (typeof MediaRecorder === 'undefined') {
     throw new Error('المتصفح الحالي لا يدعم تسجيل الفيديو (MediaRecorder)');
   }
@@ -1340,12 +1340,12 @@ export async function recordAyahVideo(params: {
       reject(new Error('حدث خطأ أثناء تسجيل ملف الفيديو'));
     };
 
-    recorder.onstop = () => {
+    recorder.onstop = async () => {
       signal.removeEventListener('abort', onAbort);
       cleanupAll();
       if (finished) return;
       finished = true;
-      const blob = new Blob(chunks, { type: mimeType });
+      const rawBlob = new Blob(chunks, { type: mimeType }); const recordedSec = audioClip.durationSec + 0.25; const blob = extension === 'mp4' ? await patchMp4DurationMetadata(rawBlob, recordedSec) : rawBlob; const verifiedDurationSec = await probeGeneratedVideoDuration(blob); if (Number.isFinite(verifiedDurationSec) && verifiedDurationSec > 0 && verifiedDurationSec < audioClip.durationSec - 1) { reject(new Error('مدة الفيديو الناتجة (' + verifiedDurationSec.toFixed(1) + ' ثانية) أقصر من مدة التلاوة الكاملة (' + audioClip.durationSec.toFixed(1) + ' ثانية)، فلم يُقبل الملف المقتطع. أعد التوليد.')); return; }
       if (blob.size < 1024) {
         reject(new Error('تعذر إخراج ملف فيديو مكتمل، يُرجى إعادة المحاولة'));
         return;
@@ -1357,7 +1357,7 @@ export async function recordAyahVideo(params: {
         extension,
         fileName,
         durationSec,
-        width: VIDEO_WIDTH,
+        verifiedDurationSec, width: VIDEO_WIDTH,
         height: VIDEO_HEIGHT,
         syncMethod: audioClip.syncMethod,
         syncDescriptionAr: audioClip.syncDescriptionAr,
@@ -1365,7 +1365,7 @@ export async function recordAyahVideo(params: {
       });
     };
 
-    recorder.start(250);
+    recorder.start();
     const startWallTime = performance.now();
 
     if (bufferSource) {
