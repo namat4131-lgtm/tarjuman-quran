@@ -17,7 +17,12 @@ import {
 } from 'lucide-react';
 import { IslamicOrnament, IslamicRibbon } from '../components/IslamicIcons';
 import { SURAHS_LIST, FAMOUS_SURAHS_OFFLINE, getSurahBannerCirclesMeta } from '../data/quranData';
-import { RECITERS_LIST, getSurahAudioUrl } from '../data/recitersData';
+import {
+  RECITERS_LIST,
+  getSurahAudioUrl,
+  isSurahAvailableForReciter,
+  reciterSupportsAyahByAyah
+} from '../data/recitersData';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
 import {
   copyTextToClipboardSafe,
@@ -186,6 +191,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [selectedAyahNumber, setSelectedAyahNumber] = useState<number | null>(null);
   const [playingAyahNum, setPlayingAyahNum] = useState<number | null>(null);
   const [isPlayingSurahAyah, setIsPlayingSurahAyah] = useState<boolean>(false);
+  const [quranAudioNotice, setQuranAudioNotice] = useState<string | null>(null);
   const [copiedAyahKey, setCopiedAyahKey] = useState<string | null>(null);
   const [selectedTafsirAyah, setSelectedTafsirAyah] = useState<{ number: number; text: string; tafsir: string } | null>(null);
   const [activeTafsirTab, setActiveTafsirTab] = useState<LinguisticOption>(() => LINGUISTIC_OPTIONS[1] || LINGUISTIC_OPTIONS[0]);
@@ -377,8 +383,15 @@ export const QuranView: React.FC<QuranViewProps> = ({
   }, [activeSurah]);
 
   const playFromSelectedAyah = async (surah: SurahMeta, startAyahNum: number) => {
+    setQuranAudioNotice(null);
+    if (!isSurahAvailableForReciter(selectedReciter, surah.number)) {
+      setQuranAudioNotice(
+        `سورة ${surah.name} غير مسجلة حالياً للقارئ ${selectedReciter.name}. يرجى اختيار قارئ آخر مسجل لهذه السورة.`
+      );
+      return;
+    }
     const safeStart = Math.max(1, Math.min(surah.numberOfAyahs || 1, startAyahNum));
-    const folder = selectedReciter.everyAyahFolder;
+    const folder = reciterSupportsAyahByAyah(selectedReciter) ? selectedReciter.everyAyahFolder : undefined;
     if (!folder) {
       if (selectedReciter.server) {
         const audioUrl = getSurahAudioUrl(selectedReciter.server, surah.number);
@@ -403,6 +416,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
           startTimeSeconds,
           startTimeFraction
         });
+      } else {
+        setQuranAudioNotice(`لا يتوفر ملف صوتي متاح للقارئ ${selectedReciter.name} حالياً.`);
       }
       return;
     }
@@ -426,7 +441,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
           primaryUrl: url
         },
         {
-          onPlay: () => setIsPlayingSurahAyah(true),
+          onPlay: () => {
+            setQuranAudioNotice(null);
+            setIsPlayingSurahAyah(true);
+          },
           onPause: () => setIsPlayingSurahAyah(false),
           onEnded: () => {
             if (ayahNum < surah.numberOfAyahs) {
@@ -436,9 +454,12 @@ export const QuranView: React.FC<QuranViewProps> = ({
               setPlayingAyahNum(null);
             }
           },
-          onError: () => {
+          onError: (msg) => {
             setIsPlayingSurahAyah(false);
             setPlayingAyahNum(null);
+            setQuranAudioNotice(
+              msg || `تعذّر تشغيل الآية ${ayahNum} بصوت القارئ ${selectedReciter.name}.`
+            );
           },
           onSectionPreempted: () => {
             setIsPlayingSurahAyah(false);
@@ -452,6 +473,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
   };
 
   const playActiveSurah = (surah: SurahMeta) => {
+    setQuranAudioNotice(null);
+    if (!isSurahAvailableForReciter(selectedReciter, surah.number)) {
+      setQuranAudioNotice(
+        `سورة ${surah.name} غير مسجلة حالياً للقارئ ${selectedReciter.name}. يرجى اختيار قارئ آخر.`
+      );
+      return;
+    }
     if (selectedAyahNumber && selectedAyahNumber >= 1) {
       void playFromSelectedAyah(surah, selectedAyahNumber);
       return;
@@ -563,7 +591,16 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   const rec = RECITERS_LIST.find(r => r.id === e.target.value);
                   if (!rec) return;
                   setSelectedReciter(rec);
+                  setQuranAudioNotice(null);
                   if (activeSurah && (isPlaying || isPlayingSurahAyah || hasActiveFloatingAudio)) {
+                    if (!isSurahAvailableForReciter(rec, activeSurah.number)) {
+                      unifiedAudioEngine.pause();
+                      setIsPlayingSurahAyah(false);
+                      setQuranAudioNotice(
+                        `سورة ${activeSurah.name} غير مسجلة حالياً للقارئ ${rec.name}.`
+                      );
+                      return;
+                    }
                     const newUrl = getSurahAudioUrl(rec.server, activeSurah.number);
                     if (isPlaying || isPlayingSurahAyah) {
                       onPlaySurahAudio(activeSurah.number, activeSurah.name, rec.name, newUrl);
@@ -619,6 +656,18 @@ export const QuranView: React.FC<QuranViewProps> = ({
               </div>
             </div>
           </div>
+
+          {quranAudioNotice && (
+            <div
+              className={`p-3 rounded-2xl border text-xs font-bold ${
+                isLight
+                  ? 'bg-rose-50 border-rose-300 text-rose-900'
+                  : 'bg-rose-950/70 border-rose-500/40 text-rose-200'
+              }`}
+            >
+              {quranAudioNotice}
+            </div>
+          )}
 
           {/* Surah Decorative Frame and Text */}
           <div

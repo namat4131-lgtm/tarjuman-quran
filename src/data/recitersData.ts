@@ -507,21 +507,62 @@ export async function syncRecitersFromMp3QuranApi(): Promise<{
   }
 }
 
+export function pickDefaultMushaf(mushafs: ReciterMushafItem[]): ReciterMushafItem | undefined {
+  if (!mushafs || mushafs.length === 0) return undefined;
+  let best = mushafs[0];
+  let bestScore = -1;
+  for (const m of mushafs) {
+    let score = m.surahTotal;
+    if (m.surahTotal >= 114) score += 6000;
+    if (m.rawiId === 'hafs') score += 2000;
+    if (m.style === 'مرتل') score += 1000;
+    if (score > bestScore) {
+      bestScore = score;
+      best = m;
+    }
+  }
+  return best;
+}
+
+export function reciterSupportsAyahByAyah(
+  reciter: Pick<Reciter, 'everyAyahFolder' | 'riwayahId' | 'style'>
+): boolean {
+  return Boolean(
+    reciter.everyAyahFolder &&
+      (!reciter.riwayahId || reciter.riwayahId === 'hafs') &&
+      reciter.style === 'مرتل'
+  );
+}
+
+export function isSurahAvailableForReciter(
+  reciter: Pick<Reciter, 'availableSurahs'>,
+  surahNumber: number
+): boolean {
+  if (!reciter.availableSurahs || reciter.availableSurahs.length === 0) return true;
+  return reciter.availableSurahs.includes(surahNumber);
+}
+
 /**
  * القائمة المتوافقة مع بقية مكونات التطبيق (مثل المصحف الشريف وشاشة القرآن الكريم)
  * وتحتوي على جميع القراء الـ 245 بدون أي نقص
  */
 export const RECITERS_LIST: Reciter[] = FULL_RECITERS_CATALOG.map(rec => {
-  const defaultMushaf = rec.mushafs[0];
+  const defaultMushaf = pickDefaultMushaf(rec.mushafs);
+  const supportsAyahMode = Boolean(
+    rec.everyAyahFolder &&
+      defaultMushaf?.rawiId === 'hafs' &&
+      defaultMushaf?.style === 'مرتل'
+  );
   return {
     id: rec.id,
     name: rec.name,
     style: defaultMushaf?.style || 'مرتل',
     server: defaultMushaf?.server || '',
-    everyAyahFolder: rec.everyAyahFolder,
+    everyAyahFolder: supportsAyahMode ? rec.everyAyahFolder : undefined,
     country: rec.country,
     riwayahId: defaultMushaf?.rawiId || 'hafs',
-    riwayahName: defaultMushaf?.name || 'حفص عن عاصم - مرتل'
+    riwayahName: defaultMushaf?.name || 'حفص عن عاصم - مرتل',
+    availableSurahs: defaultMushaf?.surahNumbers
   };
 });
 
@@ -536,7 +577,7 @@ export function getReciterAyahOrSurahAudioUrl(
   surahNumber: number,
   ayahNumberInSurah: number
 ): string {
-  if (reciter.everyAyahFolder) {
+  if (reciterSupportsAyahByAyah(reciter) && reciter.everyAyahFolder) {
     const s = String(surahNumber).padStart(3, '0');
     const a = String(ayahNumberInSurah).padStart(3, '0');
     return `https://everyayah.com/data/${reciter.everyAyahFolder}/${s}${a}.mp3`;

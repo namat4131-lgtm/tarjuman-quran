@@ -13,6 +13,12 @@ export interface MushafThemeDefinition {
   frameOuter: string;
   frameInner: string;
   frameCorner: string;
+  frameGreen: string;
+  frameGreenInner: string;
+  frameMotif: string;
+  barBg: string;
+  barBorder: string;
+  barBtnBg: string;
   metaText: string;
   metaMuted: string;
   metaBg: string;
@@ -46,10 +52,16 @@ export const MUSHAF_THEMES: MushafThemeDefinition[] = [
     frameOuter: '#A6894D',
     frameInner: '#C9B37E',
     frameCorner: '#8F7136',
-    metaText: '#23262C',
-    metaMuted: '#5B616C',
-    metaBg: '#F6F5F1',
-    metaBorder: '#C7B690',
+    frameGreen: '#1B4D32',
+    frameGreenInner: '#3E7A58',
+    frameMotif: '#9E7B32',
+    barBg: 'rgba(247, 246, 242, 0.94)',
+    barBorder: '#BFD3C4',
+    barBtnBg: '#FFFFFF',
+    metaText: '#1D2B22',
+    metaMuted: '#4E6154',
+    metaBg: '#F4F6F4',
+    metaBorder: '#BDD0C2',
     surahBg: '#F6F3EB',
     surahBgMid: '#EFEAD9',
     surahBorder: '#9A7D41',
@@ -77,8 +89,14 @@ export const MUSHAF_THEMES: MushafThemeDefinition[] = [
     frameOuter: '#5D8047',
     frameInner: '#89AB73',
     frameCorner: '#426430',
-    metaText: '#1F361A',
-    metaMuted: '#416139',
+    frameGreen: '#174E2B',
+    frameGreenInner: '#477D4E',
+    frameMotif: '#497338',
+    barBg: 'rgba(215, 231, 202, 0.94)',
+    barBorder: '#8FB27B',
+    barBtnBg: '#EFF7E8',
+    metaText: '#18341B',
+    metaMuted: '#3E603A',
     metaBg: '#D7E7CA',
     metaBorder: '#8DB077',
     surahBg: '#D3E5C5',
@@ -108,8 +126,14 @@ export const MUSHAF_THEMES: MushafThemeDefinition[] = [
     frameOuter: '#B28F46',
     frameInner: '#D1B87D',
     frameCorner: '#93702B',
-    metaText: '#3A2C16',
-    metaMuted: '#6D5733',
+    frameGreen: '#1E5236',
+    frameGreenInner: '#4A7C59',
+    frameMotif: '#B28F46',
+    barBg: 'rgba(244, 235, 215, 0.94)',
+    barBorder: '#C5B58B',
+    barBtnBg: '#FCF8EE',
+    metaText: '#263628',
+    metaMuted: '#655432',
     metaBg: '#F4EBD7',
     metaBorder: '#C7AE77',
     surahBg: '#F2E7CC',
@@ -173,6 +197,12 @@ export function getMushafThemeCssVars(id: MushafThemeId): React.CSSProperties {
     '--mushaf-frame-outer': t.frameOuter,
     '--mushaf-frame-inner': t.frameInner,
     '--mushaf-frame-corner': t.frameCorner,
+    '--mushaf-frame-green': t.frameGreen,
+    '--mushaf-frame-green-inner': t.frameGreenInner,
+    '--mushaf-frame-motif': t.frameMotif,
+    '--mushaf-bar-bg': t.barBg,
+    '--mushaf-bar-border': t.barBorder,
+    '--mushaf-bar-btn-bg': t.barBtnBg,
     '--mushaf-meta-text': t.metaText,
     '--mushaf-meta-muted': t.metaMuted,
     '--mushaf-meta-bg': t.metaBg,

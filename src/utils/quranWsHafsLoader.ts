@@ -326,6 +326,25 @@ export async function getHafsSurahAyahs(
   return out;
 }
 
+/**
+ * Resolve exact Madinah Mushaf page number (1..604) for a specific Surah:Ayah from @quran.ws/text.
+ */
+export async function getHafsAyahExactPageNumber(
+  surahNumber: number,
+  ayahNumber: number
+): Promise<number | null> {
+  if (!surahNumber || surahNumber < 1 || surahNumber > 114 || !ayahNumber || ayahNumber < 1) {
+    return null;
+  }
+  try {
+    const mushaf = await loadHafsMushaf();
+    const a = mushaf.ayah(surahNumber, ayahNumber);
+    return a?.page?.number ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function normalizeArabicQuery(input: string): string {
   return input
     .normalize('NFKC')

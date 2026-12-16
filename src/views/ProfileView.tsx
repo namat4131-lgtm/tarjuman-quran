@@ -1692,6 +1692,31 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               Quran Foundation
             </a>
           </p>
+
+          <p
+            data-testid="about-reciters-audio-attribution"
+            className={`pt-2 border-t border-black/5 dark:border-white/5 text-[11px] leading-relaxed ${mutedText}`}
+          >
+            المصدر الصوتي وفهرس القراء:{' '}
+            <a
+              href="https://www.mp3quran.net/ar"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:opacity-80"
+            >
+              MP3 Quran — https://www.mp3quran.net/ar
+            </a>{' '}
+            و{' '}
+            <a
+              href="https://everyayah.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:opacity-80"
+            >
+              EveryAyah
+            </a>{' '}
+            — التسجيلات تُبث مباشرة من خوادم المصادر دون تغيير.
+          </p>
         </div>
       )}
     </div>

@@ -88,15 +88,21 @@ export function prefetchMp3QuranTimingReads(): void {
 function resolveReadIdSync(serverUrl?: string, reciterName?: string): number | null {
   if (!cachedReads) return null;
   const sKey = normalizeServerKey(serverUrl);
-  if (sKey && folderToReadIdMap.has(sKey)) {
-    return folderToReadIdMap.get(sKey)!;
+  if (sKey) {
+    if (folderToReadIdMap.has(sKey)) {
+      return folderToReadIdMap.get(sKey)!;
+    }
+    // Never fall back to a different riwayah or reciter's timing table when an explicit serverUrl isn't indexed
+    return null;
   }
   const cleanName = normalizeArabicName(reciterName);
   if (cleanName && nameToReadsMap.has(cleanName)) {
     const matches = nameToReadsMap.get(cleanName)!;
-    // Only use name fallback if Hafs or single matching read exists
+    if (matches.length === 1) {
+      return matches[0].id;
+    }
     const hafsMatch = matches.find((m) => (m.rewaya || '').includes('حفص'));
-    return (hafsMatch || matches[0])?.id ?? null;
+    return hafsMatch?.id ?? null;
   }
   return null;
 }

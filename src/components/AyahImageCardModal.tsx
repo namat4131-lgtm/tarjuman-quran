@@ -1,206 +1,46 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   Download,
   Share2,
-  Copy,
-  Check,
-  Image as ImageIcon,
-  FileText,
-  Volume2,
-  ChevronDown,
+  Play,
   Loader2,
-  Mic2
+  AlertTriangle,
+  RefreshCw,
+  Video,
+  Check,
+  Ban,
+  ChevronRight,
+  ChevronLeft
 } from 'lucide-react';
-import { toArabicDigits } from '../views/MushafView';
+import { AppColorThemeId } from '../data/appThemes';
+import { RECITERS_LIST } from '../data/recitersData';
+import { Reciter } from '../types';
 import { OFFICIAL_APP_LOGO_URL } from '../utils/i18n';
-import { APP_OFFICIAL_URL, copyTextToClipboardSafe } from '../utils/copyHadithHelper';
-import { apiUrl } from '../utils/apiBase';
+import { getHafsAyahExactPageNumber } from '../utils/quranWsHafsLoader';
+import {
+  AyahSyncMethod,
+  buildTimedPhrases,
+  drawAyahVideoFrame,
+  fetchAyahEnglishTranslation,
+  formatVideoClockMmSs,
+  GeneratedAyahVideoResult,
+  getApprovedVideoThemeOptions,
+  loadOfficialLogoImage,
+  prepareAyahAudioClip,
+  recordAyahVideo,
+  ResolvedVideoFontInfo,
+  resolveAyahVideoFont,
+  segmentArabicAyahIntoPhrases,
+  toArabicDigitsStr,
+  VIDEO_HEIGHT,
+  VIDEO_WIDTH
+} from '../utils/ayahVideoGenerator';
 
 export interface SharedAyahItem {
   numberInSurah: number;
   text: string;
 }
-
-export type VerseShareMode = 'image' | 'text' | 'audio';
-export type ShareCardThemeId = 'ivory' | 'emerald' | 'midnight' | 'obsidian' | 'sage';
-
-interface ShareCardTheme {
-  id: ShareCardThemeId;
-  name: string;
-  swatchBg: string;
-  swatchRing: string;
-  bgStart: string;
-  bgEnd: string;
-  outerBorder: string;
-  innerBorder: string;
-  bannerBg: string;
-  bannerBorder: string;
-  cartoucheBg: string;
-  ornamentStroke: string;
-  ornamentFill: string;
-  titleText: string;
-  verseText: string;
-  ayahBadgeBg: string;
-  ayahBadgeBorder: string;
-  ayahBadgeText: string;
-  metaText: string;
-  footerDivider: string;
-  brandText: string;
-  logoBorder: string;
-  isDarkCard: boolean;
-}
-
-export const SHARE_CARD_THEMES: ShareCardTheme[] = [
-  {
-    id: 'ivory',
-    name: 'الرق الذهبي',
-    swatchBg: '#f6eedc',
-    swatchRing: '#b89455',
-    bgStart: '#fcf9f0',
-    bgEnd: '#f3ead6',
-    outerBorder: '#c2a268',
-    innerBorder: '#dfd0b0',
-    bannerBg: '#efe4cf',
-    bannerBorder: '#8c6d3f',
-    cartoucheBg: '#fdf9f0',
-    ornamentStroke: '#b99962',
-    ornamentFill: '#e7d8bc',
-    titleText: '#231a0f',
-    verseText: '#17130f',
-    ayahBadgeBg: '#f5ead3',
-    ayahBadgeBorder: '#b28c4b',
-    ayahBadgeText: '#7a5926',
-    metaText: '#6f5939',
-    footerDivider: '#dfd0b4',
-    brandText: '#15713f',
-    logoBorder: '#c2a268',
-    isDarkCard: false
-  },
-  {
-    id: 'emerald',
-    name: 'الزمردي الملكي',
-    swatchBg: '#0b4434',
-    swatchRing: '#e2c27d',
-    bgStart: '#062b21',
-    bgEnd: '#0f4c3b',
-    outerBorder: '#d7b56d',
-    innerBorder: 'rgba(215, 181, 109, 0.35)',
-    bannerBg: 'rgba(255, 255, 255, 0.06)',
-    bannerBorder: '#d7b56d',
-    cartoucheBg: '#09382b',
-    ornamentStroke: 'rgba(226, 194, 125, 0.65)',
-    ornamentFill: 'rgba(226, 194, 125, 0.14)',
-    titleText: '#f7e5bc',
-    verseText: '#faf6ec',
-    ayahBadgeBg: 'rgba(226, 194, 125, 0.16)',
-    ayahBadgeBorder: '#d9b871',
-    ayahBadgeText: '#f5dc9f',
-    metaText: '#c8dfcf',
-    footerDivider: 'rgba(215, 181, 109, 0.3)',
-    brandText: '#f2d48f',
-    logoBorder: '#d7b56d',
-    isDarkCard: true
-  },
-  {
-    id: 'midnight',
-    name: 'ليل المسجد',
-    swatchBg: '#102445',
-    swatchRing: '#dfb96c',
-    bgStart: '#091529',
-    bgEnd: '#152d52',
-    outerBorder: '#d5b064',
-    innerBorder: 'rgba(213, 176, 100, 0.35)',
-    bannerBg: 'rgba(255, 255, 255, 0.05)',
-    bannerBorder: '#d5b064',
-    cartoucheBg: '#0e203d',
-    ornamentStroke: 'rgba(223, 185, 108, 0.6)',
-    ornamentFill: 'rgba(223, 185, 108, 0.14)',
-    titleText: '#f6e2b3',
-    verseText: '#f5f3ec',
-    ayahBadgeBg: 'rgba(223, 185, 108, 0.15)',
-    ayahBadgeBorder: '#d8b468',
-    ayahBadgeText: '#f3d896',
-    metaText: '#b8cbe6',
-    footerDivider: 'rgba(213, 176, 100, 0.28)',
-    brandText: '#edd08c',
-    logoBorder: '#d5b064',
-    isDarkCard: true
-  },
-  {
-    id: 'obsidian',
-    name: 'حجر الكعبة',
-    swatchBg: '#1b1814',
-    swatchRing: '#d4af37',
-    bgStart: '#11100e',
-    bgEnd: '#201c16',
-    outerBorder: '#cfa844',
-    innerBorder: 'rgba(207, 168, 68, 0.34)',
-    bannerBg: 'rgba(207, 168, 68, 0.09)',
-    bannerBorder: '#cfa844',
-    cartoucheBg: '#181510',
-    ornamentStroke: 'rgba(212, 175, 55, 0.6)',
-    ornamentFill: 'rgba(212, 175, 55, 0.14)',
-    titleText: '#f4d987',
-    verseText: '#fbf6ea',
-    ayahBadgeBg: 'rgba(212, 175, 55, 0.16)',
-    ayahBadgeBorder: '#d4af37',
-    ayahBadgeText: '#f2d37c',
-    metaText: '#cfc3aa',
-    footerDivider: 'rgba(207, 168, 68, 0.28)',
-    brandText: '#e8c76b',
-    logoBorder: '#d4af37',
-    isDarkCard: true
-  },
-  {
-    id: 'sage',
-    name: 'فجر الندى',
-    swatchBg: '#dceae0',
-    swatchRing: '#2d6a4f',
-    bgStart: '#f2f7f3',
-    bgEnd: '#e1ede4',
-    outerBorder: '#4c8668',
-    innerBorder: '#b7d2c0',
-    bannerBg: '#d8e9dd',
-    bannerBorder: '#2d6a4f',
-    cartoucheBg: '#f4f9f5',
-    ornamentStroke: '#599474',
-    ornamentFill: '#cae0d1',
-    titleText: '#143324',
-    verseText: '#11241b',
-    ayahBadgeBg: '#d8eadf',
-    ayahBadgeBorder: '#3b7a57',
-    ayahBadgeText: '#1d5639',
-    metaText: '#38634d',
-    footerDivider: '#bfd7c6',
-    brandText: '#17663e',
-    logoBorder: '#4c8668',
-    isDarkCard: false
-  }
-];
-
-interface ShareAudioReciterOption {
-  folder: string;
-  label: string;
-}
-
-const SHARE_AUDIO_RECITERS: ShareAudioReciterOption[] = [
-  { folder: 'Alafasy_128kbps', label: 'مشاري راشد العفاسي' },
-  { folder: 'Husary_128kbps', label: 'محمود خليل الحصري' },
-  { folder: 'Minshawy_Murattal_128kbps', label: 'محمد صديق المنشاوي' },
-  { folder: 'Maher_AlMuaiqly_64kbps', label: 'ماهر المعيقلي' },
-  { folder: 'Abdul_Basit_Murattal_192kbps', label: 'عبد الباسط عبد الصمد' },
-  { folder: 'Abdurrahmaan_As-Sudais_192kbps', label: 'عبد الرحمن السديس' },
-  { folder: 'Saood_ash-Shuraym_128kbps', label: 'سعود الشريم' },
-  { folder: 'Yasser_Ad-Dussary_128kbps', label: 'ياسر الدوسري' },
-  { folder: 'Abu_Bakr_Ash-Shaatree_128kbps', label: 'أبو بكر الشاطري' },
-  { folder: 'Ghamadi_40kbps', label: 'سعد الغامدي' },
-  { folder: 'Hudhaify_128kbps', label: 'علي الحذيفي' },
-  { folder: 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net', label: 'أحمد بن علي العجمي' }
-];
-
-const SHARE_AUDIO_FOLDER_SET = new Set(SHARE_AUDIO_RECITERS.map((r) => r.folder));
-const DEFAULT_ATTRIBUTION_TEXT = 'بواسطة تطبيق ترجمان القرآن';
 
 interface AyahImageCardModalProps {
   isOpen: boolean;
@@ -214,41 +54,13 @@ interface AyahImageCardModalProps {
   availableAyahs?: SharedAyahItem[];
   pageNumber: number;
   initialReciterFolder?: string;
+  selectedReciter?: Reciter;
   onToast?: (message: string) => void;
 }
 
-let uthmaniFontLoadedPromise: Promise<void> | null = null;
-
-async function ensureUthmaniMushafFontLoaded(): Promise<void> {
-  if (typeof window === 'undefined' || !('FontFace' in window)) return;
-  if (!uthmaniFontLoadedPromise) {
-    uthmaniFontLoadedPromise = (async () => {
-      try {
-        const font = new FontFace(
-          'UthmanicHafs',
-          'url(/fonts/UthmanicHafs1Ver18.woff2) format("woff2")'
-        );
-        const loaded = await font.load();
-        document.fonts.add(loaded);
-        await document.fonts.ready;
-      } catch {
-        if (document.fonts) {
-          await document.fonts.ready;
-        }
-      }
-    })();
-  }
-  return uthmaniFontLoadedPromise;
-}
-
-function loadCanvasImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
+interface GeneratedVideoState {
+  url: string;
+  result: GeneratedAyahVideoResult;
 }
 
 function triggerBrowserDownload(blob: Blob, fileName: string) {
@@ -259,7 +71,14 @@ function triggerBrowserDownload(blob: Blob, fileName: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 8000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function formatFileSizeKbMb(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
@@ -269,513 +88,318 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   surahNumber,
   surahName,
   ayahNumber,
-  endAyahNumber,
-  ayahsList,
-  availableAyahs,
   pageNumber,
   initialReciterFolder,
+  selectedReciter,
   onToast
 }) => {
-  const [shareMode, setShareMode] = useState<VerseShareMode>('image');
-  const [selectedThemeId, setSelectedThemeId] = useState<ShareCardThemeId>('ivory');
-  const [fromAyahNum, setFromAyahNum] = useState<number>(ayahNumber);
-  const [toAyahNum, setToAyahNum] = useState<number>(endAyahNumber || ayahNumber);
-  const [audioReciterFolder, setAudioReciterFolder] = useState<string>(() =>
-    initialReciterFolder && SHARE_AUDIO_FOLDER_SET.has(initialReciterFolder)
-      ? initialReciterFolder
-      : 'Alafasy_128kbps'
+  const themeCatalog = useMemo(() => getApprovedVideoThemeOptions(), [isOpen]);
+  const [selectedThemeId, setSelectedThemeId] = useState<AppColorThemeId>(
+    () => themeCatalog.activeThemeId
   );
-  const [isCopied, setIsCopied] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [isPreparingAudio, setIsPreparingAudio] = useState(false);
-  const [audioError, setAudioError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
 
+  // Sync default theme to user's currently active app theme whenever modal opens
   useEffect(() => {
     if (isOpen) {
-      void ensureUthmaniMushafFontLoaded();
-      setFromAyahNum(ayahNumber);
-      setToAyahNum(endAyahNumber || ayahNumber);
-      setAudioError(null);
-      setStatusMessage(null);
-      if (initialReciterFolder && SHARE_AUDIO_FOLDER_SET.has(initialReciterFolder)) {
-        setAudioReciterFolder(initialReciterFolder);
-      }
+      setSelectedThemeId(themeCatalog.activeThemeId);
     }
-  }, [isOpen, ayahNumber, endAyahNumber, initialReciterFolder]);
+  }, [isOpen, themeCatalog.activeThemeId]);
 
-  const selectableAyahs = useMemo<SharedAyahItem[]>(() => {
-    if (availableAyahs && availableAyahs.length > 0) return availableAyahs;
-    if (ayahsList && ayahsList.length > 0) return ayahsList;
-    return [{ numberInSurah: ayahNumber, text: ayahText }];
-  }, [availableAyahs, ayahsList, ayahNumber, ayahText]);
-
-  const effectiveAyahs = useMemo<SharedAyahItem[]>(() => {
-    const minN = Math.min(fromAyahNum, toAyahNum);
-    const maxN = Math.max(fromAyahNum, toAyahNum);
-    const filtered = selectableAyahs.filter(
-      (a) => a.numberInSurah >= minN && a.numberInSurah <= maxN
-    );
-    if (filtered.length > 0) return filtered;
-    return [{ numberInSurah: ayahNumber, text: ayahText }];
-  }, [selectableAyahs, fromAyahNum, toAyahNum, ayahNumber, ayahText]);
-
-  const activeTheme = useMemo(
-    () => SHARE_CARD_THEMES.find((t) => t.id === selectedThemeId) || SHARE_CARD_THEMES[0],
-    [selectedThemeId]
-  );
-
-  const firstAyahNum = effectiveAyahs[0]?.numberInSurah || ayahNumber;
-  const lastAyahNum = effectiveAyahs[effectiveAyahs.length - 1]?.numberInSurah || ayahNumber;
-  const isAudioRangeWithinLimit = lastAyahNum - firstAyahNum < 20;
-
-  const formattedSurahTitle = surahName.startsWith('سورة')
-    ? surahName
-    : `سُورَةُ ${surahName}`;
-
-  const rangeLabel =
-    firstAyahNum === lastAyahNum
-      ? `الآية ${toArabicDigits(firstAyahNum)}`
-      : `الآيات ${toArabicDigits(firstAyahNum)} - ${toArabicDigits(lastAyahNum)}`;
-
-  const formattedShareText = useMemo(() => {
-    const versesBody = effectiveAyahs
-      .map((a) => `${a.text.trim()} ﴿${toArabicDigits(a.numberInSurah)}﴾`)
-      .join(' ');
-    return `${versesBody}\n\n[سورة ${surahName} · ${rangeLabel}]\n${DEFAULT_ATTRIBUTION_TEXT}\n${APP_OFFICIAL_URL}`;
-  }, [effectiveAyahs, surahName, rangeLabel]);
-
-  const audioReciterLabel = useMemo(
+  const activeThemeOption = useMemo(
     () =>
-      SHARE_AUDIO_RECITERS.find((r) => r.folder === audioReciterFolder)?.label ||
-      'مشاري راشد العفاسي',
-    [audioReciterFolder]
+      themeCatalog.options.find((opt) => opt.id === selectedThemeId) ||
+      themeCatalog.options.find((opt) => opt.id === 'gold') ||
+      themeCatalog.options[0],
+    [themeCatalog.options, selectedThemeId]
   );
 
-  const audioApiUrl = useMemo(() => {
-    const clampedTo = Math.min(lastAyahNum, firstAyahNum + 19);
-    const params = new URLSearchParams({
-      surah: String(surahNumber),
-      from: String(firstAyahNum),
-      to: String(clampedTo),
-      reciter: audioReciterFolder
-    });
-    return apiUrl(`/api/quran/share-audio?${params.toString()}`);
-  }, [surahNumber, firstAyahNum, lastAyahNum, audioReciterFolder]);
+  const effectiveReciter: Reciter = useMemo(() => {
+    if (selectedReciter) return selectedReciter;
+    if (initialReciterFolder) {
+      const matched = RECITERS_LIST.find((r) => r.everyAyahFolder === initialReciterFolder);
+      if (matched) return matched;
+    }
+    return RECITERS_LIST[0];
+  }, [selectedReciter, initialReciterFolder]);
+
+  const [exactPageNumber, setExactPageNumber] = useState<number>(pageNumber);
+  const [fontInfo, setFontInfo] = useState<ResolvedVideoFontInfo | null>(null);
+  const [englishTranslation, setEnglishTranslation] = useState<string>('');
+  const [isLoadingAssets, setIsLoadingAssets] = useState<boolean>(false);
+  const [assetError, setAssetError] = useState<string | null>(null);
+  const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
+  const [previewPhraseIdx, setPreviewPhraseIdx] = useState<number>(0);
+
+  const [isRecording, setIsRecording] = useState<boolean>(false);
+  const [recordingStageLabel, setRecordingStageLabel] = useState<string>('');
+  const [progressPct, setProgressPct] = useState<number>(0);
+  const [elapsedSec, setElapsedSec] = useState<number>(0);
+  const [durationSec, setDurationSec] = useState<number>(0);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [generatedVideo, setGeneratedVideo] = useState<GeneratedVideoState | null>(null);
+  const [syncNotice, setSyncNotice] = useState<{
+    method: AyahSyncMethod;
+    descriptionAr: string;
+  } | null>(null);
+
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const generatedVideoUrlRef = useRef<string | null>(null);
+
+  const phrases = useMemo(() => segmentArabicAyahIntoPhrases(ayahText), [ayahText]);
+
+  const previewWaveform = useMemo(() => {
+    const bars: number[] = [];
+    for (let i = 0; i < 44; i++) {
+      const t = i / 43;
+      const env = Math.sin(t * Math.PI);
+      bars.push(Math.max(0.18, Math.min(0.95, 0.34 + 0.54 * env * (0.65 + 0.35 * Math.sin(i * 1.4)))));
+    }
+    return bars;
+  }, []);
+
+  const revokeGeneratedVideo = useCallback(() => {
+    if (generatedVideoUrlRef.current) {
+      URL.revokeObjectURL(generatedVideoUrlRef.current);
+      generatedVideoUrlRef.current = null;
+    }
+    setGeneratedVideo(null);
+  }, []);
+
+  // Load exact page number, font, logo, and English translation when modal opens
+  const loadModalAssets = useCallback(async () => {
+    setIsLoadingAssets(true);
+    setAssetError(null);
+    try {
+      const [resolvedPage, loadedLogo, translationText] = await Promise.all([
+        getHafsAyahExactPageNumber(surahNumber, ayahNumber),
+        loadOfficialLogoImage(),
+        fetchAyahEnglishTranslation(surahNumber, ayahNumber)
+      ]);
+      const finalPage = resolvedPage || pageNumber || 1;
+      const resolvedFont = await resolveAyahVideoFont(finalPage, ayahText);
+
+      setExactPageNumber(finalPage);
+      setLogoImg(loadedLogo);
+      setEnglishTranslation(translationText);
+      setFontInfo(resolvedFont);
+    } catch (err) {
+      setAssetError(
+        err instanceof Error ? err.message : 'تعذر تجهيز بيانات الآية أو الترجمة حالياً'
+      );
+    } finally {
+      setIsLoadingAssets(false);
+    }
+  }, [surahNumber, ayahNumber, pageNumber, ayahText]);
 
   useEffect(() => {
-    setAudioError(null);
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.load();
+    if (!isOpen) {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      setIsRecording(false);
+      revokeGeneratedVideo();
+      return;
     }
-  }, [audioApiUrl, shareMode]);
 
-  if (!isOpen) return null;
+    setPreviewPhraseIdx(0);
+    setGenerationError(null);
+    setSyncNotice(null);
+    setProgressPct(0);
+    setElapsedSec(0);
+    setDurationSec(0);
+    revokeGeneratedVideo();
+    void loadModalAssets();
 
-  const notify = (msg: string) => {
-    setStatusMessage(msg);
-    if (onToast) onToast(msg);
-    setTimeout(() => {
-      setStatusMessage((prev) => (prev === msg ? null : prev));
-    }, 3200);
+    return () => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
+  }, [isOpen, surahNumber, ayahNumber, revokeGeneratedVideo, loadModalAssets]);
+
+  // Clear generated video when user switches theme so video matches newly chosen theme
+  const handleSelectTheme = (themeId: AppColorThemeId) => {
+    if (isRecording) return;
+    setSelectedThemeId(themeId);
+    if (generatedVideo) {
+      revokeGeneratedVideo();
+    }
   };
 
-  /**
-   * Build high-resolution PNG card faithfully matching the live preview and selected theme:
-   * - All 5 color themes with gradient surface, ornate double frame & corner diamonds
-   * - Surah cartouche banner
-   * - Authentic Madinah Mushaf Uthmani font with an ornate Ayah number emblem immediately after EVERY ayah
-   * - Official app logo + default attribution «بواسطة تطبيق ترجمان القرآن»
-   */
-  const buildMushafImageBlob = async (): Promise<Blob | null> => {
-    await ensureUthmaniMushafFontLoaded();
-    const logoImg = await loadCanvasImage(OFFICIAL_APP_LOGO_URL);
-
-    const canvas = document.createElement('canvas');
+  // Repaint live 9:16 preview canvas whenever theme, font, translation, or preview phrase updates
+  useEffect(() => {
+    if (!isOpen || generatedVideo || isRecording) return;
+    const canvas = previewCanvasRef.current;
+    if (!canvas || !fontInfo) return;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
+    if (!ctx) return;
 
-    const theme = activeTheme;
-    const width = 1600;
-    const totalChars = effectiveAyahs.reduce((acc, a) => acc + a.text.length, 0);
-    const isLongContent = effectiveAyahs.length > 2 || totalChars > 240;
-    const isVeryLongContent = effectiveAyahs.length > 5 || totalChars > 520;
-    const fontSize = isVeryLongContent ? 42 : isLongContent ? 48 : 56;
-    const lineHeight = isVeryLongContent ? 92 : isLongContent ? 104 : 120;
+    const previewDur = Math.max(1, phrases.length * 3);
+    const { timed } = buildTimedPhrases(phrases, previewDur);
+    const safeIdx = Math.max(0, Math.min(timed.length - 1, previewPhraseIdx));
+    const previewElapsed = timed[safeIdx]?.startSec ?? 0;
 
-    ctx.direction = 'rtl';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `${fontSize}px "UthmanicHafs", "Amiri Quran", "Scheherazade New", serif`;
-
-    // Build tokens with ornate ayah number marker immediately after EVERY ayah
-    const tokens: Array<{ word: string; isAyahEnd?: boolean }> = [];
-    for (const item of effectiveAyahs) {
-      const words = item.text.trim().split(/\s+/).filter(Boolean);
-      for (const w of words) {
-        tokens.push({ word: w });
-      }
-      tokens.push({
-        word: `﴿${toArabicDigits(item.numberInSurah)}﴾`,
-        isAyahEnd: true
-      });
-    }
-
-    const maxTextWidth = width - 260;
-    const lines: Array<Array<{ word: string; isAyahEnd?: boolean }>> = [];
-    let currentLine: Array<{ word: string; isAyahEnd?: boolean }> = [];
-
-    for (let i = 0; i < tokens.length; i++) {
-      const tok = tokens[i];
-      const testLine = [...currentLine, tok];
-      const testStr = testLine.map((t) => t.word).join(' ');
-      const metrics = ctx.measureText(testStr);
-      if (metrics.width > maxTextWidth && currentLine.length > 0 && !tok.isAyahEnd) {
-        lines.push(currentLine);
-        currentLine = [tok];
-      } else {
-        currentLine.push(tok);
-      }
-    }
-    if (currentLine.length > 0) {
-      lines.push(currentLine);
-    }
-
-    const bannerY = 66;
-    const bannerH = 128;
-    const footerH = 165;
-    const totalBlockHeight = lines.length * lineHeight;
-    const height = Math.max(980, bannerY + bannerH + totalBlockHeight + footerH + 170);
-
-    canvas.width = width;
-    canvas.height = height;
-
-    // 1. Background vertical gradient matching theme
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, theme.bgStart);
-    bgGrad.addColorStop(1, theme.bgEnd);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, height);
-
-    // Subtle radial luminosity in center
-    const radGrad = ctx.createRadialGradient(
-      width / 2,
-      height * 0.44,
-      60,
-      width / 2,
-      height * 0.44,
-      width * 0.58
+    drawAyahVideoFrame(
+      ctx,
+      {
+        surahNumber,
+        surahName,
+        ayahNumber,
+        pageNumber: exactPageNumber,
+        reciterName: effectiveReciter.name,
+        englishTranslation: englishTranslation || 'Loading translation...',
+        phrases: timed,
+        fontInfo,
+        themeTokens: activeThemeOption.tokens,
+        waveformPeaks: previewWaveform,
+        durationSec: previewDur,
+        logoImg
+      },
+      previewElapsed
     );
-    radGrad.addColorStop(
-      0,
-      theme.isDarkCard ? 'rgba(255, 232, 180, 0.06)' : 'rgba(255, 255, 255, 0.45)'
-    );
-    radGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = radGrad;
-    ctx.fillRect(0, 0, width, height);
+  }, [
+    isOpen,
+    generatedVideo,
+    isRecording,
+    fontInfo,
+    phrases,
+    previewPhraseIdx,
+    surahNumber,
+    surahName,
+    ayahNumber,
+    exactPageNumber,
+    effectiveReciter.name,
+    englishTranslation,
+    activeThemeOption.tokens,
+    previewWaveform,
+    logoImg
+  ]);
 
-    // 2. Refined double ornamental frame + 4 corner Islamic diamond accents
-    ctx.strokeStyle = theme.outerBorder;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.roundRect(30, 30, width - 60, height - 60, 28);
-    ctx.stroke();
+  const handleGenerateVideo = async () => {
+    if (isRecording || isLoadingAssets) return;
+    setGenerationError(null);
+    revokeGeneratedVideo();
 
-    ctx.strokeStyle = theme.innerBorder;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(42, 42, width - 84, height - 84, 20);
-    ctx.stroke();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    setIsRecording(true);
+    setProgressPct(0);
+    setElapsedSec(0);
+    setDurationSec(0);
 
-    const drawCornerDiamond = (cx: number, cy: number) => {
-      ctx.save();
-      ctx.fillStyle = theme.outerBorder;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 9);
-      ctx.lineTo(cx + 9, cy);
-      ctx.lineTo(cx, cy + 9);
-      ctx.lineTo(cx - 9, cy);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    };
-    drawCornerDiamond(58, 58);
-    drawCornerDiamond(width - 58, 58);
-    drawCornerDiamond(58, height - 58);
-    drawCornerDiamond(width - 58, height - 58);
-
-    // 3. Top Ornate Surah Header Banner
-    const bannerX = 82;
-    const bannerW = width - 164;
-    ctx.fillStyle = theme.bannerBg;
-    ctx.strokeStyle = theme.bannerBorder;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 20);
-    ctx.fill();
-    ctx.stroke();
-
-    const drawArabesqueFlank = (startX: number, direction: 1 | -1) => {
-      ctx.save();
-      ctx.strokeStyle = theme.ornamentStroke;
-      ctx.fillStyle = theme.ornamentFill;
-      ctx.lineWidth = 2;
-      const centerY = bannerY + bannerH / 2;
-      for (let i = 0; i < 4; i++) {
-        const cx = startX + direction * (52 + i * 92);
-        ctx.beginPath();
-        ctx.arc(cx, centerY, 20, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(cx, centerY, 9, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
-    };
-    drawArabesqueFlank(bannerX + 26, 1);
-    drawArabesqueFlank(bannerX + bannerW - 26, -1);
-
-    const cartoucheW = 460;
-    const cartoucheH = 92;
-    const cartoucheX = (width - cartoucheW) / 2;
-    const cartoucheY = bannerY + (bannerH - cartoucheH) / 2;
-
-    ctx.fillStyle = theme.cartoucheBg;
-    ctx.strokeStyle = theme.bannerBorder;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.roundRect(cartoucheX, cartoucheY, cartoucheW, cartoucheH, 16);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = theme.titleText;
-    ctx.font = 'bold 46px "UthmanicHafs", "Amiri Quran", "Amiri", serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.direction = 'rtl';
-    ctx.fillText(formattedSurahTitle, width / 2, bannerY + bannerH / 2);
-
-    // 4. Draw Quranic Verses (with ornate ayah number emblem immediately after every ayah)
-    ctx.fillStyle = theme.verseText;
-    ctx.font = `${fontSize}px "UthmanicHafs", "Amiri Quran", "Scheherazade New", serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.direction = 'rtl';
-
-    const contentAreaTop = bannerY + bannerH + 54;
-    const contentAreaBottom = height - footerH - 42;
-    const startY =
-      contentAreaTop +
-      Math.max(
-        lineHeight / 2,
-        (contentAreaBottom - contentAreaTop - totalBlockHeight) / 2 + lineHeight / 2
-      );
-
-    for (let k = 0; k < lines.length; k++) {
-      const yPos = startY + k * lineHeight;
-      const lineStr = lines[k].map((t) => t.word).join(' ');
-      ctx.fillText(lineStr, width / 2, yPos);
-    }
-
-    // 5. Refined Footer Divider + Metadata + Official Logo + «بواسطة تطبيق ترجمان القرآن»
-    const footerTopY = height - footerH - 12;
-    ctx.strokeStyle = theme.footerDivider;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(110, footerTopY);
-    ctx.lineTo(width - 110, footerTopY);
-    ctx.stroke();
-
-    ctx.fillStyle = theme.metaText;
-    ctx.font = 'bold 26px "Cairo", "Amiri", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      `سورة ${surahName} · ${rangeLabel} · الصفحة ${toArabicDigits(pageNumber)}`,
-      width / 2,
-      footerTopY + 42
-    );
-
-    // Brand row: Official App Logo + «بواسطة تطبيق ترجمان القرآن»
-    const brandY = footerTopY + 106;
-    ctx.font = 'bold 28px "Cairo", "Amiri", sans-serif';
-    const brandTextWidth = ctx.measureText(DEFAULT_ATTRIBUTION_TEXT).width;
-    const logoSize = 56;
-    const gap = 18;
-    const totalBrandW = logoImg ? logoSize + gap + brandTextWidth : brandTextWidth;
-    const brandRightX = width / 2 + totalBrandW / 2;
-
-    if (logoImg) {
-      const logoCenterX = brandRightX - logoSize / 2;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(logoCenterX, brandY, logoSize / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(
-        logoImg,
-        logoCenterX - logoSize / 2,
-        brandY - logoSize / 2,
-        logoSize,
-        logoSize
-      );
-      ctx.restore();
-
-      ctx.strokeStyle = theme.logoBorder;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(logoCenterX, brandY, logoSize / 2, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.fillStyle = theme.brandText;
-      ctx.textAlign = 'right';
-      ctx.direction = 'rtl';
-      ctx.fillText(DEFAULT_ATTRIBUTION_TEXT, brandRightX - logoSize - gap, brandY + 2);
-    } else {
-      ctx.fillStyle = theme.brandText;
-      ctx.textAlign = 'center';
-      ctx.direction = 'rtl';
-      ctx.fillText(DEFAULT_ATTRIBUTION_TEXT, width / 2, brandY + 2);
-    }
-
-    return new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((blob) => resolve(blob), 'image/png', 1.0);
-    });
-  };
-
-  const handleDownloadImage = async () => {
-    if (isGenerating) return;
-    setIsGenerating(true);
+    let audioClip: Awaited<ReturnType<typeof prepareAyahAudioClip>> | null = null;
     try {
-      const blob = await buildMushafImageBlob();
-      if (!blob) return;
-      const fileName = `tarjuman-quran-${surahNumber}-${firstAyahNum}${
-        lastAyahNum !== firstAyahNum ? `-${lastAyahNum}` : ''
-      }.png`;
-      triggerBrowserDownload(blob, fileName);
-      notify('تم حفظ بطاقة الآية بصيغة PNG بنجاح');
-    } finally {
-      setIsGenerating(false);
-    }
-  };
+      setRecordingStageLabel('جاري تحميل الترجمة والخط وتلاوة القارئ...');
+      const translation =
+        englishTranslation || (await fetchAyahEnglishTranslation(surahNumber, ayahNumber));
+      if (!englishTranslation) setEnglishTranslation(translation);
 
-  const handleShareImage = async () => {
-    if (isGenerating) return;
-    setIsGenerating(true);
-    try {
-      const blob = await buildMushafImageBlob();
-      if (!blob) return;
-      const fileName = `tarjuman-quran-${surahNumber}-${firstAyahNum}${
-        lastAyahNum !== firstAyahNum ? `-${lastAyahNum}` : ''
-      }.png`;
+      const resolvedFont =
+        fontInfo || (await resolveAyahVideoFont(exactPageNumber, ayahText));
+      if (!fontInfo) setFontInfo(resolvedFont);
 
-      if (navigator.share) {
-        const file = new File([blob], fileName, { type: 'image/png' });
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({
-              title: `${formattedSurahTitle} — ${rangeLabel}`,
-              text: formattedShareText,
-              files: [file]
-            });
-            return;
-          } catch (err) {
-            if (err instanceof Error && err.name === 'AbortError') {
-              return;
-            }
-          }
-        }
-      }
-      triggerBrowserDownload(blob, fileName);
-      notify('تم تنزيل صورة البطاقة للمشاركة');
-    } finally {
-      setIsGenerating(false);
-    }
-  };
+      const loadedLogo = logoImg || (await loadOfficialLogoImage());
+      if (!logoImg && loadedLogo) setLogoImg(loadedLogo);
 
-  const handleCopyFormattedText = async () => {
-    const res = await copyTextToClipboardSafe(formattedShareText);
-    if (res.ok) {
-      setIsCopied(true);
-      notify('تم نسخ نص الآيات مع ختم تطبيق ترجمان القرآن');
-      setTimeout(() => setIsCopied(false), 2200);
-    }
-  };
-
-  const handleShareFormattedText = async () => {
-    await copyTextToClipboardSafe(formattedShareText);
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: `سورة ${surahName} — ${rangeLabel} — تطبيق ترجمان القرآن`,
-          text: formattedShareText
-        });
+      audioClip = await prepareAyahAudioClip(effectiveReciter, surahNumber, ayahNumber);
+      if (controller.signal.aborted) {
+        audioClip.dispose();
         return;
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
-          return;
+      }
+
+      const { timed, syncMethod } = buildTimedPhrases(
+        phrases,
+        audioClip.durationSec,
+        audioClip.wordSegments
+      );
+
+      setDurationSec(audioClip.durationSec);
+      setSyncNotice({
+        method: syncMethod,
+        descriptionAr: audioClip.syncDescriptionAr
+      });
+      setRecordingStageLabel('جاري تسجيل الفيديو مع صوت التلاوة...');
+
+      const result = await recordAyahVideo({
+        payload: {
+          surahNumber,
+          surahName,
+          ayahNumber,
+          pageNumber: exactPageNumber,
+          reciterName: effectiveReciter.name,
+          englishTranslation: translation,
+          phrases: timed,
+          fontInfo: resolvedFont,
+          themeTokens: activeThemeOption.tokens,
+          waveformPeaks: audioClip.waveformPeaks,
+          durationSec: audioClip.durationSec,
+          logoImg: loadedLogo
+        },
+        audioClip,
+        signal: controller.signal,
+        targetCanvas: previewCanvasRef.current,
+        onProgress: (pct, curSec, totalSec) => {
+          setProgressPct(pct);
+          setElapsedSec(curSec);
+          setDurationSec(totalSec);
         }
-      }
-    }
-    setIsCopied(true);
-    notify('تم نسخ نص الآيات بالتشكيل مع ختم تطبيق ترجمان القرآن للمشاركة');
-    setTimeout(() => setIsCopied(false), 2200);
-  };
+      });
 
-  const fetchRealAudioBlob = async (): Promise<{ blob: Blob; fileName: string } | null> => {
-    setAudioError(null);
-    setIsPreparingAudio(true);
-    try {
-      const clampedTo = Math.min(lastAyahNum, firstAyahNum + 19);
-      const fileName = `tarjuman-quran-s${surahNumber}-a${firstAyahNum}${
-        clampedTo !== firstAyahNum ? `-${clampedTo}` : ''
-      }.mp3`;
-      const res = await fetch(audioApiUrl);
-      if (!res.ok) {
-        throw new Error('تعذر تجهيز ملف التلاوة الصوتية حالياً');
-      }
-      const contentType = res.headers.get('content-type') || '';
-      const blob = await res.blob();
-      if (blob.size < 512 || (!contentType.includes('audio') && !contentType.includes('octet-stream'))) {
-        throw new Error('ملف التلاوة غير مكتمل، يُرجى المحاولة مجدداً');
-      }
-      return {
-        blob: new Blob([blob], { type: 'audio/mpeg' }),
-        fileName
-      };
+      if (controller.signal.aborted) return;
+
+      const videoUrl = URL.createObjectURL(result.blob);
+      generatedVideoUrlRef.current = videoUrl;
+      setGeneratedVideo({ url: videoUrl, result });
+      onToast?.(`تم توليد فيديو الآية (${result.extension.toUpperCase()}) بنجاح`);
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'تعذر تحميل التلاوة الصوتية حالياً';
-      setAudioError(msg);
-      notify(msg);
-      return null;
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setRecordingStageLabel('');
+        return;
+      }
+      setGenerationError(
+        err instanceof Error ? err.message : 'تعذر توليد الفيديو حالياً، يُرجى إعادة المحاولة.'
+      );
     } finally {
-      setIsPreparingAudio(false);
+      audioClip?.dispose();
+      setIsRecording(false);
+      setRecordingStageLabel('');
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
     }
   };
 
-  const handleShareAudioFile = async () => {
-    if (isPreparingAudio) return;
-    const result = await fetchRealAudioBlob();
-    if (!result) return;
+  const handleCancelRecording = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsRecording(false);
+    setRecordingStageLabel('');
+    setProgressPct(0);
+    setElapsedSec(0);
+    onToast?.('تم إلغاء توليد الفيديو');
+  };
 
-    const audioFile = new File([result.blob], result.fileName, {
-      type: 'audio/mpeg'
-    });
+  const handleDownloadVideo = () => {
+    if (!generatedVideo) return;
+    triggerBrowserDownload(generatedVideo.result.blob, generatedVideo.result.fileName);
+    onToast?.(`تم تنزيل الفيديو (${generatedVideo.result.fileName})`);
+  };
 
-    if (navigator.share) {
+  const handleShareVideoFile = async () => {
+    if (!generatedVideo) return;
+    const { blob, fileName, mimeType } = generatedVideo.result;
+    const videoFile = new File([blob], fileName, { type: mimeType });
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
       const canShareFiles =
         typeof navigator.canShare === 'function'
-          ? navigator.canShare({ files: [audioFile] })
+          ? navigator.canShare({ files: [videoFile] })
           : false;
       if (canShareFiles) {
         try {
           await navigator.share({
-            title: `تلاوة ${formattedSurahTitle} — ${rangeLabel}`,
-            text: `تلاوة ${formattedSurahTitle} (${rangeLabel}) بصوت ${audioReciterLabel}\n${DEFAULT_ATTRIBUTION_TEXT}`,
-            files: [audioFile]
+            title: `سورة ${surahName} — الآية ${toArabicDigitsStr(ayahNumber)}`,
+            text: `تلاوة سورة ${surahName} (الآية ${toArabicDigitsStr(ayahNumber)}) بصوت القارئ ${effectiveReciter.name} — تطبيق ترجمان القرآن`,
+            files: [videoFile]
           });
           return;
         } catch (err) {
@@ -786,43 +410,40 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       }
     }
 
-    // Real audio file download fallback when browser doesn't support Web Share with audio files
-    triggerBrowserDownload(result.blob, result.fileName);
-    notify('تم تنزيل ملف التلاوة الصوتي (MP3) بنجاح للمشاركة');
+    // Fallback to direct browser download when OS file sharing isn't supported
+    triggerBrowserDownload(blob, fileName);
+    onToast?.('المشاركة المباشرة غير مدعومة على هذا المتصفح — تم تنزيل ملف الفيديو للمشاركة');
   };
 
-  const handleDownloadAudioFile = async () => {
-    if (isPreparingAudio) return;
-    const result = await fetchRealAudioBlob();
-    if (!result) return;
-    triggerBrowserDownload(result.blob, result.fileName);
-    notify('تم تنزيل ملف التلاوة الصوتي (MP3) بنجاح');
-  };
+  if (!isOpen) return null;
 
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
+      data-testid="share-video-modal-backdrop"
+      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         dir="rtl"
-        className="bg-[#fbfaf6] dark:bg-[#171512] text-stone-900 dark:text-stone-100 border-t sm:border border-amber-400/50 dark:border-amber-500/25 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-3.5 max-h-[94dvh] flex flex-col animate-slide-up"
+        data-testid="share-video-modal"
+        className="bg-[var(--menu-bg,#fbfaf6)] text-[var(--text-primary,#1c1b18)] border-t sm:border border-[var(--border-color,#d8d1c0)] rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-3.5 max-h-[95dvh] flex flex-col"
       >
-        {/* Top Modal Bar */}
-        <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-stone-200 dark:border-white/10 shrink-0">
+        {/* Top Modal Header */}
+        <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[var(--border-color,#d8d1c0)] shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src={OFFICIAL_APP_LOGO_URL}
-              alt="ترجمان القرآن"
-              className="w-9 h-9 rounded-full object-cover border border-amber-500/50 shrink-0 shadow-xs"
+              alt="تطبيق ترجمان القرآن"
+              className="w-10 h-10 object-contain border border-[var(--border-color,#d8d1c0)] shrink-0"
             />
             <div className="min-w-0">
-              <h3 className="font-extrabold text-sm sm:text-base text-stone-900 dark:text-amber-100 truncate">
-                مشاركة الآيات القرآنية
+              <h3 className="font-extrabold text-sm sm:text-base truncate">
+                مشاركة الآية كفيديو مسموع
               </h3>
-              <p className="text-[11.5px] text-stone-600 dark:text-stone-400 truncate">
-                سورة {surahName} · {rangeLabel} · الصفحة {toArabicDigits(pageNumber)}
+              <p className="text-[11.5px] text-[var(--text-secondary,#545149)] truncate">
+                سورة {surahName} · الآية {toArabicDigitsStr(ayahNumber)} · الصفحة{' '}
+                {toArabicDigitsStr(exactPageNumber)} · {effectiveReciter.name}
               </p>
             </div>
           </div>
@@ -831,514 +452,300 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="إغلاق نافذة المشاركة"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+            data-testid="share-video-close-btn"
+            className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full text-[var(--text-secondary,#545149)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* 3 Clear Share Mode Tabs: صورة | نص | مسموعة */}
-        <div
-          role="tablist"
-          aria-label="نمط المشاركة"
-          className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-stone-200/75 dark:bg-white/5 border border-stone-300/60 dark:border-white/10 shrink-0"
-        >
-          {(
-            [
-              { id: 'image' as const, label: 'صورة', Icon: ImageIcon },
-              { id: 'text' as const, label: 'نص', Icon: FileText },
-              { id: 'audio' as const, label: 'مسموعة', Icon: Volume2 }
-            ] as const
-          ).map(({ id, label, Icon }) => {
-            const active = shareMode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                data-testid={`share-mode-${id}`}
-                onClick={() => setShareMode(id)}
-                className={`min-h-[44px] rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#15713f] text-white shadow-sm'
-                    : 'text-stone-700 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-white/5'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Ayah Range Selector (من / إلى) */}
-        {selectableAyahs.length > 1 && (
-          <div className="grid grid-cols-2 gap-2.5 shrink-0">
-            <label className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-white/5 border border-stone-200 dark:border-white/10">
-              <span className="text-xs font-bold text-stone-500 dark:text-stone-400 shrink-0">
-                من الآية
+        {/* Scrollable Content Body */}
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-3 pr-0.5">
+          {/* Approved App Color Themes Selector */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-0.5 text-xs">
+              <span className="font-bold text-[var(--text-secondary,#545149)]">
+                سمة الفيديو (من سمات التطبيق المعتمدة):
               </span>
-              <div className="relative flex-1">
-                <select
-                  value={fromAyahNum}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setFromAyahNum(val);
-                    if (toAyahNum < val) setToAyahNum(val);
-                  }}
-                  className="w-full appearance-none bg-transparent py-1 pr-1 pl-5 text-left text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 focus:outline-none cursor-pointer"
-                >
-                  {selectableAyahs.map((a) => (
-                    <option
-                      key={a.numberInSurah}
-                      value={a.numberInSurah}
-                      className="text-stone-900 bg-white"
-                    >
-                      {surahName}: {toArabicDigits(a.numberInSurah)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute left-0 top-1.5 pointer-events-none" />
-              </div>
-            </label>
-
-            <label className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-white/5 border border-stone-200 dark:border-white/10">
-              <span className="text-xs font-bold text-stone-500 dark:text-stone-400 shrink-0">
-                إلى الآية
+              <span className="font-extrabold text-[var(--primary-color,#059669)]">
+                {activeThemeOption.name}
               </span>
-              <div className="relative flex-1">
-                <select
-                  value={toAyahNum}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setToAyahNum(val);
-                    if (val < fromAyahNum) setFromAyahNum(val);
-                  }}
-                  className="w-full appearance-none bg-transparent py-1 pr-1 pl-5 text-left text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 focus:outline-none cursor-pointer"
-                >
-                  {selectableAyahs.map((a) => (
-                    <option
-                      key={a.numberInSurah}
-                      value={a.numberInSurah}
-                      className="text-stone-900 bg-white"
-                    >
-                      {surahName}: {toArabicDigits(a.numberInSurah)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute left-0 top-1.5 pointer-events-none" />
-              </div>
-            </label>
-          </div>
-        )}
-
-        {/* 5 Distinct Color Themes Selector (Live Instant Preview Switcher) */}
-        <div className="space-y-1.5 shrink-0">
-          <div className="flex items-center justify-between px-0.5">
-            <span className="text-xs font-bold text-stone-600 dark:text-stone-400">
-              اختر ثيم البطاقة (٥ ألوان):
-            </span>
-            <span className="text-xs font-bold text-[#15713f] dark:text-amber-300">
-              {activeTheme.name}
-            </span>
-          </div>
-          <div
-            role="radiogroup"
-            aria-label="ألوان بطاقة المشاركة"
-            className="grid grid-cols-5 gap-1.5 sm:gap-2"
-          >
-            {SHARE_CARD_THEMES.map((themeItem) => {
-              const isSelected = themeItem.id === activeTheme.id;
-              return (
-                <button
-                  key={themeItem.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  data-testid={`share-theme-${themeItem.id}`}
-                  onClick={() => setSelectedThemeId(themeItem.id)}
-                  className={`min-h-[44px] px-1.5 py-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
-                    isSelected
-                      ? 'border-[#15713f] dark:border-amber-400 bg-emerald-50/70 dark:bg-amber-500/10 shadow-xs'
-                      : 'border-stone-200 dark:border-white/10 bg-white/70 dark:bg-white/5 hover:border-stone-300 dark:hover:border-white/20'
-                  }`}
-                >
-                  <span
-                    className="w-6 h-6 rounded-full flex items-center justify-center shadow-inner"
-                    style={{
-                      backgroundColor: themeItem.swatchBg,
-                      border: `2px solid ${themeItem.swatchRing}`
-                    }}
-                  >
-                    {isSelected && (
-                      <Check
-                        className="w-3.5 h-3.5"
-                        style={{ color: themeItem.isDarkCard ? '#f8e6b8' : '#15713f' }}
-                      />
-                    )}
-                  </span>
-                  <span className="text-[10px] sm:text-[11px] font-bold text-stone-700 dark:text-stone-300 truncate max-w-full leading-tight">
-                    {themeItem.name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* INSTANT LIVE PREVIEW AREA */}
-        <div className="flex-1 overflow-y-auto min-h-0 pr-0.5 space-y-3">
-          {shareMode === 'text' ? (
-            /* TEXT MODE LIVE PREVIEW */
-            <div
-              data-testid="share-live-preview-text"
-              className="rounded-2xl p-4 sm:p-5 border-2 shadow-md space-y-4 transition-all duration-200"
-              style={{
-                background: `linear-gradient(180deg, ${activeTheme.bgStart} 0%, ${activeTheme.bgEnd} 100%)`,
-                borderColor: activeTheme.outerBorder
-              }}
-            >
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b" style={{ borderColor: activeTheme.footerDivider }}>
-                <span
-                  className="text-xs font-extrabold"
-                  style={{ color: activeTheme.metaText }}
-                >
-                  معاينة النص الجاهز للمشاركة
-                </span>
-                <span
-                  className="text-xs font-bold"
-                  style={{ color: activeTheme.titleText }}
-                >
-                  سورة {surahName} · {rangeLabel}
-                </span>
-              </div>
-
-              <div
-                data-quran-preserve="true"
-                dir="rtl"
-                className="font-mushaf-uthmani text-[20px] sm:text-[24px] leading-[2.2] text-right select-text"
-                style={{ color: activeTheme.verseText }}
-              >
-                {effectiveAyahs.map((item) => (
-                  <React.Fragment key={item.numberInSurah}>
-                    <span>{item.text.trim()} </span>
-                    <span
-                      className="inline-block font-bold mx-0.5"
-                      style={{ color: activeTheme.ayahBadgeText }}
-                    >
-                      ﴿{toArabicDigits(item.numberInSurah)}﴾
-                    </span>{' '}
-                  </React.Fragment>
-                ))}
-              </div>
-
-              <div
-                className="pt-3 border-t flex items-center justify-between gap-3 flex-wrap"
-                style={{ borderColor: activeTheme.footerDivider }}
-              >
-                <span
-                  className="text-xs font-bold"
-                  style={{ color: activeTheme.metaText }}
-                >
-                  [سورة {surahName} · {rangeLabel}]
-                </span>
-                <div className="flex items-center gap-2">
-                  <img
-                    src={OFFICIAL_APP_LOGO_URL}
-                    alt="شعار ترجمان القرآن"
-                    className="w-6 h-6 rounded-full object-cover"
-                    style={{ border: `1.5px solid ${activeTheme.logoBorder}` }}
-                  />
-                  <span
-                    className="text-xs font-extrabold"
-                    style={{ color: activeTheme.brandText }}
-                  >
-                    {DEFAULT_ATTRIBUTION_TEXT}
-                  </span>
-                </div>
-              </div>
             </div>
-          ) : (
-            /* IMAGE & AUDIO LIVE CARD PREVIEW */
-            <div className="space-y-3">
-              <div
-                data-testid="share-live-preview-card"
-                className="w-full rounded-2xl shadow-xl p-4 sm:p-6 flex flex-col justify-between items-center relative overflow-hidden transition-all duration-200 select-text"
-                style={{
-                  background: `linear-gradient(180deg, ${activeTheme.bgStart} 0%, ${activeTheme.bgEnd} 100%)`,
-                  border: `2px solid ${activeTheme.outerBorder}`
-                }}
-              >
-                {/* Inner subtle frame */}
-                <div
-                  className="pointer-events-none absolute inset-2 rounded-[14px]"
-                  style={{ border: `1px solid ${activeTheme.innerBorder}` }}
-                />
-
-                {/* 1. Ornate Surah Header Banner */}
-                <div
-                  className="relative z-10 w-full max-w-xl mx-auto rounded-xl px-3 py-2 flex items-center justify-between"
-                  style={{
-                    backgroundColor: activeTheme.bannerBg,
-                    border: `1.5px solid ${activeTheme.bannerBorder}`
-                  }}
-                >
-                  <div className="hidden sm:flex items-center opacity-80">
-                    <svg
-                      className="w-24 h-7"
-                      viewBox="0 0 120 34"
-                      fill="none"
-                      stroke={activeTheme.ornamentStroke}
-                    >
-                      <circle cx="20" cy="17" r="10" fill={activeTheme.ornamentFill} strokeWidth="1.4" />
-                      <circle cx="20" cy="17" r="4.5" strokeWidth="1.2" />
-                      <circle cx="54" cy="17" r="10" fill={activeTheme.ornamentFill} strokeWidth="1.4" />
-                      <circle cx="54" cy="17" r="4.5" strokeWidth="1.2" />
-                      <circle cx="88" cy="17" r="10" fill={activeTheme.ornamentFill} strokeWidth="1.4" />
-                      <circle cx="88" cy="17" r="4.5" strokeWidth="1.2" />
-                    </svg>
-                  </div>
-
-                  <div
-                    className="mx-auto px-5 sm:px-9 py-1 rounded-lg text-center"
-                    style={{
-                      backgroundColor: activeTheme.cartoucheBg,
-                      border: `1px solid ${activeTheme.bannerBorder}`
-                    }}
+            <div
+              role="radiogroup"
+              aria-label="اختر سمة الألوان"
+              className="grid grid-cols-5 sm:grid-cols-6 gap-1.5"
+            >
+              {themeCatalog.options.map((opt) => {
+                const selected = opt.id === activeThemeOption.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={isRecording}
+                    data-testid={`share-theme-${opt.id}`}
+                    onClick={() => handleSelectTheme(opt.id)}
+                    className={`min-h-[44px] px-1.5 py-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer disabled:opacity-50 ${
+                      selected
+                        ? 'border-[var(--primary-color,#059669)] bg-[var(--primary-soft,rgba(5,150,105,0.12))] shadow-xs'
+                        : 'border-[var(--border-color,#d8d1c0)] bg-[var(--bg-card,#fffdf8)] hover:opacity-90'
+                    }`}
                   >
-                    <h2
-                      data-quran-preserve="true"
-                      className="font-mushaf-uthmani text-lg sm:text-2xl font-bold tracking-wide"
-                      style={{ color: activeTheme.titleText }}
-                    >
-                      {formattedSurahTitle}
-                    </h2>
-                  </div>
-
-                  <div className="hidden sm:flex items-center opacity-80 transform scale-x-[-1]">
-                    <svg
-                      className="w-24 h-7"
-                      viewBox="0 0 120 34"
-                      fill="none"
-                      stroke={activeTheme.ornamentStroke}
-                    >
-                      <circle cx="20" cy="17" r="10" fill={activeTheme.ornamentFill} strokeWidth="1.4" />
-                      <circle cx="20" cy="17" r="4.5" strokeWidth="1.2" />
-                      <circle cx="54" cy="17" r="10" fill={activeTheme.ornamentFill} strokeWidth="1.4" />
-                      <circle cx="54" cy="17" r="4.5" strokeWidth="1.2" />
-                      <circle cx="88" cy="17" r="10" fill={activeTheme.ornamentFill} strokeWidth="1.4" />
-                      <circle cx="88" cy="17" r="4.5" strokeWidth="1.2" />
-                    </svg>
-                  </div>
-                </div>
-
-                {/* 2. Quranic Ayahs with Ornate Ayah-Number Emblem Immediately After EVERY Ayah */}
-                <div className="relative z-10 my-auto py-4 sm:py-5 px-2 sm:px-5 text-center w-full">
-                  <p
-                    data-quran-preserve="true"
-                    dir="rtl"
-                    className="font-mushaf-uthmani text-[21px] sm:text-[27px] leading-[2.25] tracking-normal text-center"
-                    style={{ color: activeTheme.verseText }}
-                  >
-                    {effectiveAyahs.map((item) => (
-                      <React.Fragment key={item.numberInSurah}>
-                        <span>{item.text.trim()} </span>
-                        <span
-                          className="inline-flex items-center justify-center align-middle mx-1 px-2 py-0.5 rounded-full text-[13px] sm:text-[15px] font-bold leading-none select-none"
-                          style={{
-                            backgroundColor: activeTheme.ayahBadgeBg,
-                            border: `1.5px solid ${activeTheme.ayahBadgeBorder}`,
-                            color: activeTheme.ayahBadgeText
-                          }}
-                          aria-label={`آية ${item.numberInSurah}`}
-                        >
-                          ﴿{toArabicDigits(item.numberInSurah)}﴾
-                        </span>{' '}
-                      </React.Fragment>
-                    ))}
-                  </p>
-                </div>
-
-                {/* 3. Refined Footer: Reference + Official Logo + «بواسطة تطبيق ترجمان القرآن» */}
-                <div
-                  className="relative z-10 w-full pt-3 border-t flex flex-col items-center justify-center gap-2 text-center"
-                  style={{ borderColor: activeTheme.footerDivider }}
-                >
-                  <span
-                    className="text-xs sm:text-[13px] font-bold"
-                    style={{ color: activeTheme.metaText }}
-                  >
-                    سورة {surahName} · {rangeLabel} · الصفحة {toArabicDigits(pageNumber)}
-                  </span>
-
-                  <div className="flex items-center justify-center gap-2">
-                    <img
-                      src={OFFICIAL_APP_LOGO_URL}
-                      alt="شعار ترجمان القرآن"
-                      className="w-7 h-7 rounded-full object-cover shadow-xs"
-                      style={{ border: `1.5px solid ${activeTheme.logoBorder}` }}
-                    />
                     <span
-                      className="text-xs sm:text-[13px] font-extrabold tracking-tight"
-                      style={{ color: activeTheme.brandText }}
+                      className="w-6 h-6 rounded-full flex items-center justify-center border"
+                      style={{
+                        backgroundColor: opt.tokens.bgCard,
+                        borderColor: opt.tokens.accentColor
+                      }}
                     >
-                      {DEFAULT_ATTRIBUTION_TEXT}
+                      {selected ? (
+                        <Check className="w-3.5 h-3.5" style={{ color: opt.tokens.primaryColor }} />
+                      ) : (
+                        <span
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: opt.tokens.primaryColor }}
+                        />
+                      )}
                     </span>
-                  </div>
-                </div>
+                    <span className="text-[10px] font-bold truncate max-w-full">
+                      {opt.shortName}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Font & Page Metadata Bar */}
+          {fontInfo && (
+            <div
+              data-testid="share-font-info"
+              className="rounded-2xl border border-[var(--border-color,#d8d1c0)] bg-[var(--bg-surface,#faf7f0)] p-3 space-y-1.5 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold">
+                  الخط: <span className="text-[var(--primary-color,#059669)]">{fontInfo.displayFontName}</span>
+                </span>
+                <span className="text-[11px] text-[var(--text-secondary,#545149)]">
+                  {fontInfo.reasonAr}
+                </span>
               </div>
-
-              {/* AUDIO MODE LIVE RECITATION PLAYER & RECITER PICKER */}
-              {shareMode === 'audio' && (
+              {fontInfo.fallbackNoticeAr && (
                 <div
-                  data-testid="share-live-preview-audio"
-                  className="rounded-2xl p-3.5 sm:p-4 bg-white dark:bg-white/5 border border-stone-200 dark:border-white/10 space-y-3"
+                  data-testid="share-font-fallback-notice"
+                  className="flex items-start gap-2 rounded-xl bg-amber-500/10 border border-amber-500/35 px-2.5 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-200"
                 >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <Mic2 className="w-4 h-4 text-[#15713f] dark:text-amber-400 shrink-0" />
-                      <span className="text-xs sm:text-sm font-bold text-stone-800 dark:text-stone-100">
-                        القارئ للتلاوة الصوتية (MP3)
-                      </span>
-                    </div>
-                    <div className="relative min-w-[180px] flex-1 sm:flex-initial">
-                      <select
-                        value={audioReciterFolder}
-                        onChange={(e) => setAudioReciterFolder(e.target.value)}
-                        aria-label="اختيار القارئ للمشاركة الصوتية"
-                        className="w-full appearance-none rounded-xl bg-stone-100 dark:bg-white/10 border border-stone-200 dark:border-white/10 py-2 pr-3 pl-7 text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 focus:outline-none cursor-pointer"
-                      >
-                        {SHARE_AUDIO_RECITERS.map((rec) => (
-                          <option
-                            key={rec.folder}
-                            value={rec.folder}
-                            className="text-stone-900 bg-white"
-                          >
-                            {rec.label}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-stone-400 absolute left-2 top-2.5 pointer-events-none" />
-                    </div>
-                  </div>
-
-                  {!isAudioRangeWithinLimit && (
-                    <p className="text-[11.5px] font-medium text-amber-700 dark:text-amber-300">
-                      ملاحظة: الحد الأقصى للمشاركة الصوتية في ملف واحد هو ٢٠ آية متتالية؛ سيتم تجهيز أول ٢٠ آية من النطاق المحدد.
-                    </p>
-                  )}
-
-                  <audio
-                    ref={audioRef}
-                    controls
-                    preload="metadata"
-                    src={audioApiUrl}
-                    onError={() =>
-                      setAudioError('تعذر تشغيل المعاينة الصوتية حالياً، يمكنك إعادة المحاولة أو تغيير القارئ.')
-                    }
-                    className="w-full h-10 rounded-lg"
-                  />
-
-                  {audioError && (
-                    <p className="text-xs font-bold text-rose-600 dark:text-rose-400">
-                      {audioError}
-                    </p>
-                  )}
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <span>{fontInfo.fallbackNoticeAr}</span>
                 </div>
               )}
             </div>
           )}
 
-          {statusMessage && (
-            <div className="text-center text-xs font-bold text-[#15713f] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-700/40 rounded-xl py-2 px-3">
-              {statusMessage}
+          {/* Asset Fetch Error */}
+          {assetError && (
+            <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3 flex items-center justify-between gap-3 text-xs font-bold text-rose-700 dark:text-rose-300">
+              <span>{assetError}</span>
+              <button
+                type="button"
+                onClick={() => void loadModalAssets()}
+                className="px-3 py-1.5 rounded-xl bg-rose-600 text-white shrink-0 cursor-pointer"
+              >
+                إعادة المحاولة
+              </button>
             </div>
           )}
+
+          {/* 9:16 Live Preview Canvas OR Recorded Playable Video */}
+          <div className="flex flex-col items-center gap-2">
+            <div
+              data-testid="share-video-live-preview"
+              className="relative w-full max-w-[270px] sm:max-w-[300px] aspect-[9/16] rounded-2xl overflow-hidden border border-[var(--border-color,#d8d1c0)] shadow-lg bg-black/5 flex items-center justify-center"
+            >
+              {isLoadingAssets && (
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-[var(--bg-primary,#f6f1e6)]/90 text-xs font-bold">
+                  <Loader2 className="w-6 h-6 animate-spin text-[var(--primary-color,#059669)]" />
+                  <span>جاري تجهيز المعاينة والترجمة...</span>
+                </div>
+              )}
+
+              {generatedVideo ? (
+                <video
+                  data-testid="generated-ayah-video"
+                  src={generatedVideo.url}
+                  controls
+                  playsInline
+                  className="w-full h-full object-contain bg-black"
+                />
+              ) : (
+                <canvas
+                  ref={previewCanvasRef}
+                  width={VIDEO_WIDTH}
+                  height={VIDEO_HEIGHT}
+                  data-testid="share-video-preview-canvas"
+                  className="w-full h-full object-contain block"
+                />
+              )}
+            </div>
+
+            {/* Phrase Stepper for Live Preview before Recording */}
+            {!generatedVideo && !isRecording && phrases.length > 1 && (
+              <div className="flex items-center justify-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreviewPhraseIdx((prev) => (prev - 1 + phrases.length) % phrases.length)
+                  }
+                  className="p-1.5 rounded-lg border border-[var(--border-color,#d8d1c0)] bg-[var(--bg-card,#fffdf8)] cursor-pointer"
+                  title="الجزء السابق في المعاينة"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <span className="font-bold text-[var(--text-secondary,#545149)]">
+                  معاينة الجزء {toArabicDigitsStr(previewPhraseIdx + 1)} من{' '}
+                  {toArabicDigitsStr(phrases.length)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewPhraseIdx((prev) => (prev + 1) % phrases.length)}
+                  className="p-1.5 rounded-lg border border-[var(--border-color,#d8d1c0)] bg-[var(--bg-card,#fffdf8)] cursor-pointer"
+                  title="الجزء التالي في المعاينة"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {/* Recording Progress Indicator */}
+            {isRecording && (
+              <div
+                data-testid="share-video-recording-progress"
+                className="w-full rounded-2xl border border-[var(--border-color,#d8d1c0)] bg-[var(--bg-surface,#faf7f0)] p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-[var(--primary-color,#059669)]" />
+                    <span>{recordingStageLabel || 'جاري تسجيل الفيديو...'}</span>
+                  </span>
+                  <span dir="ltr" className="font-mono tabular-nums">
+                    {progressPct}% · {formatVideoClockMmSs(elapsedSec)} /{' '}
+                    {formatVideoClockMmSs(durationSec)}
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-[var(--bg-subcard,#efe8d8)] overflow-hidden">
+                  <div
+                    className="h-full transition-all duration-150"
+                    style={{
+                      width: `${progressPct}%`,
+                      backgroundColor: activeThemeOption.tokens.primaryColor
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Sync & Output File Details after Generation */}
+            {generatedVideo && (
+              <div
+                data-testid="generated-video-meta"
+                className="w-full rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-3 space-y-1 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 font-extrabold text-emerald-800 dark:text-emerald-200">
+                  <span>
+                    جاهز للمشاركة ({generatedVideo.result.extension.toUpperCase()} ·{' '}
+                    {generatedVideo.result.width}×{generatedVideo.result.height})
+                  </span>
+                  <span dir="ltr" className="font-mono">
+                    {formatVideoClockMmSs(generatedVideo.result.durationSec)} ·{' '}
+                    {formatFileSizeKbMb(generatedVideo.result.blob.size)}
+                  </span>
+                </div>
+                {syncNotice && (
+                  <p className="text-[11px] text-[var(--text-secondary,#545149)]">
+                    طريقة التزامن: {syncNotice.descriptionAr}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Generation Error with Retry */}
+            {generationError && (
+              <div
+                data-testid="share-video-error"
+                className="w-full rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3 flex items-center justify-between gap-3 text-xs font-bold text-rose-700 dark:text-rose-300"
+              >
+                <span>{generationError}</span>
+                <button
+                  type="button"
+                  data-testid="retry-ayah-video-btn"
+                  onClick={() => void handleGenerateVideo()}
+                  className="px-3 py-1.5 rounded-xl bg-rose-600 text-white shrink-0 cursor-pointer flex items-center gap-1"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>إعادة المحاولة</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Bottom Primary Action Buttons per Share Mode */}
-        <div className="pt-2 border-t border-stone-200 dark:border-white/10 shrink-0">
-          {shareMode === 'image' && (
-            <div className="grid grid-cols-2 gap-2.5">
+        {/* Bottom Action Bar */}
+        <div className="pt-2.5 border-t border-[var(--border-color,#d8d1c0)] shrink-0">
+          {isRecording ? (
+            <button
+              type="button"
+              data-testid="cancel-ayah-video-btn"
+              onClick={handleCancelRecording}
+              className="w-full min-h-[46px] py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Ban className="w-4 h-4" />
+              <span>إلغاء التوليد</span>
+            </button>
+          ) : generatedVideo ? (
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
-                onClick={handleShareImage}
-                disabled={isGenerating}
-                className="min-h-[46px] py-2.5 px-3 rounded-xl bg-[#15713f] hover:bg-[#115c33] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                data-testid="share-ayah-video-btn"
+                onClick={() => void handleShareVideoFile()}
+                className="min-h-[46px] py-2.5 px-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
               >
-                {isGenerating ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Share2 className="w-4 h-4" />
-                )}
-                <span>{isGenerating ? 'جاري التجهيز...' : 'مشاركة الصورة'}</span>
+                <Share2 className="w-4 h-4 shrink-0" />
+                <span>مشاركة</span>
               </button>
 
               <button
                 type="button"
-                onClick={handleDownloadImage}
-                disabled={isGenerating}
-                className="min-h-[46px] py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                data-testid="download-ayah-video-btn"
+                onClick={handleDownloadVideo}
+                className="min-h-[46px] py-2.5 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
               >
-                <Download className="w-4 h-4" />
-                <span>حفظ كصورة (PNG)</span>
+                <Download className="w-4 h-4 shrink-0" />
+                <span>تنزيل</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleGenerateVideo()}
+                className="min-h-[46px] py-2.5 px-2.5 rounded-xl border border-[var(--border-color,#d8d1c0)] bg-[var(--bg-card,#fffdf8)] hover:opacity-90 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4 shrink-0" />
+                <span>إعادة التوليد</span>
               </button>
             </div>
-          )}
-
-          {shareMode === 'text' && (
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={handleShareFormattedText}
-                className="min-h-[46px] py-2.5 px-3 rounded-xl bg-[#15713f] hover:bg-[#115c33] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all cursor-pointer"
-              >
-                <Share2 className="w-4 h-4" />
-                <span>مشاركة النص</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCopyFormattedText}
-                className="min-h-[46px] py-2.5 px-3 rounded-xl bg-stone-200/90 dark:bg-white/10 hover:bg-stone-300/80 dark:hover:bg-white/15 text-stone-900 dark:text-stone-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
-              >
-                {isCopied ? (
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <Copy className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-                )}
-                <span>{isCopied ? 'تم النسخ' : 'نسخ النص'}</span>
-              </button>
-            </div>
-          )}
-
-          {shareMode === 'audio' && (
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={handleShareAudioFile}
-                disabled={isPreparingAudio}
-                className="min-h-[46px] py-2.5 px-3 rounded-xl bg-[#15713f] hover:bg-[#115c33] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
-              >
-                {isPreparingAudio ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Share2 className="w-4 h-4" />
-                )}
-                <span>{isPreparingAudio ? 'جاري تجهيز الصوت...' : 'مشاركة الصوت (MP3)'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleDownloadAudioFile}
-                disabled={isPreparingAudio}
-                className="min-h-[46px] py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
-              >
-                <Download className="w-4 h-4" />
-                <span>تنزيل التلاوة (MP3)</span>
-              </button>
-            </div>
+          ) : (
+            <button
+              type="button"
+              data-testid="generate-ayah-video-btn"
+              disabled={isLoadingAssets || Boolean(assetError)}
+              onClick={() => void handleGenerateVideo()}
+              className="w-full min-h-[48px] py-2.5 px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50"
+            >
+              <Video className="w-4.5 h-4.5" />
+              <span>توليد الفيديو المسموع</span>
+              <Play className="w-4 h-4 fill-current" />
+            </button>
           )}
         </div>
       </div>

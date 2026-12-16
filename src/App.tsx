@@ -306,8 +306,8 @@ export default function App() {
     }
   });
 
-  // Full-Screen Immersive Mushaf Controls state (Default false = pure Mushaf page only)
-  const [isMushafControlsVisible, setIsMushafControlsVisible] = useState(false);
+  // Integrated Mushaf Top & Bottom Bars state (default visible, toggles smoothly on single empty-area tap)
+  const [isMushafControlsVisible, setIsMushafControlsVisible] = useState(true);
   const [quranViewMode, setQuranViewMode] = useState<'mushaf' | 'surahs'>('mushaf');
   const isMushafFullscreenActive = (currentView === 'quran' || currentView === 'quran-mushaf') && quranViewMode === 'mushaf';
 
@@ -528,11 +528,15 @@ export default function App() {
       return;
     }
     if (!audioUrl || !currentlyPlayingSurah) return;
+    if (!currentlyPlayingReciterName) {
+      setAudioError('تعذّر تحديد القارئ — يرجى إعادة اختيار القارئ والسورة.');
+      return;
+    }
     const surahMeta = SURAHS_LIST.find(s => s.number === currentlyPlayingSurah);
     handlePlaySurahAudio(
       currentlyPlayingSurah,
       surahMeta ? surahMeta.name : '',
-      currentlyPlayingReciterName || 'مشاري بن راشد العفاسي',
+      currentlyPlayingReciterName,
       audioUrl
     );
   };
@@ -873,7 +877,7 @@ export default function App() {
         </SectionLoadBoundary>
       </main>
 
-      {/* Floating Audio Bar (Only visible when controls are active or in other views) */}
+      {/* Floating Audio Bar (Visible whenever audio plays, cleanly above Mushaf bottom bar when controls visible) */}
       {audioUrl && (!isMushafFullscreenActive || isMushafControlsVisible) && (
         <AudioPlayerFloating
           title={audioTitle}
@@ -897,11 +901,15 @@ export default function App() {
         currentView={currentView}
         setCurrentView={(view) => {
           setCurrentView(view);
-          setIsMushafControlsVisible(false);
+          if (view === 'quran' || view === 'quran-mushaf') {
+            setIsMushafControlsVisible(true);
+          } else {
+            setIsMushafControlsVisible(false);
+          }
         }}
         theme={theme}
         language={language}
-        isVisible={isMushafFullscreenActive ? isMushafControlsVisible : true}
+        isVisible={!isMushafFullscreenActive}
         authUser={authUser}
       />
 

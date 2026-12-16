@@ -1903,6 +1903,111 @@ export function createApiRouter() {
     res.send(combinedBuffer);
   });
 
+  // Same-origin CORS-safe Quran Audio Range Proxy (strictly allowlisted official Quran CDNs)
+  const ALLOWED_QURAN_AUDIO_HOST_RE =
+    /^(?:everyayah\.com|cdn\.mp3quran\.net|server\d{1,3}\.mp3quran\.net|download\.quranicaudio\.com|verses\.quran\.foundation|verses\.quran\.com)$/i;
+
+  function isAllowedQuranAudioUrl(raw: string): URL | null {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+      if (parsed.username || parsed.password) return null;
+      if (!ALLOWED_QURAN_AUDIO_HOST_RE.test(parsed.hostname)) return null;
+      if (!/\.mp3$/i.test(parsed.pathname)) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  router.get('/quran/audio-proxy', async (req, res) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const parsedUrl = isAllowedQuranAudioUrl(rawUrl);
+    if (!parsedUrl) {
+      res.status(400).json({ ok: false, error: 'Unsupported or invalid Quran audio source' });
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try {
+      const forwardHeaders: Record<string, string> = {
+        'User-Agent': 'TarjumanAlQuran/1.0'
+      };
+      if (typeof req.headers.range === 'string' && /^bytes=\d*-\d*$/i.test(req.headers.range)) {
+        forwardHeaders.Range = req.headers.range;
+      }
+
+      let currentUrl = parsedUrl.toString();
+      let upstreamRes: Response | null = null;
+      for (let hops = 0; hops < 3; hops++) {
+        upstreamRes = await fetch(currentUrl, {
+          headers: forwardHeaders,
+          signal: controller.signal,
+          redirect: 'manual'
+        });
+        if (
+          upstreamRes.status >= 300 &&
+          upstreamRes.status < 400 &&
+          upstreamRes.headers.get('location')
+        ) {
+          const nextLoc = upstreamRes.headers.get('location')!;
+          const resolvedNext = isAllowedQuranAudioUrl(new URL(nextLoc, currentUrl).toString());
+          if (!resolvedNext) {
+            res.status(502).json({ ok: false, error: 'Blocked redirect to untrusted audio host' });
+            return;
+          }
+          currentUrl = resolvedNext.toString();
+          continue;
+        }
+        break;
+      }
+
+      if (!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) {
+        res.status(502).json({ ok: false, error: 'Upstream Quran audio unavailable' });
+        return;
+      }
+
+      res.status(upstreamRes.status);
+      res.setHeader('Content-Type', upstreamRes.headers.get('content-type') || 'audio/mpeg');
+      const acceptRanges = upstreamRes.headers.get('accept-ranges');
+      if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges);
+      const contentRange = upstreamRes.headers.get('content-range');
+      if (contentRange) res.setHeader('Content-Range', contentRange);
+      const contentLength = upstreamRes.headers.get('content-length');
+      if (contentLength) res.setHeader('Content-Length', contentLength);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+
+      if (!upstreamRes.body) {
+        res.status(502).json({ ok: false, error: 'Empty Quran audio stream' });
+        return;
+      }
+
+      const { Readable } = await import('stream');
+      const nodeStream = Readable.fromWeb(upstreamRes.body as unknown as import('stream/web').ReadableStream);
+      const cleanup = () => {
+        clearTimeout(timeout);
+        if (!nodeStream.destroyed) nodeStream.destroy();
+      };
+      req.on('close', cleanup);
+      nodeStream.on('error', () => {
+        cleanup();
+        if (!res.headersSent) {
+          res.status(502).json({ ok: false, error: 'Stream interrupted' });
+        } else {
+          res.end();
+        }
+      });
+      nodeStream.on('end', () => clearTimeout(timeout));
+      nodeStream.pipe(res);
+    } catch {
+      clearTimeout(timeout);
+      if (!res.headersSent) {
+        res.status(502).json({ ok: false, error: 'Failed to proxy Quran audio stream' });
+      }
+    }
+  });
+
   router.use('/hadith', createHadithApiRouter());
   router.use('/kids-encyclopedia', createKidsEncyclopediaRouter(verifyOwnerAuthToken));
   router.use('/library', createIslamicLibraryRouter(verifyOwnerAuthToken));

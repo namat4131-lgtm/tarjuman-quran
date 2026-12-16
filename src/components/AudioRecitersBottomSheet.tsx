@@ -8,7 +8,7 @@ import {
   Check, 
   Layers
 } from 'lucide-react';
-import { RECITERS_LIST } from '../data/recitersData';
+import { RECITERS_LIST, isSurahAvailableForReciter, reciterSupportsAyahByAyah } from '../data/recitersData';
 import { Reciter } from '../types';
 import { toArabicDigits } from '../views/MushafView';
 
@@ -29,6 +29,7 @@ interface AudioRecitersBottomSheetProps {
 export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> = ({
   isOpen,
   onClose,
+  currentSurahNumber,
   currentSurahName,
   currentAyahNumber,
   selectedReciter,
@@ -72,7 +73,7 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
             </div>
             <div>
               <h3 className="font-extrabold text-[15.5px] sm:text-[17px] text-stone-900 dark:text-amber-200">
-                اختر القارئ (مكتبة MP3 Quran)
+                اختر القارئ
               </h3>
               <p className="text-[12.5px] text-stone-600 dark:text-neutral-400">
                 سورة {currentSurahName} {currentAyahNumber ? `· الآية ${toArabicDigits(currentAyahNumber)}` : ''} · تلاوات مسجلة نقية
@@ -106,7 +107,7 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
                 </span>
               </div>
               <p className="text-[11px] text-stone-600 dark:text-neutral-400 mt-0.5">
-                {selectedReciter.riwayahName || 'رواية حفص عن عاصم'} · {selectedReciter.everyAyahFolder ? 'تلاوة آية بآية' : 'تلاوة السورة كاملة'}
+                {selectedReciter.riwayahName || 'رواية حفص عن عاصم'} · {reciterSupportsAyahByAyah(selectedReciter) ? 'تلاوة آية بآية' : 'تلاوة السورة كاملة'}
               </p>
             </div>
           </div>
@@ -164,6 +165,8 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
         <div className="flex-1 overflow-y-scroll space-y-1.5 pr-2.5 max-h-[360px] custom-scrollbar">
           {filteredReciters.map((reciter) => {
             const isSelected = selectedReciter.id === reciter.id;
+            const hasCurrentSurah = isSurahAvailableForReciter(reciter, currentSurahNumber);
+            const supportsAyah = reciterSupportsAyahByAyah(reciter);
 
             return (
               <div
@@ -174,6 +177,8 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
                 className={`cursor-pointer p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 group ${
                   isSelected
                     ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-400 text-stone-900 dark:text-amber-200 shadow-md scale-[1.01]'
+                    : !hasCurrentSurah
+                    ? 'bg-stone-50/70 dark:bg-black/20 border-stone-200/70 dark:border-white/5 text-stone-500 dark:text-neutral-500'
                     : 'bg-white dark:bg-black/35 border-stone-200 dark:border-white/5 hover:border-amber-400 dark:hover:border-amber-500/30 hover:bg-amber-50/40 dark:hover:bg-white/5 text-stone-800 dark:text-neutral-200'
                 }`}
               >
@@ -188,7 +193,7 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
                   </div>
 
                   <div className="text-right">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="font-extrabold text-xs sm:text-sm text-stone-900 dark:text-white group-hover:text-amber-800 dark:group-hover:text-amber-200 transition-colors">
                         {reciter.name}
                       </h4>
@@ -201,6 +206,11 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
                       }`}>
                         {reciter.style}
                       </span>
+                      {!hasCurrentSurah && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold">
+                          السورة غير مسجلة
+                        </span>
+                      )}
                     </div>
 
                     <p className="text-[11px] text-stone-600 dark:text-neutral-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
@@ -208,8 +218,8 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
                       <span>·</span>
                       <span className="opacity-75">{reciter.country}</span>
                       <span>·</span>
-                      <span className={reciter.everyAyahFolder ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'opacity-75'}>
-                        {reciter.everyAyahFolder ? 'آية بآية' : 'سورة كاملة'}
+                      <span className={supportsAyah ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'opacity-75'}>
+                        {supportsAyah ? 'آية بآية' : 'سورة كاملة'}
                       </span>
                     </p>
                   </div>
@@ -228,7 +238,7 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
                     </div>
                   ) : (
                     <button className="px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-100 dark:bg-white/5 hover:bg-amber-500 hover:text-neutral-950 text-stone-700 dark:text-neutral-300 transition-colors border border-stone-200 dark:border-white/5">
-                      تشغيل
+                      {hasCurrentSurah ? 'تشغيل' : 'غير متوفر'}
                     </button>
                   )}
                 </div>
@@ -239,7 +249,7 @@ export const AudioRecitersBottomSheet: React.FC<AudioRecitersBottomSheetProps> =
 
         {/* Footer info */}
         <div className="pt-2 border-t border-stone-200 dark:border-white/10 flex items-center justify-between text-[11px] text-stone-600 dark:text-neutral-400">
-          <span>مكتبة MP3 Quran المعتمدة · سيرفرات عالية السرعة</span>
+          <span>تلاوات مسجلة متقنة للقرآن الكريم</span>
           <button
             onClick={onClose}
             className="px-4 py-1.5 rounded-xl bg-stone-200 dark:bg-white/10 hover:bg-stone-300 dark:hover:bg-white/15 text-stone-900 dark:text-white font-bold text-xs"

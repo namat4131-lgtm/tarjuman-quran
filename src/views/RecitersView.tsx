@@ -35,6 +35,8 @@ import {
   ReciterMushafItem,
   LibraryAuditReport,
   getSurahAudioUrl,
+  pickDefaultMushaf,
+  normalizeArabicReciterName,
   syncRecitersFromMp3QuranApi
 } from '../data/recitersData';
 import { SURAHS_LIST } from '../data/quranData';
@@ -215,6 +217,7 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
   const [ayahModePlaying, setAyahModePlaying] = useState<boolean>(false);
   const [ayahModeProgress, setAyahModeProgress] = useState<number>(0);
   const [ayahModeDuration, setAyahModeDuration] = useState<number>(0);
+  const [localAudioError, setLocalAudioError] = useState<string | null>(null);
   const [surahVerbatimAyahs, setSurahVerbatimAyahs] = useState<{
     surahNumber: number;
     ayahs: Array<{ ayahNumber: number; text: string }>;
@@ -273,9 +276,10 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
       const matched = recitersCatalog.find(
         (r) => r.name === clean || currentlyPlayingReciterName.includes(r.name)
       );
-      if (matched?.mushafs[0]) {
+      const preferredMushaf = matched ? pickDefaultMushaf(matched.mushafs) : undefined;
+      if (preferredMushaf && matched) {
         return {
-          server: matched.mushafs[0].server,
+          server: preferredMushaf.server,
           reciterName: matched.name
         };
       }
@@ -343,42 +347,35 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
     return map;
   }, [cachedSurahs]);
 
-  const resolveEveryAyahFolderForReciter = (reciterName: string, directFolder?: string): string | null => {
+  const resolveEveryAyahFolderForReciter = (
+    reciterName: string,
+    directFolder?: string,
+    mushaf?: ReciterMushafItem | null
+  ): string | null => {
+    const activeMushaf = mushaf ?? selectedMushaf;
+    if (activeMushaf && (activeMushaf.rawiId !== 'hafs' || activeMushaf.style !== 'مرتل')) {
+      return null;
+    }
     if (directFolder) return directFolder;
     if (selectedReciter?.everyAyahFolder && reciterName.includes(selectedReciter.name)) {
       return selectedReciter.everyAyahFolder;
     }
-    const normalizeAr = (s: string) =>
-      s
-        .replace(/\([^)]*\)/g, ' ')
-        .replace(/[أإآ]/g, 'ا')
-        .replace(/ى/g, 'ي')
-        .replace(/ة/g, 'ه')
-        .replace(/[\u064B-\u065F\u0670]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    const clean = normalizeAr(reciterName);
+    const clean = normalizeArabicReciterName(reciterName.replace(/\([^)]*\)/g, ' '));
     if (!clean) return null;
-    const cleanTokens = clean.split(' ').filter((t) => t.length >= 3 && t !== 'بن' && t !== 'عبد');
     const matched = RECITERS_LIST.find((r) => {
       if (!r.everyAyahFolder) return false;
-      const candidate = normalizeAr(r.name);
-      if (candidate === clean || (candidate.length >= 6 && (clean.includes(candidate) || candidate.includes(clean)))) {
-        return true;
-      }
-      if (cleanTokens.length >= 2) {
-        const hits = cleanTokens.filter((tok) => candidate.includes(tok));
-        if (hits.length >= 2) return true;
-      }
-      return false;
+      if (r.riwayahId && r.riwayahId !== 'hafs') return false;
+      if (r.style !== 'مرتل') return false;
+      return normalizeArabicReciterName(r.name) === clean;
     });
     return matched?.everyAyahFolder || null;
   };
 
   const playReciterFromSelectedAyah = (surah: SurahMeta, startAyah: number, reciterLabel: string): boolean => {
     const safeStart = Math.max(1, Math.min(surah.numberOfAyahs || 1, Math.floor(startAyah || 1)));
-    const folder = resolveEveryAyahFolderForReciter(reciterLabel, selectedReciter?.everyAyahFolder);
+    const folder = resolveEveryAyahFolderForReciter(reciterLabel, selectedReciter?.everyAyahFolder, selectedMushaf);
     if (!folder) return false;
+    setLocalAudioError(null);
     const playStep = (ayahNum: number) => {
       const s = String(surah.number).padStart(3, '0');
       const a = String(ayahNum).padStart(3, '0');
@@ -403,7 +400,10 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
           primaryUrl: url
         },
         {
-          onPlay: () => setAyahModePlaying(true),
+          onPlay: () => {
+            setLocalAudioError(null);
+            setAyahModePlaying(true);
+          },
           onPause: () => setAyahModePlaying(false),
           onLoadedMetadata: (dur) => setAyahModeDuration(dur),
           onTimeUpdate: (cur, dur) => {
@@ -418,9 +418,12 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
               setPlayingFromAyahInfo(null);
             }
           },
-          onError: () => {
+          onError: (msg) => {
             setAyahModePlaying(false);
             setPlayingFromAyahInfo(null);
+            setLocalAudioError(
+              msg || `تعذّر تشغيل الآية ${ayahNum} بصوت ${reciterLabel}. يرجى التحقق من الاتصال وإعادة المحاولة.`
+            );
           },
           onSectionPreempted: () => {
             setAyahModePlaying(false);
@@ -519,6 +522,7 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
     reciter: FullReciterItem,
     mushaf: ReciterMushafItem
   ) => {
+    setLocalAudioError(null);
     const hasActiveTrack =
       hasActiveFloatingAudio ||
       Boolean(currentlyPlayingSurah) ||
@@ -526,22 +530,37 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
       Boolean(unifiedAudioEngine.getActiveTrack());
     if (!hasActiveTrack) return;
 
+    if (!mushaf.surahNumbers || mushaf.surahNumbers.length === 0) {
+      unifiedAudioEngine.pause();
+      setLocalAudioError(`لا تتوفر تسجيلات متاحة حالياً للقارئ ${reciter.name} (${mushaf.shortRiwayah}).`);
+      return;
+    }
+
     const preferredSurahNum =
       playingFromAyahInfo?.surahNumber ||
       currentlyPlayingSurah ||
       selectedSurahMeta?.number ||
-      1;
-    const resolvedSurahNum = mushaf.surahNumbers.includes(preferredSurahNum)
-      ? preferredSurahNum
-      : mushaf.surahNumbers[0] || 1;
-    const targetSurah = SURAHS_LIST.find((s) => s.number === resolvedSurahNum);
+      mushaf.surahNumbers[0];
+
+    if (!mushaf.surahNumbers.includes(preferredSurahNum)) {
+      const requestedMeta = SURAHS_LIST.find((s) => s.number === preferredSurahNum);
+      unifiedAudioEngine.pause();
+      setPlayingFromAyahInfo(null);
+      setAyahModePlaying(false);
+      setLocalAudioError(
+        `سورة ${requestedMeta?.name || preferredSurahNum} غير مسجلة في رواية ${reciter.name} (${mushaf.shortRiwayah}). اختر سورة من السور المتوفرة.`
+      );
+      return;
+    }
+
+    const targetSurah = SURAHS_LIST.find((s) => s.number === preferredSurahNum);
     if (!targetSurah) return;
 
     const newReciterLabel = `${reciter.name} (${mushaf.shortRiwayah})`;
     const newUrl = getSurahAudioUrl(mushaf.server, targetSurah.number);
     setSelectedSurahMeta(targetSurah);
 
-    if (isPlaying || ayahModePlaying) {
+    if (isPlaying || isLoadingAudio || ayahModePlaying) {
       setPlayingFromAyahInfo(null);
       setAyahModePlaying(false);
       onPlaySurahAudio(targetSurah.number, targetSurah.name, newReciterLabel, newUrl);
@@ -555,14 +574,15 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
   const handleSelectReciter = (reciter: FullReciterItem) => {
     setSelectedReciter(reciter);
     setSearchQuery('');
+    setLocalAudioError(null);
 
-    // If a Riwayah filter is active, preselect the matching mushaf; otherwise default to first mushaf
+    // If a Riwayah filter is active, preselect the matching mushaf; otherwise default to complete Hafs Murattal
     const matchingMushaf =
       selectedRawiFilter !== 'all'
         ? reciter.mushafs.find(
             m => m.name === selectedRawiFilter || m.rawiId === selectedRawiFilter || m.shortRiwayah === selectedRawiFilter
-          ) || reciter.mushafs[0]
-        : reciter.mushafs[0];
+          ) || pickDefaultMushaf(reciter.mushafs)
+        : pickDefaultMushaf(reciter.mushafs);
 
     setSelectedMushaf(matchingMushaf || null);
     if (matchingMushaf) {
@@ -613,8 +633,14 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
   // Direct Play Surah Audio (online stream or cached offline blob)
   const handlePlaySurah = async (surah: SurahMeta, opts?: { preferOffline?: boolean; startAyah?: number }) => {
     if (!selectedReciter || !selectedMushaf) return;
-    if (!availableSurahSet.has(surah.number)) return;
+    if (!availableSurahSet.has(surah.number)) {
+      setLocalAudioError(
+        `سورة ${surah.name} غير مسجلة حالياً في ${selectedReciter.name} (${selectedMushaf.shortRiwayah}).`
+      );
+      return;
+    }
 
+    setLocalAudioError(null);
     setSelectedSurahMeta(surah);
     const displayReciterLabel = `${selectedReciter.name} (${selectedMushaf.shortRiwayah})`;
 
@@ -711,11 +737,21 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
 
   // Resume from last position
   const handleResumeLastSession = () => {
+    setLocalAudioError(null);
     if (lastSession) {
-      const foundReciter = recitersCatalog.find(r => r.id === lastSession.reciterId) || recitersCatalog[0];
+      const foundReciter = recitersCatalog.find(r => r.id === lastSession.reciterId);
+      if (!foundReciter) {
+        setLocalAudioError('تعذّر العثور على القارئ المحفوظ في الجلسة السابقة، يرجى اختيار القارئ من القائمة.');
+        return;
+      }
       const foundMushaf =
-        foundReciter.mushafs.find(m => m.id === lastSession.mushafId) || foundReciter.mushafs[0];
-      const foundSurah = SURAHS_LIST.find(s => s.number === lastSession.surahNumber) || SURAHS_LIST[0];
+        foundReciter.mushafs.find(m => m.id === lastSession.mushafId) ||
+        pickDefaultMushaf(foundReciter.mushafs);
+      const foundSurah = SURAHS_LIST.find(s => s.number === lastSession.surahNumber);
+      if (!foundMushaf || !foundSurah || !foundMushaf.surahNumbers.includes(foundSurah.number)) {
+        setLocalAudioError('السورة أو الرواية المحفوظة غير متوفرة حالياً، يرجى اختيارها من القائمة.');
+        return;
+      }
 
       setSelectedReciter(foundReciter);
       setSelectedMushaf(foundMushaf);
@@ -725,18 +761,10 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
         foundSurah.number,
         foundSurah.name,
         `${foundReciter.name} (${foundMushaf.shortRiwayah})`,
-        lastSession.audioUrl
+        getSurahAudioUrl(foundMushaf.server, foundSurah.number)
       );
-    } else if (recitersCatalog.length > 0) {
-      const firstRec = recitersCatalog[0];
-      const firstMushaf = firstRec.mushafs[0];
-      const fatihah = SURAHS_LIST[0];
-      setSelectedReciter(firstRec);
-      setSelectedMushaf(firstMushaf);
-      setSelectedSurahMeta(fatihah);
-      setActiveStage('surahs');
-      const url = getSurahAudioUrl(firstMushaf.server, 1);
-      onPlaySurahAudio(1, fatihah.name, `${firstRec.name} (${firstMushaf.shortRiwayah})`, url);
+    } else {
+      setLocalAudioError('اختر قارئاً وسورة من القائمة لبدء التلاوة.');
     }
   };
 
@@ -1579,8 +1607,9 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
       })()}
 
       {/* Audio Error Banner with Retry */}
-      {audioError && (
+      {(audioError || localAudioError) && (
         <div
+          data-testid="reciters-audio-error-banner"
           className={`p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
             isLight
               ? 'bg-rose-50 border-rose-300 text-rose-900'
@@ -1589,9 +1618,9 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
         >
           <div className="flex items-center gap-2">
             <AlertCircle className={`w-4 h-4 shrink-0 ${isLight ? 'text-rose-600' : 'text-rose-400'}`} />
-            <span>{audioError}</span>
+            <span>{localAudioError || audioError}</span>
           </div>
-          {onRetryAudio && (
+          {onRetryAudio && audioError && !localAudioError && (
             <button
               onClick={onRetryAudio}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold transition-colors cursor-pointer"
@@ -2441,33 +2470,6 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
           </div>
         );
       })()}
-
-      {/* 5. Official Source Attribution Footer Card */}
-      <div
-        className={`p-4 sm:p-5 rounded-3xl border space-y-1.5 text-xs leading-relaxed ${
-          isLight
-            ? 'bg-[#fdfcf8] border-[#e2dac9] text-stone-600 shadow-xs'
-            : 'bg-[#161b18] border-white/[0.07] text-neutral-400'
-        }`}
-      >
-        <div className={`font-bold ${isLight ? 'text-stone-900' : 'text-neutral-200'}`}>
-          المصدر الصوتي والفهرس:{' '}
-          <a
-            href="https://www.mp3quran.net/ar"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`underline ${isLight ? 'text-[#325c49] hover:text-amber-800' : 'text-[#84b89c] hover:text-amber-300'}`}
-          >
-            MP3 Quran
-          </a>
-        </div>
-        <div className={`font-medium ${isLight ? 'text-stone-700' : 'text-neutral-300'}`}>
-          نسأل الله أن يجزي القائمين على هذا العمل خير الجزاء
-        </div>
-        <p className={`text-[11px] ${isLight ? 'text-stone-500' : 'text-neutral-500'}`}>
-          التسجيلات تُشغّل من خوادم المصدر ولا تُنسخ إلى تخزين التطبيق. ذكر المصدر هنا لا يعني أن الموقع مالك لهذا التطبيق أو شريك رسمي فيه.
-        </p>
-      </div>
     </div>
   );
 };
