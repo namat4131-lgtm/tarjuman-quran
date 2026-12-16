@@ -1460,7 +1460,7 @@ export async function recordAyahVideo(params: {
       if (!finished && !signal.aborted) {
         const wallElapsed = (performance.now() - startWallTime) / 1000;
         let elapsed = wallElapsed;
-        if (audioClip.kind === 'element' && audioClip.audioElement) { const el = audioClip.audioElement; elapsed = el.currentTime - (audioClip.sliceStartSec ?? 0); if (elapsed < durationSec - 0.15 && (el.paused || el.ended)) { try { if (el.ended || elapsed < -0.5) el.currentTime = audioClip.sliceStartSec ?? 0; void el.play(); } catch {} } if (wallElapsed > durationSec + 180 && elapsed < durationSec - 1) elapsed = durationSec + 1; }
+        if (audioClip.kind === 'element' && audioClip.audioElement) { const el = audioClip.audioElement; elapsed = el.currentTime - (audioClip.sliceStartSec ?? 0); if (elapsed < durationSec - 0.15 && (el.paused || el.ended)) { try { if ((el.ended && elapsed < durationSec - 1) || elapsed < -0.5) el.currentTime = audioClip.sliceStartSec ?? 0; void el.play(); } catch {} } if (wallElapsed > durationSec + 180 && elapsed < durationSec - 1) elapsed = durationSec + 1; }
         if (elapsed >= durationSec + 0.25 && recorder.state !== 'inactive') {
           drawAyahVideoFrame(ctx, payload, durationSec);
           onProgress(100, durationSec, durationSec);
