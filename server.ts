@@ -1873,12 +1873,14 @@ export function createApiRouter() {
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges');
     res.setHeader(
       'Content-Disposition',
       `${asDownload ? 'attachment' : 'inline'}; filename="${fileName}"`
     );
 
-    const rangeHeader = req.headers.range;
+    const MAX_AUDIO_CHUNK_BYTES = 1024 * 1024; let rangeHeader: string | undefined = typeof req.headers.range === 'string' ? req.headers.range : undefined; const rangeMatch = rangeHeader ? /^bytes=(\d+)-(\d*)$/.exec(rangeHeader.trim()) : null; if (rangeMatch) { const rangeStart = Number(rangeMatch[1]); const rangeEnd = rangeMatch[2] ? Number(rangeMatch[2]) : rangeStart + MAX_AUDIO_CHUNK_BYTES - 1; rangeHeader = 'bytes=' + rangeStart + '-' + Math.min(rangeEnd, rangeStart + MAX_AUDIO_CHUNK_BYTES - 1); } else if (req.query.chunk === '1') { rangeHeader = 'bytes=0-' + (MAX_AUDIO_CHUNK_BYTES - 1); }
     if (rangeHeader && typeof rangeHeader === 'string' && rangeHeader.startsWith('bytes=')) {
       const [startStr, endStr] = rangeHeader.replace(/^bytes=/, '').split('-');
       const start = startStr ? parseInt(startStr, 10) : 0;
@@ -1935,7 +1937,7 @@ export function createApiRouter() {
         'User-Agent': 'TarjumanAlQuran/1.0'
       };
       if (typeof req.headers.range === 'string' && /^bytes=\d*-\d*$/i.test(req.headers.range)) {
-        forwardHeaders.Range = req.headers.range;
+        const rm = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range.trim()); if (rm) { const rs = Number(rm[1]); const re = rm[2] ? Number(rm[2]) : rs + 1048575; forwardHeaders.Range = 'bytes=' + rs + '-' + Math.min(re, rs + 1048575); } } else if (req.query.chunk === '1') { forwardHeaders.Range = 'bytes=0-1048575';
       }
 
       let currentUrl = parsedUrl.toString();
@@ -1957,7 +1959,8 @@ export function createApiRouter() {
             res.status(502).json({ ok: false, error: 'Blocked redirect to untrusted audio host' });
             return;
           }
-          currentUrl = resolvedNext.toString();
+          await upstreamRes.body?.cancel().catch(() => undefined);
+        currentUrl = resolvedNext.toString();
           continue;
         }
         break;
@@ -1977,6 +1980,8 @@ export function createApiRouter() {
       const contentLength = upstreamRes.headers.get('content-length');
       if (contentLength) res.setHeader('Content-Length', contentLength);
       res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges');
 
       if (!upstreamRes.body) {
         res.status(502).json({ ok: false, error: 'Empty Quran audio stream' });
@@ -1989,7 +1994,7 @@ export function createApiRouter() {
         clearTimeout(timeout);
         if (!nodeStream.destroyed) nodeStream.destroy();
       };
-      req.on('close', cleanup);
+      res.on('close', cleanup);
       nodeStream.on('error', () => {
         cleanup();
         if (!res.headersSent) {
@@ -1999,7 +2004,7 @@ export function createApiRouter() {
         }
       });
       nodeStream.on('end', () => clearTimeout(timeout));
-      nodeStream.pipe(res);
+      clearTimeout(timeout);      nodeStream.pipe(res);
     } catch {
       clearTimeout(timeout);
       if (!res.headersSent) {

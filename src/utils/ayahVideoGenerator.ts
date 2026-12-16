@@ -416,6 +416,7 @@ function countBaseArabicChars(input: string): number {
  * 2) Subdivide long clauses so each chunk remains comfortable within ~1-2 card lines.
  * Preserves 100% of original words in exact order with zero omissions or duplicates.
  */
+function splitTranslationChunks(text: string, count: number): string[] { const words = (text || '').trim().split(/\s+/).filter(Boolean); if (!words.length || count <= 1) return [text || '']; const chunks: string[] = []; for (let i = 0; i < count; i++) { const s = Math.floor((i * words.length) / count); const e = Math.floor(((i + 1) * words.length) / count); chunks.push(words.slice(s, Math.max(s + 1, e)).join(' ')); } return chunks; }
 export function segmentArabicAyahIntoPhrases(ayahText: string): AyahVideoPhrase[] {
   const words = ayahText.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) {
@@ -766,17 +767,17 @@ export async function prepareAyahAudioClip(
     const match = timings?.find((t) => t.ayah === ayahNumber);
     if (match && match.endSec > match.startSec) {
       const rawSurahUrl = getSurahAudioUrl(reciter.server, surahNumber);
-      const proxiedUrl = `/api/quran/audio-proxy?url=${encodeURIComponent(rawSurahUrl)}`;
+      const proxiedUrl = `/api/quran/audio-proxy?url=${encodeURIComponent(rawSurahUrl)}&chunk=1`;
 
       const audioEl = new Audio();
       audioEl.crossOrigin = 'anonymous';
-      audioEl.preload = 'auto';
+      audioEl.preload = 'metadata';
       audioEl.src = proxiedUrl;
 
       await new Promise<void>((resolve, reject) => {
         const timer = window.setTimeout(() => {
           reject(new Error('انتهت مهلة تحميل مقطع التلاوة'));
-        }, 18000);
+        }, 45000);
 
         const cleanup = () => {
           window.clearTimeout(timer);
@@ -882,7 +883,7 @@ function fitArabicPhraseLayout(
   text: string,
   fontFamily: string,
   maxWidth: number,
-  maxHeight: number
+  maxHeight: number, chunkCount?: number, chunkIdx?: number
 ): { fontSize: number; lineHeight: number; lines: string[] } {
   for (let size = 66; size >= 34; size -= 2) {
     const lh = Math.round(size * 1.95);
@@ -906,8 +907,9 @@ function fitEnglishTranslationLayout(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
-  maxHeight: number
+  maxHeight: number, chunkCount?: number, chunkIdx?: number
 ): { fontSize: number; lineHeight: number; lines: string[] } {
+  text = splitTranslationChunks(text, chunkCount || 1)[chunkIdx || 0] || text;
   for (let size = 32; size >= 18; size -= 1) {
     const lh = Math.round(size * 1.46);
     ctx.font = `500 ${size}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
@@ -1039,7 +1041,7 @@ export function drawAyahVideoFrame(
 
   // 3A. Top inside card: Active Arabic Ayah Phrase (crossfaded cleanly in place)
   const arabicBoxTop = cardY + 54;
-  const arabicBoxH = 520;
+  const arabicBoxH = 600;
   const maxContentW = cardW - 110; // 842px
 
   if (activePhrase) {
@@ -1083,7 +1085,7 @@ export function drawAyahVideoFrame(
     ctx,
     englishTranslation,
     maxContentW,
-    enBoxH - 16
+    enBoxH - 16, phrases.length, activePhraseIdx
   );
   ctx.save();
   ctx.direction = 'ltr';
