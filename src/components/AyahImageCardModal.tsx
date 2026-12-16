@@ -71,7 +71,7 @@ function triggerBrowserDownload(blob: Blob, fileName: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function formatFileSizeKbMb(bytes: number): string {
@@ -659,7 +659,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
                   </span>
                   <span dir="ltr" className="font-mono">
                     {formatVideoClockMmSs(generatedVideo.result.durationSec)} ·{' '}
-                    {formatFileSizeKbMb(generatedVideo.result.blob.size)}
+                    {formatFileSizeKbMb(generatedVideo.result.blob.size)} {' — المدة الكاملة المتحقق منها: '} {formatVideoClockMmSs(generatedVideo.result.verifiedDurationSec || generatedVideo.result.durationSec)}
                   </span>
                 </div>
                 {syncNotice && (
