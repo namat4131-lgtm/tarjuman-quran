@@ -59,14 +59,39 @@ import {
   loadValidCachedSurahs
 } from '../utils/reciterAudioCache';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
+import { loadHafsMushaf, getHafsSurahAyahs } from '../utils/quranWsHafsLoader';
+import {
+  prefetchMp3QuranTimingReads,
+  getSurahAyahTimings,
+  findAyahAtTime,
+  findEstimatedAyahFraction,
+  findEstimatedAyahAtProgress,
+  SurahAyahTiming
+} from '../utils/mp3QuranTimings';
 
 interface RecitersViewProps {
-  onPlaySurahAudio: (surahNumber: number, surahName: string, reciterName: string, audioUrl: string) => void;
+  onPlaySurahAudio: (
+    surahNumber: number,
+    surahName: string,
+    reciterName: string,
+    audioUrl: string,
+    opts?: { startTimeSeconds?: number; startTimeFraction?: number }
+  ) => void;
+  onUpdateActiveReciter?: (
+    reciterName: string,
+    surahNumber?: number,
+    surahName?: string,
+    newUrl?: string
+  ) => void;
+  hasActiveFloatingAudio?: boolean;
   currentlyPlayingSurah?: number | null;
   currentlyPlayingReciterName?: string;
   isPlaying?: boolean;
   isLoadingAudio?: boolean;
   audioError?: string | null;
+  audioProgress?: number;
+  audioDuration?: number;
+  onSeekAudio?: (seconds: number) => void;
   onTogglePlay?: () => void;
   onRetryAudio?: () => void;
   theme?: Theme;
@@ -94,13 +119,25 @@ interface LastPlayedSession {
   audioUrl: string;
 }
 
+const formatPlayerClock = (seconds: number): string => {
+  if (isNaN(seconds) || !isFinite(seconds) || seconds <= 0) return '00:00';
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+};
+
 export const RecitersView: React.FC<RecitersViewProps> = ({
   onPlaySurahAudio,
+  onUpdateActiveReciter,
+  hasActiveFloatingAudio = false,
   currentlyPlayingSurah,
   currentlyPlayingReciterName,
   isPlaying = false,
   isLoadingAudio = false,
   audioError = null,
+  audioProgress = 0,
+  audioDuration = 0,
+  onSeekAudio,
   onTogglePlay,
   onRetryAudio,
   theme = 'light',
@@ -173,7 +210,114 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
     ayahNumber: number;
     totalAyahs: number;
     reciterName: string;
+    ayahText?: string;
   } | null>(null);
+  const [ayahModePlaying, setAyahModePlaying] = useState<boolean>(false);
+  const [ayahModeProgress, setAyahModeProgress] = useState<number>(0);
+  const [ayahModeDuration, setAyahModeDuration] = useState<number>(0);
+  const [surahVerbatimAyahs, setSurahVerbatimAyahs] = useState<{
+    surahNumber: number;
+    ayahs: Array<{ ayahNumber: number; text: string }>;
+  } | null>(null);
+  const [surahTimingsState, setSurahTimingsState] = useState<{
+    key: string;
+    timings: SurahAyahTiming[] | null;
+  } | null>(null);
+
+  useEffect(() => {
+    prefetchMp3QuranTimingReads();
+  }, []);
+
+  // Sync verbatim Uthmani Ayah text from @quran.ws/text whenever playingFromAyahInfo advances
+  useEffect(() => {
+    if (!playingFromAyahInfo) return;
+    let cancelled = false;
+    loadHafsMushaf()
+      .then((mushaf) => {
+        if (cancelled) return;
+        const ayahObj = mushaf.ayah(playingFromAyahInfo.surahNumber, playingFromAyahInfo.ayahNumber);
+        const verbatim = ayahObj?.render({ marks: ['waqf', 'sajdah', 'sajdah_line'], ayahMarks: false });
+        if (verbatim) {
+          setPlayingFromAyahInfo((prev) =>
+            prev &&
+            prev.surahNumber === playingFromAyahInfo.surahNumber &&
+            prev.ayahNumber === playingFromAyahInfo.ayahNumber
+              ? { ...prev, ayahText: verbatim }
+              : prev
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [playingFromAyahInfo?.surahNumber, playingFromAyahInfo?.ayahNumber]);
+
+  // Preload all verbatim Uthmani Ayahs & Mp3Quran ayah timings for the active player Surah
+  const activeSurahNumberForSync =
+    playingFromAyahInfo?.surahNumber ||
+    (currentlyPlayingSurah ?? null) ||
+    selectedSurahMeta?.number ||
+    null;
+
+  const activeTimingTarget = useMemo(() => {
+    if (!activeSurahNumberForSync) return null;
+    if (selectedMushaf && selectedReciter) {
+      return {
+        server: selectedMushaf.server,
+        reciterName: selectedReciter.name
+      };
+    }
+    if (currentlyPlayingReciterName) {
+      const clean = currentlyPlayingReciterName.replace(/\s*\([^)]*\)\s*$/, '').trim();
+      const matched = recitersCatalog.find(
+        (r) => r.name === clean || currentlyPlayingReciterName.includes(r.name)
+      );
+      if (matched?.mushafs[0]) {
+        return {
+          server: matched.mushafs[0].server,
+          reciterName: matched.name
+        };
+      }
+      return { server: undefined, reciterName: clean };
+    }
+    return null;
+  }, [activeSurahNumberForSync, selectedMushaf, selectedReciter, currentlyPlayingReciterName, recitersCatalog]);
+
+  useEffect(() => {
+    if (!activeSurahNumberForSync) return;
+    let cancelled = false;
+    getHafsSurahAyahs(activeSurahNumberForSync)
+      .then((ayahs) => {
+        if (!cancelled) {
+          setSurahVerbatimAyahs({ surahNumber: activeSurahNumberForSync, ayahs });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSurahNumberForSync]);
+
+  useEffect(() => {
+    if (!activeSurahNumberForSync || !activeTimingTarget) return;
+    let cancelled = false;
+    const timingKey = `${activeTimingTarget.server || activeTimingTarget.reciterName}:${activeSurahNumberForSync}`;
+    getSurahAyahTimings(
+      activeTimingTarget.server,
+      activeSurahNumberForSync,
+      activeTimingTarget.reciterName
+    )
+      .then((timings) => {
+        if (!cancelled) {
+          setSurahTimingsState({ key: timingKey, timings });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSurahNumberForSync, activeTimingTarget]);
 
   useEffect(() => {
     let active = true;
@@ -199,7 +343,11 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
     return map;
   }, [cachedSurahs]);
 
-  const resolveEveryAyahFolderForReciter = (reciterName: string): string | null => {
+  const resolveEveryAyahFolderForReciter = (reciterName: string, directFolder?: string): string | null => {
+    if (directFolder) return directFolder;
+    if (selectedReciter?.everyAyahFolder && reciterName.includes(selectedReciter.name)) {
+      return selectedReciter.everyAyahFolder;
+    }
     const normalizeAr = (s: string) =>
       s
         .replace(/\([^)]*\)/g, ' ')
@@ -211,22 +359,32 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
         .trim();
     const clean = normalizeAr(reciterName);
     if (!clean) return null;
+    const cleanTokens = clean.split(' ').filter((t) => t.length >= 3 && t !== 'بن' && t !== 'عبد');
     const matched = RECITERS_LIST.find((r) => {
       if (!r.everyAyahFolder) return false;
       const candidate = normalizeAr(r.name);
-      return candidate === clean || (candidate.length >= 6 && (clean.includes(candidate) || candidate.includes(clean)));
+      if (candidate === clean || (candidate.length >= 6 && (clean.includes(candidate) || candidate.includes(clean)))) {
+        return true;
+      }
+      if (cleanTokens.length >= 2) {
+        const hits = cleanTokens.filter((tok) => candidate.includes(tok));
+        if (hits.length >= 2) return true;
+      }
+      return false;
     });
     return matched?.everyAyahFolder || null;
   };
 
   const playReciterFromSelectedAyah = (surah: SurahMeta, startAyah: number, reciterLabel: string): boolean => {
     const safeStart = Math.max(1, Math.min(surah.numberOfAyahs || 1, Math.floor(startAyah || 1)));
-    const folder = resolveEveryAyahFolderForReciter(reciterLabel);
+    const folder = resolveEveryAyahFolderForReciter(reciterLabel, selectedReciter?.everyAyahFolder);
     if (!folder) return false;
     const playStep = (ayahNum: number) => {
       const s = String(surah.number).padStart(3, '0');
       const a = String(ayahNum).padStart(3, '0');
       const url = `https://everyayah.com/data/${folder}/${s}${a}.mp3`;
+      setAyahModeProgress(0);
+      setAyahModeDuration(0);
       setPlayingFromAyahInfo({
         surahNumber: surah.number,
         surahName: surah.name,
@@ -240,20 +398,32 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
           section: 'reciters',
           title: `سورة ${surah.name} — الآية ${ayahNum}`,
           reciterName: reciterLabel,
+          surahOrDhikrName: surah.name,
+          trackNumber: surah.number,
           primaryUrl: url
         },
         {
+          onPlay: () => setAyahModePlaying(true),
+          onPause: () => setAyahModePlaying(false),
+          onLoadedMetadata: (dur) => setAyahModeDuration(dur),
+          onTimeUpdate: (cur, dur) => {
+            setAyahModeProgress(cur);
+            if (dur > 0) setAyahModeDuration(dur);
+          },
           onEnded: () => {
             if (ayahNum < surah.numberOfAyahs) {
               playStep(ayahNum + 1);
             } else {
+              setAyahModePlaying(false);
               setPlayingFromAyahInfo(null);
             }
           },
           onError: () => {
+            setAyahModePlaying(false);
             setPlayingFromAyahInfo(null);
           },
           onSectionPreempted: () => {
+            setAyahModePlaying(false);
             setPlayingFromAyahInfo(null);
           }
         }
@@ -344,6 +514,43 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
     setIsSyncing(false);
   };
 
+  // Sync active mini-player / audio immediately when switching reciter or riwayah
+  const syncActivePlaybackWithReciter = (
+    reciter: FullReciterItem,
+    mushaf: ReciterMushafItem
+  ) => {
+    const hasActiveTrack =
+      hasActiveFloatingAudio ||
+      Boolean(currentlyPlayingSurah) ||
+      Boolean(playingFromAyahInfo) ||
+      Boolean(unifiedAudioEngine.getActiveTrack());
+    if (!hasActiveTrack) return;
+
+    const preferredSurahNum =
+      playingFromAyahInfo?.surahNumber ||
+      currentlyPlayingSurah ||
+      selectedSurahMeta?.number ||
+      1;
+    const resolvedSurahNum = mushaf.surahNumbers.includes(preferredSurahNum)
+      ? preferredSurahNum
+      : mushaf.surahNumbers[0] || 1;
+    const targetSurah = SURAHS_LIST.find((s) => s.number === resolvedSurahNum);
+    if (!targetSurah) return;
+
+    const newReciterLabel = `${reciter.name} (${mushaf.shortRiwayah})`;
+    const newUrl = getSurahAudioUrl(mushaf.server, targetSurah.number);
+    setSelectedSurahMeta(targetSurah);
+
+    if (isPlaying || ayahModePlaying) {
+      setPlayingFromAyahInfo(null);
+      setAyahModePlaying(false);
+      onPlaySurahAudio(targetSurah.number, targetSurah.name, newReciterLabel, newUrl);
+    } else {
+      setPlayingFromAyahInfo(null);
+      onUpdateActiveReciter?.(newReciterLabel, targetSurah.number, targetSurah.name, newUrl);
+    }
+  };
+
   // Stage 1 -> Stage 2/3 handler when clicking a Reciter
   const handleSelectReciter = (reciter: FullReciterItem) => {
     setSelectedReciter(reciter);
@@ -358,6 +565,9 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
         : reciter.mushafs[0];
 
     setSelectedMushaf(matchingMushaf || null);
+    if (matchingMushaf) {
+      syncActivePlaybackWithReciter(reciter, matchingMushaf);
+    }
     // If the reciter has multiple riwayahs, show Stage 2 (Riwayahs selection) first so user picks the exact riwayah;
     // if only 1 riwayah, open Stage 3 (Surahs) with the Stage 2 Riwayah card clearly shown at the top.
     if (reciter.mushafs.length > 1) {
@@ -373,6 +583,9 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
     setSelectedMushaf(mushaf);
     setActiveStage('surahs');
     setSearchQuery('');
+    if (selectedReciter) {
+      syncActivePlaybackWithReciter(selectedReciter, mushaf);
+    }
   };
 
   // Open Playback Choice Modal (Online Stream vs 10-Day Temporary Offline Download)
@@ -380,7 +593,19 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
     if (!selectedReciter || !selectedMushaf) return;
     if (!availableSurahSet.has(surah.number)) return;
     setSelectedSurahMeta(surah);
-    setChoiceStartAyah(1);
+    let initialStartAyah = 1;
+    try {
+      const savedLast = localStorage.getItem('tarjuman_mushaf_last_ayah_v1');
+      if (savedLast) {
+        const parsed = JSON.parse(savedLast);
+        if (parsed?.surah === surah.number && parsed?.ayah >= 1 && parsed?.ayah <= surah.numberOfAyahs) {
+          initialStartAyah = parsed.ayah;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    setChoiceStartAyah(initialStartAyah);
     setDownloadStatusMsg(null);
     setPlaybackChoiceSurah(surah);
   };
@@ -413,6 +638,23 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
       finalUrl = resolved.url;
     }
 
+    let startTimeSeconds: number | undefined;
+    let startTimeFraction: number | undefined;
+    if (opts?.startAyah && opts.startAyah > 1) {
+      const timings = await getSurahAyahTimings(
+        selectedMushaf.server,
+        surah.number,
+        selectedReciter.name
+      );
+      const timing = timings?.find((t) => t.ayah === opts.startAyah);
+      if (timing) {
+        startTimeSeconds = timing.startSec;
+      } else {
+        const ayahs = await getHafsSurahAyahs(surah.number);
+        startTimeFraction = findEstimatedAyahFraction(ayahs, opts.startAyah);
+      }
+    }
+
     const session: LastPlayedSession = {
       reciterId: selectedReciter.id,
       reciterName: selectedReciter.name,
@@ -431,7 +673,10 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
 
     setPlayingFromAyahInfo(null);
     setPlaybackChoiceSurah(null);
-    onPlaySurahAudio(surah.number, surah.name, displayReciterLabel, finalUrl);
+    onPlaySurahAudio(surah.number, surah.name, displayReciterLabel, finalUrl, {
+      startTimeSeconds,
+      startTimeFraction
+    });
   };
 
   const handleDownloadAndPlay10Days = async (surah: SurahMeta) => {
@@ -512,12 +757,15 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
 
   // Toggle Favorite for current selected surah
   const currentActiveSurah = useMemo(() => {
+    if ((isPlaying || hasActiveFloatingAudio) && currentlyPlayingSurah) {
+      return SURAHS_LIST.find(s => s.number === currentlyPlayingSurah) || selectedSurahMeta || null;
+    }
     if (selectedSurahMeta) return selectedSurahMeta;
     if (currentlyPlayingSurah) {
       return SURAHS_LIST.find(s => s.number === currentlyPlayingSurah) || null;
     }
     return null;
-  }, [selectedSurahMeta, currentlyPlayingSurah]);
+  }, [selectedSurahMeta, currentlyPlayingSurah, isPlaying, hasActiveFloatingAudio]);
 
   const currentTrackFavKey =
     selectedReciter && selectedMushaf && currentActiveSurah
@@ -554,12 +802,17 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-28 pt-2">
+    <div
+      data-testid="reciters-view-container"
+      className={`space-y-4 pb-28 pt-3 px-2.5 sm:px-4 rounded-3xl transition-colors ${
+        isLight ? 'bg-[#F6F2E9] text-[#0F2E26]' : ''
+      }`}
+    >
       {/* 1. Top Library Header Bar */}
       <div
         className={`p-4 sm:p-5 rounded-3xl border shadow-sm flex items-center justify-between gap-3 ${
           isLight
-            ? 'bg-gradient-to-br from-[#fdfcf8] via-[#faf6ed] to-[#f4ede0] border-[#e2dac9] shadow-stone-200/50'
+            ? 'bg-[#FFFDF8] border-[#D8D1C0] shadow-[0_4px_16px_rgba(15,46,38,0.05)]'
             : 'bg-gradient-to-br from-[#161b18] via-[#131815] to-[#111513] border-white/[0.08]'
         }`}
       >
@@ -929,173 +1182,401 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
         </div>
       )}
 
-      {/* 2. Top Hero / Active Player Card */}
-      {!selectedReciter ? (
-        <div
-          className={`p-6 rounded-3xl border text-center space-y-3.5 shadow-sm ${
-            isLight
-              ? 'bg-gradient-to-b from-[#fdfcf8] to-[#faf6ed] border-[#e2dac9] shadow-stone-200/40'
-              : 'bg-gradient-to-b from-[#171d1a] to-[#131815] border-white/[0.08]'
-          }`}
-        >
+      {/* 2. Top Hero / Active Player Card (Redesigned Cream, Deep Emerald & Gold Aesthetic — Zero Added Extra Controls) */}
+      {(() => {
+        const isAyahPlaybackActive = Boolean(playingFromAyahInfo);
+        const effSurahMeta = playingFromAyahInfo
+          ? SURAHS_LIST.find((s) => s.number === playingFromAyahInfo.surahNumber) || currentActiveSurah
+          : currentActiveSurah;
+
+        const timingKey = activeTimingTarget && effSurahMeta
+          ? `${activeTimingTarget.server || activeTimingTarget.reciterName}:${effSurahMeta.number}`
+          : '';
+        const matchingTimings =
+          surahTimingsState && surahTimingsState.key === timingKey
+            ? surahTimingsState.timings
+            : null;
+
+        let currentAyahNum: number | null = null;
+        if (playingFromAyahInfo) {
+          currentAyahNum = playingFromAyahInfo.ayahNumber;
+        } else if (effSurahMeta) {
+          if (currentlyPlayingSurah === effSurahMeta.number && matchingTimings) {
+            currentAyahNum = findAyahAtTime(matchingTimings, audioProgress) || 1;
+          } else if (
+            currentlyPlayingSurah === effSurahMeta.number &&
+            surahVerbatimAyahs?.surahNumber === effSurahMeta.number &&
+            audioDuration > 0
+          ) {
+            currentAyahNum =
+              findEstimatedAyahAtProgress(surahVerbatimAyahs.ayahs, audioProgress, audioDuration) || 1;
+          } else {
+            currentAyahNum = 1;
+          }
+        }
+
+        const currentAyahText =
+          playingFromAyahInfo?.ayahText ||
+          (effSurahMeta &&
+          currentAyahNum &&
+          surahVerbatimAyahs?.surahNumber === effSurahMeta.number
+            ? surahVerbatimAyahs.ayahs.find((a) => a.ayahNumber === currentAyahNum)?.text
+            : undefined);
+
+        if (!selectedReciter) {
+          return (
+            <div
+              data-testid="reciters-player-card"
+              className={`p-6 rounded-3xl border text-center space-y-4 shadow-sm ${
+                isLight
+                  ? 'bg-[#FFFDF8] border-[#D8D1C0] shadow-[0_6px_24px_rgba(15,46,38,0.06)] text-[#0F2E26]'
+                  : 'bg-gradient-to-b from-[#141d1a] to-[#0f1714] border-[#C59B27]/25 text-stone-100'
+              }`}
+            >
+              {/* Ornate Circular Emblem with Open Mushaf SVG */}
+              <div
+                data-testid="reciters-player-emblem"
+                className={`w-18 h-18 rounded-full border-2 flex items-center justify-center mx-auto relative ${
+                  isLight
+                    ? 'bg-[#F6F2E9] border-[#C59B27] text-[#059669] shadow-xs'
+                    : 'bg-[#0F2E26] border-[#C59B27]/70 text-[#C59B27]'
+                }`}
+              >
+                <div
+                  className="absolute inset-1 rounded-full border border-dashed pointer-events-none"
+                  style={{ borderColor: isLight ? 'rgba(197, 155, 39, 0.55)' : 'rgba(197, 155, 39, 0.4)' }}
+                />
+                <svg viewBox="0 0 36 36" fill="none" className="w-9 h-9" aria-hidden="true">
+                  <path
+                    d="M18 9.5C15.2 7.7 11.4 7 6.8 7.6C5.8 7.7 5.2 8.5 5.2 9.4V25.5C5.2 26.5 6.1 27.2 7.1 27.1C11.4 26.5 15.1 27.3 18 29M18 9.5C20.8 7.7 24.6 7 29.2 7.6C30.2 7.7 30.8 8.5 30.8 9.4V25.5C30.8 26.5 29.9 27.2 28.9 27.1C24.6 26.5 20.9 27.3 18 29M18 9.5V29"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M9 13H14.5M9 17.5H14.5M21.5 13H27M21.5 17.5H27"
+                    stroke="#C59B27"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+              {effSurahMeta && currentAyahText ? (
+                <div className="space-y-2 max-w-xl mx-auto">
+                  <span
+                    className={`text-[11px] font-extrabold tracking-wide block ${
+                      isLight ? 'text-[#9A7418]' : 'text-[#C59B27]'
+                    }`}
+                  >
+                    الآية {currentAyahNum || 1} من {effSurahMeta.numberOfAyahs} · سورة {effSurahMeta.name}
+                  </span>
+                  <p
+                    dir="rtl"
+                    data-quran-preserve="true"
+                    data-testid="reciters-player-ayah-text"
+                    className={`font-mushaf-uthmani text-[20px] sm:text-[23px] leading-[2] px-3.5 py-2.5 rounded-2xl border ${
+                      isLight
+                        ? 'bg-[#F6F2E9] border-[#D8D1C0] text-[#0F2E26]'
+                        : 'bg-black/25 border-[#C59B27]/25 text-amber-50'
+                    }`}
+                  >
+                    {currentAyahText}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-w-lg mx-auto">
+                  <h3 className={`font-extrabold text-lg sm:text-xl ${isLight ? 'text-[#0F2E26]' : 'text-amber-100'}`}>
+                    اختر قارئاً للبدء
+                  </h3>
+                  <p className={`text-xs leading-relaxed ${isLight ? 'text-[#4F625B]' : 'text-neutral-400'}`}>
+                    اضغط على القارئ ثم اختر المصحف والرواية ثم السورة — ويبدأ التشغيل من خادم المصدر مباشرة دون تخزين شيء في التطبيق.
+                  </p>
+                </div>
+              )}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={handleResumeLastSession}
+                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                    isLight
+                      ? 'bg-[#059669] hover:bg-[#047857] border-[#059669] text-white shadow-sm'
+                      : 'bg-[#059669] hover:bg-[#047857] border-[#C59B27]/40 text-white'
+                  }`}
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>
+                    {lastSession
+                      ? `متابعة الاستماع: سورة ${lastSession.surahName} — ${lastSession.reciterName}`
+                      : 'متابعة الاستماع من آخر موضع'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        const effPlaying = isAyahPlaybackActive ? ayahModePlaying : Boolean(isPlaying && currentActiveSurah);
+        const effProgress = isAyahPlaybackActive ? ayahModeProgress : audioProgress;
+        const effDuration = isAyahPlaybackActive ? ayahModeDuration : audioDuration;
+        const pct = effDuration > 0 ? Math.min(100, Math.max(0, (effProgress / effDuration) * 100)) : 0;
+
+        return (
           <div
-            className={`w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto ${
+            data-testid="reciters-player-card"
+            className={`p-5 sm:p-6 rounded-3xl border text-center space-y-4 shadow-sm ${
               isLight
-                ? 'bg-amber-100/80 border-amber-300 text-amber-800'
-                : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                ? 'bg-[#FFFDF8] border-[#D8D1C0] shadow-[0_8px_28px_rgba(15,46,38,0.08)] text-[#0F2E26]'
+                : 'bg-gradient-to-b from-[#141d1a] to-[#0f1714] border-[#C59B27]/25 text-stone-100'
             }`}
           >
-            <Headphones className="w-7 h-7" />
-          </div>
-          <div className="space-y-1.5 max-w-lg mx-auto">
-            <h3 className={`font-extrabold text-base sm:text-lg ${isLight ? 'text-stone-900' : 'text-amber-100'}`}>
-              اختر قارئاً للبدء
-            </h3>
-            <p className={`text-xs leading-relaxed ${isLight ? 'text-stone-600' : 'text-neutral-400'}`}>
-              اضغط على القارئ ثم اختر المصحف والرواية ثم السورة — ويبدأ التشغيل من خادم المصدر مباشرة دون تخزين شيء في التطبيق.
-            </p>
-          </div>
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={handleResumeLastSession}
-              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            {/* Ornate Circular Emblem with Open Mushaf SVG */}
+            <div
+              data-testid="reciters-player-emblem"
+              className={`w-16 h-16 sm:w-18 sm:h-18 rounded-full border-2 flex items-center justify-center mx-auto relative ${
                 isLight
-                  ? 'bg-emerald-50 hover:bg-emerald-100/80 border-emerald-300/80 text-emerald-900 shadow-2xs'
-                  : 'bg-emerald-950/40 hover:bg-emerald-900/50 border-emerald-500/30 text-emerald-200'
+                  ? 'bg-[#F6F2E9] border-[#C59B27] text-[#059669] shadow-xs'
+                  : 'bg-[#0F2E26] border-[#C59B27]/70 text-[#C59B27]'
               }`}
             >
-              <RotateCcw className="w-4 h-4" />
-              <span>
-                {lastSession
-                  ? `متابعة الاستماع: سورة ${lastSession.surahName} — ${lastSession.reciterName}`
-                  : 'متابعة الاستماع من آخر موضع'}
+              <div
+                className="absolute inset-1 rounded-full border border-dashed pointer-events-none"
+                style={{ borderColor: isLight ? 'rgba(197, 155, 39, 0.55)' : 'rgba(197, 155, 39, 0.4)' }}
+              />
+              <svg viewBox="0 0 36 36" fill="none" className="w-8 h-8 sm:w-9 sm:h-9" aria-hidden="true">
+                <path
+                  d="M18 9.5C15.2 7.7 11.4 7 6.8 7.6C5.8 7.7 5.2 8.5 5.2 9.4V25.5C5.2 26.5 6.1 27.2 7.1 27.1C11.4 26.5 15.1 27.3 18 29M18 9.5C20.8 7.7 24.6 7 29.2 7.6C30.2 7.7 30.8 8.5 30.8 9.4V25.5C30.8 26.5 29.9 27.2 28.9 27.1C24.6 26.5 20.9 27.3 18 29M18 9.5V29"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M9 13H14.5M9 17.5H14.5M21.5 13H27M21.5 17.5H27"
+                  stroke="#C59B27"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+
+            {/* Large Clear Surah Name + Current Ayah Label & Live Verbatim Text */}
+            <div className="space-y-1.5">
+              <span
+                className={`text-[11px] font-extrabold tracking-wide ${
+                  isLight ? 'text-[#9A7418]' : 'text-[#C59B27]'
+                }`}
+              >
+                {effSurahMeta && currentAyahNum
+                  ? `الآية ${currentAyahNum} من ${effSurahMeta.numberOfAyahs}`
+                  : 'السورة المختارة'}
               </span>
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div
-          className={`p-5 sm:p-6 rounded-3xl border text-center space-y-4 shadow-sm ${
-            isLight
-              ? 'bg-gradient-to-b from-[#fdfcf8] to-[#faf6ed] border-[#e2dac9] shadow-stone-200/40'
-              : 'bg-gradient-to-b from-[#171d1a] to-[#131815] border-white/[0.08]'
-          }`}
-        >
-          <div className="space-y-1">
-            <span className={`text-[11px] font-bold ${isLight ? 'text-amber-800' : 'text-amber-400/90'}`}>
-              السورة المختارة
-            </span>
-            <h3 className={`font-extrabold text-lg sm:text-xl ${isLight ? 'text-stone-900' : 'text-amber-100'}`}>
-              {currentActiveSurah ? `سورة ${currentActiveSurah.name}` : 'لم يبدأ التشغيل بعد'}
-            </h3>
-            <p className={`text-xs ${isLight ? 'text-stone-600' : 'text-neutral-400'}`}>
-              {selectedMushaf ? `${selectedMushaf.name} — ${selectedMushaf.imamName}` : ''} · {selectedReciter.name}
-            </p>
-          </div>
+              <h3
+                className={`font-extrabold text-2xl sm:text-[26px] leading-tight ${
+                  isLight ? 'text-[#0F2E26]' : 'text-amber-100'
+                }`}
+              >
+                {effSurahMeta
+                  ? `سورة ${effSurahMeta.name}`
+                  : 'لم يبدأ التشغيل بعد'}
+              </h3>
 
-          {/* Transport Controls (Next / Play-Pause / Prev) */}
-          <div className="flex items-center justify-center gap-5">
-            <button
-              type="button"
-              onClick={() => handleStepSurah(1)}
-              className={`w-10 h-10 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
-                isLight
-                  ? 'bg-stone-100 hover:bg-stone-200 border-stone-300 text-stone-700 hover:text-stone-950'
-                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-neutral-300 hover:text-white'
-              }`}
-              title="السورة التالية"
-            >
-              <SkipForward className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (currentActiveSurah) {
-                  handlePlaySurah(currentActiveSurah);
-                } else if (selectedMushaf && selectedMushaf.surahNumbers.length > 0) {
-                  const firstNum = selectedMushaf.surahNumbers[0];
-                  const firstSurah = SURAHS_LIST.find(s => s.number === firstNum) || SURAHS_LIST[0];
-                  handlePlaySurah(firstSurah);
-                }
-              }}
-              className="w-14 h-14 rounded-full bg-gradient-to-br from-[#3d7259] to-[#2c5240] hover:from-[#4f8c70] hover:to-[#325c49] text-white shadow-md shadow-emerald-950/25 border border-emerald-400/25 flex items-center justify-center transition-all cursor-pointer"
-              title={isPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}
-            >
-              {isLoadingAudio ? (
-                <Loader2 className="w-6 h-6 animate-spin" />
-              ) : isPlaying && currentActiveSurah ? (
-                <Pause className="w-6 h-6 fill-current" />
-              ) : (
-                <Play className="w-6 h-6 fill-current ml-0.5" />
+              {/* Verbatim Uthmani Ayah Text from @quran.ws/text, auto-updating as recitation progresses */}
+              {currentAyahText && (
+                <p
+                  dir="rtl"
+                  data-quran-preserve="true"
+                  data-testid="reciters-player-ayah-text"
+                  className={`font-mushaf-uthmani text-[20px] sm:text-[23px] leading-[2] max-w-xl mx-auto px-3.5 py-2.5 rounded-2xl border ${
+                    isLight
+                      ? 'bg-[#F6F2E9] border-[#D8D1C0] text-[#0F2E26]'
+                      : 'bg-black/25 border-[#C59B27]/25 text-amber-50'
+                  }`}
+                >
+                  {currentAyahText}
+                </p>
               )}
-            </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => handleStepSurah(-1)}
-              className={`w-10 h-10 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
+            {/* Reciter Card */}
+            <div
+              className={`mx-auto max-w-md px-4 py-2.5 rounded-2xl border flex items-center justify-center gap-2 text-xs font-bold ${
                 isLight
-                  ? 'bg-stone-100 hover:bg-stone-200 border-stone-300 text-stone-700 hover:text-stone-950'
-                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-neutral-300 hover:text-white'
-              }`}
-              title="السورة السابقة"
-            >
-              <SkipBack className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Favorite & Download Buttons Row */}
-          <div className="flex items-center justify-center gap-3 pt-1 flex-wrap">
-            <button
-              type="button"
-              onClick={handleToggleCurrentFavorite}
-              disabled={!currentActiveSurah}
-              className={`flex items-center gap-2 px-4 py-2 rounded-2xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-40 ${
-                isCurrentTrackFav
-                  ? isLight
-                    ? 'bg-rose-50 border-rose-300 text-rose-800'
-                    : 'bg-rose-500/20 border-rose-400/50 text-rose-200'
-                  : isLight
-                  ? 'bg-white hover:bg-stone-100 border-stone-300 text-stone-700'
-                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-neutral-300'
+                  ? 'bg-[#F6F2E9] border-[#D8D1C0] text-[#0F2E26]'
+                  : 'bg-white/[0.04] border-[#C59B27]/20 text-neutral-200'
               }`}
             >
-              <Heart className={`w-3.5 h-3.5 ${isCurrentTrackFav ? 'fill-current text-rose-500' : ''}`} />
-              <span>{isCurrentTrackFav ? 'محفوظة في المفضلة' : 'أضف للمفضلة'}</span>
-            </button>
+              <Headphones className="w-4 h-4 text-[#059669] shrink-0" />
+              <span className="truncate">{selectedReciter.name}</span>
+              {selectedMushaf && (
+                <>
+                  <span className="opacity-45">·</span>
+                  <span className={`truncate font-medium ${isLight ? 'text-[#4F625B]' : 'text-neutral-400'}`}>
+                    {selectedMushaf.name} — {selectedMushaf.imamName}
+                  </span>
+                </>
+              )}
+            </div>
 
-            {selectedMushaf && currentActiveSurah ? (
-              <a
-                href={getSurahAudioUrl(selectedMushaf.server, currentActiveSurah.number)}
-                target="_blank"
-                rel="noopener noreferrer"
-                download
-                className={`flex items-center gap-2 px-4 py-2 rounded-2xl border text-xs font-bold transition-all ${
+            {/* Real Seekable Progress Bar + Real Audio Times */}
+            <div className="max-w-md mx-auto w-full space-y-1.5 pt-0.5">
+              <div
+                dir="ltr"
+                data-preserve-dir="true"
+                data-testid="reciters-player-progress-bar"
+                onClick={(e) => {
+                  if (effDuration <= 0) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                  const targetSec = ratio * effDuration;
+                  if (isAyahPlaybackActive) {
+                    unifiedAudioEngine.seekTo(targetSec);
+                    setAyahModeProgress(targetSec);
+                  } else if (onSeekAudio) {
+                    onSeekAudio(targetSec);
+                  }
+                }}
+                className={`relative w-full h-2 rounded-full overflow-hidden cursor-pointer border ${
+                  isLight ? 'bg-[#EFE9DC] border-[#D8D1C0]' : 'bg-white/10 border-white/10'
+                }`}
+              >
+                <div
+                  className="h-full bg-gradient-to-r from-[#059669] to-[#C59B27] transition-all duration-150"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <div
+                dir="ltr"
+                data-preserve-dir="true"
+                className={`flex items-center justify-between text-[11px] font-mono tabular-nums font-bold ${
+                  isLight ? 'text-[#55665F]' : 'text-neutral-400'
+                }`}
+              >
+                <span>{formatPlayerClock(effProgress)}</span>
+                <span>{formatPlayerClock(effDuration)}</span>
+              </div>
+            </div>
+
+            {/* Transport Controls (Next / Large Central Play-Pause / Prev) */}
+            <div className="flex items-center justify-center gap-6">
+              <button
+                type="button"
+                onClick={() => handleStepSurah(1)}
+                className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
                   isLight
-                    ? 'bg-white hover:bg-stone-100 border-stone-300 text-stone-700 hover:text-stone-950'
+                    ? 'bg-[#F6F2E9] hover:bg-[#EBE3D1] border-[#D8D1C0] text-[#0F2E26]'
                     : 'bg-white/5 hover:bg-white/10 border-white/10 text-neutral-300 hover:text-white'
                 }`}
+                title="السورة التالية"
+                aria-label="السورة التالية"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>تنزيل السورة</span>
-              </a>
-            ) : (
-              <span
-                className={`flex items-center gap-2 px-4 py-2 rounded-2xl border text-xs font-bold opacity-50 ${
+                <SkipForward className="w-4.5 h-4.5" />
+              </button>
+
+              <button
+                type="button"
+                data-testid="reciters-player-play-btn"
+                onClick={() => {
+                  if (isAyahPlaybackActive) {
+                    if (ayahModePlaying) {
+                      unifiedAudioEngine.pause();
+                      setAyahModePlaying(false);
+                    } else {
+                      unifiedAudioEngine.resume();
+                    }
+                    return;
+                  }
+                  if (currentlyPlayingSurah && currentActiveSurah?.number === currentlyPlayingSurah && onTogglePlay) {
+                    onTogglePlay();
+                    return;
+                  }
+                  if (currentActiveSurah) {
+                    void handlePlaySurah(currentActiveSurah);
+                  } else if (selectedMushaf && selectedMushaf.surahNumbers.length > 0) {
+                    const firstNum = selectedMushaf.surahNumbers[0];
+                    const firstSurah = SURAHS_LIST.find(s => s.number === firstNum) || SURAHS_LIST[0];
+                    void handlePlaySurah(firstSurah);
+                  }
+                }}
+                className="w-16 h-16 rounded-full bg-[#059669] hover:bg-[#047857] text-white shadow-[0_6px_20px_rgba(5,150,105,0.3)] border-2 border-[#C59B27] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                title={effPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}
+                aria-label={effPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}
+              >
+                {isLoadingAudio ? (
+                  <Loader2 className="w-7 h-7 animate-spin" />
+                ) : effPlaying ? (
+                  <Pause className="w-7 h-7 fill-current" />
+                ) : (
+                  <Play className="w-7 h-7 fill-current ml-0.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleStepSurah(-1)}
+                className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
                   isLight
-                    ? 'bg-stone-100 border-stone-200 text-stone-400'
-                    : 'bg-white/5 border-white/10 text-neutral-500'
+                    ? 'bg-[#F6F2E9] hover:bg-[#EBE3D1] border-[#D8D1C0] text-[#0F2E26]'
+                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-neutral-300 hover:text-white'
+                }`}
+                title="السورة السابقة"
+                aria-label="السورة السابقة"
+              >
+                <SkipBack className="w-4.5 h-4.5" />
+              </button>
+            </div>
+
+            {/* Existing Favorite & Download Buttons Row */}
+            <div className="flex items-center justify-center gap-3 pt-1 flex-wrap">
+              <button
+                type="button"
+                onClick={handleToggleCurrentFavorite}
+                disabled={!currentActiveSurah}
+                className={`flex items-center gap-2 px-4 py-2 rounded-2xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-40 ${
+                  isCurrentTrackFav
+                    ? isLight
+                      ? 'bg-rose-50 border-rose-300 text-rose-800'
+                      : 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                    : isLight
+                    ? 'bg-[#F6F2E9] hover:bg-[#EBE3D1] border-[#D8D1C0] text-[#0F2E26]'
+                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-neutral-300'
                 }`}
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>تنزيل السورة</span>
-              </span>
-            )}
+                <Heart className={`w-3.5 h-3.5 ${isCurrentTrackFav ? 'fill-current text-rose-500' : ''}`} />
+                <span>{isCurrentTrackFav ? 'محفوظة في المفضلة' : 'أضف للمفضلة'}</span>
+              </button>
+
+              {selectedMushaf && currentActiveSurah ? (
+                <a
+                  href={getSurahAudioUrl(selectedMushaf.server, currentActiveSurah.number)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download
+                  className={`flex items-center gap-2 px-4 py-2 rounded-2xl border text-xs font-bold transition-all ${
+                    isLight
+                      ? 'bg-[#F6F2E9] hover:bg-[#EBE3D1] border-[#D8D1C0] text-[#0F2E26]'
+                      : 'bg-white/5 hover:bg-white/10 border-white/10 text-neutral-300 hover:text-white'
+                  }`}
+                >
+                  <Download className="w-3.5 h-3.5 text-[#059669]" />
+                  <span>تنزيل السورة</span>
+                </a>
+              ) : (
+                <span
+                  className={`flex items-center gap-2 px-4 py-2 rounded-2xl border text-xs font-bold opacity-50 ${
+                    isLight
+                      ? 'bg-[#F6F2E9] border-[#D8D1C0] text-[#6B7A74]'
+                      : 'bg-white/5 border-white/10 text-neutral-500'
+                  }`}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>تنزيل السورة</span>
+                </span>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Audio Error Banner with Retry */}
       {audioError && (
@@ -1820,8 +2301,8 @@ export const RecitersView: React.FC<RecitersViewProps> = ({
                 </button>
               </div>
 
-              {/* Optional Start From Specific Ayah (only when authentic per-ayah recordings exist for this reciter) */}
-              {resolveEveryAyahFolderForReciter(selectedReciter.name) && (
+              {/* Optional Start From Specific Ayah (works for both per-ayah and timed full-surah recordings) */}
+              {playbackChoiceSurah.numberOfAyahs > 1 && (
                 <div
                   className={`p-3 rounded-2xl border space-y-2 ${
                     isLight ? 'bg-stone-50 border-stone-200' : 'bg-black/30 border-white/10'

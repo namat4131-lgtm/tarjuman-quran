@@ -264,6 +264,68 @@ export async function getHafsPage(pageNum: number): Promise<HafsRenderedPage> {
   return buildRenderedPage(mushaf, pageNum);
 }
 
+/**
+ * Resolve an ordered list of verse keys ("surah:ayah") directly from @quran.ws/text (hafs.json)
+ * preserving 100% verbatim KFGQPC Uthmani text and Tashkeel.
+ */
+export async function getHafsAyahsByKeys(verseKeys: string[]): Promise<HafsPageAyah[]> {
+  if (!verseKeys || verseKeys.length === 0) return [];
+  const mushaf = await loadHafsMushaf();
+  const out: HafsPageAyah[] = [];
+  for (const vk of verseKeys) {
+    const [sStr, aStr] = vk.split(':');
+    const surahNum = Number(sStr);
+    const ayahNum = Number(aStr);
+    if (!surahNum || !ayahNum) continue;
+    try {
+      const a = mushaf.ayah(surahNum, ayahNum);
+      if (!a) continue;
+      const meta = SURAHS_LIST.find((s) => s.number === a.surah.number);
+      out.push({
+        number: a.index + 1,
+        numberInSurah: a.number,
+        text: a.render({ marks: ['waqf', 'sajdah', 'sajdah_line'], ayahMarks: false }),
+        juz: a.juz?.number ?? a.page?.juz?.number ?? 1,
+        hizbQuarter: 0,
+        surah: {
+          number: a.surah.number,
+          name: meta?.name || a.surah.nameAr,
+          englishName: meta?.englishName || a.surah.nameEn
+        }
+      });
+    } catch {
+      // skip invalid key
+    }
+  }
+  return out;
+}
+
+const surahAyahsCache = new Map<number, Array<{ ayahNumber: number; text: string }>>();
+
+/**
+ * Load all Ayahs of a Surah verbatim from @quran.ws/text (hafs.json), cached per Surah.
+ */
+export async function getHafsSurahAyahs(
+  surahNumber: number
+): Promise<Array<{ ayahNumber: number; text: string }>> {
+  const clamped = Math.max(1, Math.min(114, surahNumber));
+  if (surahAyahsCache.has(clamped)) {
+    return surahAyahsCache.get(clamped)!;
+  }
+  const mushaf = await loadHafsMushaf();
+  const s = mushaf.surah(clamped);
+  const out: Array<{ ayahNumber: number; text: string }> = [];
+  for (let i = 1; i <= s.ayahCount; i++) {
+    const a = mushaf.ayah(clamped, i);
+    out.push({
+      ayahNumber: a.number,
+      text: a.render({ marks: ['waqf', 'sajdah', 'sajdah_line'], ayahMarks: false })
+    });
+  }
+  surahAyahsCache.set(clamped, out);
+  return out;
+}
+
 function normalizeArabicQuery(input: string): string {
   return input
     .normalize('NFKC')

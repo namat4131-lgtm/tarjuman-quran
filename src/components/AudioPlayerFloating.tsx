@@ -71,10 +71,11 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
+      data-testid="floating-audio-player"
       className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] max-w-lg mx-auto z-40 backdrop-blur-xl border rounded-2xl p-3 shadow-xl animate-slide-up ${
         isLight
-          ? 'bg-[#faf7f0]/95 border-stone-300/80 shadow-stone-300/50 text-stone-900'
-          : 'bg-[#181614]/95 border-white/10 shadow-black/60 text-stone-100'
+          ? 'bg-[#FFFDF8]/95 border-[#D8D1C0] shadow-[0_10px_28px_rgba(15,46,38,0.12)] text-[#0F2E26]'
+          : 'bg-[#131917]/95 border-[#C59B27]/25 shadow-black/60 text-stone-100'
       }`}
     >
       {/* Error Banner with Retry */}
@@ -102,47 +103,61 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
         </div>
       )}
 
-      {/* Progress Bar */}
+      {/* Real Progress Bar */}
       <div
         dir="ltr"
         data-preserve-dir="true"
         className={`relative w-full h-1.5 rounded-full mb-2.5 overflow-hidden cursor-pointer ${
-          isLight ? 'bg-stone-200' : 'bg-white/10'
+          isLight ? 'bg-[#E9E2D2]' : 'bg-white/10'
         }`}
         onClick={(e) => {
+          if (!duration || duration <= 0) return;
           const rect = e.currentTarget.getBoundingClientRect();
           const clickX = e.clientX - rect.left;
           const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-          onSeek(ratio * (duration || 100));
+          onSeek(ratio * duration);
         }}
       >
         <div
-          className="h-full bg-amber-600 transition-all duration-150"
-          style={{ width: `${duration ? (progress / duration) * 100 : 0}%` }}
+          className="h-full bg-gradient-to-r from-[#059669] to-[#C59B27] transition-all duration-150"
+          style={{ width: `${duration > 0 ? Math.min(100, (progress / duration) * 100) : 0}%` }}
         />
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        {/* Track Info */}
+        {/* Track Info with Mini Ornate Open-Mushaf Emblem */}
         <div className="flex items-center gap-3 overflow-hidden">
           <div
-            className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+            className={`w-10 h-10 rounded-full border-[1.5px] flex items-center justify-center shrink-0 ${
               isLight
-                ? 'bg-amber-50 border-amber-200 text-emerald-700'
-                : 'bg-amber-500/15 border-amber-500/30 text-emerald-400'
+                ? 'bg-[#F6F2E9] border-[#C59B27] text-[#059669]'
+                : 'bg-[#0F2E26] border-[#C59B27]/60 text-[#C59B27]'
             }`}
           >
             {isLoading ? (
               <Loader2 className="w-5 h-5 animate-spin" />
             ) : (
-              <Volume2 className={`w-5 h-5 ${isPlaying ? 'animate-pulse' : ''}`} />
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className={`w-5 h-5 ${isPlaying ? 'animate-pulse' : ''}`}
+                aria-hidden="true"
+              >
+                <path
+                  d="M12 6.5C10.2 5.3 7.6 4.8 4.5 5.2C3.9 5.3 3.5 5.8 3.5 6.4V17.4C3.5 18.1 4.1 18.6 4.8 18.5C7.6 18.1 10.1 18.6 12 19.8M12 6.5C13.8 5.3 16.4 4.8 19.5 5.2C20.1 5.3 20.5 5.8 20.5 6.4V17.4C20.5 18.1 19.9 18.6 19.2 18.5C16.4 18.1 13.9 18.6 12 19.8M12 6.5V19.8"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             )}
           </div>
           <div className="overflow-hidden">
-            <h4 className={`text-sm font-bold truncate ${isLight ? 'text-stone-900' : 'text-stone-100'}`}>
+            <h4 className={`text-sm font-extrabold truncate ${isLight ? 'text-[#0F2E26]' : 'text-stone-100'}`}>
               {localizedTitle}
             </h4>
-            <p className={`text-xs truncate ${isLight ? 'text-stone-600' : 'text-stone-400'}`}>
+            <p className={`text-xs truncate ${isLight ? 'text-[#4F625B]' : 'text-stone-400'}`}>
               {isLoading ? labels.loading : localizedSubtitle}
             </p>
           </div>
@@ -153,8 +168,8 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
           {onPrev && (
             <button
               onClick={onPrev}
-              className={`p-1.5 rounded-full ${
-                isLight ? 'text-stone-500 hover:text-stone-900' : 'text-neutral-400 hover:text-white'
+              className={`p-1.5 rounded-full cursor-pointer ${
+                isLight ? 'text-[#4F625B] hover:text-[#0F2E26]' : 'text-neutral-400 hover:text-white'
               }`}
               title={labels.prev}
               aria-label={labels.prev}
@@ -165,7 +180,7 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
 
           <button
             onClick={error && onRetry ? onRetry : onTogglePlay}
-            className="w-10 h-10 rounded-xl bg-amber-600 hover:bg-amber-500 text-white flex items-center justify-center font-bold shadow-sm active:scale-95 transition-all cursor-pointer"
+            className="w-10 h-10 rounded-full bg-[#059669] hover:bg-[#047857] border border-[#C59B27]/55 text-white flex items-center justify-center font-bold shadow-sm active:scale-95 transition-all cursor-pointer"
           >
             {isLoading ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -179,8 +194,8 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
           {onNext && (
             <button
               onClick={onNext}
-              className={`p-1.5 rounded-full ${
-                isLight ? 'text-stone-500 hover:text-stone-900' : 'text-neutral-400 hover:text-white'
+              className={`p-1.5 rounded-full cursor-pointer ${
+                isLight ? 'text-[#4F625B] hover:text-[#0F2E26]' : 'text-neutral-400 hover:text-white'
               }`}
               title={labels.next}
               aria-label={labels.next}
@@ -192,7 +207,7 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
           <button
             onClick={onClose}
             className={`p-1.5 rounded-full ms-1 cursor-pointer ${
-              isLight ? 'text-stone-500 hover:text-stone-900' : 'text-neutral-400 hover:text-white'
+              isLight ? 'text-[#5D6B65] hover:text-[#0F2E26]' : 'text-neutral-400 hover:text-white'
             }`}
             title={labels.close}
             aria-label={labels.close}
@@ -202,12 +217,12 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
         </div>
       </div>
 
-      {/* Timestamp */}
+      {/* Real Timestamp */}
       <div
         dir="ltr"
         data-preserve-dir="true"
-        className={`flex justify-between items-center text-[10px] px-1 mt-1 font-mono tabular-nums ${
-          isLight ? 'text-stone-500' : 'text-neutral-400'
+        className={`flex justify-between items-center text-[10.5px] px-1 mt-1 font-mono tabular-nums ${
+          isLight ? 'text-[#5D6B65]' : 'text-neutral-400'
         }`}
       >
         <span>{formatTime(progress)}</span>

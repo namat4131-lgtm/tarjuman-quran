@@ -20,7 +20,7 @@ import {
   saveAppColorTheme,
   saveThemeMode,
 } from './data/appThemes';
-import { unifiedAudioEngine } from './utils/unifiedAudioEngine';
+import { unifiedAudioEngine, AudioSectionId } from './utils/unifiedAudioEngine';
 import { useGlobalDomTranslator } from './utils/globalTranslator';
 import {
   TRANSLATIONS,
@@ -359,8 +359,44 @@ export default function App() {
     setLanguage(lang);
   };
 
+  // Subscribe to unifiedAudioEngine so AudioPlayerFloating ALWAYS updates immediately when
+  // MushafView, RecitersView, or QuranView plays or changes reciter directly
+  useEffect(() => {
+    const QURAN_FLOATING_SECTIONS = new Set<AudioSectionId>([
+      'global-quran',
+      'mushaf-ayah',
+      'quran-surah',
+      'reciters'
+    ]);
+    return unifiedAudioEngine.subscribe((snap) => {
+      if (snap.track && QURAN_FLOATING_SECTIONS.has(snap.track.section)) {
+        setAudioUrl(snap.track.primaryUrl);
+        setAudioTitle(snap.track.title);
+        setAudioSubtitle(`بصوت القارئ ${snap.track.reciterName}`);
+        setCurrentlyPlayingReciterName(snap.track.reciterName);
+        if (typeof snap.track.trackNumber === 'number' && snap.track.trackNumber >= 1) {
+          setCurrentlyPlayingSurah(snap.track.trackNumber);
+        }
+        setIsPlayingAudio(snap.isPlaying);
+        setIsLoadingAudio(snap.isLoading);
+        setAudioProgress(snap.progress);
+        setAudioDuration(snap.duration);
+        setAudioError(snap.error);
+      } else if (!snap.section) {
+        setIsPlayingAudio(false);
+        setIsLoadingAudio(false);
+      }
+    });
+  }, []);
+
   // Audio handlers powered by unifiedAudioEngine
-  const handlePlaySurahAudio = (surahNumber: number, surahName: string, reciterName: string, url: string) => {
+  const handlePlaySurahAudio = (
+    surahNumber: number,
+    surahName: string,
+    reciterName: string,
+    url: string,
+    opts?: { startTimeSeconds?: number; startTimeFraction?: number }
+  ) => {
     setCurrentlyPlayingSurah(surahNumber);
     setCurrentlyPlayingReciterName(reciterName);
     setAudioTitle(`سورة ${surahName}`);
@@ -392,7 +428,9 @@ export default function App() {
         reciterName,
         surahOrDhikrName: surahName,
         trackNumber: surahNumber,
-        primaryUrl: url
+        primaryUrl: url,
+        startTimeSeconds: opts?.startTimeSeconds,
+        startTimeFraction: opts?.startTimeFraction
       },
       {
         onPlay: () => {
@@ -455,7 +493,40 @@ export default function App() {
     );
   };
 
+  const handleUpdateActiveReciter = (
+    reciterName: string,
+    surahNumber?: number,
+    surahName?: string,
+    newUrl?: string
+  ) => {
+    if (!audioUrl && !currentlyPlayingSurah && !unifiedAudioEngine.getActiveTrack()) return;
+    setCurrentlyPlayingReciterName(reciterName);
+    setAudioSubtitle(`بصوت القارئ ${reciterName}`);
+    if (typeof surahNumber === 'number' && surahName) {
+      setCurrentlyPlayingSurah(surahNumber);
+      setAudioTitle(`سورة ${surahName}`);
+    }
+    if (newUrl) {
+      setAudioUrl(newUrl);
+      setAudioProgress(0);
+    }
+    const activeTrack = unifiedAudioEngine.getActiveTrack();
+    if (activeTrack) {
+      unifiedAudioEngine.updateActiveTrackMetadata({
+        reciterName,
+        ...(typeof surahNumber === 'number' && surahName
+          ? { trackNumber: surahNumber, surahOrDhikrName: surahName, title: `سورة ${surahName}` }
+          : {}),
+        ...(newUrl ? { primaryUrl: newUrl } : {})
+      });
+    }
+  };
+
   const handleRetryAudio = () => {
+    if (unifiedAudioEngine.getActiveTrack()) {
+      unifiedAudioEngine.retryCurrentTrack();
+      return;
+    }
     if (!audioUrl || !currentlyPlayingSurah) return;
     const surahMeta = SURAHS_LIST.find(s => s.number === currentlyPlayingSurah);
     handlePlaySurahAudio(
@@ -479,7 +550,8 @@ export default function App() {
       setIsPlayingAudio(false);
     } else {
       setAudioError(null);
-      if (unifiedAudioEngine.getActiveSection() === 'global-quran') {
+      const activeTrack = unifiedAudioEngine.getActiveTrack();
+      if (activeTrack && activeTrack.primaryUrl === audioUrl) {
         unifiedAudioEngine.resume();
       } else if (currentlyPlayingSurah) {
         handleRetryAudio();
@@ -493,7 +565,7 @@ export default function App() {
   };
 
   const handleCloseAudio = () => {
-    unifiedAudioEngine.stopSection('global-quran');
+    unifiedAudioEngine.stopAll();
     setIsPlayingAudio(false);
     setIsLoadingAudio(false);
     setAudioError(null);
@@ -609,6 +681,8 @@ export default function App() {
         {(currentView === 'quran' || currentView === 'quran-mushaf') && (
           <QuranView
             onPlaySurahAudio={handlePlaySurahAudio}
+            onUpdateActiveReciter={handleUpdateActiveReciter}
+            hasActiveFloatingAudio={Boolean(audioUrl)}
             currentlyPlayingSurah={currentlyPlayingSurah}
             isPlaying={isPlayingAudio}
             onTogglePlay={handleTogglePlayAudio}
@@ -688,11 +762,16 @@ export default function App() {
         {currentView === 'reciters' && (
           <RecitersView
             onPlaySurahAudio={handlePlaySurahAudio}
+            onUpdateActiveReciter={handleUpdateActiveReciter}
+            hasActiveFloatingAudio={Boolean(audioUrl)}
             currentlyPlayingSurah={currentlyPlayingSurah}
             currentlyPlayingReciterName={currentlyPlayingReciterName}
             isPlaying={isPlayingAudio}
             isLoadingAudio={isLoadingAudio}
             audioError={audioError}
+            audioProgress={audioProgress}
+            audioDuration={audioDuration}
+            onSeekAudio={handleSeekAudio}
             onTogglePlay={handleTogglePlayAudio}
             onRetryAudio={handleRetryAudio}
             theme={theme}

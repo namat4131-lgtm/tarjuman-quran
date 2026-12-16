@@ -1677,6 +1677,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </a>{' '}
             — CC BY 4.0
           </p>
+
+          <p
+            data-testid="about-mushaf-images-attribution"
+            className={`pt-2 border-t border-black/5 dark:border-white/5 text-[11px] leading-relaxed ${mutedText}`}
+          >
+            صور صفحات المصحف:{' '}
+            <a
+              href="https://quran.foundation"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:opacity-80"
+            >
+              Quran Foundation
+            </a>
+          </p>
         </div>
       )}
     </div>

@@ -28,6 +28,18 @@ export interface AudioTrackMetadata {
   primaryUrl: string;
   fallbackUrls?: string[];
   durationSeconds?: number;
+  startTimeSeconds?: number;
+  startTimeFraction?: number;
+}
+
+export interface UnifiedAudioSnapshot {
+  section: AudioSectionId | null;
+  track: AudioTrackMetadata | null;
+  isPlaying: boolean;
+  isLoading: boolean;
+  progress: number;
+  duration: number;
+  error: string | null;
 }
 
 export interface UnifiedAudioCallbacks {
@@ -222,6 +234,11 @@ class UnifiedAudioEngine {
   private totalStreamsStarted: number = 0;
   private mirrorFailoversTriggered: number = 0;
   private autoReconnectsTriggered: number = 0;
+  private listeners = new Set<(snap: UnifiedAudioSnapshot) => void>();
+  private currentIsPlaying: boolean = false;
+  private currentIsLoading: boolean = false;
+  private currentError: string | null = null;
+  private seekMuteSafetyTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -244,6 +261,64 @@ class UnifiedAudioEngine {
     }
   }
 
+  public subscribe(listener: (snap: UnifiedAudioSnapshot) => void): () => void {
+    this.listeners.add(listener);
+    listener(this.getSnapshot());
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public getSnapshot(): UnifiedAudioSnapshot {
+    const dur =
+      this.primaryAudio && Number.isFinite(this.primaryAudio.duration)
+        ? this.primaryAudio.duration
+        : 0;
+    const prog = this.primaryAudio ? this.primaryAudio.currentTime || 0 : 0;
+    return {
+      section: this.activeSection,
+      track: this.activeTrack,
+      isPlaying: this.currentIsPlaying,
+      isLoading: this.currentIsLoading,
+      progress: prog,
+      duration: dur,
+      error: this.currentError
+    };
+  }
+
+  private emitSnapshot(): void {
+    if (this.listeners.size === 0) return;
+    const snap = this.getSnapshot();
+    this.listeners.forEach((fn) => {
+      try {
+        fn(snap);
+      } catch {
+        // ignore listener error
+      }
+    });
+  }
+
+  public updateActiveTrackMetadata(patch: Partial<AudioTrackMetadata>): void {
+    if (!this.activeTrack) return;
+    this.activeTrack = { ...this.activeTrack, ...patch };
+    if (patch.primaryUrl) {
+      this.candidateUrls = resolveOptimalStreamUrls(patch.primaryUrl, patch.fallbackUrls || []);
+      this.currentCandidateIndex = 0;
+      if (this.primaryAudio) {
+        this.primaryAudio.pause();
+        this.primaryAudio.src = this.candidateUrls[0] || patch.primaryUrl;
+        try {
+          this.primaryAudio.currentTime = 0;
+        } catch {
+          // ignore
+        }
+        this.currentIsPlaying = false;
+      }
+    }
+    this.updateMediaSession(this.activeTrack);
+    this.emitSnapshot();
+  }
+
   private ensureAudioElement(): HTMLAudioElement {
     if (!this.primaryAudio) {
       const el = new Audio();
@@ -252,6 +327,13 @@ class UnifiedAudioEngine {
       this.primaryAudio = el;
     }
     return this.primaryAudio;
+  }
+
+  private clearSeekMuteSafetyTimer() {
+    if (this.seekMuteSafetyTimer) {
+      clearTimeout(this.seekMuteSafetyTimer);
+      this.seekMuteSafetyTimer = null;
+    }
   }
 
   private clearConnectionTimer() {
@@ -400,44 +482,99 @@ class UnifiedAudioEngine {
     }
 
     this.clearConnectionTimer();
+    this.clearSeekMuteSafetyTimer();
     this.sessionToken += 1;
 
     this.activeSection = track.section;
     this.activeTrack = track;
     this.activeCallbacks = callbacks;
     this.wasInterruptedByOffline = false;
+    this.currentError = null;
+    this.currentIsPlaying = false;
     this.candidateUrls = resolveOptimalStreamUrls(track.primaryUrl, track.fallbackUrls || []);
     this.currentCandidateIndex = 0;
 
     if (this.candidateUrls.length === 0) {
+      this.currentIsLoading = false;
+      this.currentError = 'لا يتوفر رابط صوتي صالح لهذا المقطع.';
       callbacks.onLoadingChange?.(false);
-      callbacks.onError?.('لا يتوفر رابط صوتي صالح لهذا المقطع.');
+      callbacks.onError?.(this.currentError);
+      this.emitSnapshot();
       return;
     }
 
     this.acquireWakeLock();
     this.updateMediaSession(track);
-    this.attemptStreamUrl(0, 0);
+    this.emitSnapshot();
+    const initialOffset = Math.max(0, track.startTimeSeconds || 0);
+    const initialFraction = Math.max(0, Math.min(0.98, track.startTimeFraction || 0));
+    this.attemptStreamUrl(0, initialOffset, initialFraction);
   }
 
-  private attemptStreamUrl(candidateIdx: number, seekOffsetSeconds: number = 0): void {
+  private attemptStreamUrl(
+    candidateIdx: number,
+    seekOffsetSeconds: number = 0,
+    seekFraction: number = 0
+  ): void {
     const currentToken = this.sessionToken;
     const player = this.ensureAudioElement();
+    this.clearSeekMuteSafetyTimer();
 
     if (candidateIdx >= this.candidateUrls.length) {
       this.clearConnectionTimer();
+      player.muted = false;
+      this.currentIsLoading = false;
+      this.currentIsPlaying = false;
+      this.currentError =
+        'تعذّر تشغيل التسجيل الصوتي حالياً، يرجى التحقق من اتصال الإنترنت أو إعادة المحاولة.';
       this.activeCallbacks?.onLoadingChange?.(false);
-      this.activeCallbacks?.onError?.(
-        'تعذّر تشغيل التسجيل الصوتي حالياً، يرجى التحقق من اتصال الإنترنت أو إعادة المحاولة.'
-      );
+      this.activeCallbacks?.onError?.(this.currentError);
+      this.emitSnapshot();
       return;
     }
 
     this.currentCandidateIndex = candidateIdx;
     const targetUrl = this.candidateUrls[candidateIdx];
 
+    this.currentIsLoading = true;
+    this.currentError = null;
     this.activeCallbacks?.onLoadingChange?.(true);
+    this.emitSnapshot();
     this.playStartTimestamp = performance.now();
+
+    const needsInitialSeek = seekOffsetSeconds > 0 || seekFraction > 0;
+    let pendingSeekTarget = seekOffsetSeconds > 0 ? seekOffsetSeconds : 0;
+    let seekConfirmed = !needsInitialSeek;
+
+    const releaseMuteIfNeeded = () => {
+      if (this.sessionToken !== currentToken) return;
+      seekConfirmed = true;
+      player.muted = false;
+      this.clearSeekMuteSafetyTimer();
+    };
+
+    const applyTargetSeek = (dur: number): number => {
+      let target = seekOffsetSeconds > 0 ? seekOffsetSeconds : 0;
+      if (target <= 0 && seekFraction > 0 && dur > 0) {
+        target = dur * seekFraction;
+      }
+      if (target > 0) {
+        const clamped = dur > 0 ? Math.min(target, Math.max(0, dur - 0.15)) : target;
+        pendingSeekTarget = clamped;
+        try {
+          if (Math.abs((player.currentTime || 0) - clamped) > 0.35) {
+            player.currentTime = clamped;
+          } else {
+            releaseMuteIfNeeded();
+          }
+        } catch {
+          // ignore
+        }
+        return clamped;
+      }
+      releaseMuteIfNeeded();
+      return 0;
+    };
 
     // تنظيف المستمعات السابقة على العنصر الموحد
     player.onloadedmetadata = null;
@@ -446,6 +583,17 @@ class UnifiedAudioEngine {
     player.onerror = null;
     player.onplaying = null;
     player.onwaiting = null;
+    player.onseeked = null;
+
+    if (needsInitialSeek) {
+      // Mute only for the fraction of a second while metadata loads & seeks to target Ayah
+      player.muted = true;
+      this.seekMuteSafetyTimer = setTimeout(() => {
+        releaseMuteIfNeeded();
+      }, 2500);
+    } else {
+      player.muted = false;
+    }
 
     // مؤقت حماية من تعليق الخادم (ينتقل تلقائياً للمرآة البديلة لنفس القارئ عند انتهاء المهلة)
     this.clearConnectionTimer();
@@ -453,33 +601,51 @@ class UnifiedAudioEngine {
       if (this.sessionToken !== currentToken) return;
       if (player.paused || player.readyState < 2) {
         this.mirrorFailoversTriggered += 1;
-        this.attemptStreamUrl(candidateIdx + 1, seekOffsetSeconds);
+        this.attemptStreamUrl(candidateIdx + 1, seekOffsetSeconds, seekFraction);
       }
     }, CONNECTION_TIMEOUT_MS);
 
     player.onloadedmetadata = () => {
       if (this.sessionToken !== currentToken) return;
       const dur = Number.isFinite(player.duration) ? player.duration : 0;
-      if (seekOffsetSeconds > 0 && dur > seekOffsetSeconds) {
-        try {
-          player.currentTime = seekOffsetSeconds;
-        } catch {
-          // ignore
+      const applied = applyTargetSeek(dur);
+      this.activeCallbacks?.onLoadedMetadata?.(dur);
+      if (applied > 0) {
+        this.resumeTimeOnReconnect = applied;
+        this.activeCallbacks?.onTimeUpdate?.(applied, dur);
+      }
+      this.emitSnapshot();
+    };
+
+    player.onseeked = () => {
+      if (this.sessionToken !== currentToken) return;
+      if (!seekConfirmed && pendingSeekTarget > 0) {
+        if ((player.currentTime || 0) >= Math.max(0, pendingSeekTarget - 0.8)) {
+          releaseMuteIfNeeded();
         }
       }
-      this.activeCallbacks?.onLoadedMetadata?.(dur);
     };
 
     player.onplaying = () => {
       if (this.sessionToken !== currentToken) return;
       this.clearConnectionTimer();
+      const dur = Number.isFinite(player.duration) ? player.duration : 0;
+      if (!seekConfirmed && pendingSeekTarget > 0 && (player.currentTime || 0) < pendingSeekTarget - 0.8) {
+        applyTargetSeek(dur);
+      } else {
+        releaseMuteIfNeeded();
+      }
       const latency = Math.max(15, Math.round(performance.now() - this.playStartTimestamp));
       this.latencySamples.push(latency);
       if (this.latencySamples.length > 30) this.latencySamples.shift();
       this.totalStreamsStarted += 1;
 
+      this.currentIsLoading = false;
+      this.currentIsPlaying = true;
+      this.currentError = null;
       this.activeCallbacks?.onLoadingChange?.(false);
       this.activeCallbacks?.onPlay?.();
+      this.emitSnapshot();
       this.cacheShortClipIfEligible(targetUrl);
     };
 
@@ -487,47 +653,77 @@ class UnifiedAudioEngine {
       if (this.sessionToken !== currentToken) return;
       const cur = player.currentTime || 0;
       const dur = Number.isFinite(player.duration) ? player.duration : 0;
+      if (!seekConfirmed && pendingSeekTarget > 0) {
+        if (cur >= Math.max(0, pendingSeekTarget - 0.8)) {
+          releaseMuteIfNeeded();
+        } else if (player.readyState >= 1) {
+          applyTargetSeek(dur);
+          return;
+        }
+      }
       this.resumeTimeOnReconnect = cur;
       this.activeCallbacks?.onTimeUpdate?.(cur, dur);
+      this.emitSnapshot();
     };
 
     player.onended = () => {
       if (this.sessionToken !== currentToken) return;
       this.clearConnectionTimer();
+      releaseMuteIfNeeded();
+      this.currentIsPlaying = false;
+      this.currentIsLoading = false;
       this.activeCallbacks?.onEnded?.();
+      this.emitSnapshot();
     };
 
     player.onerror = () => {
       if (this.sessionToken !== currentToken) return;
       this.clearConnectionTimer();
+      this.clearSeekMuteSafetyTimer();
+      player.muted = false;
       if (!navigator.onLine) {
         this.wasInterruptedByOffline = true;
+        this.currentIsLoading = false;
+        this.currentIsPlaying = false;
+        this.currentError =
+          'انقطع اتصال الإنترنت مؤقتاً — سيُستأنف التشغيل تلقائياً فور عودة الاتصال.';
         this.activeCallbacks?.onLoadingChange?.(false);
-        this.activeCallbacks?.onError?.(
-          'انقطع اتصال الإنترنت مؤقتاً — سيُستأنف التشغيل تلقائياً فور عودة الاتصال.'
-        );
+        this.activeCallbacks?.onError?.(this.currentError);
+        this.emitSnapshot();
         return;
       }
       // تجربة المرآة البديلة المطابقة لنفس القارئ والرواية فوراً
       if (candidateIdx + 1 < this.candidateUrls.length) {
         this.mirrorFailoversTriggered += 1;
-        this.attemptStreamUrl(candidateIdx + 1, seekOffsetSeconds);
+        this.attemptStreamUrl(candidateIdx + 1, seekOffsetSeconds, seekFraction);
       } else {
+        this.currentIsLoading = false;
+        this.currentIsPlaying = false;
+        this.currentError =
+          'تعذّر تشغيل التسجيل الصوتي حالياً، يرجى التحقق من الإنترنت أو إعادة المحاولة.';
         this.activeCallbacks?.onLoadingChange?.(false);
-        this.activeCallbacks?.onError?.(
-          'تعذّر تشغيل التسجيل الصوتي حالياً، يرجى التحقق من الإنترنت أو إعادة المحاولة.'
-        );
+        this.activeCallbacks?.onError?.(this.currentError);
+        this.emitSnapshot();
       }
     };
 
     if (player.src !== targetUrl) {
       player.src = targetUrl;
-    } else if (seekOffsetSeconds === 0) {
-      try {
-        player.currentTime = 0;
-      } catch {
-        // ignore
+    } else if (player.readyState >= 1) {
+      const dur = Number.isFinite(player.duration) ? player.duration : 0;
+      const applied = applyTargetSeek(dur);
+      if (applied === 0) {
+        try {
+          player.currentTime = 0;
+        } catch {
+          // ignore
+        }
       }
+      if (dur > 0) {
+        this.activeCallbacks?.onLoadedMetadata?.(dur);
+        this.activeCallbacks?.onTimeUpdate?.(applied, dur);
+      }
+      this.emitSnapshot();
     }
 
     player.play().catch(err => {
@@ -536,22 +732,32 @@ class UnifiedAudioEngine {
       if (err && err.name === 'AbortError') return;
       if (candidateIdx + 1 < this.candidateUrls.length) {
         this.mirrorFailoversTriggered += 1;
-        this.attemptStreamUrl(candidateIdx + 1, seekOffsetSeconds);
+        this.attemptStreamUrl(candidateIdx + 1, seekOffsetSeconds, seekFraction);
       } else {
         this.clearConnectionTimer();
+        releaseMuteIfNeeded();
+        this.currentIsLoading = false;
+        this.currentIsPlaying = false;
+        this.currentError =
+          'تعذّر تشغيل التسجيل الصوتي حالياً، يرجى التحقق من الإنترنت أو إعادة المحاولة.';
         this.activeCallbacks?.onLoadingChange?.(false);
-        this.activeCallbacks?.onError?.(
-          'تعذّر تشغيل التسجيل الصوتي حالياً، يرجى التحقق من الإنترنت أو إعادة المحاولة.'
-        );
+        this.activeCallbacks?.onError?.(this.currentError);
+        this.emitSnapshot();
       }
     });
   }
 
   public pause(): void {
     this.clearConnectionTimer();
-    if (this.primaryAudio && !this.primaryAudio.paused) {
-      this.primaryAudio.pause();
+    this.clearSeekMuteSafetyTimer();
+    if (this.primaryAudio) {
+      this.primaryAudio.muted = false;
+      if (!this.primaryAudio.paused) {
+        this.primaryAudio.pause();
+      }
     }
+    this.currentIsPlaying = false;
+    this.currentIsLoading = false;
     if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
       try {
         navigator.mediaSession.playbackState = 'paused';
@@ -560,13 +766,18 @@ class UnifiedAudioEngine {
       }
     }
     this.activeCallbacks?.onPause?.();
+    this.emitSnapshot();
   }
 
   public resume(): void {
     if (!this.primaryAudio || !this.activeTrack) return;
+    this.primaryAudio.muted = false;
     this.primaryAudio
       .play()
       .then(() => {
+        this.currentIsPlaying = true;
+        this.currentIsLoading = false;
+        this.currentError = null;
         if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
           try {
             navigator.mediaSession.playbackState = 'playing';
@@ -575,6 +786,7 @@ class UnifiedAudioEngine {
           }
         }
         this.activeCallbacks?.onPlay?.();
+        this.emitSnapshot();
       })
       .catch(() => {
         this.attemptStreamUrl(this.currentCandidateIndex, this.primaryAudio?.currentTime || 0);
@@ -583,7 +795,11 @@ class UnifiedAudioEngine {
 
   public retryCurrentTrack(): void {
     if (!this.activeTrack) return;
-    this.attemptStreamUrl(0, this.primaryAudio?.currentTime || 0);
+    const offset =
+      (this.primaryAudio?.currentTime || 0) > 0
+        ? this.primaryAudio!.currentTime
+        : this.activeTrack.startTimeSeconds || 0;
+    this.attemptStreamUrl(0, offset, this.activeTrack.startTimeFraction || 0);
   }
 
   public seekTo(seconds: number): void {
@@ -593,6 +809,7 @@ class UnifiedAudioEngine {
     try {
       this.primaryAudio.currentTime = clamped;
       this.activeCallbacks?.onTimeUpdate?.(clamped, dur);
+      this.emitSnapshot();
     } catch {
       // ignore
     }
@@ -606,7 +823,11 @@ class UnifiedAudioEngine {
   public stopAll(): void {
     this.sessionToken += 1;
     this.clearConnectionTimer();
+    this.clearSeekMuteSafetyTimer();
     this.wasInterruptedByOffline = false;
+    this.currentIsPlaying = false;
+    this.currentIsLoading = false;
+    this.currentError = null;
 
     if (this.primaryAudio) {
       this.primaryAudio.onloadedmetadata = null;
@@ -614,6 +835,8 @@ class UnifiedAudioEngine {
       this.primaryAudio.onended = null;
       this.primaryAudio.onerror = null;
       this.primaryAudio.onplaying = null;
+      this.primaryAudio.onseeked = null;
+      this.primaryAudio.muted = false;
       this.primaryAudio.pause();
       try {
         this.primaryAudio.currentTime = 0;
@@ -636,6 +859,7 @@ class UnifiedAudioEngine {
     this.activeTrack = null;
     this.activeCallbacks = null;
     prevCallbacks?.onSectionPreempted?.();
+    this.emitSnapshot();
   }
 
   public getActiveSection(): AudioSectionId | null {

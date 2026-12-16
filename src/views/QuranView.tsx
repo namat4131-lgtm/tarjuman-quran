@@ -44,8 +44,28 @@ import { preloadMushafFont } from '../utils/mushafFontLoader';
 import { formatLocalizedNumber, formatLocalizedSurahLabel } from '../utils/surahNamesI18n';
 import { apiUrl } from '../utils/apiBase';
 
+import {
+  prefetchMp3QuranTimingReads,
+  getSurahAyahTimings,
+  findEstimatedAyahFraction
+} from '../utils/mp3QuranTimings';
+import { getHafsSurahAyahs } from '../utils/quranWsHafsLoader';
+
 interface QuranViewProps {
-  onPlaySurahAudio: (surahNumber: number, surahName: string, reciterName: string, audioUrl: string) => void;
+  onPlaySurahAudio: (
+    surahNumber: number,
+    surahName: string,
+    reciterName: string,
+    audioUrl: string,
+    opts?: { startTimeSeconds?: number; startTimeFraction?: number }
+  ) => void;
+  onUpdateActiveReciter?: (
+    reciterName: string,
+    surahNumber?: number,
+    surahName?: string,
+    newUrl?: string
+  ) => void;
+  hasActiveFloatingAudio?: boolean;
   currentlyPlayingSurah?: number | null;
   isPlaying?: boolean;
   onTogglePlay?: () => void;
@@ -61,6 +81,8 @@ interface QuranViewProps {
 
 export const QuranView: React.FC<QuranViewProps> = ({
   onPlaySurahAudio,
+  onUpdateActiveReciter,
+  hasActiveFloatingAudio = false,
   currentlyPlayingSurah,
   isPlaying,
   onTogglePlay,
@@ -354,13 +376,33 @@ export const QuranView: React.FC<QuranViewProps> = ({
     }
   }, [activeSurah]);
 
-  const playFromSelectedAyah = (surah: SurahMeta, startAyahNum: number) => {
+  const playFromSelectedAyah = async (surah: SurahMeta, startAyahNum: number) => {
     const safeStart = Math.max(1, Math.min(surah.numberOfAyahs || 1, startAyahNum));
     const folder = selectedReciter.everyAyahFolder;
     if (!folder) {
       if (selectedReciter.server) {
         const audioUrl = getSurahAudioUrl(selectedReciter.server, surah.number);
-        onPlaySurahAudio(surah.number, surah.name, selectedReciter.name, audioUrl);
+        let startTimeSeconds: number | undefined;
+        let startTimeFraction: number | undefined;
+        if (safeStart > 1) {
+          prefetchMp3QuranTimingReads();
+          const timings = await getSurahAyahTimings(
+            selectedReciter.server,
+            surah.number,
+            selectedReciter.name
+          );
+          const timing = timings?.find((t) => t.ayah === safeStart);
+          if (timing) {
+            startTimeSeconds = timing.startSec;
+          } else {
+            const surahAyahs = await getHafsSurahAyahs(surah.number);
+            startTimeFraction = findEstimatedAyahFraction(surahAyahs, safeStart);
+          }
+        }
+        onPlaySurahAudio(surah.number, surah.name, selectedReciter.name, audioUrl, {
+          startTimeSeconds,
+          startTimeFraction
+        });
       }
       return;
     }
@@ -379,6 +421,8 @@ export const QuranView: React.FC<QuranViewProps> = ({
           section: 'quran-surah',
           title: `سورة ${surah.name}: الآية ${ayahNum}`,
           reciterName: selectedReciter.name,
+          surahOrDhikrName: surah.name,
+          trackNumber: surah.number,
           primaryUrl: url
         },
         {
@@ -409,7 +453,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
   const playActiveSurah = (surah: SurahMeta) => {
     if (selectedAyahNumber && selectedAyahNumber >= 1) {
-      playFromSelectedAyah(surah, selectedAyahNumber);
+      void playFromSelectedAyah(surah, selectedAyahNumber);
       return;
     }
     const audioUrl = getSurahAudioUrl(selectedReciter.server, surah.number);
@@ -517,7 +561,16 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 value={selectedReciter.id}
                 onChange={(e) => {
                   const rec = RECITERS_LIST.find(r => r.id === e.target.value);
-                  if (rec) setSelectedReciter(rec);
+                  if (!rec) return;
+                  setSelectedReciter(rec);
+                  if (activeSurah && (isPlaying || isPlayingSurahAyah || hasActiveFloatingAudio)) {
+                    const newUrl = getSurahAudioUrl(rec.server, activeSurah.number);
+                    if (isPlaying || isPlayingSurahAyah) {
+                      onPlaySurahAudio(activeSurah.number, activeSurah.name, rec.name, newUrl);
+                    } else {
+                      onUpdateActiveReciter?.(rec.name, activeSurah.number, activeSurah.name, newUrl);
+                    }
+                  }
                 }}
                 className={`border rounded-xl px-2.5 py-1 outline-none text-xs font-bold ${
                   isLight
