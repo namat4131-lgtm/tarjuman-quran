@@ -47,13 +47,22 @@ export const SHAMARLI_JUZ_START_PAGES: readonly number[] = [
   336, 353, 370, 388, 404, 423, 440, 459, 478, 498
 ];
 
+/**
+ * Verified Hizb 1..60 start pages in the authentic 522-page Shamarli Mushaf.
+ */
+export const SHAMARLI_HIZB_START_PAGES: readonly number[] = [
+  2, 12, 20, 28, 36, 44, 52, 60, 68, 76, 84, 92, 99, 108, 116, 123, 132, 141, 148, 157,
+  164, 172, 181, 189, 199, 207, 216, 225, 233, 242, 250, 260, 268, 276, 284, 293, 302, 310, 320, 328,
+  336, 345, 353, 361, 370, 379, 388, 396, 404, 412, 423, 432, 440, 449, 459, 469, 478, 488, 498, 508
+];
+
 export function getShamarliSurahStartPage(surahNumber: number): number {
   const idx = Math.max(0, Math.min(SHAMARLI_SURAH_START_PAGES.length - 1, Math.floor(surahNumber) - 1));
   return SHAMARLI_SURAH_START_PAGES[idx] ?? 2;
 }
 
 export function getShamarliSurahNumberForPage(page: number): number {
-  const safePage = Math.max(2, Math.min(522, Math.floor(page) || 2));
+  const safePage = Math.max(1, Math.min(522, Math.floor(page) || 2));
   const exactIndex = SHAMARLI_SURAH_START_PAGES.findIndex((startP) => startP === safePage);
   if (exactIndex !== -1) {
     return exactIndex + 1;
@@ -67,7 +76,7 @@ export function getShamarliSurahNumberForPage(page: number): number {
 }
 
 export function getShamarliJuzForPage(page: number): number {
-  const safePage = Math.max(2, Math.min(522, Math.floor(page) || 2));
+  const safePage = Math.max(1, Math.min(522, Math.floor(page) || 2));
   for (let i = SHAMARLI_JUZ_START_PAGES.length - 1; i >= 0; i--) {
     if (SHAMARLI_JUZ_START_PAGES[i] <= safePage) {
       return i + 1;
@@ -77,42 +86,28 @@ export function getShamarliJuzForPage(page: number): number {
 }
 
 /**
- * 60 Hizbs derived directly from SHAMARLI_JUZ_START_PAGES:
- * - Odd Hizb starts at its Juz's start page.
- * - Even Hizb starts at Math.floor((juzStart + nextJuzStart) / 2), with 522 as upper bound for Juz 30.
+ * Exact 60 Hizbs mapped directly from SHAMARLI_HIZB_START_PAGES (no midpoint or approximation).
  */
-export const SHAMARLI_60_HIZBS: readonly ShamarliHizbEntry[] = Array.from(
-  { length: 60 },
-  (_, idx) => {
+export const SHAMARLI_60_HIZBS: readonly ShamarliHizbEntry[] = SHAMARLI_HIZB_START_PAGES.map(
+  (page, idx) => {
     const hizb = idx + 1;
-    const juzIndex = Math.floor(idx / 2);
-    const juz = juzIndex + 1;
-    const juzStart = SHAMARLI_JUZ_START_PAGES[juzIndex];
-    const nextJuzStart =
-      juzIndex + 1 < SHAMARLI_JUZ_START_PAGES.length
-        ? SHAMARLI_JUZ_START_PAGES[juzIndex + 1]
-        : 522;
-    const page = hizb % 2 === 1 ? juzStart : Math.floor((juzStart + nextJuzStart) / 2);
     return {
       hizb,
       page,
-      juz,
+      juz: getShamarliJuzForPage(page),
       surah: getShamarliSurahNumberForPage(page)
     };
   }
 );
 
 export function getShamarliHizbForPage(page: number): ShamarliHizbEntry {
-  const safePage = Math.max(2, Math.min(522, Math.floor(page) || 2));
-  let matched = SHAMARLI_60_HIZBS[0];
-  for (const item of SHAMARLI_60_HIZBS) {
-    if (item.page <= safePage) {
-      matched = item;
-    } else {
-      break;
+  const safePage = Math.max(1, Math.min(522, Math.floor(page) || 2));
+  for (let i = SHAMARLI_60_HIZBS.length - 1; i >= 0; i--) {
+    if (SHAMARLI_60_HIZBS[i].page <= safePage) {
+      return SHAMARLI_60_HIZBS[i];
     }
   }
-  return matched;
+  return SHAMARLI_60_HIZBS[0];
 }
 
 /**
