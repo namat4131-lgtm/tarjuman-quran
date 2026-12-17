@@ -3302,7 +3302,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
   );
 
   // PNG-aligned interactive ayah regions: exact 1405 AH Madinah PNG line geometry + @quran.ws/text fallback
-  const pngOverlaySegments = useMemo(() => {
+  const isShamarliTextPage = mushafEdition === 'shamarli' && shamarliReady && !!renderedPage && renderedPage.page === currentPage; const pngOverlaySegments = useMemo(() => {
     if (pngLayoutState && pngLayoutState.page === currentPage) {
       const exact = computePngSegmentsFromMadinahLayout(
         currentPage,
@@ -3654,7 +3654,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                     className="absolute inset-[5px] sm:inset-[6px] z-[5] pointer-events-none"
                   >
                     {pngOverlaySegments
-                      .filter((seg) => seg.verseKey === selectedVerseKey)
+                      .filter((seg) => !isShamarliTextPage && seg.verseKey === selectedVerseKey)
                       .map((seg) => {
                         const leftPct = Math.max(0, 100 - seg.rightPct - seg.widthPct);
                         return (
@@ -3687,15 +3687,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   onLoad={() => setPageImageStatus('loaded')}
                   onError={() => setPageImageStatus('error')}
                   className={`relative z-[10] w-full h-full object-contain block select-none pointer-events-none transition-opacity duration-150 ${
-                    pageImageStatus === 'loaded' ? 'opacity-100' : 'opacity-0'
+                    !isShamarliTextPage && pageImageStatus === 'loaded' ? 'opacity-100' : 'opacity-0'
                   }`}
                   style={{
                     mixBlendMode: 'multiply'
                   }}
                 />
 
-                {/* Transparent interactive Ayah tap overlay layer (mouse & touch; preserves swipes cleanly) */}
-                {pageImageStatus === 'loaded' && pngOverlaySegments.length > 0 && (
+                {isShamarliTextPage && renderedPage && (<div data-testid="shamarli-text-page" dir="rtl" className="absolute inset-[5px] sm:inset-[6px] z-[12] flex flex-col justify-between overflow-hidden px-[3%] py-[2.5%] [container-type:inline-size]" style={{ fontFamily: mushafFontStack, color: 'var(--mushaf-ink, #1A1A1A)', backgroundColor: 'var(--mushaf-bg, #FFFDF5)' }}>{renderedPage.rows.map((row) => row.type === 'surah-header' ? (<div key={row.key} className="flex items-center justify-between gap-2 rounded-md border px-2 py-0.5" style={{ borderColor: 'var(--mushaf-frame-green, #1E5236)' }}><button type="button" aria-label={'فضل سورة ' + row.surahName} title="ف = فضل السورة" className="shrink-0 rounded-full border px-1.5 text-[11px] font-bold leading-5" style={{ borderColor: 'var(--mushaf-frame-green, #1E5236)', color: 'var(--mushaf-frame-green, #1E5236)' }} onClick={(e) => { e.stopPropagation(); openSurahScholarlyModal(row.surahNumber, 'virtue'); }}>ف</button><span className="text-center font-bold leading-tight" style={{ fontSize: 'clamp(15px, 4.2vw, 24px)' }}>{'سورة ' + row.surahName}</span><button type="button" aria-label={'سبب نزول سورة ' + row.surahName} title="س = سبب النزول" className="shrink-0 rounded-full border px-1.5 text-[11px] font-bold leading-5" style={{ borderColor: 'var(--mushaf-frame-green, #1E5236)', color: 'var(--mushaf-frame-green, #1E5236)' }} onClick={(e) => { e.stopPropagation(); openSurahScholarlyModal(row.surahNumber, 'reason'); }}>س</button></div>) : row.type === 'basmalah' ? (<div key={row.key} className="text-center leading-tight" style={{ fontSize: 'clamp(16px, 4.6vw, 27px)', color: 'var(--mushaf-basmalah, inherit)' }}>{row.text}</div>) : (<div key={row.key} className={row.isCentered ? 'flex items-baseline justify-center gap-x-2 leading-[1.65]' : 'flex items-baseline justify-between gap-x-1 leading-[1.65]'} style={{ fontSize: 'clamp(11px, 4.6cqw, 20px)' }}>{row.tokens.map((tok) => (<span key={tok.position} data-verse-key={tok.verseKey} aria-label={'سورة ' + tok.surahNumber + ' الآية ' + toArabicDigits(tok.ayahNumber)} className={selectedVerseKey === tok.verseKey ? 'cursor-pointer rounded px-0.5' : 'cursor-pointer'} style={selectedVerseKey === tok.verseKey ? { backgroundColor: 'rgba(5,150,105,0.17)', boxShadow: 'inset 0 -2px 0 rgba(197,155,39,0.55)' } : undefined}>{tok.text}{tok.endAyahNumber ? (<span className="mx-0.5 shrink-0" style={{ color: 'var(--mushaf-frame-green, #1E5236)', fontFamily: MUSHAF_KFGQPC_FONT_STACK }}>{'۝' + toArabicDigits(tok.endAyahNumber)}</span>) : null}</span>))}</div>))}</div>)} {/* Transparent interactive Ayah tap overlay layer (mouse & touch; preserves swipes cleanly) */}
+                {!isShamarliTextPage && pageImageStatus === 'loaded' && pngOverlaySegments.length > 0 && (
                   <div
                     data-testid="mushaf-ayah-tap-overlay"
                     className="absolute inset-[5px] sm:inset-[6px] z-[15] pointer-events-auto"
@@ -3720,7 +3720,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   </div>
                 )}
 
-                {pageImageStatus === 'loading' && (
+                {!isShamarliTextPage && pageImageStatus === 'loading' && (
                   <div
                     data-testid="mushaf-img-loading"
                     className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-4 text-center"
@@ -3736,7 +3736,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   </div>
                 )}
 
-                {pageImageStatus === 'error' && (
+                {!isShamarliTextPage && pageImageStatus === 'error' && (
                   <div
                     data-testid="mushaf-img-error"
                     data-no-page-tap="true"
@@ -5482,10 +5482,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
       <div className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-white/95 p-1 shadow-lg dark:bg-neutral-900/95" dir="rtl" role="group" aria-label="اختيار المصحف">
         <button type="button" data-testid="mushaf-madinah-btn" onClick={() => setMushafEdition('madinah')} className={`min-h-[40px] rounded-full px-3 text-xs font-bold ${mushafEdition === 'madinah' ? 'bg-emerald-700 text-white' : ''}`}>مصحف المدينة</button>
-        <button type="button" data-testid="mushaf-shamarli-btn" onClick={() => setMushafEdition('shamarli')} className={`min-h-[40px] rounded-full px-3 text-xs font-bold ${mushafEdition === 'shamarli' ? 'bg-emerald-700 text-white' : ''}`}>مصحف الشمرلي</button>
+        <button type="button" data-testid="mushaf-shamarli-btn" onClick={() => setMushafEdition('shamarli')} className={`min-h-[40px] rounded-full px-3 text-xs font-bold ${mushafEdition === 'shamarli' ? 'bg-emerald-700 text-white' : ''}`}>خط الشمرلي (تغطية جزئية)</button>
         {mushafEdition === 'shamarli' && shamarliFailed && <span className="px-2 text-[11px]">تعذر تحميل خط الشمرلي؛ يُعرض خط المدينة بديلاً</span>}
       </div>
-      {/* Hierarchical Qira'at Tree Modal */}
+      {mushafEdition === 'shamarli' && (<p data-testid="shamarli-scope-note" dir="rtl" className="mx-auto mt-2 max-w-xl rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-center text-[11px] leading-5 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">نطاق خط الغريب الشمرلي: يُعرض النص العثماني KFGQPC بهذا الخط المرخّص للاستعمال الشخصي والخيري فقط حيث تدعم حروفه النص، وتظهر العلامات غير المدعومة بخط KFGQPC البديل دون حذف. الترقيم والأسطر مرجعها المستقل مصحف المدينة (١–٦٠٤)؛ هذا ليس مصحفاً شمرلياً كاملاً ولا يطابق ترقيم طبعة الشمرلي أو تخطيطها.</p>)} {/* Hierarchical Qira'at Tree Modal */}
       <QiraatTreeModal
         isOpen={isQiraatModalOpen}
         onClose={() => setIsQiraatModalOpen(false)}
