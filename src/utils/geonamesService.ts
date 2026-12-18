@@ -5,6 +5,7 @@ import {
 } from '../data/geoDatabase';
 import type { CalculationMethodKey } from '../data/prayerCalculation';
 import type { Language } from '../types';
+import { saveLocationPermissionStatus } from './userPreferences';
 
 export const GEONAMES_DATA_URL = '/data/geonames-cities5000.json';
 
@@ -98,6 +99,9 @@ export function getDefaultMethodForCountryCode(cc?: string): CalculationMethodKe
   if (code === 'IQ') return 'IraqSunni';
   if (code === 'KW') return 'Kuwait';
   if (code === 'TR') return 'Turkey';
+  if (code === 'AE') return 'Dubai';
+  if (code === 'QA') return 'Qatar';
+  if (code === 'SG') return 'Singapore';
   if (code === 'US' || code === 'CA') return 'ISNA';
   if (code === 'PK' || code === 'IN' || code === 'BD' || code === 'AF') return 'Karachi';
   if (EUROPE_COUNTRY_CODES.has(code)) return 'MWL';
@@ -339,9 +343,23 @@ export function loadGeoNamesDatabase(): Promise<GeoNamesIndex | null> {
   if (!cachedIndexPromise) {
     cachedIndexPromise = (async () => {
       try {
-        const res = await fetch(GEONAMES_DATA_URL, { cache: 'force-cache' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const raw = (await res.json()) as GeoNamesCompactFile;
+        let raw: GeoNamesCompactFile;
+        if (typeof window === 'undefined') {
+          try {
+            const fs = await import('fs');
+            const path = await import('path');
+            const absPath = path.resolve(process.cwd(), 'public' + GEONAMES_DATA_URL);
+            raw = JSON.parse(fs.readFileSync(absPath, 'utf8'));
+          } catch {
+            const res = await fetch(GEONAMES_DATA_URL, { cache: 'force-cache' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            raw = (await res.json()) as GeoNamesCompactFile;
+          }
+        } else {
+          const res = await fetch(GEONAMES_DATA_URL, { cache: 'force-cache' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          raw = (await res.json()) as GeoNamesCompactFile;
+        }
         if (!raw || !Array.isArray(raw.c) || !raw.c.length) {
           throw new Error('Invalid GeoNames dataset format');
         }
@@ -589,6 +607,7 @@ export function detectHighAccuracyGpsLocation(
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        saveLocationPermissionStatus('granted');
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         const db = await loadGeoNamesDatabase();
@@ -597,6 +616,9 @@ export function detectHighAccuracyGpsLocation(
       },
       (err) => {
         const code = err && typeof err.code === 'number' ? err.code : 0;
+        if (code === 1) {
+          saveLocationPermissionStatus('denied');
+        }
         resolve({
           ok: false,
           code,

@@ -15,7 +15,7 @@ import {
   Navigation
 } from 'lucide-react';
 import { NightTimesCard } from '../components/NightTimesCard';
-import { CityLocation, buildGpsCityLocation } from '../data/geoDatabase';
+import { CityLocation } from '../data/geoDatabase';
 import { 
   calculatePrecisePrayerTimes, 
   getCityCalendarDate,
@@ -23,6 +23,10 @@ import {
   DEFAULT_PRAYER_SETTINGS,
   CALCULATION_METHODS
 } from '../data/prayerCalculation';
+import {
+  detectHighAccuracyGpsLocation,
+  formatGpsDisplayLabel
+} from '../utils/geonamesService';
 import { ViewType, Theme, Language } from '../types';
 import { getLanguageDir, isRtlLanguage, TRANSLATIONS } from '../utils/i18n';
 import {
@@ -65,50 +69,16 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  const handleDirectGps = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGpsError(
-        language === 'en'
-          ? 'Location services (GPS) are not supported in this browser. Please choose your city manually.'
-          : language === 'tr'
-          ? 'Bu tarayıcıda GPS desteklenmiyor. Lütfen şehrinizi manuel olarak seçin.'
-          : language === 'ku'
-          ? 'لەم وێبگەڕەدا GPS پشتگیری ناکرێت. تکایە شارەکەت بە دەستی هەڵبژێرە.'
-          : 'خاصية تحديد الموقع (GPS) غير مدعومة في هذا المتصفح. يرجى اختيار مدينتك يدوياً.'
-      );
-      return;
-    }
+  const handleDirectGps = async () => {
     setGpsLoading(true);
     setGpsError(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGpsLoading(false);
-        const tz = -new Date().getTimezoneOffset() / 60;
-        onSelectCity(buildGpsCityLocation(pos.coords.latitude, pos.coords.longitude, tz));
-      },
-      (err) => {
-        setGpsLoading(false);
-        const isDenied = err && err.code === 1;
-        setGpsError(
-          isDenied
-            ? language === 'en'
-              ? 'Location permission was denied. Please choose your city manually.'
-              : language === 'tr'
-              ? 'Konum izni reddedildi. Lütfen şehrinizi manuel olarak seçin.'
-              : language === 'ku'
-              ? 'مۆڵەتی شوێن ڕەتکرایەوە. تکایە شارەکەت بە دەستی هەڵبژێرە.'
-              : 'تم رفض إذن الموقع الجغرافي. يرجى اختيار مدينتك يدوياً.'
-            : language === 'en'
-            ? 'Could not determine your GPS location. Please choose your city manually.'
-            : language === 'tr'
-            ? 'GPS konumunuz belirlenemedi. Lütfen şehrinizi manuel olarak seçin.'
-            : language === 'ku'
-            ? 'نەتوانرا شوێنی GPS دیاری بکرێت. تکایە شارەکەت بە دەستی هەڵبژێرە.'
-            : 'تعذر تحديد موقعك عبر GPS. يرجى اختيار مدينتك يدوياً.'
-        );
-      },
-      { timeout: 10000, enableHighAccuracy: true }
-    );
+    const result = await detectHighAccuracyGpsLocation(language);
+    setGpsLoading(false);
+    if (!result.ok) {
+      setGpsError(result.errorMessage);
+      return;
+    }
+    onSelectCity(result.city);
   };
 
   if (!selectedCity) {
@@ -330,8 +300,12 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
             }`}
           >
             <MapPin className={`w-3.5 h-3.5 ${isLight ? 'text-amber-700' : 'text-amber-400'}`} />
-            <span>
-              {localizedCountryName ? `${localizedCityName} · ${localizedCountryName}` : localizedCityName}
+            <span className="truncate max-w-[240px] sm:max-w-none">
+              {isGpsSelected
+                ? formatGpsDisplayLabel(selectedCity, language)
+                : localizedCountryName
+                ? `${localizedCityName} · ${localizedCountryName}`
+                : localizedCityName}
             </span>
             {isGpsSelected && (
               <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono">
@@ -469,7 +443,8 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
           {Math.abs(selectedCity.lat).toFixed(4)}°{selectedCity.lat >= 0 ? 'N' : 'S'},{' '}
           {Math.abs(selectedCity.lng).toFixed(4)}°{selectedCity.lng >= 0 ? 'E' : 'W'} (UTC
           {prayerData.timezoneOffset >= 0 ? '+' : ''}
-          {prayerData.timezoneOffset})
+          {prayerData.timezoneOffset}
+          {prayerData.tzIana ? ` · ${prayerData.tzIana}` : ''})
         </div>
       </div>
 

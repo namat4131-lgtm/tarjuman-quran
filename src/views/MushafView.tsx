@@ -128,6 +128,16 @@ import {
   copyTextToClipboardSafe,
   shareTextWithBrandFallback
 } from '../utils/copyHadithHelper';
+import {
+  loadSavedReciter,
+  saveSelectedReciter,
+  loadSavedRiwayah,
+  saveRiwayahId,
+  loadSavedReaderFontSize,
+  saveReaderFontSize,
+  loadSavedTafsirOption,
+  saveTafsirTabId
+} from '../utils/userPreferences';
 
 export interface BookmarkRecord {
   id: 'red' | 'green' | 'blue' | string;
@@ -2042,10 +2052,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
   // Audio & Reciter State
   const [isAudioRecitersOpen, setIsAudioRecitersOpen] = useState(false);
   const [isQiraatModalOpen, setIsQiraatModalOpen] = useState(false);
-  const [selectedReciter, setSelectedReciter] = useState<Reciter>(() => RECITERS_LIST[0]);
-  const [selectedRiwayah, setSelectedRiwayah] = useState<RiwayahItem>(
-    () => QIRAAT_TREE[0].riwayahs[0]
-  );
+  const [selectedReciter, setSelectedReciter] = useState<Reciter>(() => loadSavedReciter());
+  const [selectedRiwayah, setSelectedRiwayah] = useState<RiwayahItem>(() => loadSavedRiwayah());
   const [isPlayingAyahAudio, setIsPlayingAyahAudio] = useState(false);
   const [playingAyahNumber, setPlayingAyahNumber] = useState<number | null>(null);
   const handleAyahEndedRef = useRef<() => void>(() => {});
@@ -2073,7 +2081,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
   // Library (المكتبة: التفسير ومعاني الكلمات) State
   const [activeLibraryTab, setActiveLibraryTab] = useState<LinguisticOption>(
-    () => LINGUISTIC_OPTIONS[0]
+    () => loadSavedTafsirOption()
   );
   const [libraryContent, setLibraryContent] = useState<string>('');
   const [libraryIrabData, setLibraryIrabData] = useState<{
@@ -2082,7 +2090,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     sentencesGrammar: string;
   } | null>(null);
   const [isLoadingLibrary, setIsLoadingLibrary] = useState<boolean>(false);
-  const [readerFontSize, setReaderFontSize] = useState<number>(20);
+  const [readerFontSize, setReaderFontSize] = useState<number>(() => loadSavedReaderFontSize());
 
   // Modals for Surahs / Ajzaa & Hizbs / Page Jump & Quran Search
   const [isSurahModalOpen, setIsSurahModalOpen] = useState(false);
@@ -5857,7 +5865,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={() => setReaderFontSize((p) => Math.max(16, p - 2))}
+                    onClick={() => {
+                      setReaderFontSize((p) => {
+                        const next = Math.max(16, p - 2);
+                        saveReaderFontSize(next);
+                        return next;
+                      });
+                    }}
                     className={`px-1.5 py-0.5 text-xs font-extrabold hover:text-[#1b8a4e] cursor-pointer ${
                       isDark ? 'text-neutral-300' : 'text-[#4a4e48]'
                     }`}
@@ -5874,7 +5888,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => setReaderFontSize((p) => Math.min(30, p + 2))}
+                    onClick={() => {
+                      setReaderFontSize((p) => {
+                        const next = Math.min(30, p + 2);
+                        saveReaderFontSize(next);
+                        return next;
+                      });
+                    }}
                     className={`px-1.5 py-0.5 text-xs font-extrabold hover:text-[#1b8a4e] cursor-pointer ${
                       isDark ? 'text-neutral-300' : 'text-[#4a4e48]'
                     }`}
@@ -5915,7 +5935,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setActiveLibraryTab(opt)}
+                      onClick={() => {
+                        setActiveLibraryTab(opt);
+                        saveTafsirTabId(opt.id);
+                      }}
                       className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                         isSelected
                           ? 'bg-[#1b8a4e] text-white shadow-xs'
@@ -6356,6 +6379,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
             return;
           }
           setSelectedReciter(r);
+          saveSelectedReciter(r);
           const targetAyah =
             selectedAyah || (activePageAyahs.length > 0 ? activePageAyahs[0] : null);
           if (targetAyah) {
@@ -6423,9 +6447,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
         selectedRiwayahId={selectedRiwayah.id}
         onSelectRiwayah={(r) => {
           setSelectedRiwayah(r);
+          saveRiwayahId(r.id);
           const matching = RECITERS_LIST.find((rec) => rec.riwayahId === r.id);
           if (matching) {
             setSelectedReciter(matching);
+            saveSelectedReciter(matching);
           }
           showToast(`تم تفعيل: ${r.name}`);
         }}

@@ -8,7 +8,7 @@ import {
   Palette,
 } from 'lucide-react';
 import { IslamicSkyCrescent, IslamicSkySun } from './IslamicIcons';
-import { CityLocation } from '../data/prayerData';
+import { CityLocation } from '../data/geoDatabase';
 import { ViewType, Theme, Language } from '../types';
 import { TRANSLATIONS, OFFICIAL_APP_LOGO_URL, LANGUAGE_OPTIONS, isRtlLanguage } from '../utils/i18n';
 import { getLocalizedCityName } from '../utils/locationI18n';

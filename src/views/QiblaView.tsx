@@ -13,9 +13,13 @@ import {
 } from 'lucide-react';
 import {
   CityLocation,
-  buildGpsCityLocation,
   normalizeToMainCity
 } from '../data/geoDatabase';
+import { calculatePreciseQibla } from '../data/prayerCalculation';
+import {
+  detectHighAccuracyGpsLocation,
+  formatGpsDisplayLabel
+} from '../utils/geonamesService';
 import { Theme } from '../types';
 import { Language } from '../utils/i18n';
 import { getLocalizedCityName, getLocalizedCountryName } from '../utils/locationI18n';
@@ -35,38 +39,16 @@ const ALIGNMENT_THRESHOLD_DEG = 5;
 
 /**
  * Exact spherical trigonometry bearing (0..360° clockwise from True North)
- * and Haversine distance (km) from any point on Earth to the Kaaba.
+ * and Haversine distance (km) from any point on Earth to the Kaaba via Adhan JS.
  */
 export function calculateExactQibla(
   userLat: number,
   userLng: number
 ): { bearing: number; distanceKm: number } {
-  const phiK = (KAABA_LAT * Math.PI) / 180;
-  const lambdaK = (KAABA_LNG * Math.PI) / 180;
-  const phi = (userLat * Math.PI) / 180;
-  const lambda = (userLng * Math.PI) / 180;
-
-  const deltaLambda = lambdaK - lambda;
-  const y = Math.sin(deltaLambda) * Math.cos(phiK);
-  const x =
-    Math.cos(phi) * Math.sin(phiK) -
-    Math.sin(phi) * Math.cos(phiK) * Math.cos(deltaLambda);
-
-  const bearingRad = Math.atan2(y, x);
-  const bearingDeg = ((bearingRad * 180) / Math.PI + 360) % 360;
-
-  const R = 6371;
-  const dLat = phiK - phi;
-  const dLng = lambdaK - lambda;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(phi) * Math.cos(phiK) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  const distanceKm = Math.round(R * c);
-
+  const res = calculatePreciseQibla(userLat, userLng);
   return {
-    bearing: Math.round(bearingDeg * 10) / 10,
-    distanceKm
+    bearing: res.bearing,
+    distanceKm: Math.round(res.distanceKm)
   };
 }
 
@@ -430,70 +412,32 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
   }, [mode, isAutoSweeping]);
 
   // GPS precision location update (requested strictly on click)
-  const handleRefreshGPS = () => {
-    if (!navigator.geolocation) {
-      setGpsStatusMsg(
-        language === 'en'
-          ? 'GPS is not available in this browser. Please select your city manually.'
-          : language === 'tr'
-          ? 'Bu tarayıcıda GPS kullanılamıyor. Lütfen şehrinizi manuel olarak seçin.'
-          : language === 'ku'
-          ? 'GPS لەم وێبگەڕەدا بەردەست نییە. تکایە شارەکەت بە دەستی هەڵبژێرە.'
-          : 'خدمة GPS غير متوفرة في هذا المتصفح. يرجى اختيار مدينتك يدوياً.'
-      );
+  const handleRefreshGPS = async () => {
+    setGpsLoading(true);
+    setGpsStatusMsg(null);
+    const result = await detectHighAccuracyGpsLocation(language);
+    setGpsLoading(false);
+    if (!result.ok) {
+      setGpsStatusMsg(result.errorMessage);
       return;
     }
 
-    setGpsLoading(true);
-    setGpsStatusMsg(null);
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGpsLoading(false);
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        const tz = -new Date().getTimezoneOffset() / 60;
-        const gpsCity = buildGpsCityLocation(lat, lng, tz);
-
-        setCoords({ lat: gpsCity.lat, lng: gpsCity.lng, source: 'gps' });
-        const displayName = getLocalizedCityName(gpsCity, language);
-        setGpsStatusMsg(
-          language === 'en'
-            ? `Location updated via GPS — ${displayName}`
-            : language === 'tr'
-            ? `Konum GPS ile güncellendi — ${displayName}`
-            : language === 'ku'
-            ? `شوێن بە GPS نوێکرایەوە — ${displayName}`
-            : `تم تحديث الموقع بدقة GPS — ${displayName}`
-        );
-
-        if (onSelectCity) {
-          onSelectCity(gpsCity);
-        }
-      },
-      (err) => {
-        setGpsLoading(false);
-        const isDenied = err && err.code === 1;
-        setGpsStatusMsg(
-          isDenied
-            ? language === 'en'
-              ? 'Location permission was denied. Please choose your city manually.'
-              : language === 'tr'
-              ? 'Konum izni reddedildi. Lütfen şehrinizi manuel olarak seçin.'
-              : language === 'ku'
-              ? 'مۆڵەتی شوێن ڕەتکرایەوە. تکایە شارەکەت بە دەستی هەڵبژێرە.'
-              : 'تم رفض إذن الموقع الجغرافي. يرجى اختيار مدينتك يدوياً.'
-            : language === 'en'
-            ? 'Could not determine GPS location. Please choose your city manually.'
-            : language === 'tr'
-            ? 'GPS konumu belirlenemedi. Lütfen şehrinizi manuel olarak seçin.'
-            : language === 'ku'
-            ? 'نەتوانرا شوێنی GPS دیاری بکرێت. تکایە شارەکەت بە دەستی هەڵبژێرە.'
-            : 'تعذر تحديد GPS. يرجى اختيار مدينتك يدوياً.'
-        );
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
+    const gpsCity = result.city;
+    setCoords({ lat: gpsCity.lat, lng: gpsCity.lng, source: 'gps' });
+    const displayName = formatGpsDisplayLabel(gpsCity, language);
+    setGpsStatusMsg(
+      language === 'en'
+        ? `Location updated via GPS: ${displayName}`
+        : language === 'tr'
+        ? `Konum GPS ile güncellendi: ${displayName}`
+        : language === 'ku'
+        ? `شوێن بە GPS نوێکرایەوە: ${displayName}`
+        : `تم تحديث الموقع بدقة GPS: ${displayName}`
     );
+
+    if (onSelectCity) {
+      onSelectCity(gpsCity);
+    }
   };
 
   // Directional guidance copy based on live signedDelta
@@ -657,10 +601,16 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
           <h1 className="text-base sm:text-lg font-extrabold tracking-tight truncate">
             بوصلة القبلة التفاعلية
           </h1>
-          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center justify-center gap-1.5">
-            <span>{localizedCityName}</span>
-            <span aria-hidden="true">·</span>
-            <span>{localizedCountryName}</span>
+          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 flex flex-wrap items-center justify-center gap-1.5">
+            {activeCity && (activeCity.selectionMethod === 'gps' || activeCity.id.startsWith('gps-')) ? (
+              <span>{formatGpsDisplayLabel(activeCity, language)}</span>
+            ) : (
+              <>
+                <span>{localizedCityName}</span>
+                <span aria-hidden="true">·</span>
+                <span>{localizedCountryName}</span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">
               {language === 'en'

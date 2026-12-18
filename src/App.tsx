@@ -28,6 +28,7 @@ import {
   LANGUAGE_OPTIONS,
   normalizeStoredLanguage
 } from './utils/i18n';
+import { loadLocationPermissionStatus } from './utils/userPreferences';
 
 // Eager HomeView for instant first paint; all other sections lazy-load on demand for fast startup & low RAM
 import { HomeView } from './views/HomeView';
@@ -297,6 +298,10 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (isValidSavedCity(parsed)) return false;
+      }
+      // If location permission was explicitly denied, do not trigger auto modal; keep quiet fallback
+      if (loadLocationPermissionStatus() === 'denied') {
+        return false;
       }
       return true;
     } catch {
@@ -604,9 +609,9 @@ export default function App() {
       // ignore
     }
 
-    // Choosing a new city/location resets to its country's default method automatically;
-    // manual edits from «طرق الحساب» persist until the user changes city/country.
-    if (isCityOrCountryChanged && cleanCity.defaultMethod) {
+    // If the user previously selected a manual calculation method, preserve their explicit choice;
+    // otherwise apply the country's recommended default method.
+    if (isCityOrCountryChanged && cleanCity.defaultMethod && !prayerSettings.hasCustomMethod) {
       const syncedSettings: PrayerCalculationSettings = {
         ...prayerSettings,
         method: cleanCity.defaultMethod,

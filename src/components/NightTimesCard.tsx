@@ -135,12 +135,13 @@ export const NightTimesCard: React.FC<NightTimesCardProps> = ({
       }
     }
 
+    const tz = todayCalc.tzIana;
     return {
-      nightStart: localizeTimeString(formatDateTo12HourArabic(nightStartDate), language),
-      firstThirdEnd: localizeTimeString(formatDateTo12HourArabic(firstThirdEndDate), language),
-      midnight: localizeTimeString(formatDateTo12HourArabic(midnightDate), language),
-      lastThirdStart: localizeTimeString(formatDateTo12HourArabic(lastThirdStartDate), language),
-      nightEnd: localizeTimeString(formatDateTo12HourArabic(nightEndDate), language),
+      nightStart: localizeTimeString(formatDateTo12HourArabic(nightStartDate, tz), language),
+      firstThirdEnd: localizeTimeString(formatDateTo12HourArabic(firstThirdEndDate, tz), language),
+      midnight: localizeTimeString(formatDateTo12HourArabic(midnightDate, tz), language),
+      lastThirdStart: localizeTimeString(formatDateTo12HourArabic(lastThirdStartDate, tz), language),
+      nightEnd: localizeTimeString(formatDateTo12HourArabic(nightEndDate, tz), language),
       isInsideLastThird,
       countdownText
     };

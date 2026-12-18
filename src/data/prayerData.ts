@@ -1,3 +1,5 @@
+import type { CalculationMethodKey } from './prayerCalculation';
+
 export interface CityLocation {
   id: string;
   name: string;
@@ -11,8 +13,15 @@ export interface CityLocation {
   continentEn?: string;
   governorate?: string;
   governorateEn?: string;
-  defaultMethod?: 'IraqSunni' | 'UmmAlQura' | 'Egypt' | 'MWL' | 'Karachi' | 'ISNA' | 'Kuwait' | 'Turkey';
+  admin2?: string;
+  admin2En?: string;
+  countryCode?: string;
+  tzIana?: string;
+  defaultMethod?: CalculationMethodKey;
   selectionMethod?: 'gps' | 'manual';
+  nearestCityName?: string;
+  nearestCityNameEn?: string;
+  nearestDistanceKm?: number;
 }
 
 export const CITIES_LIST: CityLocation[] = [

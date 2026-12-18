@@ -24,7 +24,10 @@ export type CalculationMethodKey =
   | 'Karachi'
   | 'ISNA'
   | 'Kuwait'
-  | 'Turkey';
+  | 'Turkey'
+  | 'Dubai'
+  | 'Qatar'
+  | 'Singapore';
 
 export type AsrJuristicMethod = 'Standard' | 'Hanafi';
 
@@ -127,6 +130,25 @@ export const CALCULATION_METHODS: Record<
     nameEn: 'Diyanet İşleri Başkanlığı (Turkey)',
     fajrAngle: 18.0,
     ishaAngle: 17.0
+  },
+  Dubai: {
+    name: 'دائرة الشؤون الإسلامية والعمل الخيري بدبي',
+    nameEn: 'Dubai Islamic Affairs (UAE)',
+    fajrAngle: 18.2,
+    ishaAngle: 18.2
+  },
+  Qatar: {
+    name: 'وزارة الأوقاف والشؤون الإسلامية بقطر',
+    nameEn: 'Qatar Ministry of Awqaf',
+    fajrAngle: 18.0,
+    ishaAngle: 0,
+    ishaIntervalMinutes: 90
+  },
+  Singapore: {
+    name: 'المجلس الإسلامي السنغافوري (MUIS)',
+    nameEn: 'Majlis Ugama Islam Singapura (Singapore)',
+    fajrAngle: 20.0,
+    ishaAngle: 18.0
   }
 };
 
@@ -311,6 +333,15 @@ function buildAdhanParameters(settings: PrayerCalculationSettings): CalculationP
       break;
     case 'Turkey':
       params = CalculationMethod.Turkey();
+      break;
+    case 'Dubai':
+      params = CalculationMethod.Dubai();
+      break;
+    case 'Qatar':
+      params = CalculationMethod.Qatar();
+      break;
+    case 'Singapore':
+      params = CalculationMethod.Singapore();
       break;
     case 'Jordan':
       // Jordan Ministry of Awqaf parameters (not a built-in Adhan preset):

@@ -15,7 +15,19 @@ export interface CityLocation {
   lat: number;
   lng: number;
   timezone: number; // UTC offset in hours
-  defaultMethod?: 'IraqSunni' | 'Jordan' | 'UmmAlQura' | 'Egypt' | 'MWL' | 'Karachi' | 'ISNA' | 'Kuwait' | 'Turkey';
+  defaultMethod?:
+    | 'IraqSunni'
+    | 'Jordan'
+    | 'UmmAlQura'
+    | 'Egypt'
+    | 'MWL'
+    | 'Karachi'
+    | 'ISNA'
+    | 'Kuwait'
+    | 'Turkey'
+    | 'Dubai'
+    | 'Qatar'
+    | 'Singapore';
   selectionMethod?: 'gps' | 'manual';
   nearestCityName?: string;
   nearestCityNameEn?: string;

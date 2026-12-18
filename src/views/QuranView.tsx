@@ -30,6 +30,16 @@ import {
   shareTextWithBrandFallback
 } from '../utils/copyHadithHelper';
 import {
+  loadSavedReciter,
+  saveSelectedReciter,
+  loadSavedQuranFontSize,
+  saveQuranFontSize,
+  loadSavedTafsirFontSize,
+  saveTafsirFontSize,
+  loadSavedTafsirOption,
+  saveTafsirTabId
+} from '../utils/userPreferences';
+import {
   LINGUISTIC_OPTIONS,
   LinguisticOption,
   ClassicalTafsirType,
@@ -186,15 +196,15 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [activeSurah, setActiveSurah] = useState<SurahMeta | null>(null);
   const [surahAyahs, setSurahAyahs] = useState<Array<{ numberInSurah: number; text: string; tafsirMuyassar?: string }>>([]);
   const [isLoadingAyahs, setIsLoadingAyahs] = useState(false);
-  const [selectedReciter, setSelectedReciter] = useState(RECITERS_LIST[0]);
-  const [fontSize, setFontSize] = useState<number>(24);
+  const [selectedReciter, setSelectedReciter] = useState(() => loadSavedReciter());
+  const [fontSize, setFontSize] = useState<number>(() => loadSavedQuranFontSize());
   const [selectedAyahNumber, setSelectedAyahNumber] = useState<number | null>(null);
   const [playingAyahNum, setPlayingAyahNum] = useState<number | null>(null);
   const [isPlayingSurahAyah, setIsPlayingSurahAyah] = useState<boolean>(false);
   const [quranAudioNotice, setQuranAudioNotice] = useState<string | null>(null);
   const [copiedAyahKey, setCopiedAyahKey] = useState<string | null>(null);
   const [selectedTafsirAyah, setSelectedTafsirAyah] = useState<{ number: number; text: string; tafsir: string } | null>(null);
-  const [activeTafsirTab, setActiveTafsirTab] = useState<LinguisticOption>(() => LINGUISTIC_OPTIONS[1] || LINGUISTIC_OPTIONS[0]);
+  const [activeTafsirTab, setActiveTafsirTab] = useState<LinguisticOption>(() => loadSavedTafsirOption());
   const [tafsirContent, setTafsirContent] = useState<string>('');
   const [tafsirIrabData, setTafsirIrabData] = useState<{
     summary: string;
@@ -202,7 +212,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
     sentencesGrammar: string;
   } | null>(null);
   const [isLoadingTafsir, setIsLoadingTafsir] = useState<boolean>(false);
-  const [tafsirFontSize, setTafsirFontSize] = useState<number>(20);
+  const [tafsirFontSize, setTafsirFontSize] = useState<number>(() => loadSavedTafsirFontSize());
   const [bookmarkedSurah, setBookmarkedSurah] = useState<number>(() => {
     try {
       return Number(localStorage.getItem('nur_bookmarked_surah')) || 1;
@@ -591,6 +601,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   const rec = RECITERS_LIST.find(r => r.id === e.target.value);
                   if (!rec) return;
                   setSelectedReciter(rec);
+                  saveSelectedReciter(rec);
                   setQuranAudioNotice(null);
                   if (activeSurah && (isPlaying || isPlayingSurahAyah || hasActiveFloatingAudio)) {
                     if (!isSurahAvailableForReciter(rec, activeSurah.number)) {
@@ -635,7 +646,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 }`}
               >
                 <button
-                  onClick={() => setFontSize(Math.max(18, fontSize - 2))}
+                  onClick={() => {
+                    setFontSize((prev) => {
+                      const next = Math.max(18, prev - 2);
+                      saveQuranFontSize(next);
+                      return next;
+                    });
+                  }}
                   className={`px-2 py-0.5 rounded font-bold ${
                     isLight ? 'text-stone-700 hover:bg-white' : 'text-neutral-300 hover:text-white'
                   }`}
@@ -646,7 +663,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   {fontSize}
                 </span>
                 <button
-                  onClick={() => setFontSize(Math.min(36, fontSize + 2))}
+                  onClick={() => {
+                    setFontSize((prev) => {
+                      const next = Math.min(36, prev + 2);
+                      saveQuranFontSize(next);
+                      return next;
+                    });
+                  }}
                   className={`px-2 py-0.5 rounded font-bold ${
                     isLight ? 'text-stone-700 hover:bg-white' : 'text-neutral-300 hover:text-white'
                   }`}
@@ -1211,7 +1234,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={() => setTafsirFontSize((p) => Math.max(16, p - 2))}
+                    onClick={() => {
+                      setTafsirFontSize((p) => {
+                        const next = Math.max(16, p - 2);
+                        saveTafsirFontSize(next);
+                        return next;
+                      });
+                    }}
                     className={`px-1.5 py-0.5 text-xs font-extrabold hover:text-[#1b8a4e] cursor-pointer ${
                       isLight ? 'text-[#4a4e48]' : 'text-neutral-300'
                     }`}
@@ -1228,7 +1257,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => setTafsirFontSize((p) => Math.min(30, p + 2))}
+                    onClick={() => {
+                      setTafsirFontSize((p) => {
+                        const next = Math.min(30, p + 2);
+                        saveTafsirFontSize(next);
+                        return next;
+                      });
+                    }}
                     className={`px-1.5 py-0.5 text-xs font-extrabold hover:text-[#1b8a4e] cursor-pointer ${
                       isLight ? 'text-[#4a4e48]' : 'text-neutral-300'
                     }`}
@@ -1247,6 +1282,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
                       : 'bg-[#26231e] hover:bg-[#312d26] text-[#f2ede2] border-white/10'
                   }`}
                   title="إغلاق نافذة التفسير"
+                  aria-label="إغلاق نافذة التفسير"
                 >
                   <X className={`w-4 h-4 ${isLight ? 'text-[#7c6746]' : 'text-amber-300'}`} />
                   <span>إغلاق</span>
@@ -1267,7 +1303,10 @@ export const QuranView: React.FC<QuranViewProps> = ({
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setActiveTafsirTab(opt)}
+                      onClick={() => {
+                        setActiveTafsirTab(opt);
+                        saveTafsirTabId(opt.id);
+                      }}
                       className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                         isSelected
                           ? 'bg-[#9a7c42] text-white shadow-xs'

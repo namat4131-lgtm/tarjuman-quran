@@ -21,6 +21,7 @@ import {
 } from '../utils/tarteelRecitationEngine';
 import { MUSHAF_FAST_FALLBACK_FONT, useMushafFontReady } from '../utils/mushafFontLoader';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
+import { loadMicPermissionStatus, saveMicPermissionStatus } from '../utils/userPreferences';
 
 export interface TarteelAyahItem {
   number: number;
@@ -389,6 +390,7 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
       }
       const combined = (finalChunk || interimChunk).trim();
       if (combined) {
+        saveMicPermissionStatus('granted');
         setLastHeardText(combined);
       }
       if (finalChunk) {
@@ -400,6 +402,7 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
 
     rec.onerror = (event: SpeechRecognitionErrorEventLike) => {
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        saveMicPermissionStatus('denied');
         shouldKeepListeningRef.current = false;
         setIsListening(false);
         setMicStatusMessage('يرجى السماح بصلاحية الميكروفون من إعدادات المتصفح أو الهاتف للبدء.');
@@ -436,10 +439,16 @@ export const TarteelTrainingOverlay: React.FC<TarteelTrainingOverlayProps> = ({
     }
   }, [processTranscript]);
 
-  // Start listening automatically when entering Tarteel training mode; clean up on unmount
+  // Clean mount: if permission was previously denied, do NOT auto-start; wait for user tap
   useEffect(() => {
     if (speechSupported) {
-      startRecognition();
+      const savedPerm = loadMicPermissionStatus();
+      if (savedPerm === 'denied') {
+        setIsListening(false);
+        setMicStatusMessage('انقر على زر الميكروفون لبدء التدريب والتسجيل الصوتي.');
+      } else {
+        startRecognition();
+      }
     } else {
       setMicStatusMessage('المتصفح الحالي لا يدعم التعرف الصوتي (SpeechRecognition).');
     }

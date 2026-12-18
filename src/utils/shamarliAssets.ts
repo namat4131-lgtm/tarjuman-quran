@@ -170,7 +170,7 @@ function countStandardArabicWords(text: string): number {
     .filter((w) => w.length > 0).length;
 }
 
-function stripLeadingBasmalahWords(text: string): string {
+export function stripLeadingBasmalahWords(text: string): string {
   if (!startsWithBasmalahText(text)) return text;
   if (isBasmalahStandaloneText(text)) return '';
   return text.replace(/^\uFEFF?\s*\S+\s+\S+\s+\S+\s+\S+\s*/, '').trim();
@@ -779,12 +779,21 @@ function getPagePixelCanvas(img: HTMLImageElement): {
 function detectAyah1StartLineY(
   pagePixels: { data: Uint8ClampedArray; width: number; height: number },
   endTy: number,
-  surahNumber: number
+  surahNumber: number,
+  ayah1WordCount?: number
 ): number {
+  // If opening ayah is short (<= 7 words, e.g. 112:1, 36:1, 1:1), it fits on a single line and never spans upward
+  if (typeof ayah1WordCount === 'number' && ayah1WordCount <= 7) {
+    return endTy;
+  }
+
   const { data, width, height } = pagePixels;
   let currentY = endTy;
-  // Maximum scan up 5 lines above ayah 1 end (safe for long opening ayahs)
-  for (let step = 0; step < 5; step++) {
+  const maxScanSteps =
+    typeof ayah1WordCount === 'number' ? Math.min(5, Math.ceil((ayah1WordCount + 5) / 6.5)) : 5;
+
+  // Maximum scan up lines above ayah 1 end (bounded by word count to never overshoot into surah header)
+  for (let step = 0; step < maxScanSteps; step++) {
     const candY = currentY - SHAMARLI_LINE_STEP;
     if (candY < SHAMARLI_CONTENT_TOP_MIN + 28) break;
 
@@ -824,7 +833,7 @@ function detectAyah1StartLineY(
     }
 
     // Stop at ornate colored surah header band
-    if (coloredHeaderPixels > 120) break;
+    if (coloredHeaderPixels > 80) break;
 
     const rightDensity = rightEdgeInk / Math.max(1, rightSamples);
     const leftDensity = leftEdgeInk / Math.max(1, leftSamples);
@@ -833,18 +842,19 @@ function detectAyah1StartLineY(
     // Stop at blank spacer band
     if (centerDensity < 0.01 && rightDensity < 0.01 && leftDensity < 0.01) break;
 
-    // Stop at centered Basmala line (all surahs except 9): strong center ink, empty outer margins
-    if (
-      surahNumber !== 9 &&
-      centerDensity > 0.03 &&
-      rightDensity < 0.012 &&
-      leftDensity < 0.012
-    ) {
-      break;
+    // Stop at centered Basmala line (all surahs except 9):
+    // In Shamarli, Basmalah is centered with dominant center ink and thin/ornament-only margins
+    if (surahNumber !== 9) {
+      const isBasmalah =
+        centerDensity > 0.03 &&
+        (rightDensity < 0.015 ||
+          (centerDensity > 2.0 * rightDensity && leftDensity < 0.09) ||
+          (centerDensity > 2.0 * leftDensity && rightDensity < 0.09));
+      if (isBasmalah) break;
     }
 
-    // If right edge has real text ink, this line belongs to ayah 1!
-    if (rightDensity >= 0.018) {
+    // If right edge or left edge has real text ink, this line belongs to ayah 1!
+    if (rightDensity >= 0.018 || leftDensity >= 0.018) {
       currentY = candY;
     } else {
       break;
@@ -1093,7 +1103,18 @@ export async function resolveShamarliCropRun(
     pagePixelsMap.set(pageNumbers[i], px);
   }
 
-  // Second pass with pixel-calibrated ayah 1 start line detection
+  // Second pass with pixel-calibrated ayah 1 start line detection (using opening ayah word count to bound scan)
+  const ayah1WordCount =
+    startAyah === 1
+      ? Math.max(
+          1,
+          phrases
+            .filter((p) => (p.ayahNumber ?? startAyah) === 1 && !isBasmalahStandaloneText(p.text))
+            .map((p) => countStandardArabicWords(stripLeadingBasmalahWords(p.text)))
+            .reduce((s, c) => s + c, 0)
+        )
+      : undefined;
+
   const rawSegs = computeShamarliCropSegments(
     coords,
     surahNumber,
@@ -1101,7 +1122,7 @@ export async function resolveShamarliCropRun(
     endAyah,
     (page, endTy) => {
       const px = pagePixelsMap.get(page);
-      return px ? detectAyah1StartLineY(px, endTy, surahNumber) : endTy;
+      return px ? detectAyah1StartLineY(px, endTy, surahNumber, ayah1WordCount) : endTy;
     }
   );
   if (!rawSegs.length) return null;

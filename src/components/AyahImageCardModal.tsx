@@ -17,6 +17,11 @@ import { AppColorThemeId } from '../data/appThemes';
 import { RECITERS_LIST } from '../data/recitersData';
 import { Reciter } from '../types';
 import { OFFICIAL_APP_LOGO_URL } from '../utils/i18n';
+import {
+  loadSavedReciter,
+  loadSavedAyahCardThemeId,
+  saveAyahCardThemeId
+} from '../utils/userPreferences';
 import { getHafsAyahExactPageNumber } from '../utils/quranWsHafsLoader';
 import {
   AyahSyncMethod,
@@ -38,9 +43,12 @@ import {
   VIDEO_WIDTH
 } from '../utils/ayahVideoGenerator';
 import {
+  isBasmalahStandaloneText,
   resolveShamarliCropRun,
   resolveShamarliGlyphRun,
-  ShamarliRenderData
+  ShamarliRenderData,
+  startsWithBasmalahText,
+  stripLeadingBasmalahWords
 } from '../utils/shamarliAssets';
 
 const BASMALAH_ENGLISH_TRANSLATION =
@@ -115,6 +123,53 @@ function alignEnglishWithArabicChunks(
   );
 }
 
+function buildConsistentAyahPhrases(
+  rangeAyahs: Array<{ ayahNumber: number; text: string }>,
+  firstAyahNum: number,
+  surahNum: number,
+  baseTranslation: string,
+  rangeTranslationsMap: Record<number, string>
+): Array<any> {
+  return rangeAyahs.flatMap((a) => {
+    let rawText = a.text;
+    const isOpeningAyahOfSurah = a.ayahNumber === 1 && surahNum !== 1 && surahNum !== 9;
+
+    // Strip leading Basmalah from Ayah 1 body if present in the data source so it is NEVER duplicated
+    if (isOpeningAyahOfSurah && startsWithBasmalahText(rawText)) {
+      rawText = stripLeadingBasmalahWords(rawText);
+    }
+
+    const parts = segmentArabicAyahIntoPhrases(rawText);
+
+    // If starting at opening ayah of a surah (except 1 and 9), prepend exactly one dedicated Basmalah chunk
+    let finalParts = parts;
+    if (isOpeningAyahOfSurah) {
+      const hasStandaloneBasmalah = parts.length > 0 && isBasmalahStandaloneText(parts[0].text);
+      if (!hasStandaloneBasmalah) {
+        finalParts = [
+          {
+            index: 0,
+            words: ['بِسْمِ', 'ٱللَّهِ', 'ٱلرَّحْمَٰنِ', 'ٱلرَّحِيمِ'],
+            text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+            startWordIdx: 0,
+            endWordIdx: 3
+          },
+          ...parts.map((p, idx) => ({ ...p, index: idx + 1 }))
+        ];
+      }
+    }
+
+    const rawEn =
+      a.ayahNumber === firstAyahNum ? baseTranslation : rangeTranslationsMap[a.ayahNumber] || '';
+    const englishParts = alignEnglishWithArabicChunks(finalParts, rawEn, surahNum, a.ayahNumber);
+    return finalParts.map((p, i) => ({
+      ...p,
+      ayahNumber: a.ayahNumber,
+      englishText: englishParts[i] || ''
+    }));
+  });
+}
+
 export interface SharedAyahItem {
   numberInSurah: number;
   text: string;
@@ -184,13 +239,16 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   const [totalAyahs, setTotalAyahs] = useState<number>(0);
   const [rangeTranslations, setRangeTranslations] = useState<Record<number, string>>({});
   const [selectedThemeId, setSelectedThemeId] = useState<AppColorThemeId>(
-    () => themeCatalog.activeThemeId
+    () => loadSavedAyahCardThemeId() || themeCatalog.activeThemeId
   );
 
-  // Sync default theme to user's currently active app theme whenever modal opens
+  // Sync default theme to user's currently active app theme only if no card theme was explicitly saved
   useEffect(() => {
     if (isOpen) {
-      setSelectedThemeId(themeCatalog.activeThemeId);
+      const savedCardTheme = loadSavedAyahCardThemeId();
+      if (!savedCardTheme) {
+        setSelectedThemeId(themeCatalog.activeThemeId);
+      }
     }
   }, [isOpen, themeCatalog.activeThemeId]);
 
@@ -261,7 +319,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       const matched = RECITERS_LIST.find((r) => r.everyAyahFolder === initialReciterFolder);
       if (matched) return matched;
     }
-    return RECITERS_LIST[0];
+    return loadSavedReciter();
   }, [selectedReciter, initialReciterFolder]);
 
   const [exactPageNumber, setExactPageNumber] = useState<number>(pageNumber);
@@ -298,16 +356,13 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   }, [surahAyahs, ayahNumber, endAyah, ayahText]);
   const phrases = useMemo(
     () =>
-      rangeAyahs.flatMap((a) => {
-        const parts = segmentArabicAyahIntoPhrases(a.text);
-        const englishParts = alignEnglishWithArabicChunks(
-          parts,
-          a.ayahNumber === ayahNumber ? englishTranslation : rangeTranslations[a.ayahNumber] || '',
-          surahNumber,
-          a.ayahNumber
-        );
-        return parts.map((p, i) => ({ ...p, ayahNumber: a.ayahNumber, englishText: englishParts[i] || '' }));
-      }),
+      buildConsistentAyahPhrases(
+        rangeAyahs,
+        ayahNumber,
+        surahNumber,
+        englishTranslation,
+        rangeTranslations
+      ),
     [rangeAyahs, ayahNumber, surahNumber, englishTranslation, rangeTranslations]
   );
 
@@ -579,6 +634,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   const handleSelectTheme = (themeId: AppColorThemeId) => {
     if (isRecording) return;
     setSelectedThemeId(themeId);
+    saveAyahCardThemeId(themeId);
     if (generatedVideo) {
       revokeGeneratedVideo();
     }
@@ -686,17 +742,13 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         }
       }
 
-      const alignedPhrasesForRecord = rangeAyahs.flatMap((a) => {
-        const parts = segmentArabicAyahIntoPhrases(a.text);
-        const rawEn =
-          a.ayahNumber === ayahNumber ? translation : mergedTranslations[a.ayahNumber] || '';
-        const englishParts = alignEnglishWithArabicChunks(parts, rawEn, surahNumber, a.ayahNumber);
-        return parts.map((p, i) => ({
-          ...p,
-          ayahNumber: a.ayahNumber,
-          englishText: englishParts[i] || ''
-        }));
-      });
+      const alignedPhrasesForRecord = buildConsistentAyahPhrases(
+        rangeAyahs,
+        ayahNumber,
+        surahNumber,
+        translation,
+        mergedTranslations
+      );
 
       const fullRangeArabicText = rangeAyahs.map((a) => a.text).join(' ');
       let resolvedFont = fontInfo;

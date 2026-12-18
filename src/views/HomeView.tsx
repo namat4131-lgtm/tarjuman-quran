@@ -25,8 +25,12 @@ import {
 import { IslamicArch } from '../components/IslamicIcons';
 import { NightTimesCard } from '../components/NightTimesCard';
 import { ViewType, Theme, Language } from '../types';
-import { CityLocation, buildGpsCityLocation } from '../data/geoDatabase';
+import { CityLocation } from '../data/geoDatabase';
 import { getLocalizedCityName, getLocalizedCountryName } from '../utils/locationI18n';
+import {
+  detectHighAccuracyGpsLocation,
+  formatGpsDisplayLabel
+} from '../utils/geonamesService';
 import { 
   calculatePrecisePrayerTimes, 
   PrayerCalculationSettings, 
@@ -185,51 +189,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const isMorning = now.getHours() >= 4 && now.getHours() < 12;
   const isEvening = now.getHours() >= 16 && now.getHours() < 22;
 
-  const handleHomeGpsDetect = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setHomeGpsError(
-        language === 'en'
-          ? 'GPS is not supported in this browser. Please select your city manually.'
-          : language === 'tr'
-          ? 'Bu tarayıcıda GPS desteklenmiyor. Lütfen şehrinizi manuel olarak seçin.'
-          : language === 'ku'
-          ? 'لەم وێبگەڕەدا GPS پشتگیری ناکرێت. تکایە شارەکەت بە دەستی هەڵبژێرە.'
-          : 'خاصية تحديد الموقع (GPS) غير مدعومة في هذا المتصفح. يرجى اختيار مدينتك يدوياً.'
-      );
-      return;
-    }
+  const handleHomeGpsDetect = async () => {
     setHomeGpsLoading(true);
     setHomeGpsError(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setHomeGpsLoading(false);
-        const tz = -new Date().getTimezoneOffset() / 60;
-        const gpsCity = buildGpsCityLocation(pos.coords.latitude, pos.coords.longitude, tz);
-        if (onSelectCity) onSelectCity(gpsCity);
-      },
-      (err) => {
-        setHomeGpsLoading(false);
-        const isDenied = err && err.code === 1;
-        setHomeGpsError(
-          isDenied
-            ? language === 'en'
-              ? 'Location permission was denied. Please choose your city manually.'
-              : language === 'tr'
-              ? 'Konum izni reddedildi. Lütfen şehrinizi manuel olarak seçin.'
-              : language === 'ku'
-              ? 'مۆڵەتی شوێن ڕەتکرایەوە. تکایە شارەکەت بە دەستی هەڵبژێرە.'
-              : 'تم رفض إذن الموقع الجغرافي. يمكنك اختيار مدينتك يدوياً.'
-            : language === 'en'
-            ? 'Could not detect your GPS location. Please choose your city manually.'
-            : language === 'tr'
-            ? 'GPS konumunuz belirlenemedi. Lütfen şehrinizi manuel olarak seçin.'
-            : language === 'ku'
-            ? 'نەتوانرا شوێنی GPS دیاری بکرێت. تکایە شارەکەت بە دەستی هەڵبژێرە.'
-            : 'تعذر تحديد موقعك عبر GPS. يرجى اختيار مدينتك يدوياً.'
-        );
-      },
-      { timeout: 10000, enableHighAccuracy: true }
-    );
+    const result = await detectHighAccuracyGpsLocation(language);
+    setHomeGpsLoading(false);
+    if (!result.ok) {
+      setHomeGpsError(result.errorMessage);
+      return;
+    }
+    if (onSelectCity) onSelectCity(result.city);
   };
 
   const dir = getLanguageDir(language);
@@ -736,8 +705,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   }`}
                 >
                   <MapPin className="w-3 h-3 shrink-0" />
-                  <span className="font-bold max-w-[120px] truncate">
+                  <span className="font-bold max-w-[150px] sm:max-w-[200px] truncate">
                     {(() => {
+                      if (selectedCity.selectionMethod === 'gps' || selectedCity.id.startsWith('gps-')) {
+                        return formatGpsDisplayLabel(selectedCity, language);
+                      }
                       const cName = getLocalizedCityName(selectedCity, language);
                       const coName = getLocalizedCountryName(selectedCity, language);
                       return coName ? `${cName} · ${coName}` : cName;
