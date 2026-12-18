@@ -20,6 +20,7 @@ data/hadith-isnad/shards/*
 *.pdf
 
 # Standard build & environment exclusions
+.aistudio/
 .git/
 node_modules/
 android/
