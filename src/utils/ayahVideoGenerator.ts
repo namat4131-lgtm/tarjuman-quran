@@ -33,8 +33,37 @@ export interface ResolvedVideoFontInfo {
   pageNumber: number;
   isShamarliPageRange: boolean;
   usedFallback: boolean;
+  missingCodepoints?: number[];
+  shamarliCmapCount?: number;
   reasonAr: string;
   fallbackNoticeAr: string | null;
+}
+
+export interface ShareCardThemePalette {
+  outerBgTop: string;
+  outerBgBottom: string;
+  outerBrandText: string;
+  outerFooterText: string;
+  outerLogoBorder: string;
+  cardBgTop: string;
+  cardBgBottom: string;
+  cardGlow: string;
+  goldStroke: string;
+  goldInner: string;
+  goldDivider: string;
+  arabicText: string;
+  englishText: string;
+  surahText: string;
+  metaText: string;
+  badgeBg: string;
+  badgeBorder: string;
+  wavePlayed: string;
+  waveTip: string;
+  waveUnplayed: string;
+  progressTrack: string;
+  progressFillStart: string;
+  progressFillEnd: string;
+  isDarkCard: boolean;
 }
 
 export type AyahSyncMethod = 'word-timestamps' | 'proportional';
@@ -120,7 +149,17 @@ const quranComChapterSegmentsCache = new Map<
 >();
 
 let uthmaniFontPromise: Promise<boolean> | null = null;
+let shamarliLoadPromise: Promise<{
+  loaded: boolean;
+  cmap: Set<number> | null;
+  sourceUrl: string | null;
+}> | null = null;
 let cachedLogoImgPromise: Promise<HTMLImageElement | null> | null = null;
+
+export const SHAMARLI_FONT_FAMILY_NAME = 'ElgharibShamarli';
+export const UTHMANI_FALLBACK_FONT_FAMILY_NAME = 'UthmanicHafs';
+export const SHARE_CARD_OUTER_BG_TOP = '#141311';
+export const SHARE_CARD_OUTER_BG_BOTTOM = '#0B0A09';
 
 export function toArabicDigitsStr(n: number | string): string {
   const map = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -186,121 +225,354 @@ async function ensureUthmaniFontReady(): Promise<boolean> {
   return uthmaniFontPromise;
 }
 
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = (hex || '').trim().replace(/^#/, '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean.slice(0, 6);
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return [250, 246, 237];
+  const n = parseInt(full, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function rgbTupleToHex(r: number, g: number, b: number): string {
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return (
+    '#' +
+    [clamp(r), clamp(g), clamp(b)]
+      .map((x) => x.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  );
+}
+
+function mixHexColors(hexA: string, hexB: string, weightB: number): string {
+  const w = Math.max(0, Math.min(1, weightB));
+  const [r1, g1, b1] = parseHexRgb(hexA);
+  const [r2, g2, b2] = parseHexRgb(hexB);
+  return rgbTupleToHex(r1 + (r2 - r1) * w, g1 + (g2 - g1) * w, b1 + (b2 - b1) * w);
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = parseHexRgb(hex).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function rgbaFromHex(hex: string, alpha: number): string {
+  const [r, g, b] = parseHexRgb(hex);
+  const a = Math.max(0, Math.min(1, alpha));
+  return `rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+}
+
 /**
- * Verify that a requested font family actually renders Arabic & Uthmani characters
- * with real glyph ink (never missing tofu boxes).
+ * Derive an always-dark, high-contrast Instagram Reels palette for the Ayah Share Video Card:
+ * - Outer canvas background stays strictly fixed warm charcoal/black on ALL themes.
+ * - Inner rounded card is ALWAYS dark and tinted with the selected theme's color family
+ *   (slightly softer deep hue when app mode is light; deeper velvet hue when app mode is dark).
+ * - Gold double-frame, corner flourishes, divider, and light typography maintain crisp contrast.
  */
-function verifyFontSupportsUthmaniGlyphs(fontFamilyName: string, sampleText: string): boolean {
-  if (typeof document === 'undefined') return false;
-  try {
-    if (!document.fonts || !document.fonts.check(`40px "${fontFamilyName}"`, sampleText)) {
-      return false;
-    }
-    const canvas = document.createElement('canvas');
-    canvas.width = 160;
-    canvas.height = 80;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return false;
-    ctx.font = `44px "${fontFamilyName}"`;
-    const wArabic = ctx.measureText('ٱللَّهِ ٱلرَّحۡمَٰنِ').width;
-    ctx.font = '44px "__non_existent_font__"';
-    const wMissing = ctx.measureText('ٱللَّهِ ٱلرَّحۡمَٰنِ').width;
-    return wArabic > 0 && wArabic !== wMissing;
-  } catch {
-    return false;
-  }
-}
+export function resolveShareCardThemePalette(
+  tokens: AppThemeModeTokens
+): ShareCardThemePalette {
+  const cardSourceHex = tokens.bgCard.startsWith('#') ? tokens.bgCard : tokens.bgSurface;
+  const isAppDark = relativeLuminance(cardSourceHex) < 0.34;
+  const themeAccent = tokens.primaryColor.startsWith('#')
+    ? tokens.primaryColor
+    : tokens.accentColor;
 
-async function tryLoadShamarliFromProjectAssets(sampleText: string): Promise<boolean> {
-  if (typeof window === 'undefined' || !('FontFace' in window)) return false;
-  // Check if Shamarli is already registered in document.fonts
-  if (verifyFontSupportsUthmaniGlyphs('Shamarli', sampleText)) {
-    return true;
-  }
-  const candidateUrls = ['/api/font/Elgharib-A001.ttf', 'https://elgharibshamarly.site/Elgharib-A001.ttf']; // Elgharib Shamarli unmodified; charitable/voluntary only. Attribution: elgharibshamarly.site
-  for (const fontUrl of candidateUrls) {
-    try {
-      const headRes = await fetch(fontUrl, { method: 'HEAD' });
-      const ct = headRes.headers.get('content-type') || '';
-      if (!headRes.ok || ct.includes('text/html')) continue;
-      const fmt = fontUrl.endsWith('.woff2') ? 'woff2' : 'truetype';
-      const face = new FontFace('Shamarli', `url(${fontUrl}) format("${fmt}")`);
-      const loaded = await face.load();
-      document.fonts.add(loaded);
-      await document.fonts.ready;
-      if (verifyFontSupportsUthmaniGlyphs('Shamarli', sampleText)) {
-        return true;
-      }
-    } catch {
-      // Shamarli asset not present in project
-    }
-  }
-  return false;
+  const deepTopSource = isAppDark
+    ? tokens.accentScale['900'] || themeAccent
+    : tokens.accentScale['800'] || themeAccent;
+  const deepBottomSource = isAppDark
+    ? tokens.accentScale['950'] || themeAccent
+    : tokens.accentScale['900'] || themeAccent;
+
+  const cardBgTop = isAppDark
+    ? mixHexColors(deepTopSource, '#0B0A0C', 0.36)
+    : mixHexColors(deepTopSource, '#131113', 0.24);
+  const cardBgBottom = isAppDark
+    ? mixHexColors(deepBottomSource, '#060608', 0.50)
+    : mixHexColors(deepBottomSource, '#0D0C0E', 0.40);
+
+  const goldStroke = '#E0C17A';
+  const goldInner = 'rgba(224, 193, 122, 0.42)';
+  const goldDivider = '#E3C784';
+
+  return {
+    outerBgTop: SHARE_CARD_OUTER_BG_TOP,
+    outerBgBottom: SHARE_CARD_OUTER_BG_BOTTOM,
+    outerBrandText: '#F6F1E5',
+    outerFooterText: '#CFC7B6',
+    outerLogoBorder: 'rgba(224, 193, 122, 0.48)',
+    cardBgTop,
+    cardBgBottom,
+    cardGlow: rgbaFromHex(themeAccent, isAppDark ? 0.20 : 0.24),
+    goldStroke,
+    goldInner,
+    goldDivider,
+    arabicText: '#FAF6ED',
+    englishText: mixHexColors(tokens.accentScale['100'] || '#E8E3D9', '#EBE7DE', 0.62),
+    surahText: '#F2DBA1',
+    metaText: '#DDD6C7',
+    badgeBg: rgbaFromHex(themeAccent, 0.26),
+    badgeBorder: 'rgba(224, 193, 122, 0.54)',
+    wavePlayed: goldStroke,
+    waveTip: '#FAEBBE',
+    waveUnplayed: 'rgba(224, 193, 122, 0.30)',
+    progressTrack: 'rgba(255, 255, 255, 0.16)',
+    progressFillStart: tokens.accentScale['400'] || themeAccent,
+    progressFillEnd: goldStroke,
+    isDarkCard: true
+  };
 }
 
 /**
- * Resolve & pre-load the exact Quran font based on Mushaf page number:
- * - Pages 1..106: target Shamarli if present & complete in project assets; otherwise
- *   fall back automatically to the approved KFGQPC Uthmani Hafs font with explicit notice.
- * - Pages 107..604: approved KFGQPC Uthmani Hafs font.
+ * Pure binary TrueType/OpenType `cmap` table parser (formats 4 and 12).
+ * Returns the exact set of Unicode codepoints mapped to non-zero glyph IDs.
+ */
+function parseTtfCmapCodepoints(buffer: ArrayBuffer): Set<number> | null {
+  try {
+    const view = new DataView(buffer);
+    if (buffer.byteLength < 12) return null;
+    const numTables = view.getUint16(4, false);
+    let cmapOffset = 0;
+
+    for (let i = 0; i < numTables; i++) {
+      const off = 12 + i * 16;
+      if (off + 16 > buffer.byteLength) return null;
+      const tag = String.fromCharCode(
+        view.getUint8(off),
+        view.getUint8(off + 1),
+        view.getUint8(off + 2),
+        view.getUint8(off + 3)
+      );
+      if (tag === 'cmap') {
+        cmapOffset = view.getUint32(off + 8, false);
+        break;
+      }
+    }
+
+    if (!cmapOffset || cmapOffset + 4 > buffer.byteLength) return null;
+    const numEnc = view.getUint16(cmapOffset + 2, false);
+    let bestOffset = 0;
+    let bestFormat = 0;
+
+    for (let i = 0; i < numEnc; i++) {
+      const recOff = cmapOffset + 4 + i * 8;
+      if (recOff + 8 > buffer.byteLength) break;
+      const platformId = view.getUint16(recOff, false);
+      const encodingId = view.getUint16(recOff + 2, false);
+      const subOffset = cmapOffset + view.getUint32(recOff + 4, false);
+      if (subOffset + 4 > buffer.byteLength) continue;
+      const format = view.getUint16(subOffset, false);
+
+      const isUnicode =
+        (platformId === 3 && (encodingId === 1 || encodingId === 10)) || platformId === 0;
+      if (!isUnicode) continue;
+
+      if (format === 12 || (format === 4 && bestFormat !== 12)) {
+        bestOffset = subOffset;
+        bestFormat = format;
+      }
+    }
+
+    if (!bestOffset) return null;
+    const codepoints = new Set<number>();
+
+    if (bestFormat === 4) {
+      const segCount = view.getUint16(bestOffset + 6, false) / 2;
+      const endCodesOff = bestOffset + 14;
+      const startCodesOff = endCodesOff + segCount * 2 + 2;
+      const idDeltaOff = startCodesOff + segCount * 2;
+      const idRangeOff = idDeltaOff + segCount * 2;
+
+      for (let i = 0; i < segCount; i++) {
+        const endCode = view.getUint16(endCodesOff + i * 2, false);
+        const startCode = view.getUint16(startCodesOff + i * 2, false);
+        const idDelta = view.getInt16(idDeltaOff + i * 2, false);
+        const rangeOffsetVal = view.getUint16(idRangeOff + i * 2, false);
+        if (startCode === 0xffff) break;
+
+        for (let cp = startCode; cp <= endCode; cp++) {
+          let gid = 0;
+          if (rangeOffsetVal === 0) {
+            gid = (cp + idDelta) & 0xffff;
+          } else {
+            const glyphOff = idRangeOff + i * 2 + rangeOffsetVal + (cp - startCode) * 2;
+            if (glyphOff + 2 <= buffer.byteLength) {
+              const rawGid = view.getUint16(glyphOff, false);
+              if (rawGid !== 0) {
+                gid = (rawGid + idDelta) & 0xffff;
+              }
+            }
+          }
+          if (gid !== 0) codepoints.add(cp);
+        }
+      }
+      return codepoints;
+    }
+
+    if (bestFormat === 12) {
+      const numGroups = view.getUint32(bestOffset + 12, false);
+      for (let i = 0; i < numGroups; i++) {
+        const gOff = bestOffset + 16 + i * 12;
+        if (gOff + 12 > buffer.byteLength) break;
+        const startChar = view.getUint32(gOff, false);
+        const endChar = view.getUint32(gOff + 4, false);
+        const startGid = view.getUint32(gOff + 8, false);
+        for (let cp = startChar; cp <= endChar; cp++) {
+          if (startGid + (cp - startChar) !== 0) codepoints.add(cp);
+        }
+      }
+      return codepoints;
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function getMissingCodepointsForCmap(text: string, cmap: Set<number>): number[] {
+  const missing = new Set<number>();
+  for (const ch of text) {
+    if (/\s/.test(ch)) continue;
+    const cp = ch.codePointAt(0);
+    if (cp !== undefined && !cmap.has(cp)) {
+      missing.add(cp);
+    }
+  }
+  return Array.from(missing);
+}
+
+/**
+ * Actually load Elgharib Shamarli (/api/font/Elgharib-A001.ttf) via FontFace,
+ * wait for document.fonts readiness, and parse its real binary cmap coverage table.
+ */
+async function ensureShamarliFontLoadedWithCmap(): Promise<{
+  loaded: boolean;
+  cmap: Set<number> | null;
+  sourceUrl: string | null;
+}> {
+  if (typeof window === 'undefined' || !('FontFace' in window)) {
+    return { loaded: false, cmap: null, sourceUrl: null };
+  }
+  if (!shamarliLoadPromise) {
+    shamarliLoadPromise = (async () => {
+      const fontUrl = '/api/font/Elgharib-A001.ttf'; // Elgharib Shamarli unmodified; charitable/voluntary only. Attribution: elgharibshamarly.site
+      try {
+        const res = await fetch(fontUrl, { cache: 'force-cache' });
+        const ct = res.headers.get('content-type') || '';
+        if (!res.ok || ct.includes('text/html')) {
+          return { loaded: false, cmap: null, sourceUrl: null };
+        }
+        const buf = await res.arrayBuffer();
+        if (buf.byteLength < 1024) {
+          return { loaded: false, cmap: null, sourceUrl: null };
+        }
+        const cmap = parseTtfCmapCodepoints(buf);
+        const face = new FontFace(SHAMARLI_FONT_FAMILY_NAME, buf);
+        const loadedFace = await face.load();
+        document.fonts.add(loadedFace);
+        await document.fonts.load(`48px "${SHAMARLI_FONT_FAMILY_NAME}"`);
+        await document.fonts.ready;
+        return { loaded: true, cmap, sourceUrl: fontUrl };
+      } catch {
+        return { loaded: false, cmap: null, sourceUrl: null };
+      }
+    })();
+  }
+  return shamarliLoadPromise;
+}
+
+/**
+ * Resolve & pre-load the Quran font for the Ayah Share Card:
+ * - Always loads & awaits Elgharib Shamarli (/api/font/Elgharib-A001.ttf) and inspects its real cmap.
+ * - If ALL non-whitespace characters of the ayah exist in Elgharib Shamarli's cmap,
+ *   draws the ENTIRE ayah with Elgharib Shamarli.
+ * - If ANY character is missing from Elgharib Shamarli's cmap (or loading fails),
+ *   falls back cleanly for the ENTIRE ayah to KFGQPC Uthmanic Hafs (UthmanicHafs) —
+ *   never mixing two fonts inside one ayah, never stripping diacritics, never showing tofu boxes.
  */
 export async function resolveAyahVideoFont(
   pageNumber: number,
   sampleArabicText: string
 ): Promise<ResolvedVideoFontInfo> {
   const safePage = Math.max(1, Math.min(604, Number(pageNumber) || 1));
-  const isShamarliRange = safePage <= 106;
 
-  await ensureUthmaniFontReady();
-  if (typeof document !== 'undefined' && document.fonts) {
-    try {
-      await Promise.allSettled([
-        document.fonts.load('700 36px "Cairo"'),
-        document.fonts.load('600 28px "Noto Sans"'),
-        document.fonts.ready
-      ]);
-    } catch {
-      // ignore font preload failures
-    }
-  }
+  // Preload Shamarli + fallback Uthmani + UI fonts in parallel and wait for full readiness
+  const [, shamarli] = await Promise.all([
+    ensureUthmaniFontReady(),
+    ensureShamarliFontLoadedWithCmap(),
+    (async () => {
+      if (typeof document !== 'undefined' && document.fonts) {
+        try {
+          await Promise.allSettled([
+            document.fonts.load('800 38px "Cairo"'),
+            document.fonts.load('700 32px "Cairo"'),
+            document.fonts.load('600 26px "Cairo"'),
+            document.fonts.load('500 32px "Noto Sans"'),
+            document.fonts.ready
+          ]);
+        } catch {
+          // ignore
+        }
+      }
+    })()
+  ]);
 
-  if (isShamarliRange) {
-    const shamarliOk = await tryLoadShamarliFromProjectAssets(sampleArabicText);
-    if (shamarliOk) {
+  if (shamarli.loaded && shamarli.cmap) {
+    const missing = getMissingCodepointsForCmap(sampleArabicText, shamarli.cmap);
+    if (missing.length === 0) {
       return {
-        fontFamily: '"Shamarli", "UthmanicHafs", "KFGQPC HAFS Uthmanic Script", serif',
-        targetFontName: 'خط الشمرلي (Shamarli)',
-        displayFontName: 'خط الشمرلي (Shamarli)',
+        fontFamily: `"${SHAMARLI_FONT_FAMILY_NAME}", "${UTHMANI_FALLBACK_FONT_FAMILY_NAME}", serif`,
+        targetFontName: 'خط الشمرلي (Elgharib Shamarli)',
+        displayFontName: 'خط الشمرلي (Elgharib Shamarli)',
         pageNumber: safePage,
         isShamarliPageRange: true,
         usedFallback: false,
-        reasonAr: `الصفحة ${toArabicDigitsStr(safePage)} (ضمن الصفحات ١–١٠٦: خط الشمرلي)`,
+        missingCodepoints: [],
+        shamarliCmapCount: shamarli.cmap.size,
+        reasonAr: 'تغطية محارف الآية كاملة في خط الشمرلي (/api/font/Elgharib-A001.ttf)',
         fallbackNoticeAr: null
       };
     }
 
+    const sampleHex = missing
+      .slice(0, 4)
+      .map((cp) => `U+${cp.toString(16).toUpperCase().padStart(4, '0')}`)
+      .join('، ');
     return {
-      fontFamily: '"UthmanicHafs", "KFGQPC HAFS Uthmanic Script", "KFGQPC Uthmanic Script HAFS", serif',
-      targetFontName: 'خط الشمرلي (Shamarli)',
-      displayFontName: 'الخط العثماني المعتمد (KFGQPC Uthmanic Hafs)',
+      fontFamily: `"${UTHMANI_FALLBACK_FONT_FAMILY_NAME}", "KFGQPC HAFS Uthmanic Script", "KFGQPC Uthmanic Script HAFS", serif`,
+      targetFontName: 'خط الشمرلي (Elgharib Shamarli)',
+      displayFontName: 'الخط العثماني المعتمد (UthmanicHafs)',
       pageNumber: safePage,
       isShamarliPageRange: true,
       usedFallback: true,
-      reasonAr: `الصفحة ${toArabicDigitsStr(safePage)} (ضمن الصفحات ١–١٠٦ — المستهدف الشمرلي مع الرجوع التلقائي للعثماني)`,
-      fallbackNoticeAr:
-        'تنبيه: تعذّر تحميل خط الشمرلي لعدم توفر ملفه في أصول المشروع الحالية، وتم الرجوع تلقائياً إلى الخط العثماني المعتمد لضمان وضوح التشكيل والرسم دون حروف مكسورة.'
+      missingCodepoints: missing,
+      shamarliCmapCount: shamarli.cmap.size,
+      reasonAr: `تحتوي الآية على ${toArabicDigitsStr(missing.length)} محرفاً غير مغطى في خط الشمرلي`,
+      fallbackNoticeAr: `تم فحص تغطية خط الشمرلي (Elgharib-A001.ttf، ${toArabicDigitsStr(shamarli.cmap.size)} محرفاً مرمزاً بصيغة أشكال العرض الخاصة وليس الترميز العربي القياسي U+0600–U+06FF) ووُجد ${toArabicDigitsStr(missing.length)} محرفاً غير مغطى (${sampleHex}...)؛ فرُسمت الآية كاملة بالخط العثماني المعتمد (UthmanicHafs) دون خلط خطين أو حذف أي تشكيل.`
     };
   }
 
   return {
-    fontFamily: '"UthmanicHafs", "KFGQPC HAFS Uthmanic Script", "KFGQPC Uthmanic Script HAFS", serif',
-    targetFontName: 'الخط العثماني المعتمد (KFGQPC Uthmanic Hafs)',
-    displayFontName: 'الخط العثماني المعتمد (KFGQPC Uthmanic Hafs)',
+    fontFamily: `"${UTHMANI_FALLBACK_FONT_FAMILY_NAME}", "KFGQPC HAFS Uthmanic Script", "KFGQPC Uthmanic Script HAFS", serif`,
+    targetFontName: 'خط الشمرلي (Elgharib Shamarli)',
+    displayFontName: 'الخط العثماني المعتمد (UthmanicHafs)',
     pageNumber: safePage,
-    isShamarliPageRange: false,
-    usedFallback: false,
-    reasonAr: `الصفحة ${toArabicDigitsStr(safePage)} (بعد الصفحة ١٠٦: الخط العثماني المعتمد)`,
-    fallbackNoticeAr: null
+    isShamarliPageRange: true,
+    usedFallback: true,
+    reasonAr: 'تعذّر تحميل خط الشمرلي (/api/font/Elgharib-A001.ttf) — استُخدم الخط العثماني المعتمد',
+    fallbackNoticeAr:
+      'تنبيه: تعذّر تحميل خط الشمرلي مؤقتاً أو التحقق من تغطيته، فرُسمت الآية كاملة بالخط العثماني المعتمد (UthmanicHafs) لضمان سلامة الحروف والتشكيل.'
   };
 }
 
@@ -920,58 +1192,177 @@ function wrapEnglishWordsToLines(
   return lines;
 }
 
-function fitArabicPhraseLayout(
+function fitArabicAndEnglishCardLayout(
   ctx: CanvasRenderingContext2D,
-  text: string,
+  arabicText: string,
+  englishText: string,
   fontFamily: string,
   maxWidth: number,
-  maxHeight: number, chunkCount?: number, chunkIdx?: number
-): { fontSize: number; lineHeight: number; lines: string[] } {
-  for (let size = 124; size >= 44; size -= 2) {
-    const lh = Math.round(size * 1.95);
-    ctx.font = `${size}px ${fontFamily}`;
-    const lines = wrapArabicWordsToLines(ctx, text, maxWidth);
-    if (lines.length * lh <= maxHeight) {
-      return { fontSize: size, lineHeight: lh, lines };
+  maxTotalHeight: number
+): {
+  arSize: number;
+  arLineHeight: number;
+  arLines: string[];
+  enSize: number;
+  enLineHeight: number;
+  enLines: string[];
+  dividerGap: number;
+  dividerOrnamentH: number;
+  totalHeight: number;
+} {
+  const hasEnglish = englishText.trim().length > 0;
+  const arBaseLen = countBaseArabicChars(arabicText);
+  const startArSize = arBaseLen <= 28 ? 116 : arBaseLen <= 55 ? 98 : 84;
+  const startEnSize = englishText.length <= 90 ? 40 : 35;
+
+  // Coordinated progressive step-down so Arabic, gold divider, and English all fit
+  // comfortably inside safe inner-card margins without clipping or overlap.
+  const steps = 36;
+  for (let i = 0; i <= steps; i++) {
+    const ratio = i / steps;
+    const arSize = Math.round(startArSize - ratio * (startArSize - 32));
+    const arLineHeight = Math.round(arSize * 2.02);
+    ctx.font = `${arSize}px ${fontFamily}`;
+    const arLines = wrapArabicWordsToLines(ctx, arabicText, maxWidth);
+    const arTotalH = arLines.length * arLineHeight;
+
+    let enSize = Math.round(startEnSize - ratio * (startEnSize - 20));
+    let enLineHeight = Math.round(enSize * 1.48);
+    let enLines: string[] = [];
+    let enTotalH = 0;
+    if (hasEnglish) {
+      ctx.font = `500 ${enSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
+      enLines = wrapEnglishWordsToLines(ctx, englishText, maxWidth - 20);
+      enTotalH = enLines.length * enLineHeight;
+    }
+
+    const dividerGap = Math.round(52 - ratio * 24); // 52px -> 28px
+    const dividerOrnamentH = 22;
+    const totalHeight = hasEnglish
+      ? arTotalH + dividerGap + dividerOrnamentH + dividerGap + enTotalH
+      : arTotalH;
+
+    if (totalHeight <= maxTotalHeight) {
+      return {
+        arSize,
+        arLineHeight,
+        arLines,
+        enSize,
+        enLineHeight,
+        enLines,
+        dividerGap,
+        dividerOrnamentH,
+        totalHeight
+      };
     }
   }
-  const fallbackSize = 40;
-  const fallbackLh = Math.round(fallbackSize * 1.85);
-  ctx.font = `${fallbackSize}px ${fontFamily}`;
+
+  // Final safety pass for extraordinarily long ranges
+  const arSize = 28;
+  const arLineHeight = Math.round(arSize * 1.9);
+  ctx.font = `${arSize}px ${fontFamily}`;
+  const arLines = wrapArabicWordsToLines(ctx, arabicText, maxWidth);
+  const enSize = 18;
+  const enLineHeight = Math.round(enSize * 1.42);
+  ctx.font = `500 ${enSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
+  const enLines = hasEnglish ? wrapEnglishWordsToLines(ctx, englishText, maxWidth - 20) : [];
+  const dividerGap = 24;
+  const dividerOrnamentH = 20;
+  const totalHeight = hasEnglish
+    ? arLines.length * arLineHeight + dividerGap * 2 + dividerOrnamentH + enLines.length * enLineHeight
+    : arLines.length * arLineHeight;
+
   return {
-    fontSize: fallbackSize,
-    lineHeight: fallbackLh,
-    lines: wrapArabicWordsToLines(ctx, text, maxWidth)
+    arSize,
+    arLineHeight,
+    arLines,
+    enSize,
+    enLineHeight,
+    enLines,
+    dividerGap,
+    dividerOrnamentH,
+    totalHeight
   };
 }
 
-function fitEnglishTranslationLayout(
+function drawGoldCornerFlourish(
   ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxHeight: number, chunkCount?: number, chunkIdx?: number
-): { fontSize: number; lineHeight: number; lines: string[] } {
-  text = splitTranslationChunks(text, chunkCount || 1)[chunkIdx || 0] || text;
-  for (let size = 44; size >= 24; size -= 1) {
-    const lh = Math.round(size * 1.46);
-    ctx.font = `500 ${size}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
-    const lines = wrapEnglishWordsToLines(ctx, text, maxWidth);
-    if (lines.length * lh <= maxHeight) {
-      return { fontSize: size, lineHeight: lh, lines };
-    }
-  }
-  const fallbackSize = 22;
-  const fallbackLh = Math.round(fallbackSize * 1.4);
-  ctx.font = `500 ${fallbackSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
-  return {
-    fontSize: fallbackSize,
-    lineHeight: fallbackLh,
-    lines: wrapEnglishWordsToLines(ctx, text, maxWidth)
-  };
+  x: number,
+  y: number,
+  flipX: number,
+  flipY: number,
+  color: string
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(flipX, flipY);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 34);
+  ctx.quadraticCurveTo(0, 0, 34, 0);
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(13, 13, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawGoldDividerOrnament(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  lineHalfSpan: number,
+  color: string
+): void {
+  ctx.save();
+  // Tapered left/right gradient lines meeting a crisp central diamond rosette
+  const leftGrad = ctx.createLinearGradient(centerX - lineHalfSpan, centerY, centerX - 24, centerY);
+  leftGrad.addColorStop(0, 'rgba(197, 155, 39, 0)');
+  leftGrad.addColorStop(1, color);
+  ctx.strokeStyle = leftGrad;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(centerX - lineHalfSpan, centerY);
+  ctx.lineTo(centerX - 26, centerY);
+  ctx.stroke();
+
+  const rightGrad = ctx.createLinearGradient(centerX + 24, centerY, centerX + lineHalfSpan, centerY);
+  rightGrad.addColorStop(0, color);
+  rightGrad.addColorStop(1, 'rgba(197, 155, 39, 0)');
+  ctx.strokeStyle = rightGrad;
+  ctx.beginPath();
+  ctx.moveTo(centerX + 26, centerY);
+  ctx.lineTo(centerX + lineHalfSpan, centerY);
+  ctx.stroke();
+
+  // Central diamond + flanking micro dots
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(centerX, centerY - 10);
+  ctx.lineTo(centerX + 10, centerY);
+  ctx.lineTo(centerX, centerY + 10);
+  ctx.lineTo(centerX - 10, centerY);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(centerX - 22, centerY, 2.8, 0, Math.PI * 2);
+  ctx.arc(centerX + 22, centerY, 2.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /**
- * Draw a single 1080×1920 portrait frame strictly matching the approved layout & theme tokens.
+ * Draw a single unified 1080×1920 always-dark portrait Reels frame (shared by live preview AND exported video):
+ * 1. Fixed warm charcoal/black outer canvas background (never tinted by theme).
+ * 2. Top branding: Official App Logo + «تطبيق ترجمان القرآن» in light warm cream.
+ * 3. Always-dark rounded inner card tinted with the selected theme's deep hue + double gold border & corners.
+ * 4. Inside the inner card in exact order:
+ *    Synced Arabic Ayah chunk -> Gold ornament divider -> English translation chunk -> Surah/Ayah pill (+ reciter/waveform).
+ * 5. Bottom footer on outer dark background: Official App Logo + «بواسطة تطبيق ترجمان القرآن» in light tone.
  */
 export function drawAyahVideoFrame(
   ctx: CanvasRenderingContext2D,
@@ -986,84 +1377,129 @@ export function drawAyahVideoFrame(
     englishTranslation,
     phrases,
     fontInfo,
-    themeTokens: t,
+    themeTokens,
     waveformPeaks,
     durationSec,
     logoImg
   } = payload;
 
+  const p = resolveShareCardThemePalette(themeTokens);
   const W = VIDEO_WIDTH;
   const H = VIDEO_HEIGHT;
 
-  // 1. Theme Background
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-  bgGrad.addColorStop(0, t.bgPrimary);
-  bgGrad.addColorStop(1, t.bgSurface);
-  ctx.fillStyle = bgGrad;
+  // 1. Fixed Warm Charcoal/Black Outer Background (Instagram Reels aesthetic, independent of selected theme)
+  const outerGrad = ctx.createLinearGradient(0, 0, 0, H);
+  outerGrad.addColorStop(0, p.outerBgTop);
+  outerGrad.addColorStop(1, p.outerBgBottom);
+  ctx.fillStyle = outerGrad;
   ctx.fillRect(0, 0, W, H);
 
-  const glow = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.45, W * 0.65);
-  glow.addColorStop(0, t.primarySoft);
-  glow.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = glow;
+  const outerAmbient = ctx.createRadialGradient(W / 2, H * 0.44, 60, W / 2, H * 0.44, W * 0.78);
+  outerAmbient.addColorStop(0, 'rgba(224, 193, 122, 0.08)');
+  outerAmbient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = outerAmbient;
   ctx.fillRect(0, 0, W, H);
 
-  // 2. Top App Branding: Official Logo verbatim (unclipped, uncolored) + «تطبيق ترجمان القرآن»
-  const logoSize = 112;
-  const logoX = (W - logoSize) / 2;
-  const logoY = 92;
+  // 2. Top Branding: Official App Logo verbatim + «تطبيق ترجمان القرآن»
+  const topLogoSize = 90;
+  const topLogoX = (W - topLogoSize) / 2;
+  const topLogoY = 64;
 
   if (logoImg) {
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.14)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 6;
-    ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
+    ctx.beginPath();
+    ctx.roundRect(topLogoX, topLogoY, topLogoSize, topLogoSize, 20);
+    ctx.clip();
+    ctx.drawImage(logoImg, topLogoX, topLogoY, topLogoSize, topLogoSize);
     ctx.restore();
 
-    ctx.strokeStyle = t.borderColor;
+    ctx.strokeStyle = p.outerLogoBorder;
     ctx.lineWidth = 2;
-    ctx.strokeRect(logoX, logoY, logoSize, logoSize);
+    ctx.beginPath();
+    ctx.roundRect(topLogoX, topLogoY, topLogoSize, topLogoSize, 20);
+    ctx.stroke();
   }
 
   ctx.save();
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = t.headingColor || t.textPrimary;
-  ctx.font = '800 38px "Cairo", "Noto Sans Arabic", sans-serif';
-  ctx.fillText('تطبيق ترجمان القرآن', W / 2, logoY + logoSize + 44);
+  ctx.fillStyle = p.outerBrandText;
+  ctx.font = '800 36px "Cairo", "Noto Sans Arabic", sans-serif';
+  ctx.fillText('تطبيق ترجمان القرآن', W / 2, topLogoY + topLogoSize + 36);
   ctx.restore();
 
-  // 3. Single Elegant Central Card containing ALL Ayah content
+  // Delicate small gold accent dash under top app title
+  ctx.save();
+  ctx.strokeStyle = p.goldStroke;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 44, 224);
+  ctx.lineTo(W / 2 + 44, 224);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. Large Always-Dark Rounded Inner Card carrying the selected Theme's deep tint + Double Gold Frame
   const cardX = 64;
-  const cardY = 294;
+  const cardY = 256;
   const cardW = W - 128; // 952px
-  const cardH = 1510;
-  const cardRadius = 42;
+  const cardH = 1480;
+  const cardRadius = 44;
 
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.14)';
-  ctx.shadowBlur = 36;
-  ctx.shadowOffsetY = 14;
-  ctx.fillStyle = t.bgCard;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
+  ctx.shadowBlur = 46;
+  ctx.shadowOffsetY = 18;
+  const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
+  cardGrad.addColorStop(0, p.cardBgTop);
+  cardGrad.addColorStop(1, p.cardBgBottom);
+  ctx.fillStyle = cardGrad;
   ctx.beginPath();
   ctx.roundRect(cardX, cardY, cardW, cardH, cardRadius);
   ctx.fill();
   ctx.restore();
 
-  // Thin outer theme/gold border + delicate inner border
-  ctx.strokeStyle = t.accentColor;
-  ctx.lineWidth = 3;
+  // Soft interior radial sheen tinted with the theme
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, cardRadius);
+  ctx.clip();
+  const innerGlow = ctx.createRadialGradient(
+    W / 2,
+    cardY + cardH * 0.36,
+    60,
+    W / 2,
+    cardY + cardH * 0.36,
+    cardW * 0.72
+  );
+  innerGlow.addColorStop(0, p.cardGlow);
+  innerGlow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = innerGlow;
+  ctx.fillRect(cardX, cardY, cardW, cardH);
+  ctx.restore();
+
+  // Double gold border frame
+  ctx.strokeStyle = p.goldStroke;
+  ctx.lineWidth = 3.4;
   ctx.beginPath();
   ctx.roundRect(cardX, cardY, cardW, cardH, cardRadius);
   ctx.stroke();
 
-  ctx.strokeStyle = t.borderColor;
+  ctx.strokeStyle = p.goldInner;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.roundRect(cardX + 14, cardY + 14, cardW - 28, cardH - 28, cardRadius - 10);
+  ctx.roundRect(cardX + 16, cardY + 16, cardW - 32, cardH - 32, cardRadius - 12);
   ctx.stroke();
+
+  // Refined gold corner flourishes inside the double border
+  const cornerInset = 34;
+  drawGoldCornerFlourish(ctx, cardX + cornerInset, cardY + cornerInset, 1, 1, p.goldStroke);
+  drawGoldCornerFlourish(ctx, cardX + cardW - cornerInset, cardY + cornerInset, -1, 1, p.goldStroke);
+  drawGoldCornerFlourish(ctx, cardX + cornerInset, cardY + cardH - cornerInset, 1, -1, p.goldStroke);
+  drawGoldCornerFlourish(ctx, cardX + cardW - cornerInset, cardY + cardH - cornerInset, -1, -1, p.goldStroke);
 
   // Determine current active phrase & smooth fade-in transition
   const clampedElapsed = Math.max(0, Math.min(durationSec, elapsedSec));
@@ -1081,102 +1517,120 @@ export function drawAyahVideoFrame(
       ? Math.max(0.15, Math.min(1, timeInPhrase / fadeWindowSec))
       : 1;
 
-  // 3A. Top inside card: Active Arabic Ayah Phrase (crossfaded cleanly in place)
-  const arabicBoxTop = cardY + 130;
-  const arabicBoxH = 540;
-  const maxContentW = cardW - 110; // 842px
+  // 3A. Dynamically balanced content trio inside inner card:
+  //     Arabic Ayah -> Gold Ornament Divider -> English Translation
+  const contentAreaTop = cardY + 86;
+  const contentAreaH = 1004; // cardY + 86 .. cardY + 1090
+  const maxContentW = cardW - 128; // 824px
 
-  if (activePhrase) {
-    const fittedAr = fitArabicPhraseLayout(
-      ctx,
-      activePhrase.text,
-      fontInfo.fontFamily,
-      maxContentW,
-      arabicBoxH - 24
-    );
+  const activeArabicText = activePhrase?.text || '';
+  const activeEnglishText =
+    (activePhrase?.englishText && activePhrase.englishText.trim()) ||
+    (phrases.length <= 1
+      ? englishTranslation
+      : splitTranslationChunks(englishTranslation, phrases.length)[activePhraseIdx] ||
+        englishTranslation);
+
+  const layout = fitArabicAndEnglishCardLayout(
+    ctx,
+    activeArabicText,
+    activeEnglishText,
+    fontInfo.fontFamily,
+    maxContentW,
+    contentAreaH
+  );
+
+  let cursorY = contentAreaTop + (contentAreaH - layout.totalHeight) / 2;
+
+  // Draw Arabic Ayah (RTL, full ligatures & tashkeel, generous line-height so Shamarli/Uthmani marks never clip)
+  ctx.save();
+  ctx.globalAlpha = phraseAlpha;
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = p.arabicText;
+  ctx.font = `${layout.arSize}px ${fontInfo.fontFamily}`;
+
+  cursorY += layout.arLineHeight / 2;
+  for (const line of layout.arLines) {
+    ctx.fillText(line, W / 2, cursorY);
+    cursorY += layout.arLineHeight;
+  }
+  cursorY -= layout.arLineHeight / 2;
+  ctx.restore();
+
+  // Draw Gold Ornament Divider + English Translation strictly INSIDE the inner card
+  if (layout.enLines.length > 0) {
+    const dividerCenterY = cursorY + layout.dividerGap + layout.dividerOrnamentH / 2;
+    drawGoldDividerOrnament(ctx, W / 2, dividerCenterY, Math.min(260, maxContentW * 0.34), p.goldDivider);
+
     ctx.save();
     ctx.globalAlpha = phraseAlpha;
-    ctx.direction = 'rtl';
+    ctx.direction = 'ltr';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = t.textPrimary;
-    ctx.font = `${fittedAr.fontSize}px ${fontInfo.fontFamily}`;
+    ctx.fillStyle = p.englishText;
+    ctx.font = `500 ${layout.enSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
 
-    const totalArH = fittedAr.lines.length * fittedAr.lineHeight;
-    let cursorY = arabicBoxTop + (arabicBoxH - totalArH) / 2 + fittedAr.lineHeight / 2;
-    for (const line of fittedAr.lines) {
-      ctx.fillText(line, W / 2, cursorY);
-      cursorY += fittedAr.lineHeight;
+    let enY = dividerCenterY + layout.dividerOrnamentH / 2 + layout.dividerGap + layout.enLineHeight / 2;
+    for (const line of layout.enLines) {
+      ctx.fillText(line, W / 2, enY);
+      enY += layout.enLineHeight;
     }
     ctx.restore();
   }
 
-  // Subtle horizontal divider between Arabic and English translation
-  const dividerY = cardY + 602;
-  ctx.strokeStyle = t.borderColor;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cardX + 90, dividerY);
-  ctx.lineTo(cardX + cardW - 90, dividerY);
-  ctx.stroke();
+  // 3B. Inside card bottom: Surah Name & Ayah Number inside an elegant gold-trimmed pill + Reciter
+  const metaY = cardY + 1146;
+  const surahBadgeText = `سورة ${surahName} • ${
+    payload.endAyahNumber && payload.endAyahNumber > ayahNumber
+      ? `الآيات ${toArabicDigitsStr(ayahNumber)}–${toArabicDigitsStr(payload.endAyahNumber)}`
+      : `الآية ${toArabicDigitsStr(ayahNumber)}`
+  }`;
 
-  // 3B. Middle inside card: Full English Translation (always complete & auto-scaled)
-  const enBoxTop = dividerY + 34;
-  const enBoxH = 350;
-  const fittedEn = fitEnglishTranslationLayout(
-    ctx,
-    phrases[activePhraseIdx]?.englishText || englishTranslation,
-    maxContentW,
-    enBoxH - 16,
-    phrases[activePhraseIdx]?.englishText ? 1 : phrases.length,
-    phrases[activePhraseIdx]?.englishText ? 0 : activePhraseIdx
-  );
-  ctx.save();
-  ctx.direction = 'ltr';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = t.textSecondary;
-  ctx.font = `500 ${fittedEn.fontSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
-
-  const totalEnH = fittedEn.lines.length * fittedEn.lineHeight;
-  let enCursorY = enBoxTop + (enBoxH - totalEnH) / 2 + fittedEn.lineHeight / 2;
-  for (const line of fittedEn.lines) {
-    ctx.fillText(line, W / 2, enCursorY);
-    enCursorY += fittedEn.lineHeight;
-  }
-  ctx.restore();
-
-  // 3C. Inside card: Surah Name, Ayah Number & Selected Reciter Name
-  const metaY = cardY + 1142;
   ctx.save();
   ctx.direction = 'rtl';
+  ctx.font = '800 30px "Cairo", "Noto Sans Arabic", sans-serif';
+  const badgeTextW = ctx.measureText(surahBadgeText).width;
+  const badgeW = Math.min(cardW - 140, Math.max(260, badgeTextW + 76));
+  const badgeH = 58;
+  const badgeX = (W - badgeW) / 2;
+  const badgeY = metaY - badgeH / 2;
+
+  ctx.fillStyle = p.badgeBg;
+  ctx.beginPath();
+  ctx.roundRect(badgeX, badgeY, badgeW, badgeH, badgeH / 2);
+  ctx.fill();
+
+  ctx.strokeStyle = p.badgeBorder;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(badgeX, badgeY, badgeW, badgeH, badgeH / 2);
+  ctx.stroke();
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = t.primaryColor;
-  ctx.font = '800 32px "Cairo", "Noto Sans Arabic", sans-serif';
-  ctx.fillText(
-    `سورة ${surahName} · ${payload.endAyahNumber && payload.endAyahNumber > ayahNumber ? `الآيات ${toArabicDigitsStr(ayahNumber)}–${toArabicDigitsStr(payload.endAyahNumber)}` : `الآية ${toArabicDigitsStr(ayahNumber)}`}`,
-    W / 2,
-    metaY
-  );
+  ctx.fillStyle = p.surahText;
+  ctx.fillText(surahBadgeText, W / 2, metaY + 1);
 
-  ctx.fillStyle = t.textSecondary;
-  ctx.font = '600 26px "Cairo", "Noto Sans Arabic", sans-serif';
-  ctx.fillText(`بصوت القارئ ${reciterName}`, W / 2, metaY + 52);
+  ctx.fillStyle = p.metaText;
+  ctx.font = '600 25px "Cairo", "Noto Sans Arabic", sans-serif';
+  ctx.fillText(`بصوت القارئ ${reciterName}`, W / 2, metaY + 62);
   ctx.restore();
 
-  // 3D. Bottom inside card: Animated Waveform Bars + Progress Bar + m:ss Time
+  // 3C. Compact Animated Waveform Bars + Progress Bar + m:ss Time (inside bottom of inner card)
   const progressRatio = durationSec > 0 ? Math.max(0, Math.min(1, clampedElapsed / durationSec)) : 0;
-  const bars = liveWaveformOverride && liveWaveformOverride.length === waveformPeaks.length
-    ? liveWaveformOverride
-    : waveformPeaks;
+  const bars =
+    liveWaveformOverride && liveWaveformOverride.length === waveformPeaks.length
+      ? liveWaveformOverride
+      : waveformPeaks;
 
-  const waveAreaW = cardW - 140; // 812px
+  const waveAreaW = cardW - 156; // 796px
   const barCount = bars.length;
   const barGap = 8;
   const barWidth = Math.max(6, (waveAreaW - barGap * (barCount - 1)) / barCount);
-  const waveCenterY = cardY + 1316;
-  const maxBarH = 98;
+  const waveCenterY = cardY + 1296;
+  const maxBarH = 74;
   const waveStartX = cardX + (cardW - (barCount * barWidth + (barCount - 1) * barGap)) / 2;
 
   for (let i = 0; i < barCount; i++) {
@@ -1184,23 +1638,22 @@ export function drawAyahVideoFrame(
     const isPlayed = ratio <= progressRatio;
     const isTip = Math.abs(ratio - progressRatio) < 1.3 / barCount;
     const pulse = isTip ? 1 + 0.14 * Math.sin(clampedElapsed * 14) : 1;
-    const bh = Math.max(14, Math.min(maxBarH, bars[i] * maxBarH * pulse));
+    const bh = Math.max(12, Math.min(maxBarH, bars[i] * maxBarH * pulse));
     const bx = waveStartX + i * (barWidth + barGap);
     const by = waveCenterY - bh / 2;
 
-    ctx.fillStyle = isTip ? t.accentColor : isPlayed ? t.primaryColor : t.borderColor;
+    ctx.fillStyle = isTip ? p.waveTip : isPlayed ? p.wavePlayed : p.waveUnplayed;
     ctx.beginPath();
     ctx.roundRect(bx, by, barWidth, bh, barWidth / 2);
     ctx.fill();
   }
 
-  // Progress bar
   const progX = waveStartX;
   const progW = barCount * barWidth + (barCount - 1) * barGap;
-  const progY = cardY + 1396;
-  const progH = 10;
+  const progY = cardY + 1368;
+  const progH = 8;
 
-  ctx.fillStyle = t.bgSubcard;
+  ctx.fillStyle = p.progressTrack;
   ctx.beginPath();
   ctx.roundRect(progX, progY, progW, progH, progH / 2);
   ctx.fill();
@@ -1208,27 +1661,64 @@ export function drawAyahVideoFrame(
   const fillW = Math.max(progressRatio > 0 ? progH : 0, progW * progressRatio);
   if (fillW > 0) {
     const pGrad = ctx.createLinearGradient(progX, 0, progX + progW, 0);
-    pGrad.addColorStop(0, t.primaryColor);
-    pGrad.addColorStop(1, t.accentColor);
+    pGrad.addColorStop(0, p.progressFillStart);
+    pGrad.addColorStop(1, p.progressFillEnd);
     ctx.fillStyle = pGrad;
     ctx.beginPath();
     ctx.roundRect(progX, progY, fillW, progH, progH / 2);
     ctx.fill();
   }
 
-  // Time labels: elapsed / total (m:ss)
-  const timeY = cardY + 1442;
+  const timeY = cardY + 1412;
   ctx.save();
   ctx.direction = 'ltr';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 24px "Cairo", "Noto Sans", monospace';
-  ctx.fillStyle = t.textSecondary;
+  ctx.font = '700 22px "Cairo", "Noto Sans", monospace';
+  ctx.fillStyle = p.metaText;
 
   ctx.textAlign = 'left';
   ctx.fillText(formatVideoClockMmSs(clampedElapsed), progX, timeY);
 
   ctx.textAlign = 'right';
   ctx.fillText(formatVideoClockMmSs(durationSec), progX + progW, timeY);
+  ctx.restore();
+
+  // 4. Bottom Footer Branding on fixed neutral outer background: Logo + «بواسطة تطبيق ترجمان القرآن»
+  const footerText = 'بواسطة تطبيق ترجمان القرآن';
+  const footerY = 1826;
+  const footerLogoSize = 40;
+  const footerGap = 14;
+
+  ctx.save();
+  ctx.direction = 'rtl';
+  ctx.font = '700 28px "Cairo", "Noto Sans Arabic", sans-serif';
+  const footerTextW = ctx.measureText(footerText).width;
+  const groupW = logoImg ? footerLogoSize + footerGap + footerTextW : footerTextW;
+  const groupStartRightX = W / 2 + groupW / 2;
+
+  if (logoImg) {
+    const flx = groupStartRightX - footerLogoSize;
+    const fly = footerY - footerLogoSize / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(flx, fly, footerLogoSize, footerLogoSize, 9);
+    ctx.clip();
+    ctx.drawImage(logoImg, flx, fly, footerLogoSize, footerLogoSize);
+    ctx.restore();
+    ctx.strokeStyle = p.outerLogoBorder;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(flx, fly, footerLogoSize, footerLogoSize, 9);
+    ctx.stroke();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = p.outerFooterText;
+  const textCenterX = logoImg
+    ? groupStartRightX - footerLogoSize - footerGap - footerTextW / 2
+    : W / 2;
+  ctx.fillText(footerText, textCenterX, footerY + 1);
   ctx.restore();
 }
 

@@ -31,6 +31,7 @@ import {
   recordAyahVideo,
   ResolvedVideoFontInfo,
   resolveAyahVideoFont,
+  resolveShareCardThemePalette,
   segmentArabicAyahIntoPhrases,
   toArabicDigitsStr,
   VIDEO_HEIGHT,
@@ -308,7 +309,10 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     const previewDur = Math.max(1, phrases.length * 3);
     const { timed } = buildTimedPhrases(phrases, previewDur);
     const safeIdx = Math.max(0, Math.min(timed.length - 1, previewPhraseIdx));
-    const previewElapsed = timed[safeIdx]?.startSec ?? 0;
+    const previewChunk = timed[safeIdx];
+    const previewElapsed = previewChunk
+      ? previewChunk.startSec + (previewChunk.endSec - previewChunk.startSec) * 0.5
+      : 0;
 
     drawAyahVideoFrame(
       ctx,
@@ -319,7 +323,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         endAyahNumber: endAyah,
         pageNumber: exactPageNumber,
         reciterName: effectiveReciter.name,
-        englishTranslation: englishTranslation || 'Loading translation...',
+        englishTranslation: englishTranslation || '',
         phrases: timed,
         fontInfo,
         themeTokens: activeThemeOption.tokens,
@@ -339,6 +343,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     surahNumber,
     surahName,
     ayahNumber,
+    endAyah,
     exactPageNumber,
     effectiveReciter.name,
     englishTranslation,
@@ -366,9 +371,12 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         englishTranslation || (await fetchAyahEnglishTranslation(surahNumber, ayahNumber));
       if (!englishTranslation) setEnglishTranslation(translation);
 
+      const fullRangeArabicText = rangeAyahs.map((a) => a.text).join(' ');
       const resolvedFont =
-        fontInfo || (await resolveAyahVideoFont(exactPageNumber, ayahText));
-      if (!fontInfo) setFontInfo(resolvedFont);
+        endAyah > ayahNumber || !fontInfo
+          ? await resolveAyahVideoFont(exactPageNumber, fullRangeArabicText)
+          : fontInfo;
+      setFontInfo(resolvedFont);
 
       const loadedLogo = logoImg || (await loadOfficialLogoImage());
       if (!logoImg && loadedLogo) setLogoImg(loadedLogo);
@@ -402,6 +410,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
           surahNumber,
           surahName,
           ayahNumber,
+          endAyahNumber: endAyah,
           pageNumber: exactPageNumber,
           reciterName: effectiveReciter.name,
           englishTranslation: joinedEnglish || translation,
@@ -571,6 +580,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
             >
               {themeCatalog.options.map((opt) => {
                 const selected = opt.id === activeThemeOption.id;
+                const innerPalette = resolveShareCardThemePalette(opt.tokens);
                 return (
                   <button
                     key={opt.id}
@@ -580,25 +590,26 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
                     disabled={isRecording}
                     data-testid={`share-theme-${opt.id}`}
                     onClick={() => handleSelectTheme(opt.id)}
-                    className={`min-h-[44px] px-1.5 py-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer disabled:opacity-50 ${
+                    className={`min-h-[48px] px-1.5 py-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer disabled:opacity-50 ${
                       selected
                         ? 'border-[var(--primary-color,#059669)] bg-[var(--primary-soft,rgba(5,150,105,0.12))] shadow-xs'
                         : 'border-[var(--border-color,#d8d1c0)] bg-[var(--bg-card,#fffdf8)] hover:opacity-90'
                     }`}
                   >
                     <span
-                      className="w-6 h-6 rounded-full flex items-center justify-center border"
+                      className="w-7 h-7 rounded-lg flex items-center justify-center border-2 shadow-2xs"
                       style={{
-                        backgroundColor: opt.tokens.bgCard,
-                        borderColor: opt.tokens.accentColor
+                        background: `linear-gradient(180deg, ${innerPalette.cardBgTop} 0%, ${innerPalette.cardBgBottom} 100%)`,
+                        borderColor: innerPalette.goldStroke
                       }}
+                      title={`لون البطاقة الداخلية: ${opt.name}`}
                     >
                       {selected ? (
-                        <Check className="w-3.5 h-3.5" style={{ color: opt.tokens.primaryColor }} />
+                        <Check className="w-3.5 h-3.5 stroke-[2.8]" style={{ color: innerPalette.arabicText }} />
                       ) : (
                         <span
                           className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: opt.tokens.primaryColor }}
+                          style={{ backgroundColor: innerPalette.surahText }}
                         />
                       )}
                     </span>
