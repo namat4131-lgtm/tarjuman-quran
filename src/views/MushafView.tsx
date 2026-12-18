@@ -103,6 +103,9 @@ import {
 import {
   MUSHAF_EDITIONS,
   MushafEditionId,
+  RiwayahEditionId,
+  isRiwayahEditionId,
+  getLocalizedMushafEditionMeta,
   SHAMARLI_JUZ_START_PAGES,
   SHAMARLI_60_HIZBS,
   getMushafEdition,
@@ -113,8 +116,23 @@ import {
   loadSavedMushafEdition,
   saveMushafEdition
 } from '../data/mushafEditions';
+import {
+  loadRiwayahAssets,
+  getCachedRiwayahBundleSync,
+  extractRiwayahFullAyahText,
+  getRiwayahSurahStartPage,
+  formatRiwayahAyahReferenceText,
+  stripTrailingAyahEndMark,
+  RiwayahLoadedBundle
+} from '../utils/riwayatLoader';
+import { Language, OFFICIAL_APP_LOGO_URL, normalizeStoredLanguage } from '../utils/i18n';
 import { TarteelTrainingOverlay } from '../components/TarteelTrainingOverlay';
-import { appendOfficialBrandStamp, copyTextToClipboardSafe } from '../utils/copyHadithHelper';
+import {
+  APP_OFFICIAL_URL,
+  appendOfficialBrandStamp,
+  copyTextToClipboardSafe,
+  shareTextWithBrandFallback
+} from '../utils/copyHadithHelper';
 
 export interface BookmarkRecord {
   id: 'red' | 'green' | 'blue' | string;
@@ -788,9 +806,19 @@ export const SurahFloralHeaderBand: React.FC<{
   surahName: string;
   isDark: boolean;
   compactLevel?: 0 | 1 | 2;
+  verbatimTitle?: string;
+  fontFamilyOverride?: string;
   onOpenVirtue: () => void;
   onOpenReason: () => void;
-}> = ({ surahNumber, surahName, compactLevel = 0, onOpenVirtue, onOpenReason }) => {
+}> = ({
+  surahNumber,
+  surahName,
+  compactLevel = 0,
+  verbatimTitle,
+  fontFamilyOverride,
+  onOpenVirtue,
+  onOpenReason
+}) => {
   const surahMeta = SURAHS_LIST.find((s) => s.number === surahNumber);
   const revelationArabic = surahMeta?.revelationType === 'Medinan' ? 'مدنية' : 'مكية';
   const ayatCount = surahMeta?.numberOfAyahs;
@@ -907,13 +935,14 @@ export const SurahFloralHeaderBand: React.FC<{
         }}
       >
         <span
+          data-riwayah-font={fontFamilyOverride ? 'true' : undefined}
           className={`text-center font-mushaf-uthmani font-bold tracking-normal leading-none whitespace-nowrap ${titleSizeClass}`}
           style={{
-            fontFamily: MUSHAF_KFGQPC_FONT_STACK,
+            fontFamily: fontFamilyOverride || MUSHAF_KFGQPC_FONT_STACK,
             color: 'var(--mushaf-surah-text, #15110B)'
           }}
         >
-          سُورَةُ {surahName}
+          {verbatimTitle || `سُورَةُ ${surahName}`}
         </span>
       </div>
 
@@ -1564,7 +1593,30 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
   const isDark = theme ? theme === 'dark' : domDark;
 
-  // Extensible Mushaf Edition state (Madinah 604 / Shamarli 522)
+  // Track active UI language so Mushaf edition names/descriptions in "السمات" match app language (ar/en/tr/ku)
+  const [uiLanguage, setUiLanguage] = useState<Language>(() => {
+    try {
+      return normalizeStoredLanguage(localStorage.getItem('nur_language'));
+    } catch {
+      return 'ar';
+    }
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncLang = () => {
+      try {
+        setUiLanguage(normalizeStoredLanguage(localStorage.getItem('nur_language')));
+      } catch {
+        // ignore
+      }
+    };
+    syncLang();
+    window.addEventListener('storage', syncLang);
+    return () => window.removeEventListener('storage', syncLang);
+  }, [isMushafThemeModalOpen]);
+
+  // Extensible Mushaf Edition state (Madinah 604 / Shamarli 522 / 7 King Fahd Complex Riwayat)
   const [mushafEditionId, setMushafEditionId] = useState<MushafEditionId>(() =>
     loadSavedMushafEdition()
   );
@@ -1574,9 +1626,77 @@ export const MushafView: React.FC<MushafViewProps> = ({
   );
   const activeMushafEditionRef = useRef(activeMushafEdition);
   activeMushafEditionRef.current = activeMushafEdition;
+  const activeMushafEditionMeta = useMemo(
+    () => getLocalizedMushafEditionMeta(activeMushafEdition, uiLanguage),
+    [activeMushafEdition, uiLanguage]
+  );
   const isShamarliEdition = mushafEditionId === 'shamarli';
+  const isRiwayahEdition = isRiwayahEditionId(mushafEditionId);
+  const activeRiwayahEditionId: RiwayahEditionId | null = isRiwayahEdition
+    ? mushafEditionId
+    : null;
 
-  // Current Page within active Mushaf bounds (Madinah 1..604 | Shamarli 2..522)
+  // Lazy runtime state for the selected King Fahd Complex Riwayah (never prefetches all 7 at startup)
+  const [riwayahBundle, setRiwayahBundle] = useState<RiwayahLoadedBundle | null>(() =>
+    activeRiwayahEditionId ? getCachedRiwayahBundleSync(activeRiwayahEditionId) : null
+  );
+  const [riwayahLoadStatus, setRiwayahLoadStatus] = useState<
+    'idle' | 'loading' | 'loaded' | 'error'
+  >(() =>
+    activeRiwayahEditionId
+      ? getCachedRiwayahBundleSync(activeRiwayahEditionId)
+        ? 'loaded'
+        : 'loading'
+      : 'idle'
+  );
+  const [riwayahLoadError, setRiwayahLoadError] = useState<string | null>(null);
+  const [riwayahRetryNonce, setRiwayahRetryNonce] = useState<number>(0);
+  const [riwayahCompactLevel, setRiwayahCompactLevel] = useState<0 | 1 | 2>(0);
+  const [isRiwayahTextShareOpen, setIsRiwayahTextShareOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!activeRiwayahEditionId) {
+      setRiwayahBundle(null);
+      setRiwayahLoadStatus('idle');
+      setRiwayahLoadError(null);
+      return;
+    }
+
+    const forceRetry = riwayahRetryNonce > 0;
+    const syncCached = !forceRetry ? getCachedRiwayahBundleSync(activeRiwayahEditionId) : null;
+    if (syncCached) {
+      setRiwayahBundle(syncCached);
+      setRiwayahLoadStatus('loaded');
+      setRiwayahLoadError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setRiwayahBundle(null);
+    setRiwayahLoadStatus('loading');
+    setRiwayahLoadError(null);
+
+    loadRiwayahAssets(activeRiwayahEditionId, forceRetry)
+      .then((bundle) => {
+        if (cancelled) return;
+        setRiwayahBundle(bundle);
+        setRiwayahLoadStatus('loaded');
+        setRiwayahLoadError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setRiwayahLoadStatus('error');
+        setRiwayahLoadError(
+          err instanceof Error ? err.message : 'تعذّر تحميل بيانات أو خط الرواية'
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeRiwayahEditionId, riwayahRetryNonce]);
+
+  // Current Page within active Mushaf bounds (Madinah/Riwayat 1..604 | Shamarli 2..522)
   const [currentPage, setCurrentPage] = useState<number>(() => {
     const initialEd = getMushafEdition(loadSavedMushafEdition());
     try {
@@ -1607,11 +1727,16 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
   const currentRetryCount = pageImageRetry.page === currentPage ? pageImageRetry.count : 0;
   const currentPageImageUrl = useMemo(() => {
+    if (activeMushafEdition.kind !== 'image') return '';
     const baseUrl = activeMushafEdition.getImageUrl(currentPage);
     return currentRetryCount > 0 ? `${baseUrl}?retry=${currentRetryCount}` : baseUrl;
   }, [activeMushafEdition, currentPage, currentRetryCount]);
 
   useEffect(() => {
+    if (activeMushafEdition.kind !== 'image') {
+      setPageImageStatus('loaded');
+      return;
+    }
     const imgEl = mushafImgRef.current;
     if (
       imgEl &&
@@ -1623,11 +1748,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
     } else {
       setPageImageStatus('loading');
     }
-  }, [currentPageImageUrl]);
+  }, [activeMushafEdition.kind, currentPageImageUrl]);
 
-  // Preload the 2 adjacent pages (currentPage - 1 and currentPage + 1) at runtime
+  // Preload the 2 adjacent pages (currentPage - 1 and currentPage + 1) at runtime (image Mushafs only)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || activeMushafEdition.kind !== 'image') return;
     const { minPage, maxPage, getImageUrl } = activeMushafEdition;
     const adjacentPages = [currentPage - 1, currentPage + 1].filter(
       (p) => p >= minPage && p <= maxPage && p !== currentPage
@@ -2004,11 +2129,23 @@ export const MushafView: React.FC<MushafViewProps> = ({
     showToast('تم حذف الملاحظة');
   };
 
+  // Current page object in the active Riwayah JSON (1..604)
+  const currentRiwayahPage = useMemo(() => {
+    if (!isRiwayahEdition || !riwayahBundle || riwayahBundle.editionId !== mushafEditionId) {
+      return null;
+    }
+    return riwayahBundle.data.pages[currentPage - 1] || null;
+  }, [isRiwayahEdition, riwayahBundle, mushafEditionId, currentPage]);
+
   // Derive canonical Surah (name + order 1..114) cleanly per active Mushaf edition
   const canonicalSurahForPage = useMemo(() => {
     if (isShamarliEdition) {
       const surahNum = getShamarliSurahNumberForPage(currentPage);
       return SURAHS_LIST.find((s) => s.number === surahNum) || SURAHS_LIST[0];
+    }
+    if (isRiwayahEdition && currentRiwayahPage) {
+      const found = SURAHS_LIST.find((s) => s.number === currentRiwayahPage.firstSurah);
+      if (found) return found;
     }
     if (selectedAyah && pageAyahsPageNum === currentPage) {
       const found = SURAHS_LIST.find((s) => s.number === selectedAyah.surah.number);
@@ -2021,7 +2158,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
         .reverse()
         .find((s) => s.pageStart <= currentPage) || SURAHS_LIST[0]
     );
-  }, [isShamarliEdition, currentPage, selectedAyah, pageAyahsPageNum]);
+  }, [
+    isShamarliEdition,
+    isRiwayahEdition,
+    currentRiwayahPage,
+    currentPage,
+    selectedAyah,
+    pageAyahsPageNum
+  ]);
 
   const currentSurahName = canonicalSurahForPage.name;
   const currentSurahNumber = canonicalSurahForPage.number;
@@ -2030,8 +2174,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
     [currentSurahNumber]
   );
   const pageSurahBanners = useMemo(
-    () => (isShamarliEdition ? [] : getPageSurahBanners(currentPage)),
-    [isShamarliEdition, currentPage]
+    () => (isShamarliEdition || isRiwayahEdition ? [] : getPageSurahBanners(currentPage)),
+    [isShamarliEdition, isRiwayahEdition, currentPage]
   );
 
   // State for (ف) فضل السورة and (س) سبب نزول السورة modal
@@ -2248,7 +2392,42 @@ export const MushafView: React.FC<MushafViewProps> = ({
       const hasExplicitTarget =
         targetAyahNumInSurah !== undefined || targetPosition !== undefined;
 
-      // Synchronously update page from @quran.ws/text memory cache if already loaded
+      if (ed.kind === 'riwayah') {
+        setRenderedPage(null);
+        setPngLayoutState(null);
+        setSelectedAyah(null);
+        pendingTargetRef.current = hasExplicitTarget
+          ? {
+              page: clamped,
+              ayahNumberInSurah: targetAyahNumInSurah,
+              surahNumber: targetSurahNum,
+              position: targetPosition
+            }
+          : null;
+        setIsPlayingAyahAudio(false);
+        setIsRangePlaying(false);
+        if (!hasExplicitTarget) {
+          setIsAyahSheetOpen(false);
+          setSheetExpanded(false);
+        }
+        unifiedAudioEngine.stopSection('mushaf-ayah');
+
+        try {
+          localStorage.setItem(ed.lastPageStorageKey, String(clamped));
+          if (ed.id === 'hafs') {
+            localStorage.setItem('nur_khitma_page', String(clamped));
+          }
+        } catch {
+          // ignore
+        }
+
+        if (onPageChangeRef.current) {
+          onPageChangeRef.current(clamped);
+        }
+        return;
+      }
+
+      // Synchronously update page from @quran.ws/text memory cache if already loaded (Madinah image mode)
       const syncRendered = getCachedHafsPageSync(clamped);
       const syncCached = syncRendered ? syncRendered.ayahs : null;
       const immediateAyahs = syncCached && syncCached.length > 0 ? syncCached : [];
@@ -2316,23 +2495,40 @@ export const MushafView: React.FC<MushafViewProps> = ({
     (nextId: MushafEditionId) => {
       const nextEd = getMushafEdition(nextId);
       const surahToKeep = currentSurahNumber;
-      const targetPage =
-        nextId === 'shamarli'
-          ? getShamarliSurahStartPage(surahToKeep)
-          : SURAHS_LIST.find((s) => s.number === surahToKeep)?.pageStart ?? 1;
+      let targetPage = SURAHS_LIST.find((s) => s.number === surahToKeep)?.pageStart ?? 1;
+      if (nextId === 'shamarli') {
+        targetPage = getShamarliSurahStartPage(surahToKeep);
+      } else if (isRiwayahEditionId(nextId)) {
+        const cachedNext = getCachedRiwayahBundleSync(nextId);
+        if (cachedNext) {
+          targetPage = getRiwayahSurahStartPage(cachedNext.data, surahToKeep);
+        }
+      }
+
+      if (!nextEd.supportsAudioAndTarteel) {
+        unifiedAudioEngine.stopSection('mushaf-ayah');
+        setIsPlayingAyahAudio(false);
+        setIsRangePlaying(false);
+        setIsTarteelMode(false);
+        setIsPlayUntilOpen(false);
+        setIsAudioRecitersOpen(false);
+      }
 
       activeMushafEditionRef.current = nextEd;
       setMushafEditionId(nextId);
       saveMushafEdition(nextId);
-      setPageImageStatus('loading');
+      setRiwayahRetryNonce(0);
+      setPageImageStatus(nextEd.kind === 'image' ? 'loading' : 'loaded');
       setPngLayoutState(null);
       setSelectedAyah(null);
       setIsAyahSheetOpen(false);
       setSheetExpanded(false);
+      setIsRiwayahTextShareOpen(false);
       goToPage(targetPage);
-      showToast(`تم التبديل إلى ${nextEd.name} — سورة ${currentSurahName}`);
+      const localizedNext = getLocalizedMushafEditionMeta(nextEd, uiLanguage);
+      showToast(`تم التبديل إلى ${localizedNext.name} — سورة ${currentSurahName}`);
     },
-    [currentSurahNumber, currentSurahName, goToPage, showToast]
+    [currentSurahNumber, currentSurahName, goToPage, showToast, uiLanguage]
   );
 
   // Sync external initialPage prop changes ONLY when in Madinah edition and changed externally by parent
@@ -2351,14 +2547,98 @@ export const MushafView: React.FC<MushafViewProps> = ({
     }
   }, [initialPage, goToPage]);
 
-  // Lazy-load @quran.ws/text (hafs.json) & warm neighbor pages cleanly in memory (Madinah only, plus Tarteel Surah fallback in Shamarli)
+  // Populate pageAyahs cleanly from the active Riwayah bundle for the current page (1..604)
   useEffect(() => {
-    if (isShamarliEdition) {
-      setPngLayoutState(null);
-      setRenderedPage(null);
-      if (!isTarteelMode) {
-        setPageAyahs([]);
-        setPageAyahsPageNum(currentPage);
+    if (!isRiwayahEdition) return;
+    setRenderedPage(null);
+    setPngLayoutState(null);
+
+    if (!riwayahBundle || riwayahBundle.editionId !== mushafEditionId) {
+      setPageAyahs([]);
+      setPageAyahsPageNum(currentPage);
+      return;
+    }
+
+    const rPage = riwayahBundle.data.pages[currentPage - 1];
+    if (!rPage) {
+      setPageAyahs([]);
+      setPageAyahsPageNum(currentPage);
+      return;
+    }
+
+    const seenKeys = new Set<string>();
+    const mapped: PageAyah[] = [];
+    const pageHizb =
+      MUSHAF_60_HIZBS.slice()
+        .reverse()
+        .find((h) => h.page <= currentPage) || MUSHAF_60_HIZBS[0];
+    const approxHizbQuarter = (pageHizb.hizb - 1) * 4 + 1;
+
+    for (const line of rPage.lines) {
+      for (const [surahNum, ayahNum] of line.ayahs) {
+        const key = `${surahNum}:${ayahNum}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        const sMeta = SURAHS_LIST.find((s) => s.number === surahNum) || SURAHS_LIST[0];
+        const fullText = extractRiwayahFullAyahText(riwayahBundle, surahNum, ayahNum);
+        const orderNum = riwayahBundle.ayahOrderMap.get(key) || ayahNum;
+        mapped.push({
+          number: orderNum,
+          numberInSurah: ayahNum,
+          text: fullText,
+          juz: pageHizb.juz,
+          hizbQuarter: approxHizbQuarter,
+          surah: {
+            number: sMeta.number,
+            name: sMeta.name,
+            englishName: sMeta.englishName
+          }
+        });
+      }
+    }
+
+    setPageAyahs(mapped);
+    setPageAyahsPageNum(currentPage);
+
+    setSelectedAyah((prev) => {
+      const target = pendingTargetRef.current;
+      if (target && target.page === currentPage) {
+        pendingTargetRef.current = null;
+        if (target.position === 'first') return mapped[0] || null;
+        if (target.position === 'last') return mapped[mapped.length - 1] || null;
+        if (target.ayahNumberInSurah !== undefined) {
+          return (
+            mapped.find(
+              (a) =>
+                (target.surahNumber ? a.surah.number === target.surahNumber : true) &&
+                a.numberInSurah === target.ayahNumberInSurah
+            ) || null
+          );
+        }
+      }
+      if (prev) {
+        return (
+          mapped.find(
+            (a) =>
+              a.surah.number === prev.surah.number &&
+              a.numberInSurah === prev.numberInSurah
+          ) || null
+        );
+      }
+      return null;
+    });
+  }, [isRiwayahEdition, riwayahBundle, mushafEditionId, currentPage]);
+
+  // Lazy-load @quran.ws/text (hafs.json) & warm neighbor pages cleanly in memory (Madinah image mode only)
+  useEffect(() => {
+    if (isShamarliEdition || isRiwayahEdition) {
+      if (isShamarliEdition) {
+        setPngLayoutState(null);
+        setRenderedPage(null);
+        if (!isTarteelMode) {
+          setPageAyahs([]);
+          setPageAyahsPageNum(currentPage);
+        }
       }
       return;
     }
@@ -2443,7 +2723,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         clearTimeout(preloadTimer);
       }
     };
-  }, [currentPage, isShamarliEdition]);
+  }, [currentPage, isShamarliEdition, isRiwayahEdition]);
 
   // Populate current Surah Ayahs for Tarteel mode when active in Shamarli edition
   useEffect(() => {
@@ -2616,6 +2896,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
     customReciter?: Reciter,
     keepRange = false
   ): Promise<void> => {
+    if (!activeMushafEditionRef.current.supportsAudioAndTarteel) {
+      playRequestIdRef.current += 1;
+      unifiedAudioEngine.stopSection('mushaf-ayah');
+      setIsPlayingAyahAudio(false);
+      setIsRangePlaying(false);
+      showToast('التلاوة الصوتية غير متاحة لهذه الرواية بعد');
+      return;
+    }
+
     const reciterToUse = customReciter || selectedReciter;
     if (!keepRange) {
       setIsRangePlaying(false);
@@ -2835,6 +3124,12 @@ export const MushafView: React.FC<MushafViewProps> = ({
   handleAyahEndedRef.current = handleAyahAudioEnded;
 
   const handleStartPlayUntil = () => {
+    if (!activeMushafEditionRef.current.supportsAudioAndTarteel) {
+      setIsPlayUntilOpen(false);
+      setIsRangePlaying(false);
+      showToast('التلاوة الصوتية غير متاحة لهذه الرواية بعد');
+      return;
+    }
     if (!selectedAyah || activePageAyahs.length === 0) return;
     if (!reciterSupportsAyahByAyah(selectedReciter)) {
       setIsPlayUntilOpen(false);
@@ -2861,12 +3156,34 @@ export const MushafView: React.FC<MushafViewProps> = ({
     );
   };
 
-  // Copy Ayah with or without Tashkeel (with official app stamp)
+  // Build canonical clean formatted Ayah share string (uses active Riwayah ayah count & name when in Riwayat mode)
+  const buildAyahCopyShareText = useCallback(
+    (ayah: PageAyah, withTashkeel = true): string => {
+      const ed = activeMushafEditionRef.current;
+      if (ed.kind === 'riwayah') {
+        const meta = getLocalizedMushafEditionMeta(ed, 'ar');
+        const cleaned = stripTrailingAyahEndMark(ayah.text);
+        const body = withTashkeel ? cleaned : stripArabicTashkeel(cleaned);
+        return formatRiwayahAyahReferenceText({
+          ayahText: body,
+          surahName: ayah.surah.name,
+          ayahNumberInSurah: ayah.numberInSurah,
+          riwayahName: meta.shortName,
+          arabicAyahNum: toArabicDigits(ayah.numberInSurah),
+          appUrl: APP_OFFICIAL_URL
+        });
+      }
+      const rawText = withTashkeel ? ayah.text : stripArabicTashkeel(ayah.text);
+      return appendOfficialBrandStamp(
+        `﴿${rawText}﴾\n[${ayah.surah.name}: ${toArabicDigits(ayah.numberInSurah)}]`
+      );
+    },
+    []
+  );
+
+  // Copy Ayah with or without Tashkeel (with official app stamp & active Riwayah attribution)
   const handleCopyAyah = (ayah: PageAyah, withTashkeel = true) => {
-    const rawText = withTashkeel ? ayah.text : stripArabicTashkeel(ayah.text);
-    const formatted = appendOfficialBrandStamp(
-      `﴿${rawText}﴾\n[${ayah.surah.name}: ${toArabicDigits(ayah.numberInSurah)}]`
-    );
+    const formatted = buildAyahCopyShareText(ayah, withTashkeel);
     void copyTextToClipboardSafe(formatted);
     showToast(
       withTashkeel
@@ -2874,6 +3191,22 @@ export const MushafView: React.FC<MushafViewProps> = ({
         : 'تم نسخ الآية بدون تشكيل مع ختم تطبيق ترجمان القرآن'
     );
   };
+
+  const handleTextShareSelectedAyah = useCallback(
+    async (ayah: PageAyah) => {
+      const formatted = buildAyahCopyShareText(ayah, true);
+      const res = await shareTextWithBrandFallback({
+        title: `سورة ${ayah.surah.name} — الآية ${toArabicDigits(ayah.numberInSurah)}`,
+        text: formatted
+      });
+      if (res.copied) {
+        showToast('تم نسخ المشاركة النصية للآية مع ختم تطبيق ترجمان القرآن');
+      } else if (res.shared) {
+        showToast('تمت المشاركة بنجاح');
+      }
+    },
+    [buildAyahCopyShareText, showToast]
+  );
 
   // Save/Set one of the 3 colored bookmarks (الأحمر، الأخضر، الأزرق)
   const handleSetColoredBookmark = (color: 'red' | 'green' | 'blue') => {
@@ -2958,9 +3291,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
     );
   };
 
-  // Open Unified Verse Share Modal (صورة | نص | مسموعة مع معاينة فورية)
+  // Open Verse Share Modal: Video+Text when audio is supported (Madinah/Shamarli/Hafs), Clean Text Share for the other 6 Riwayat
   const handleOpenShareDialog = () => {
     if (!selectedAyah) return;
+    if (!activeMushafEdition.supportsAudioAndTarteel) {
+      setIsRiwayahTextShareOpen(true);
+      return;
+    }
     setIsImageCardModalOpen(true);
   };
 
@@ -2971,6 +3308,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const pageBoxRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const pageContentRef = useRef<HTMLDivElement | null>(null);
+  const riwayatPageContainerRef = useRef<HTMLDivElement | null>(null);
+  const riwayatLinesRef = useRef<HTMLDivElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
   const touchLastX = useRef<number | null>(null);
@@ -3105,6 +3444,127 @@ export const MushafView: React.FC<MushafViewProps> = ({
     };
   }, [runAutoFitMushafPage]);
 
+  // Auto-fit King Fahd Complex 7 Riwayat pages so every line fits on 1 single line with zero wrapping, zero clipping, and zero scroll
+  const runAutoFitRiwayahPage = useCallback(() => {
+    if (!isRiwayahEdition || riwayahLoadStatus !== 'loaded') return;
+    const container = riwayatPageContainerRef.current;
+    const linesEl = riwayatLinesRef.current;
+    if (!container || !linesEl || !currentRiwayahPage || currentRiwayahPage.lines.length === 0) {
+      return;
+    }
+
+    const availHeight = container.clientHeight;
+    const availWidth = container.clientWidth;
+    if (availHeight < 120 || availWidth < 120) return;
+
+    const surahCount = currentRiwayahPage.lines.filter((l) => l.kind === 'surah').length;
+    const defaultCompact: 0 | 1 | 2 = surahCount >= 3 ? 2 : surahCount === 2 ? 1 : 0;
+
+    const textLineEls = Array.from(
+      linesEl.querySelectorAll<HTMLElement>('[data-riwayah-text-line="true"]')
+    );
+    const allRowEls = Array.from(linesEl.children) as HTMLElement[];
+
+    const isOpeningPage = currentPage <= 2;
+    const maxFont = isOpeningPage
+      ? Math.min(44, Math.max(26, availWidth * 0.115))
+      : Math.min(42, Math.max(28, availWidth * 0.092));
+    const minFont = 11.5;
+
+    const computeLh = (fs: number) => {
+      if (isOpeningPage) return 1.62;
+      return fs >= 28 ? 1.38 : fs >= 22 ? 1.42 : 1.48;
+    };
+
+    const applyRiwayahVars = (fs: number) => {
+      const lh = computeLh(fs);
+      linesEl.style.setProperty('--riwayah-fs', `${fs.toFixed(2)}px`);
+      linesEl.style.setProperty('--riwayah-basmalah-fs', `${Math.max(15, fs * 0.96).toFixed(2)}px`);
+      linesEl.style.setProperty('--riwayah-lh', String(lh));
+      return lh;
+    };
+
+    const fitsRiwayahContainer = (fs: number, lh: number): boolean => {
+      // 1) Intrinsic single-line width check (temporarily measure unstretched max-content width)
+      for (const el of textLineEls) {
+        const cw = el.clientWidth;
+        const prevWs = el.style.whiteSpace;
+        const prevW = el.style.width;
+        el.style.whiteSpace = 'nowrap';
+        el.style.width = 'max-content';
+        const intrinsicWidth = el.getBoundingClientRect().width;
+        el.style.width = prevW;
+        el.style.whiteSpace = prevWs;
+        if (intrinsicWidth > cw - 2) return false;
+      }
+
+      // 2) Confirm zero soft line wrapping + vertical height fits comfortably inside frame
+      let totalRowsH = 0;
+      const singleLineCeiling = fs * lh * 1.68;
+      for (const rowEl of allRowEls) {
+        const h = rowEl.getBoundingClientRect().height;
+        totalRowsH += h;
+        if (rowEl.getAttribute('data-riwayah-text-line') === 'true' && h > singleLineCeiling) {
+          return false;
+        }
+      }
+      const minVerticalGap = Math.max(8, allRowEls.length * 1.2);
+      return totalRowsH + minVerticalGap <= availHeight;
+    };
+
+    let lo = minFont;
+    let hi = maxFont;
+    let bestFs = minFont;
+
+    for (let iter = 0; iter < 15; iter++) {
+      const mid = (lo + hi) / 2;
+      const lh = applyRiwayahVars(mid);
+      if (fitsRiwayahContainer(mid, lh)) {
+        bestFs = mid;
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+
+    const safeFs = Math.max(minFont, Number((bestFs - 0.45).toFixed(2)));
+    applyRiwayahVars(safeFs);
+    const nextCompact: 0 | 1 | 2 =
+      defaultCompact === 2
+        ? 2
+        : safeFs < 17.5
+        ? 2
+        : safeFs < 20.5
+        ? (Math.max(defaultCompact, 1) as 0 | 1 | 2)
+        : defaultCompact;
+
+    setRiwayahCompactLevel((prev) => (prev === nextCompact ? prev : nextCompact));
+  }, [isRiwayahEdition, riwayahLoadStatus, currentRiwayahPage, currentPage]);
+
+  useLayoutEffect(() => {
+    runAutoFitRiwayahPage();
+  }, [runAutoFitRiwayahPage, isControlsVisible, isTarteelMode]);
+
+  useEffect(() => {
+    if (!isRiwayahEdition || riwayahLoadStatus !== 'loaded') return;
+    const container = riwayatPageContainerRef.current;
+    if (!container) return;
+    let rafId = 0;
+    const scheduleFit = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => runAutoFitRiwayahPage());
+    };
+    const ro = new ResizeObserver(scheduleFit);
+    ro.observe(container);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(scheduleFit).catch(() => {});
+    }
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [isRiwayahEdition, riwayahLoadStatus, runAutoFitRiwayahPage]);
+
   // Register a single non-passive touchmove listener on the Mushaf viewport so horizontal swipe
   // page-flip gestures lock smoothly on mobile browsers without disrupting vertical scroll.
   useEffect(() => {
@@ -3193,13 +3653,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
       }
 
       const boxEl = pageBoxRef.current;
-      const hitEl = (directTarget?.closest?.('[data-verse-key]') ||
-        document.elementFromPoint(clientX, clientY)?.closest?.('[data-verse-key]')) as
-        | HTMLElement
-        | null;
+      const hitEl = (directTarget?.closest?.('[data-verse-key], [data-riwayah-verse-key]') ||
+        document
+          .elementFromPoint(clientX, clientY)
+          ?.closest?.('[data-verse-key], [data-riwayah-verse-key]')) as HTMLElement | null;
 
       if (hitEl && activePageAyahs.length > 0) {
-        const verseKey = hitEl.getAttribute('data-verse-key');
+        const verseKey =
+          hitEl.getAttribute('data-riwayah-verse-key') || hitEl.getAttribute('data-verse-key');
         const hitAyah = activePageAyahs.find(
           (a) => `${a.surah.number}:${a.numberInSurah}` === verseKey
         );
@@ -3535,7 +3996,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     const container = pageBoxRef.current;
     if (!container) return;
     const el = container.querySelector(
-      `[data-verse-key="${selectedVerseKey}"]`
+      `[data-verse-key="${selectedVerseKey}"], [data-riwayah-verse-key="${selectedVerseKey}"]`
     ) as HTMLElement | null;
     if (el) {
       el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -3771,16 +4232,24 @@ export const MushafView: React.FC<MushafViewProps> = ({
               className="relative w-full h-full flex flex-col items-center justify-center overflow-hidden"
               style={{ containerType: 'size' }}
             >
-              {/* Ornate Islamic Green-Bordered Vertical Mushaf Frame sized proportionally to cropped content */}
+              {/* Ornate Islamic Green-Bordered Vertical Mushaf Frame sized proportionally to cropped content (or fluid full-height for 7 Riwayat) */}
               <div
                 data-mushaf-frame="true"
-                data-mushaf-image-status={pageImageStatus}
+                data-mushaf-image-status={isRiwayahEdition ? riwayahLoadStatus : pageImageStatus}
                 className="relative flex items-center justify-center rounded-[5px] sm:rounded-[8px] border-[1.25px] p-[1.5px] sm:p-[2px] overflow-hidden shadow-[0_3px_14px_rgba(20,62,36,0.1)] transition-colors duration-200 box-border shrink-0"
                 style={{
-                  width: isControlsVisible
+                  width: isRiwayahEdition
+                    ? isControlsVisible
+                      ? 'min(100cqw, max(360px, calc((100cqh - 36px) * 0.67)), 760px)'
+                      : 'min(100cqw, max(360px, calc(100cqh * 0.67)), 760px)'
+                    : isControlsVisible
                     ? `min(100cqw, calc((100cqh - 36px) * ${croppedAspectWidth} / ${croppedAspectHeight}))`
                     : `min(100cqw, calc(100cqh * ${croppedAspectWidth} / ${croppedAspectHeight}))`,
-                  height: isControlsVisible
+                  height: isRiwayahEdition
+                    ? isControlsVisible
+                      ? 'calc(100cqh - 36px)'
+                      : '100cqh'
+                    : isControlsVisible
                     ? `min(calc(100cqh - 36px), calc(100cqw * ${croppedAspectHeight} / ${croppedAspectWidth}))`
                     : `min(100cqh, calc(100cqw * ${croppedAspectHeight} / ${croppedAspectWidth}))`,
                   backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
@@ -3789,7 +4258,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                     '0 3px 14px rgba(20,62,36,0.1), inset 0 0 0 1px var(--mushaf-frame-motif, #B28F46)'
                 }}
               >
-                {/* Delicate Ornate Islamic Corner Arabesque Motifs in outer bezel only (zero overlap with Quran PNG) */}
+                {/* Delicate Ornate Islamic Corner Arabesque Motifs in outer bezel only */}
                 {(['tr', 'tl', 'br', 'bl'] as const).map((cornerPos) => {
                   const posClass =
                     cornerPos === 'tr'
@@ -3835,153 +4304,363 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   );
                 })}
 
-                {/* Display-only Overflow-Hidden Crop Viewport + Proportionally Scaled Original Canvas */}
-                <div
-                  data-testid="mushaf-crop-viewport"
-                  style={{ touchAction: 'pan-y' }}
-                  className="relative w-full h-full overflow-hidden"
-                >
+                {isRiwayahEdition ? (
                   <div
-                    data-testid="mushaf-crop-canvas"
-                    style={{
-                      position: 'absolute',
-                      width: `${(10000 / pageCrop.keptWidthPct).toFixed(4)}%`,
-                      height: `${(10000 / pageCrop.keptHeightPct).toFixed(4)}%`,
-                      left: `${((-pageCrop.leftPct / pageCrop.keptWidthPct) * 100).toFixed(4)}%`,
-                      top: `${((-pageCrop.topPct / pageCrop.keptHeightPct) * 100).toFixed(4)}%`,
-                      touchAction: 'pan-y'
-                    }}
+                    ref={riwayatPageContainerRef}
+                    data-testid="mushaf-riwayah-page"
+                    data-riwayah-id={mushafEditionId}
+                    dir="rtl"
+                    data-quran-preserve="true"
+                    data-riwayah-font="true"
+                    style={{ touchAction: 'pan-y' }}
+                    className="relative w-full h-full px-2 sm:px-4 py-2 sm:py-3 flex flex-col justify-between overflow-hidden"
                   >
-                    {/* Soft Ayah Highlight Layer UNDER the multiply-blended PNG so Uthmani ink stays razor sharp */}
-                    {isHighlightVisible && selectedVerseKey && pngOverlaySegments.length > 0 && (
+                    {riwayahLoadStatus === 'error' ? (
                       <div
-                        aria-hidden="true"
-                        data-testid="mushaf-ayah-highlight-layer"
-                        className="absolute inset-0 z-[5] pointer-events-none"
+                        data-testid="mushaf-riwayah-error"
+                        data-no-page-tap="true"
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center"
+                        style={{
+                          backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
+                          color: 'var(--mushaf-meta-text, #263628)'
+                        }}
                       >
-                        {pngOverlaySegments
-                          .filter((seg) => seg.verseKey === selectedVerseKey)
-                          .map((seg) => {
-                            const leftPct = Math.max(0, 100 - seg.rightPct - seg.widthPct);
+                        <p className="text-sm sm:text-base font-extrabold">
+                          تعذّر تحميل نص أو خط {activeMushafEditionMeta.name}
+                        </p>
+                        <p
+                          className="text-xs max-w-[260px] leading-relaxed"
+                          style={{ color: 'var(--mushaf-meta-muted, #655432)' }}
+                        >
+                          تحقّق من الاتصال بالإنترنت ثم أعد المحاولة.
+                        </p>
+                        {riwayahLoadError && (
+                          <p className="text-[11px] opacity-70 max-w-[260px] truncate" dir="ltr">
+                            {riwayahLoadError}
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          data-testid="mushaf-riwayah-retry-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setRiwayahRetryNonce((n) => n + 1);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1E5236] hover:bg-[#163F29] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer active:scale-95 shadow-sm"
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                          <span>إعادة المحاولة</span>
+                        </button>
+                      </div>
+                    ) : riwayahLoadStatus === 'loading' ||
+                      !riwayahBundle ||
+                      riwayahBundle.editionId !== mushafEditionId ||
+                      !currentRiwayahPage ? (
+                      <div
+                        data-testid="mushaf-riwayah-loading"
+                        className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-4 text-center"
+                        style={{
+                          backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
+                          color: 'var(--mushaf-meta-text, #263628)'
+                        }}
+                      >
+                        <Loader2 className="w-7 h-7 animate-spin text-[#1E5236]" />
+                        <p className="text-sm font-bold">
+                          جاري تحميل {activeMushafEditionMeta.name} وخط مجمع الملك فهد...
+                        </p>
+                      </div>
+                    ) : (
+                      <div
+                        ref={riwayatLinesRef}
+                        data-testid="mushaf-riwayah-lines"
+                        dir="rtl"
+                        data-quran-preserve="true"
+                        data-riwayah-font="true"
+                        className={`w-full h-full py-[3px] flex flex-col ${
+                          currentPage <= 2 ? 'justify-center gap-1.5 sm:gap-2.5' : 'justify-between'
+                        }`}
+                      >
+                        {currentRiwayahPage.lines.map((line, lineIdx) => {
+                          const riwayahFontCss = `'${riwayahBundle.fontFamily}', serif`;
+
+                          if (line.kind === 'surah') {
+                            const surahEntry =
+                              riwayahBundle.data.surahs.find(
+                                (s) => s.titlePage === currentPage && s.titleLine === lineIdx + 1
+                              ) ||
+                              riwayahBundle.data.surahs.find(
+                                (s) => s.title.trim() === line.text.trim()
+                              );
+                            const sNum = surahEntry?.surah ?? canonicalSurahForPage.number;
+                            const sName =
+                              SURAHS_LIST.find((s) => s.number === sNum)?.name ||
+                              canonicalSurahForPage.name;
                             return (
                               <div
-                                key={`hl-${seg.key}`}
-                                data-highlighted-verse={seg.verseKey}
-                                className="absolute rounded-[5px] transition-all duration-150"
-                                style={{
-                                  top: `${seg.topPct}%`,
-                                  height: `${seg.heightPct}%`,
-                                  left: `${leftPct}%`,
-                                  width: `${seg.widthPct}%`,
-                                  backgroundColor: 'rgba(5, 150, 105, 0.17)',
-                                  boxShadow: 'inset 0 -2px 0 rgba(197, 155, 39, 0.55)'
-                                }}
-                              />
+                                key={`rw-surah-${lineIdx}`}
+                                data-riwayah-line={lineIdx}
+                                data-riwayah-kind="surah"
+                                className="w-full shrink-0 py-[1px]"
+                              >
+                                <SurahFloralHeaderBand
+                                  surahNumber={sNum}
+                                  surahName={sName}
+                                  isDark={false}
+                                  compactLevel={riwayahCompactLevel}
+                                  verbatimTitle={line.text}
+                                  fontFamilyOverride={riwayahFontCss}
+                                  onOpenVirtue={() => openSurahScholarlyModal(sNum, 'virtue')}
+                                  onOpenReason={() => openSurahScholarlyModal(sNum, 'reason')}
+                                />
+                              </div>
                             );
-                          })}
-                      </div>
-                    )}
+                          }
 
-                    <img
-                      ref={mushafImgRef}
-                      data-testid="mushaf-page-image"
-                      data-mushaf-page-img={currentPage}
-                      src={currentPageImageUrl}
-                      alt={`صفحة ${currentPage} من ${activeMushafEdition.shortName} - سورة ${currentSurahName}`}
-                      draggable={false}
-                      decoding="async"
-                      onLoad={() => setPageImageStatus('loaded')}
-                      onError={() => setPageImageStatus('error')}
-                      className={`relative z-[10] w-full h-full object-contain block select-none pointer-events-none transition-opacity duration-150 ${
-                        pageImageStatus === 'loaded' ? 'opacity-100' : 'opacity-0'
-                      }`}
-                      style={{
-                        mixBlendMode: 'multiply'
-                      }}
-                    />
+                          if (line.kind === 'basmalah') {
+                            return (
+                              <div
+                                key={`rw-basmalah-${lineIdx}`}
+                                data-riwayah-line={lineIdx}
+                                data-riwayah-kind="basmalah"
+                                data-riwayah-text-line="true"
+                                dir="rtl"
+                                data-quran-preserve="true"
+                                className="w-full text-center whitespace-nowrap shrink-0 select-none"
+                                style={{
+                                  fontFamily: riwayahFontCss,
+                                  fontSize: 'var(--riwayah-basmalah-fs, 20px)',
+                                  lineHeight: 'var(--riwayah-lh, 1.45)',
+                                  color: 'var(--mushaf-ink, #16120C)'
+                                }}
+                              >
+                                {line.text}
+                              </div>
+                            );
+                          }
 
-                    {/* Transparent interactive Ayah tap overlay layer (aligned 1:1 with cropped/scaled PNG; preserves swipes) */}
-                    {pageImageStatus === 'loaded' && pngOverlaySegments.length > 0 && (
-                      <div
-                        data-testid="mushaf-ayah-tap-overlay"
-                        style={{ touchAction: 'pan-y' }}
-                        className="absolute inset-0 z-[15] pointer-events-auto"
-                      >
-                        {pngOverlaySegments.map((seg) => {
-                          const leftPct = Math.max(0, 100 - seg.rightPct - seg.widthPct);
+                          const isCenteredLine = line.align === 'center';
+                          const sortedSpans = [...line.ayahs].sort((a, b) => a[2] - b[2]);
+                          const nodes: React.ReactNode[] = [];
+                          let cursor = 0;
+
+                          sortedSpans.forEach(([sNum, aNum, start, end], sIdx) => {
+                            if (start > cursor) {
+                              nodes.push(line.text.slice(cursor, start));
+                            }
+                            const segText = line.text.slice(start, end);
+                            const verseKey = `${sNum}:${aNum}`;
+                            const isVerseSelected =
+                              isHighlightVisible && selectedVerseKey === verseKey;
+                            nodes.push(
+                              <span
+                                key={`${verseKey}-${sIdx}`}
+                                data-riwayah-verse-key={verseKey}
+                                className="cursor-pointer rounded-[4px] transition-colors duration-150"
+                                style={
+                                  isVerseSelected
+                                    ? {
+                                        backgroundColor: 'rgba(5, 150, 105, 0.17)',
+                                        boxShadow: 'inset 0 -2px 0 rgba(197, 155, 39, 0.55)'
+                                      }
+                                    : undefined
+                                }
+                              >
+                                {segText}
+                              </span>
+                            );
+                            cursor = end;
+                          });
+                          if (cursor < line.text.length) {
+                            nodes.push(line.text.slice(cursor));
+                          }
+
                           return (
                             <div
-                              key={seg.key}
-                              data-verse-key={seg.verseKey}
-                              aria-label={`سورة ${seg.ayah.surah.name} الآية ${toArabicDigits(seg.ayahNumberInSurah)}`}
-                              className="absolute cursor-pointer bg-transparent"
+                              key={`rw-text-${lineIdx}`}
+                              data-riwayah-line={lineIdx}
+                              data-riwayah-kind="text"
+                              data-riwayah-text-line="true"
+                              dir="rtl"
+                              data-quran-preserve="true"
+                              className={
+                                isCenteredLine
+                                  ? 'w-full text-center whitespace-nowrap shrink-0'
+                                  : 'w-full shrink-0'
+                              }
                               style={{
-                                top: `${seg.topPct}%`,
-                                height: `${seg.heightPct}%`,
-                                left: `${leftPct}%`,
-                                width: `${seg.widthPct}%`
+                                fontFamily: riwayahFontCss,
+                                fontSize: 'var(--riwayah-fs, 22px)',
+                                lineHeight: 'var(--riwayah-lh, 1.45)',
+                                color: 'var(--mushaf-ink, #16120C)',
+                                fontFeatureSettings: '"kern" 1, "liga" 1, "clig" 1, "calt" 1',
+                                ...(isCenteredLine
+                                  ? {}
+                                  : {
+                                      textAlign: 'justify',
+                                      textAlignLast: 'justify',
+                                      textJustify: 'inter-word'
+                                    })
                               }}
-                            />
+                            >
+                              {nodes}
+                            </div>
                           );
                         })}
                       </div>
                     )}
                   </div>
-                </div>
-
-                {pageImageStatus === 'loading' && (
-                  <div
-                    data-testid="mushaf-img-loading"
-                    className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-4 text-center"
-                    style={{
-                      backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
-                      color: 'var(--mushaf-meta-text, #263628)'
-                    }}
-                  >
-                    <Loader2 className="w-7 h-7 animate-spin text-[#1E5236]" />
-                    <p className="text-sm font-bold">
-                      جاري تحميل الصفحة {toWesternPageNumber(currentPage)}...
-                    </p>
-                  </div>
-                )}
-
-                {pageImageStatus === 'error' && (
-                  <div
-                    data-testid="mushaf-img-error"
-                    data-no-page-tap="true"
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center"
-                    style={{
-                      backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
-                      color: 'var(--mushaf-meta-text, #263628)'
-                    }}
-                  >
-                    <p className="text-sm sm:text-base font-extrabold">
-                      تعذّر تحميل صورة الصفحة {toWesternPageNumber(currentPage)}
-                    </p>
-                    <p
-                      className="text-xs max-w-[240px] leading-relaxed"
-                      style={{ color: 'var(--mushaf-meta-muted, #655432)' }}
+                ) : (
+                  <>
+                    {/* Display-only Overflow-Hidden Crop Viewport + Proportionally Scaled Original Canvas */}
+                    <div
+                      data-testid="mushaf-crop-viewport"
+                      style={{ touchAction: 'pan-y' }}
+                      className="relative w-full h-full overflow-hidden"
                     >
-                      تحقّق من الاتصال بالإنترنت ثم أعد المحاولة.
-                    </p>
-                    <button
-                      type="button"
-                      data-testid="mushaf-img-retry-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPageImageStatus('loading');
-                        setPageImageRetry((prev) => ({
-                          page: currentPage,
-                          count: prev.page === currentPage ? prev.count + 1 : 1
-                        }));
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1E5236] hover:bg-[#163F29] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer active:scale-95 shadow-sm"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      <span>إعادة المحاولة</span>
-                    </button>
-                  </div>
+                      <div
+                        data-testid="mushaf-crop-canvas"
+                        style={{
+                          position: 'absolute',
+                          width: `${(10000 / pageCrop.keptWidthPct).toFixed(4)}%`,
+                          height: `${(10000 / pageCrop.keptHeightPct).toFixed(4)}%`,
+                          left: `${((-pageCrop.leftPct / pageCrop.keptWidthPct) * 100).toFixed(4)}%`,
+                          top: `${((-pageCrop.topPct / pageCrop.keptHeightPct) * 100).toFixed(4)}%`,
+                          touchAction: 'pan-y'
+                        }}
+                      >
+                        {/* Soft Ayah Highlight Layer UNDER the multiply-blended PNG so Uthmani ink stays razor sharp */}
+                        {isHighlightVisible && selectedVerseKey && pngOverlaySegments.length > 0 && (
+                          <div
+                            aria-hidden="true"
+                            data-testid="mushaf-ayah-highlight-layer"
+                            className="absolute inset-0 z-[5] pointer-events-none"
+                          >
+                            {pngOverlaySegments
+                              .filter((seg) => seg.verseKey === selectedVerseKey)
+                              .map((seg) => {
+                                const leftPct = Math.max(0, 100 - seg.rightPct - seg.widthPct);
+                                return (
+                                  <div
+                                    key={`hl-${seg.key}`}
+                                    data-highlighted-verse={seg.verseKey}
+                                    className="absolute rounded-[5px] transition-all duration-150"
+                                    style={{
+                                      top: `${seg.topPct}%`,
+                                      height: `${seg.heightPct}%`,
+                                      left: `${leftPct}%`,
+                                      width: `${seg.widthPct}%`,
+                                      backgroundColor: 'rgba(5, 150, 105, 0.17)',
+                                      boxShadow: 'inset 0 -2px 0 rgba(197, 155, 39, 0.55)'
+                                    }}
+                                  />
+                                );
+                              })}
+                          </div>
+                        )}
+
+                        <img
+                          ref={mushafImgRef}
+                          data-testid="mushaf-page-image"
+                          data-mushaf-page-img={currentPage}
+                          src={currentPageImageUrl}
+                          alt={`صفحة ${currentPage} من ${activeMushafEdition.shortName} - سورة ${currentSurahName}`}
+                          draggable={false}
+                          decoding="async"
+                          onLoad={() => setPageImageStatus('loaded')}
+                          onError={() => setPageImageStatus('error')}
+                          className={`relative z-[10] w-full h-full object-contain block select-none pointer-events-none transition-opacity duration-150 ${
+                            pageImageStatus === 'loaded' ? 'opacity-100' : 'opacity-0'
+                          }`}
+                          style={{
+                            mixBlendMode: 'multiply'
+                          }}
+                        />
+
+                        {/* Transparent interactive Ayah tap overlay layer (aligned 1:1 with cropped/scaled PNG; preserves swipes) */}
+                        {pageImageStatus === 'loaded' && pngOverlaySegments.length > 0 && (
+                          <div
+                            data-testid="mushaf-ayah-tap-overlay"
+                            style={{ touchAction: 'pan-y' }}
+                            className="absolute inset-0 z-[15] pointer-events-auto"
+                          >
+                            {pngOverlaySegments.map((seg) => {
+                              const leftPct = Math.max(0, 100 - seg.rightPct - seg.widthPct);
+                              return (
+                                <div
+                                  key={seg.key}
+                                  data-verse-key={seg.verseKey}
+                                  aria-label={`سورة ${seg.ayah.surah.name} الآية ${toArabicDigits(seg.ayahNumberInSurah)}`}
+                                  className="absolute cursor-pointer bg-transparent"
+                                  style={{
+                                    top: `${seg.topPct}%`,
+                                    height: `${seg.heightPct}%`,
+                                    left: `${leftPct}%`,
+                                    width: `${seg.widthPct}%`
+                                  }}
+                                />
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {pageImageStatus === 'loading' && (
+                      <div
+                        data-testid="mushaf-img-loading"
+                        className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-4 text-center"
+                        style={{
+                          backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
+                          color: 'var(--mushaf-meta-text, #263628)'
+                        }}
+                      >
+                        <Loader2 className="w-7 h-7 animate-spin text-[#1E5236]" />
+                        <p className="text-sm font-bold">
+                          جاري تحميل الصفحة {toWesternPageNumber(currentPage)}...
+                        </p>
+                      </div>
+                    )}
+
+                    {pageImageStatus === 'error' && (
+                      <div
+                        data-testid="mushaf-img-error"
+                        data-no-page-tap="true"
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center"
+                        style={{
+                          backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
+                          color: 'var(--mushaf-meta-text, #263628)'
+                        }}
+                      >
+                        <p className="text-sm sm:text-base font-extrabold">
+                          تعذّر تحميل صورة الصفحة {toWesternPageNumber(currentPage)}
+                        </p>
+                        <p
+                          className="text-xs max-w-[240px] leading-relaxed"
+                          style={{ color: 'var(--mushaf-meta-muted, #655432)' }}
+                        >
+                          تحقّق من الاتصال بالإنترنت ثم أعد المحاولة.
+                        </p>
+                        <button
+                          type="button"
+                          data-testid="mushaf-img-retry-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPageImageStatus('loading');
+                            setPageImageRetry((prev) => ({
+                              page: currentPage,
+                              count: prev.page === currentPage ? prev.count + 1 : 1
+                            }));
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1E5236] hover:bg-[#163F29] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer active:scale-95 shadow-sm"
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                          <span>إعادة المحاولة</span>
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -3992,7 +4671,9 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 data-no-dom-translate="true"
                 data-no-page-tap="true"
                 style={{
-                  width: `min(100cqw, calc((100cqh - 36px) * ${croppedAspectWidth} / ${croppedAspectHeight}))`
+                  width: isRiwayahEdition
+                    ? 'min(100cqw, max(360px, calc((100cqh - 36px) * 0.67)), 760px)'
+                    : `min(100cqw, calc((100cqh - 36px) * ${croppedAspectWidth} / ${croppedAspectHeight}))`
                 }}
                 className={`shrink-0 px-1.5 sm:px-2 grid grid-cols-[1fr_auto_1fr] items-center transition-all duration-200 ease-out overflow-hidden ${
                   isControlsVisible
@@ -4097,8 +4778,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
             <button
               type="button"
               data-testid="tarteel-mic-btn"
+              aria-disabled={!activeMushafEdition.supportsAudioAndTarteel}
               onClick={(e) => {
                 e.stopPropagation();
+                if (!activeMushafEdition.supportsAudioAndTarteel) {
+                  showToast('التلاوة الصوتية غير متاحة لهذه الرواية بعد');
+                  return;
+                }
                 if (!isTarteelMode) {
                   setIsAyahSheetOpen(false);
                   setSelectedAyah(null);
@@ -4106,19 +4792,23 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 setIsTarteelMode((prev) => !prev);
               }}
               title={
-                isTarteelMode
+                !activeMushafEdition.supportsAudioAndTarteel
+                  ? 'التلاوة الصوتية غير متاحة لهذه الرواية بعد'
+                  : isTarteelMode
                   ? 'إيقاف تدريب الترتيل والعودة للصفحة'
                   : 'تدريب على الترتيل (تسميع صوتي مجاني)'
               }
               aria-label={isTarteelMode ? 'إيقاف تدريب الترتيل' : 'بدء تدريب على الترتيل'}
               aria-pressed={isTarteelMode}
               className={`relative w-[38px] h-[38px] sm:w-[40px] sm:h-[40px] rounded-full border-[1.25px] flex items-center justify-center transition-all cursor-pointer select-none active:scale-95 shrink-0 ${
-                isTarteelMode
+                !activeMushafEdition.supportsAudioAndTarteel
+                  ? 'opacity-50'
+                  : isTarteelMode
                   ? 'bg-emerald-600 border-emerald-400 text-white shadow-md ring-2 ring-emerald-500/25'
                   : ''
               }`}
               style={
-                isTarteelMode
+                isTarteelMode && activeMushafEdition.supportsAudioAndTarteel
                   ? undefined
                   : {
                       backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
@@ -4316,9 +5006,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 <p
                   dir="rtl"
                   data-quran-preserve="true"
+                  data-riwayah-font={isRiwayahEdition ? 'true' : undefined}
                   data-testid="ayah-sheet-verbatim-text"
                   className="font-mushaf-uthmani text-[20px] sm:text-[22px] leading-[1.95] text-center select-text"
-                  style={{ fontFamily: MUSHAF_KFGQPC_FONT_STACK }}
+                  style={{
+                    fontFamily:
+                      isRiwayahEdition && activeMushafEdition.fontFamily
+                        ? `'${activeMushafEdition.fontFamily}', ${MUSHAF_KFGQPC_FONT_STACK}`
+                        : MUSHAF_KFGQPC_FONT_STACK
+                  }}
                 >
                   {selectedAyah.text}{' '}
                   <UthmaniAyahMedallion
@@ -4353,14 +5049,21 @@ export const MushafView: React.FC<MushafViewProps> = ({
                     }`}
                   >
                     <Share2 className="w-3.5 h-3.5 text-[#C59B27] shrink-0" />
-                    <span>مشاركة</span>
+                    <span>
+                      {activeMushafEdition.supportsAudioAndTarteel ? 'مشاركة' : 'مشاركة نصية'}
+                    </span>
                   </button>
 
                   <button
                     type="button"
                     data-testid="ayah-sheet-play-btn"
+                    aria-disabled={!activeMushafEdition.supportsAudioAndTarteel}
                     onClick={() => handlePlayAyahAudio(selectedAyah)}
-                    className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-extrabold cursor-pointer transition-colors shadow-xs"
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-extrabold cursor-pointer transition-colors shadow-xs ${
+                      activeMushafEdition.supportsAudioAndTarteel
+                        ? 'bg-[#059669] hover:bg-[#047857] text-white'
+                        : 'bg-stone-300/80 text-stone-600 dark:bg-white/10 dark:text-neutral-400'
+                    }`}
                   >
                     {isPlayingAyahAudio && playingAyahNumber === selectedAyah.number ? (
                       <Pause className="w-3.5 h-3.5 shrink-0" />
@@ -4473,14 +5176,32 @@ export const MushafView: React.FC<MushafViewProps> = ({
                   isDark ? 'bg-[#22201c] divide-white/10' : 'bg-white divide-[#f0efea]'
                 }`}
               >
+                {!activeMushafEdition.supportsAudioAndTarteel && (
+                  <div
+                    data-testid="riwayah-audio-unavailable-banner"
+                    className={`px-4 py-2.5 text-xs font-bold text-center ${
+                      isDark
+                        ? 'bg-amber-500/15 text-amber-200'
+                        : 'bg-amber-50 text-amber-900'
+                    }`}
+                  >
+                    التلاوة الصوتية غير متاحة لهذه الرواية بعد
+                  </div>
+                )}
+
                 {/* 3. تلاوة */}
                 <div
                   className={`w-full px-4 py-3.5 flex items-center justify-between gap-3 transition-colors ${
-                    isDark ? 'hover:bg-white/5' : 'hover:bg-[#faf9f5]'
+                    !activeMushafEdition.supportsAudioAndTarteel
+                      ? 'opacity-55'
+                      : isDark
+                      ? 'hover:bg-white/5'
+                      : 'hover:bg-[#faf9f5]'
                   }`}
                 >
                   <button
                     type="button"
+                    aria-disabled={!activeMushafEdition.supportsAudioAndTarteel}
                     onClick={() => handlePlayAyahAudio(selectedAyah)}
                     className="flex-1 flex items-center gap-3.5 text-right cursor-pointer"
                   >
@@ -4504,14 +5225,23 @@ export const MushafView: React.FC<MushafViewProps> = ({
                           isDark ? 'text-neutral-400' : 'text-[#7a7d78]'
                         }`}
                       >
-                        {selectedReciter.name}
+                        {activeMushafEdition.supportsAudioAndTarteel
+                          ? selectedReciter.name
+                          : 'التلاوة الصوتية غير متاحة لهذه الرواية بعد'}
                       </span>
                     </div>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setIsAudioRecitersOpen(true)}
+                    aria-disabled={!activeMushafEdition.supportsAudioAndTarteel}
+                    onClick={() => {
+                      if (!activeMushafEdition.supportsAudioAndTarteel) {
+                        showToast('التلاوة الصوتية غير متاحة لهذه الرواية بعد');
+                        return;
+                      }
+                      setIsAudioRecitersOpen(true);
+                    }}
                     className={`px-3 py-1.5 rounded-lg text-[#1b8a4e] text-[13px] font-semibold shrink-0 cursor-pointer ${
                       isDark
                         ? 'bg-white/10 hover:bg-white/15'
@@ -4525,7 +5255,12 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 {/* 4. تشغيل إلى... */}
                 <button
                   type="button"
+                  aria-disabled={!activeMushafEdition.supportsAudioAndTarteel}
                   onClick={() => {
+                    if (!activeMushafEdition.supportsAudioAndTarteel) {
+                      showToast('التلاوة الصوتية غير متاحة لهذه الرواية بعد');
+                      return;
+                    }
                     const lastOnPage =
                       currentSurahAyahsOnPage[currentSurahAyahsOnPage.length - 1]
                         ?.numberInSurah || selectedAyah.numberInSurah;
@@ -4533,7 +5268,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
                     setIsPlayUntilOpen(true);
                   }}
                   className={`w-full px-4 py-3.5 flex items-center gap-3.5 text-right transition-colors cursor-pointer ${
-                    isDark ? 'hover:bg-white/5' : 'hover:bg-[#faf9f5]'
+                    !activeMushafEdition.supportsAudioAndTarteel
+                      ? 'opacity-55'
+                      : isDark
+                      ? 'hover:bg-white/5'
+                      : 'hover:bg-[#faf9f5]'
                   }`}
                 >
                   <SkipBack className="w-5 h-5 text-[#1b8a4e] shrink-0" />
@@ -4676,6 +5415,118 @@ export const MushafView: React.FC<MushafViewProps> = ({
       )}
 
       {/* Unified Verse Share Modal is mounted below via AyahImageCardModal */}
+
+      {/* Clean Text Share Modal for the 6 non-Hafs Riwayat (with official app logo, stamp & audio-unavailable notice) */}
+      {isRiwayahTextShareOpen && selectedAyah && (
+        <div
+          data-testid="riwayah-text-share-modal"
+          onClick={() => setIsRiwayahTextShareOpen(false)}
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/70"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            dir="rtl"
+            className={`w-full max-w-md rounded-3xl border p-5 shadow-2xl space-y-4 ${
+              isDark
+                ? 'bg-[#181613] border-amber-500/30 text-[#f2ede2]'
+                : 'bg-[#fffdf9] border-[#d8d1c0] text-stone-900'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-black/10 dark:border-white/10">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={OFFICIAL_APP_LOGO_URL}
+                  alt="تطبيق ترجمان القرآن"
+                  className="w-9 h-9 rounded-lg object-contain border border-[#d8d1c0] shrink-0"
+                />
+                <div className="min-w-0">
+                  <h3 className="font-extrabold text-sm sm:text-base truncate">
+                    مشاركة الآية نصياً
+                  </h3>
+                  <p className="text-[11.5px] opacity-75 truncate">
+                    سورة {selectedAyah.surah.name} · الآية{' '}
+                    {toArabicDigits(selectedAyah.numberInSurah)} ·{' '}
+                    {activeMushafEditionMeta.shortName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="riwayah-text-share-close-btn"
+                onClick={() => setIsRiwayahTextShareOpen(false)}
+                className="p-1.5 rounded-full text-stone-400 hover:text-amber-500 cursor-pointer"
+                aria-label="إغلاق"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div
+              className={`rounded-2xl border p-4 space-y-2 ${
+                isDark ? 'bg-[#221f1a] border-white/10' : 'bg-[#f8f5ec] border-[#dfd3b6]'
+              }`}
+            >
+              <p
+                dir="rtl"
+                data-quran-preserve="true"
+                data-riwayah-font={isRiwayahEdition ? 'true' : undefined}
+                data-testid="riwayah-text-share-preview"
+                className="text-xl sm:text-2xl leading-[1.95] text-center select-text"
+                style={{
+                  fontFamily:
+                    isRiwayahEdition && activeMushafEdition.fontFamily
+                      ? `'${activeMushafEdition.fontFamily}', ${MUSHAF_KFGQPC_FONT_STACK}`
+                      : MUSHAF_KFGQPC_FONT_STACK
+                }}
+              >
+                ﴿{stripTrailingAyahEndMark(selectedAyah.text)}﴾
+              </p>
+              <p className="text-xs font-bold text-center text-[#059669]">
+                [سورة {selectedAyah.surah.name}: الآية {toArabicDigits(selectedAyah.numberInSurah)} — برواية{' '}
+                {getLocalizedMushafEditionMeta(activeMushafEdition, 'ar').shortName}]
+              </p>
+              <p className="text-[11px] text-center opacity-70">بواسطة تطبيق ترجمان القرآن</p>
+            </div>
+
+            <div
+              data-testid="riwayah-video-audio-unavailable-notice"
+              className={`rounded-xl border px-3 py-2 text-xs font-bold text-center ${
+                isDark
+                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-200'
+                  : 'bg-amber-50 border-amber-300 text-amber-900'
+              }`}
+            >
+              التلاوة الصوتية غير متاحة لهذه الرواية بعد
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                data-testid="riwayah-text-share-copy-btn"
+                onClick={() => handleCopyAyah(selectedAyah, true)}
+                className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 cursor-pointer ${
+                  isDark
+                    ? 'bg-white/5 hover:bg-white/10 border-white/10 text-[#f2ede2]'
+                    : 'bg-[#f3f2ed] hover:bg-[#e5e2d9] border-[#d8d1c0] text-[#0F2E26]'
+                }`}
+              >
+                <Copy className="w-4 h-4 text-[#059669]" />
+                <span>نسخ الآية</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="riwayah-text-share-send-btn"
+                onClick={() => void handleTextShareSelectedAyah(selectedAyah)}
+                className="py-2.5 px-3 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>مشاركة نصية</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* =====================================================================
           COLORED BOOKMARKS MANAGER (نظام الفواصل الملونة الثلاثة المستقلة + فاصل آخر)
@@ -5565,6 +6416,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
         currentAyahNumber={selectedAyah?.numberInSurah}
         selectedReciter={selectedReciter}
         onSelectReciter={(r) => {
+          if (!activeMushafEditionRef.current.supportsAudioAndTarteel) {
+            showToast('التلاوة الصوتية غير متاحة لهذه الرواية بعد');
+            return;
+          }
           if (!isSurahAvailableForReciter(r, currentSurahNumber)) {
             showToast(`سورة ${currentSurahName} غير مسجلة بصوت القارئ ${r.name}`);
             return;
@@ -5609,6 +6464,12 @@ export const MushafView: React.FC<MushafViewProps> = ({
         }}
         isPlaying={isPlayingAyahAudio}
         onTogglePlay={() => {
+          if (!activeMushafEditionRef.current.supportsAudioAndTarteel) {
+            unifiedAudioEngine.stopSection('mushaf-ayah');
+            setIsPlayingAyahAudio(false);
+            showToast('التلاوة الصوتية غير متاحة لهذه الرواية بعد');
+            return;
+          }
           if (isPlayingAyahAudio) {
             unifiedAudioEngine.stopSection('mushaf-ayah');
             setIsPlayingAyahAudio(false);
@@ -5640,7 +6501,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       />
 
       {/* Unified Verse Share Modal (صورة | نص | مسموعة مع ٥ ألوان ومعاينة فورية) */}
-      {selectedAyah && (
+      {selectedAyah && activeMushafEdition.supportsAudioAndTarteel && (
         <AyahImageCardModal
           isOpen={isImageCardModalOpen}
           onClose={() => setIsImageCardModalOpen(false)}
@@ -5656,6 +6517,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
           pageNumber={currentPage}
           initialReciterFolder={selectedReciter.everyAyahFolder}
           selectedReciter={selectedReciter}
+          riwayahLabel={isRiwayahEdition ? activeMushafEditionMeta.shortName : undefined}
+          onTextShare={() => void handleTextShareSelectedAyah(selectedAyah)}
           onToast={showToast}
         />
       )}
@@ -5722,6 +6585,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
               renderItem={(s) => {
                 const targetPage = isShamarliEdition
                   ? getShamarliSurahStartPage(s.number)
+                  : isRiwayahEdition && riwayahBundle && riwayahBundle.editionId === mushafEditionId
+                  ? getRiwayahSurahStartPage(riwayahBundle.data, s.number)
                   : s.pageStart;
                 return (
                   <div className="pb-1.5 h-full">
@@ -6196,14 +7061,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
           <div
             onClick={(e) => e.stopPropagation()}
             dir="rtl"
-            className={`w-full max-w-sm rounded-3xl border p-5 shadow-2xl space-y-4 ${
+            className={`w-full max-w-md rounded-3xl border p-5 shadow-2xl space-y-4 max-h-[88dvh] flex flex-col ${
               isDark
                 ? 'bg-[#181613] border-amber-500/30 text-[#f2ede2]'
                 : 'bg-[#fffdf9] border-amber-400/60 text-stone-900'
             }`}
           >
             <div
-              className={`flex items-center justify-between pb-2.5 border-b ${
+              className={`flex items-center justify-between pb-2.5 border-b shrink-0 ${
                 isDark ? 'border-white/10' : 'border-stone-200'
               }`}
             >
@@ -6223,122 +7088,129 @@ export const MushafView: React.FC<MushafViewProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
-              {MUSHAF_THEMES.map((item) => {
-                const isSelected = mushafThemeId === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-mushaf-theme-choice={item.id}
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      handleSelectMushafTheme(item.id);
-                      setIsMushafThemeModalOpen(false);
-                    }}
-                    className="flex flex-col items-center gap-2 p-2.5 rounded-2xl border-2 transition-transform active:scale-95 cursor-pointer text-center"
-                    style={{
-                      backgroundColor: item.bg,
-                      borderColor: isSelected ? item.frameCorner : item.frameInner,
-                      color: item.ink,
-                      boxShadow: isSelected ? `0 0 0 2px ${item.frameOuter}` : undefined
-                    }}
-                  >
-                    <div
-                      className="w-full h-10 rounded-xl border p-1 flex flex-col justify-between"
+            <div className="flex-1 overflow-y-auto space-y-4 pr-0.5">
+              <div className="grid grid-cols-3 gap-2.5">
+                {MUSHAF_THEMES.map((item) => {
+                  const isSelected = mushafThemeId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-mushaf-theme-choice={item.id}
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        handleSelectMushafTheme(item.id);
+                        setIsMushafThemeModalOpen(false);
+                      }}
+                      className="flex flex-col items-center gap-2 p-2.5 rounded-2xl border-2 transition-transform active:scale-95 cursor-pointer text-center"
                       style={{
                         backgroundColor: item.bg,
-                        borderColor: item.frameOuter
+                        borderColor: isSelected ? item.frameCorner : item.frameInner,
+                        color: item.ink,
+                        boxShadow: isSelected ? `0 0 0 2px ${item.frameOuter}` : undefined
                       }}
                     >
                       <div
-                        className="w-full h-3 rounded-md border flex items-center justify-center text-[8px] font-bold"
+                        className="w-full h-10 rounded-xl border p-1 flex flex-col justify-between"
                         style={{
-                          backgroundColor: item.surahBg,
-                          borderColor: item.surahBorder,
-                          color: item.surahText
+                          backgroundColor: item.bg,
+                          borderColor: item.frameOuter
                         }}
                       >
-                        سُورَةُ الفاتحة
+                        <div
+                          className="w-full h-3 rounded-md border flex items-center justify-center text-[8px] font-bold"
+                          style={{
+                            backgroundColor: item.surahBg,
+                            borderColor: item.surahBorder,
+                            color: item.surahText
+                          }}
+                        >
+                          سُورَةُ الفاتحة
+                        </div>
+                        <div className="space-y-0.5 px-1">
+                          <div className="h-[2px] rounded-full w-full opacity-55" style={{ backgroundColor: item.ink }} />
+                          <div className="h-[2px] rounded-full w-4/5 mx-auto opacity-40" style={{ backgroundColor: item.ink }} />
+                        </div>
                       </div>
-                      <div className="space-y-0.5 px-1">
-                        <div className="h-[2px] rounded-full w-full opacity-55" style={{ backgroundColor: item.ink }} />
-                        <div className="h-[2px] rounded-full w-4/5 mx-auto opacity-40" style={{ backgroundColor: item.ink }} />
-                      </div>
-                    </div>
-                    <span className="text-xs font-extrabold leading-tight">{item.name}</span>
-                    <span
-                      dir="ltr"
-                      className="text-[10px] font-mono opacity-75"
-                      style={{ color: item.metaMuted }}
-                    >
-                      {item.bg}
-                    </span>
-                    {isSelected && (
+                      <span className="text-xs font-extrabold leading-tight">{item.name}</span>
                       <span
-                        className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full"
-                        style={{
-                          backgroundColor: item.surahBg,
-                          color: item.metaText
-                        }}
+                        dir="ltr"
+                        className="text-[10px] font-mono opacity-75"
+                        style={{ color: item.metaMuted }}
                       >
-                        <Check className="w-3 h-3" />
-                        مُفعل
+                        {item.bg}
                       </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Extensible Mushaf Edition Selector ("نوع المصحف") inside Themes modal only */}
-            <div
-              className={`pt-3.5 border-t space-y-2.5 ${
-                isDark ? 'border-white/10' : 'border-stone-200'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[13.5px] font-extrabold">نوع المصحف</span>
-                <span className="text-[11px] opacity-70">{activeMushafEdition.shortName}</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="نوع المصحف">
-                {MUSHAF_EDITIONS.map((ed) => {
-                  const isSelected = mushafEditionId === ed.id;
-                  return (
-                    <button
-                      key={ed.id}
-                      type="button"
-                      data-testid={`mushaf-edition-choice-${ed.id}`}
-                      aria-pressed={isSelected}
-                      onClick={() => {
-                        if (ed.id !== mushafEditionId) {
-                          handleSelectMushafEdition(ed.id);
-                        }
-                        setIsMushafThemeModalOpen(false);
-                      }}
-                      className={`p-2.5 rounded-2xl border-2 text-right transition-all active:scale-95 cursor-pointer flex flex-col justify-between gap-1.5 ${
-                        isSelected
-                          ? isDark
-                            ? 'bg-emerald-950/60 border-emerald-500 text-emerald-100'
-                            : 'bg-[#eef6ec] border-[#1E5236] text-[#173a25]'
-                          : isDark
-                          ? 'bg-[#211e19] border-white/10 hover:bg-[#2a2620] text-neutral-200'
-                          : 'bg-[#faf7ef] border-[#ded5be] hover:bg-[#f2ecdc] text-stone-800'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[12.5px] font-extrabold leading-snug">
-                          {ed.name}
+                      {isSelected && (
+                        <span
+                          className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full"
+                          style={{
+                            backgroundColor: item.surahBg,
+                            color: item.metaText
+                          }}
+                        >
+                          <Check className="w-3 h-3" />
+                          مُفعل
                         </span>
-                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-[#1E5236] dark:text-emerald-400" />}
-                      </div>
-                      <span className="text-[10.5px] opacity-75 leading-snug">
-                        {ed.description}
-                      </span>
+                      )}
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Extensible Mushaf Edition Selector ("نوع المصحف") inside Themes modal only — Madinah, Shamarli + 7 King Fahd Riwayat */}
+              <div
+                className={`pt-3.5 border-t space-y-2.5 ${
+                  isDark ? 'border-white/10' : 'border-stone-200'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13.5px] font-extrabold">نوع المصحف</span>
+                  <span className="text-[11px] opacity-70 truncate max-w-[180px]">
+                    {activeMushafEditionMeta.shortName}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="نوع المصحف">
+                  {MUSHAF_EDITIONS.map((ed) => {
+                    const isSelected = mushafEditionId === ed.id;
+                    const localized = getLocalizedMushafEditionMeta(ed, uiLanguage);
+                    return (
+                      <button
+                        key={ed.id}
+                        type="button"
+                        data-testid={`mushaf-edition-choice-${ed.id}`}
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          if (ed.id !== mushafEditionId) {
+                            handleSelectMushafEdition(ed.id);
+                          }
+                          setIsMushafThemeModalOpen(false);
+                        }}
+                        className={`p-2.5 rounded-2xl border-2 text-right transition-all active:scale-95 cursor-pointer flex flex-col justify-between gap-1 ${
+                          isSelected
+                            ? isDark
+                              ? 'bg-emerald-950/60 border-emerald-500 text-emerald-100'
+                              : 'bg-[#eef6ec] border-[#1E5236] text-[#173a25]'
+                            : isDark
+                            ? 'bg-[#211e19] border-white/10 hover:bg-[#2a2620] text-neutral-200'
+                            : 'bg-[#faf7ef] border-[#ded5be] hover:bg-[#f2ecdc] text-stone-800'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-1">
+                          <span className="text-[12px] font-extrabold leading-snug">
+                            {localized.name}
+                          </span>
+                          {isSelected && (
+                            <Check className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#1E5236] dark:text-emerald-400" />
+                          )}
+                        </div>
+                        <span className="text-[10px] opacity-75 leading-snug">
+                          {localized.description}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
@@ -6496,6 +7368,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
                 type="button"
                 data-testid="index-nav-reciters-btn"
                 onClick={() => {
+                  if (!activeMushafEditionRef.current.supportsAudioAndTarteel) {
+                    showToast('التلاوة الصوتية غير متاحة لهذه الرواية بعد');
+                    return;
+                  }
                   setIsIndexNavModalOpen(false);
                   setIsAudioRecitersOpen(true);
                 }}

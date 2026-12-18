@@ -57,6 +57,8 @@ interface AyahImageCardModalProps {
   pageNumber: number;
   initialReciterFolder?: string;
   selectedReciter?: Reciter;
+  riwayahLabel?: string;
+  onTextShare?: () => void;
   onToast?: (message: string) => void;
 }
 
@@ -96,6 +98,8 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   ayahsList,
   initialReciterFolder,
   selectedReciter,
+  riwayahLabel,
+  onTextShare,
   onToast
 }) => {
   const themeCatalog = useMemo(() => getApprovedVideoThemeOptions(), [isOpen]);
@@ -519,19 +523,34 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
               <p className="text-[11.5px] text-[var(--text-secondary,#545149)] truncate">
                 سورة {surahName} · الآية {toArabicDigitsStr(ayahNumber)} · الصفحة{' '}
                 {toArabicDigitsStr(exactPageNumber)} · {effectiveReciter.name}
+                {riwayahLabel ? ` · ${riwayahLabel}` : ''}
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="إغلاق نافذة المشاركة"
-            data-testid="share-video-close-btn"
-            className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full text-[var(--text-secondary,#545149)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onTextShare && (
+              <button
+                type="button"
+                data-testid="share-modal-text-share-btn"
+                onClick={onTextShare}
+                className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[var(--border-color,#d8d1c0)] bg-[var(--bg-card,#fffdf8)] hover:opacity-90 text-xs font-extrabold flex items-center gap-1 cursor-pointer"
+                title="مشاركة نصية للآية"
+              >
+                <Share2 className="w-3.5 h-3.5 text-[#059669]" />
+                <span>مشاركة نصية</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="إغلاق نافذة المشاركة"
+              data-testid="share-video-close-btn"
+              className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full text-[var(--text-secondary,#545149)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Content Body */}

@@ -504,10 +504,16 @@ html[dir="ltr"] body {
   font-family: 'Noto Sans', 'Cairo', system-ui, -apple-system, sans-serif;
 }
 
-.font-quran,
-.font-mushaf-uthmani,
-[data-quran-preserve="true"] {
+.font-quran:not([data-riwayah-font="true"]),
+.font-mushaf-uthmani:not([data-riwayah-font="true"]),
+[data-quran-preserve="true"]:not([data-riwayah-font="true"]):not([data-riwayah-font="true"] *) {
   font-family: 'KFGQPC HAFS Uthmanic Script', 'KFGQPC Uthmanic Script HAFS', 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', serif !important;
+  direction: rtl !important;
+  unicode-bidi: isolate;
+}
+
+[data-riwayah-font="true"],
+[data-riwayah-font="true"] [data-quran-preserve="true"] {
   direction: rtl !important;
   unicode-bidi: isolate;
 }
