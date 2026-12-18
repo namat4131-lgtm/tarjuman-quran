@@ -8,11 +8,18 @@ export interface CityLocation {
   continentEn: string;
   governorate: string; // المحافظة أو المنطقة الإدارية
   governorateEn: string;
+  admin2?: string; // القضاء أو المنطقة الإدارية الثانوية
+  admin2En?: string;
+  countryCode?: string; // ISO-3166 alpha-2 (e.g. IQ, SA, EG, JO, GB, CA)
+  tzIana?: string; // IANA timezone (e.g. Asia/Baghdad, Europe/London)
   lat: number;
   lng: number;
   timezone: number; // UTC offset in hours
-  defaultMethod?: 'IraqSunni' | 'UmmAlQura' | 'Egypt' | 'MWL' | 'Karachi' | 'ISNA' | 'Kuwait' | 'Turkey';
+  defaultMethod?: 'IraqSunni' | 'Jordan' | 'UmmAlQura' | 'Egypt' | 'MWL' | 'Karachi' | 'ISNA' | 'Kuwait' | 'Turkey';
   selectionMethod?: 'gps' | 'manual';
+  nearestCityName?: string;
+  nearestCityNameEn?: string;
+  nearestDistanceKm?: number;
 }
 
 export interface RegionGroup {
@@ -1452,16 +1459,29 @@ export function normalizeToMainCity(city: CityLocation): CityLocation {
   const cleanedName = cleanMainCityName(city.name);
   const cleanedNameEn = cleanMainCityName(city.nameEn);
 
-  // If it's a GPS-detected location, keep exact coordinates for astronomical accuracy
-  // while displaying ONLY the clean main city name
+  // Preserve GeoNames city selections verbatim (including admin2, countryCode, and IANA tz)
+  if (city.id.startsWith('gn-')) {
+    return { ...city };
+  }
+
+  // If it's a GPS-detected location, keep exact coordinates, IANA timezone, countryCode,
+  // and nearest-city metadata for astronomical accuracy & honest UI labeling.
   if (city.id.startsWith('gps-')) {
+    if (city.tzIana && city.countryCode && city.nearestCityName) {
+      return {
+        ...city,
+        selectionMethod: 'gps'
+      };
+    }
     const nearestMain = findNearestMainCity(city.lat, city.lng);
     return {
       ...nearestMain,
+      ...city,
       id: city.id,
       lat: city.lat,
       lng: city.lng,
-      timezone: city.timezone
+      timezone: city.timezone,
+      selectionMethod: 'gps'
     };
   }
 
@@ -1471,7 +1491,7 @@ export function normalizeToMainCity(city: CityLocation): CityLocation {
       c.id === city.id ||
       (c.name === cleanedName && c.country === city.country)
   );
-  if (exactMain) return exactMain;
+  if (exactMain) return { ...exactMain, ...city, id: exactMain.id, name: exactMain.name, nameEn: exactMain.nameEn };
 
   return {
     ...city,

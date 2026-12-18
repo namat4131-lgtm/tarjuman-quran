@@ -12,7 +12,6 @@ import {
 import {
   MAIN_CITIES_LIST,
   CityLocation,
-  buildGpsCityLocation,
   normalizeToMainCity
 } from '../data/geoDatabase';
 import {
@@ -22,6 +21,17 @@ import {
   calculatePrecisePrayerTimes,
   calculatePreciseQibla
 } from '../data/prayerCalculation';
+import {
+  GeoNamesIndex,
+  detectHighAccuracyGpsLocation,
+  formatCitySubPath,
+  formatGpsDisplayLabel,
+  getDefaultMethodForCountryCode,
+  inferCountryCodeFromCity,
+  loadGeoNamesDatabase,
+  normalizeArabicForGeoSearch,
+  searchGeoNamesCities
+} from '../utils/geonamesService';
 import { Language } from '../types';
 import { getLanguageDir, isRtlLanguage } from '../utils/i18n';
 import {
@@ -100,13 +110,7 @@ const FEATURED_MAIN_CITY_IDS = new Set<string>([
 ]);
 
 function normalizeArabicSearch(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/[\u064B-\u065F\u0670]/g, '');
+  return normalizeArabicForGeoSearch(text);
 }
 
 function matchesRegionFilter(city: CityLocation, region: RegionFilterId): boolean {
@@ -176,6 +180,8 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [localSettings, setLocalSettings] = useState<PrayerCalculationSettings>(settings);
+  const [geoDb, setGeoDb] = useState<GeoNamesIndex | null>(null);
+  const [geoDbLoading, setGeoDbLoading] = useState(false);
 
   const normalizedSelectedCity = useMemo(
     () => (selectedCity ? normalizeToMainCity(selectedCity) : null),
@@ -186,17 +192,33 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
     setLocalSettings(settings);
   }, [settings]);
 
-  // Reset search when reopened
+  // Reset GPS error and lazy-load local GeoNames cities5000 when modal opens
   useEffect(() => {
-    if (isOpen) {
-      setGpsError(null);
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    setGpsError(null);
+    if (geoDb) return;
+    let cancelled = false;
+    setGeoDbLoading(true);
+    void loadGeoNamesDatabase()
+      .then((db) => {
+        if (!cancelled && db) setGeoDb(db);
+      })
+      .finally(() => {
+        if (!cancelled) setGeoDbLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, geoDb]);
 
-  // Simple, fast city-only filtering (zero neighborhoods, zero streets, zero sub-areas)
+  // Search full local GeoNames cities5000 database when user types; keep quick region shortcuts when empty
   const visibleCities = useMemo(() => {
     const rawQuery = searchQuery.trim();
     if (rawQuery.length > 0) {
+      if (geoDb) {
+        const gnResults = searchGeoNamesCities(geoDb, rawQuery, 60);
+        if (gnResults.length > 0) return gnResults;
+      }
       const q = normalizeArabicSearch(rawQuery);
       return MAIN_CITIES_LIST.filter((city) => {
         const nameNorm = normalizeArabicSearch(city.name);
@@ -238,69 +260,32 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
     }
 
     return MAIN_CITIES_LIST.filter((city) => matchesRegionFilter(city, regionFilter));
-  }, [searchQuery, regionFilter, language]);
+  }, [searchQuery, regionFilter, language, geoDb]);
 
-  // GPS Auto-detect — requested ONLY when user explicitly presses the GPS button
-  const handleGPSDetect = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGpsError(
-        language === 'en'
-          ? 'Location services (GPS) are not supported in this browser. Please select your city manually below.'
-          : language === 'tr'
-          ? 'Bu tarayıcıda konum servisi (GPS) desteklenmiyor. Lütfen aşağıdan şehrinizi manuel olarak seçin.'
-          : language === 'ku'
-          ? 'خزمەتگوزاری شوێن (GPS) لەم وێبگەڕەدا پشتگیری ناکرێت. تکایە شارەکەت بە دەستی لە خوارەوە هەڵبژێرە.'
-          : 'خاصية تحديد الموقع (GPS) غير مدعومة في هذا المتصفح. يرجى اختيار مدينتك يدوياً من القائمة أدناه.'
-      );
-      return;
-    }
-
+  // High-accuracy GPS Auto-detect — NO IP geolocation ever
+  const handleGPSDetect = async () => {
     setGpsLoading(true);
     setGpsError(null);
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGpsLoading(false);
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        const tz = -new Date().getTimezoneOffset() / 60;
-
-        const gpsCity = buildGpsCityLocation(lat, lng, tz);
-        onSelectCity(gpsCity);
-        onClose();
-      },
-      (err) => {
-        setGpsLoading(false);
-        const isDenied = err && err.code === 1;
-        if (isDenied) {
-          setGpsError(
-            language === 'en'
-              ? 'Location permission was denied. Please choose your city manually from the list below.'
-              : language === 'tr'
-              ? 'Konum izni reddedildi. Lütfen aşağıdaki listeden şehrinizi manuel olarak seçin.'
-              : language === 'ku'
-              ? 'مۆڵەتی شوێن ڕەتکرایەوە. تکایە شارەکەت بە دەستی لە لیستی خوارەوە هەڵبژێرە.'
-              : 'تم رفض إذن الموقع الجغرافي. يمكنك اختيار مدينتك يدوياً من القائمة أدناه.'
-          );
-        } else {
-          setGpsError(
-            language === 'en'
-              ? 'Could not determine your GPS location. Please choose your city manually from the list below.'
-              : language === 'tr'
-              ? 'GPS konumunuz belirlenemedi. Lütfen aşağıdaki listeden şehrinizi manuel olarak seçin.'
-              : language === 'ku'
-              ? 'نەتوانرا شوێنی GPS دیاری بکرێت. تکایە شارەکەت بە دەستی لە لیستی خوارەوە هەڵبژێرە.'
-              : 'تعذر تحديد موقعك عبر GPS. يرجى اختيار مدينتك يدوياً من القائمة أدناه.'
-          );
-        }
-      },
-      { timeout: 10000, enableHighAccuracy: true }
-    );
+    const res = await detectHighAccuracyGpsLocation(language);
+    setGpsLoading(false);
+    if (res.ok) {
+      onSelectCity(res.city);
+      onClose();
+    } else {
+      setGpsError(res.errorMessage);
+    }
   };
 
   const handleChooseCity = (city: CityLocation) => {
-    onSelectCity({ ...normalizeToMainCity(city), selectionMethod: 'manual' });
-    onUpdateSettings(localSettings);
+    const cc = inferCountryCodeFromCity(city);
+    const enriched: CityLocation = {
+      ...normalizeToMainCity(city),
+      countryCode: cc || city.countryCode,
+      defaultMethod: cc ? getDefaultMethodForCountryCode(cc) : city.defaultMethod,
+      selectionMethod: 'manual'
+    };
+    // Let parent App.tsx auto-apply the country's default calculation method when city/country changes
+    onSelectCity(enriched);
     onClose();
   };
 
@@ -428,30 +413,37 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
               </p>
             )}
 
-            {/* Simple Instant City Search */}
-            <div className="relative shrink-0">
-              <input
-                type="text"
-                placeholder="اكتب اسم المدينة فقط (مثل: الرمادي، بغداد، الموصل، مكة، عمّان...)"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                autoFocus
-                className={`w-full pr-10 pl-9 py-3 rounded-2xl border text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/40 ${
-                  isDark
-                    ? 'bg-black/50 border-neutral-800 text-neutral-100 placeholder-neutral-500'
-                    : 'bg-white border-neutral-300 text-stone-900 placeholder-stone-400'
-                }`}
-              />
-              <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="مسح البحث"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-200 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+            {/* Instant Global City Search (GeoNames cities5000 + Arabic normalization) */}
+            <div className="relative shrink-0 space-y-1">
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="ابحث عن مدينة، قضاء، محافظة أو دولة (مثل: الرمادي، عمّان، القاهرة...)"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  autoFocus
+                  className={`w-full pr-10 pl-9 py-3 rounded-2xl border text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/40 ${
+                    isDark
+                      ? 'bg-black/50 border-neutral-800 text-neutral-100 placeholder-neutral-500'
+                      : 'bg-white border-neutral-300 text-stone-900 placeholder-stone-400'
+                  }`}
+                />
+                <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="مسح البحث"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-200 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              {geoDbLoading && searchQuery.trim().length > 0 && (
+                <p className="text-[10px] text-amber-600 dark:text-amber-400 px-2">
+                  جاري تحميل قاعدة المدن العالمية (GeoNames) للبحث الموسّع...
+                </p>
               )}
             </div>
 
@@ -481,26 +473,33 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
             <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-1.5 pl-1">
               {visibleCities.length > 0 ? (
                 visibleCities.map((city) => {
+                  const isGeoNamesRow = city.id.startsWith('gn-');
                   const isActive = Boolean(
                     normalizedSelectedCity &&
-                      normalizedSelectedCity.name === city.name &&
-                      normalizedSelectedCity.country === city.country
+                      (normalizedSelectedCity.id === city.id ||
+                        (normalizedSelectedCity.name === city.name &&
+                          normalizedSelectedCity.country === city.country))
                   );
-                  const localizedCity = getLocalizedCityName(city, language);
-                  const localizedCountry = getLocalizedCountryName(city, language);
-                  const localizedGov = getLocalizedGovernorateName(city, language);
-                  const subtitle =
-                    localizedGov && localizedGov !== localizedCity
-                      ? `${localizedGov} · ${localizedCountry}`
-                      : localizedCountry;
-                  const districtsNote =
-                    language === 'en'
-                      ? 'Covers all city districts'
-                      : language === 'tr'
-                      ? 'Tüm şehir bölgelerini kapsar'
-                      : language === 'ku'
-                      ? 'هەموو ناوچەکانی شار لەخۆ دەگرێت'
-                      : 'يشمل جميع مناطق المدينة';
+                  const localizedCity = isGeoNamesRow
+                    ? language === 'en'
+                      ? city.nameEn
+                      : city.name
+                    : getLocalizedCityName(city, language);
+                  const localizedCountry = isGeoNamesRow
+                    ? language === 'en'
+                      ? city.countryEn
+                      : city.country
+                    : getLocalizedCountryName(city, language);
+                  const localizedGov = isGeoNamesRow
+                    ? language === 'en'
+                      ? city.governorateEn
+                      : city.governorate
+                    : getLocalizedGovernorateName(city, language);
+                  const subtitle = isGeoNamesRow
+                    ? formatCitySubPath(city, language) || localizedCountry
+                    : localizedGov && localizedGov !== localizedCity
+                    ? `${localizedGov}، ${localizedCountry}`
+                    : localizedCountry;
 
                   return (
                     <button
@@ -526,7 +525,8 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
                             isDark ? 'text-neutral-400' : 'text-stone-500'
                           }`}
                         >
-                          {subtitle} · {districtsNote}
+                          {subtitle}
+                          {city.tzIana ? ` · ${city.tzIana}` : ''}
                         </div>
                       </div>
 
@@ -579,15 +579,7 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
                   <span className="font-bold flex items-center gap-1.5 min-w-0">
                     <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                     <span className="truncate">
-                      {(() => {
-                        const cName = getLocalizedCityName(normalizedSelectedCity, language);
-                        const coName = getLocalizedCountryName(normalizedSelectedCity, language);
-                        const fullLabel = coName ? `${cName} · ${coName}` : cName;
-                        if (language === 'en') return `Active City: ${fullLabel}`;
-                        if (language === 'tr') return `Seçili Şehir: ${fullLabel}`;
-                        if (language === 'ku') return `شاری پەسەندکراوی ئێستا: ${fullLabel}`;
-                        return `المدينة المعتمدة حالياً: ${fullLabel}`;
-                      })()}
+                      {formatGpsDisplayLabel(normalizedSelectedCity, language)}
                     </span>
                   </span>
                   <span className="font-mono tabular-nums text-[11px] text-emerald-600 dark:text-emerald-400 font-bold whitespace-nowrap">
@@ -599,6 +591,17 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
                       ? `قیبلە ${Math.round(previewQibla.bearing)}°`
                       : `القبلة ${Math.round(previewQibla.bearing)}°`}
                   </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] opacity-80">
+                  <span>
+                    طريقة الحساب:{' '}
+                    <strong>
+                      {(CALCULATION_METHODS[previewPrayerTimes.methodKey] || CALCULATION_METHODS.MWL).name}
+                    </strong>
+                  </span>
+                  {previewPrayerTimes.tzIana && (
+                    <span className="font-mono">{previewPrayerTimes.tzIana}</span>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-5 gap-1 text-center font-mono tabular-nums text-[10px]">

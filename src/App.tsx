@@ -592,17 +592,25 @@ export default function App() {
 
   const handleSelectCity = (city: CityLocation) => {
     const cleanCity = normalizeToMainCity(city);
+    const prevCc = (selectedCity?.countryCode || selectedCity?.countryEn || '').toLowerCase();
+    const nextCc = (cleanCity.countryCode || cleanCity.countryEn || '').toLowerCase();
+    const isCityOrCountryChanged =
+      !selectedCity || selectedCity.id !== cleanCity.id || prevCc !== nextCc;
+
     setSelectedCity(cleanCity);
     try {
       localStorage.setItem('nur_selected_city_v3', JSON.stringify(cleanCity));
     } catch {
       // ignore
     }
-    // Keep prayer calculation method aligned with the newly chosen city unless the user customized it manually
-    if (!prayerSettings.hasCustomMethod && cleanCity.defaultMethod) {
+
+    // Choosing a new city/location resets to its country's default method automatically;
+    // manual edits from «طرق الحساب» persist until the user changes city/country.
+    if (isCityOrCountryChanged && cleanCity.defaultMethod) {
       const syncedSettings: PrayerCalculationSettings = {
         ...prayerSettings,
-        method: cleanCity.defaultMethod
+        method: cleanCity.defaultMethod,
+        hasCustomMethod: false
       };
       setPrayerSettings(syncedSettings);
       try {
@@ -614,10 +622,9 @@ export default function App() {
   };
 
   const handleUpdatePrayerSettings = (newSettings: PrayerCalculationSettings) => {
-    const methodChanged = newSettings.method !== prayerSettings.method;
     const nextSettings: PrayerCalculationSettings = {
       ...newSettings,
-      hasCustomMethod: newSettings.hasCustomMethod || methodChanged
+      hasCustomMethod: true
     };
     setPrayerSettings(nextSettings);
     try {

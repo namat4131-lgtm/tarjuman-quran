@@ -1,12 +1,28 @@
+import {
+  CalculationMethod,
+  CalculationParameters,
+  Coordinates,
+  HighLatitudeRule as AdhanHighLatRule,
+  Madhab,
+  PrayerTimes,
+  Qibla
+} from 'adhan';
 import { CityLocation } from './geoDatabase';
+import {
+  getDefaultMethodForCountryCode,
+  getTimezoneOffsetHoursForIana,
+  haversineDistanceKm,
+  inferCountryCodeFromCity
+} from '../utils/geonamesService';
 
-export type CalculationMethodKey = 
+export type CalculationMethodKey =
   | 'IraqSunni'
-  | 'UmmAlQura' 
-  | 'Egypt' 
-  | 'MWL' 
-  | 'Karachi' 
-  | 'ISNA' 
+  | 'Jordan'
+  | 'UmmAlQura'
+  | 'Egypt'
+  | 'MWL'
+  | 'Karachi'
+  | 'ISNA'
   | 'Kuwait'
   | 'Turkey';
 
@@ -30,7 +46,7 @@ export interface PrayerCalculationSettings {
 }
 
 export const DEFAULT_PRAYER_SETTINGS: PrayerCalculationSettings = {
-  method: 'Egypt',
+  method: 'MWL',
   asrMethod: 'Standard',
   highLatRule: 'AngleBased',
   manualOffsets: {
@@ -43,18 +59,31 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerCalculationSettings = {
   }
 };
 
-export const CALCULATION_METHODS: Record<CalculationMethodKey, {
-  name: string;
-  nameEn: string;
-  fajrAngle: number;
-  ishaAngle: number;
-  ishaIntervalMinutes?: number;
-}> = {
+export const CALCULATION_METHODS: Record<
+  CalculationMethodKey,
+  {
+    name: string;
+    nameEn: string;
+    fajrAngle: number;
+    ishaAngle: number;
+    ishaIntervalMinutes?: number;
+    maghribOffsetMinutes?: number;
+    notes?: string;
+  }
+> = {
   IraqSunni: {
     name: 'ديوان الوقف السني العراقي',
     nameEn: 'Iraqi Sunni Endowment Diwan',
     fajrAngle: 18.0,
     ishaAngle: 18.0
+  },
+  Jordan: {
+    name: 'وزارة الأوقاف الأردنية',
+    nameEn: 'Jordan Ministry of Awqaf',
+    fajrAngle: 18.0,
+    ishaAngle: 18.0,
+    maghribOffsetMinutes: 5,
+    notes: 'معلمات مخصصة (Fajr 18°، Isha 18°، المغرب +5 دقائق احتياط) وفق المعتمد في وزارة الأوقاف الأردنية'
   },
   UmmAlQura: {
     name: 'أم القرى (مكة المكرمة)',
@@ -123,188 +152,273 @@ export interface CalculatedPrayerTimes {
   timeRemainingSeconds: number;
   cityCurrentTime: string;
   timezoneOffset: number;
+  tzIana?: string;
+  methodKey: CalculationMethodKey;
+}
+
+const LEGACY_CC_IANA: Record<string, string> = {
+  IQ: 'Asia/Baghdad',
+  SA: 'Asia/Riyadh',
+  EG: 'Africa/Cairo',
+  JO: 'Asia/Amman',
+  AE: 'Asia/Dubai',
+  KW: 'Asia/Kuwait',
+  QA: 'Asia/Qatar',
+  BH: 'Asia/Bahrain',
+  OM: 'Asia/Muscat',
+  YE: 'Asia/Aden',
+  SY: 'Asia/Damascus',
+  LB: 'Asia/Beirut',
+  PS: 'Asia/Jerusalem',
+  TR: 'Europe/Istanbul',
+  GB: 'Europe/London',
+  FR: 'Europe/Paris',
+  DE: 'Europe/Berlin',
+  US: 'America/New_York',
+  CA: 'America/Toronto',
+  AU: 'Australia/Sydney',
+  MA: 'Africa/Casablanca',
+  DZ: 'Africa/Algiers',
+  TN: 'Africa/Tunis',
+  LY: 'Africa/Tripoli',
+  SD: 'Africa/Khartoum'
+};
+
+export function resolveCityIanaTimezone(city: Partial<CityLocation>): string | undefined {
+  if (city.tzIana) return city.tzIana;
+  const cc = inferCountryCodeFromCity(city);
+  if (cc && LEGACY_CC_IANA[cc]) return LEGACY_CC_IANA[cc];
+  return undefined;
+}
+
+function getCalendarPartsInZone(
+  date: Date,
+  tzIana?: string,
+  fallbackOffsetHours = 3
+): { year: number; month: number; day: number; hour: number; minute: number; second: number } {
+  if (tzIana) {
+    try {
+      const fmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: tzIana,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23'
+      });
+      const parts = fmt.formatToParts(date);
+      const m: Record<string, number> = {};
+      for (const p of parts) {
+        if (p.type !== 'literal') m[p.type] = Number(p.value);
+      }
+      return {
+        year: m.year,
+        month: m.month,
+        day: m.day,
+        hour: m.hour % 24,
+        minute: m.minute,
+        second: m.second
+      };
+    } catch {
+      // fall through to fixed offset
+    }
+  }
+  const shifted = new Date(date.getTime() + fallbackOffsetHours * 3_600_000);
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+    hour: shifted.getUTCHours(),
+    minute: shifted.getUTCMinutes(),
+    second: shifted.getUTCSeconds()
+  };
 }
 
 /**
- * Returns a new Date object representing the calendar date in the target city's timezone
+ * Returns a Date representing the wall-clock calendar date in the target city's timezone.
+ * Accepts either a numeric UTC offset or an IANA timezone string.
  */
-export function getCityCalendarDate(date: Date = new Date(), tzOffsetHours: number = 3): Date {
-  const utcMillis = date.getTime() + date.getTimezoneOffset() * 60000;
-  return new Date(utcMillis + tzOffsetHours * 3600000);
+export function getCityCalendarDate(
+  date: Date = new Date(),
+  tzOffsetOrIana: number | string = 3
+): Date {
+  const tzIana = typeof tzOffsetOrIana === 'string' ? tzOffsetOrIana : undefined;
+  const fallbackOffset = typeof tzOffsetOrIana === 'number' ? tzOffsetOrIana : 3;
+  const p = getCalendarPartsInZone(date, tzIana, fallbackOffset);
+  return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
 }
 
-
 /**
- * Converts decimal hours (0.0 to 24.0) into strictly formatted 12-hour Arabic string:
- * e.g. 4.58 -> "04:35 ص", 15.7 -> "03:42 م"
+ * Converts decimal hours (0.0 to 24.0) into strictly formatted 12-hour Arabic string.
  */
 export function formatTo12HourArabic(decimalHours: number): string {
   let normalized = decimalHours % 24;
   if (normalized < 0) normalized += 24;
-  
+
   const totalMinutes = Math.round(normalized * 60);
-  let hours = Math.floor(totalMinutes / 60) % 24;
+  const hours = Math.floor(totalMinutes / 60) % 24;
   const minutes = totalMinutes % 60;
 
-  const isPM = hours >= 12;
-  const period = isPM ? 'م' : 'ص';
-
-  let displayHours = hours % 12;
-  if (displayHours === 0) displayHours = 12;
-
-  const hh = String(displayHours).padStart(2, '0');
-  const mm = String(minutes).padStart(2, '0');
-
-  return `${hh}:${mm} ${period}`;
+  const period = hours >= 12 ? 'م' : 'ص';
+  const displayHours = hours % 12 === 0 ? 12 : hours % 12;
+  return `${String(displayHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
 }
 
 /**
- * Formats a JavaScript Date object into 12-hour Arabic string (e.g. "04:35 ص")
+ * Formats a JavaScript Date object into 12-hour Arabic string (in local or target IANA timezone).
  */
-export function formatDateTo12HourArabic(date: Date): string {
+export function formatDateTo12HourArabic(date: Date, tzIana?: string): string {
+  if (tzIana) {
+    try {
+      const p = getCalendarPartsInZone(date, tzIana);
+      const period = p.hour >= 12 ? 'م' : 'ص';
+      const displayHours = p.hour % 12 === 0 ? 12 : p.hour % 12;
+      return `${String(displayHours).padStart(2, '0')}:${String(p.minute).padStart(2, '0')} ${period}`;
+    } catch {
+      // fall through
+    }
+  }
   const hours = date.getHours();
   const minutes = date.getMinutes();
-  const isPM = hours >= 12;
-  const period = isPM ? 'م' : 'ص';
+  const period = hours >= 12 ? 'م' : 'ص';
+  const displayHours = hours % 12 === 0 ? 12 : hours % 12;
+  return `${String(displayHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
+}
 
-  let displayHours = hours % 12;
-  if (displayHours === 0) displayHours = 12;
+function buildAdhanParameters(settings: PrayerCalculationSettings): CalculationParameters {
+  let params: CalculationParameters;
 
-  const hh = String(displayHours).padStart(2, '0');
-  const mm = String(minutes).padStart(2, '0');
+  switch (settings.method) {
+    case 'UmmAlQura':
+      params = CalculationMethod.UmmAlQura();
+      break;
+    case 'Egypt':
+      params = CalculationMethod.Egyptian();
+      break;
+    case 'MWL':
+      params = CalculationMethod.MuslimWorldLeague();
+      break;
+    case 'Karachi':
+      params = CalculationMethod.Karachi();
+      break;
+    case 'ISNA':
+      params = CalculationMethod.NorthAmerica();
+      break;
+    case 'Kuwait':
+      params = CalculationMethod.Kuwait();
+      break;
+    case 'Turkey':
+      params = CalculationMethod.Turkey();
+      break;
+    case 'Jordan':
+      // Jordan Ministry of Awqaf parameters (not a built-in Adhan preset):
+      // Fajr 18.0°, Isha 18.0°, Maghrib +5 min precaution (matches Aladhan method 23).
+      params = CalculationMethod.Other();
+      params.fajrAngle = 18.0;
+      params.ishaAngle = 18.0;
+      params.methodAdjustments.maghrib = 5;
+      break;
+    case 'IraqSunni':
+      params = CalculationMethod.Other();
+      params.fajrAngle = 18.0;
+      params.ishaAngle = 18.0;
+      break;
+    default:
+      params = CalculationMethod.MuslimWorldLeague();
+      break;
+  }
 
-  return `${hh}:${mm} ${period}`;
+  params.madhab = settings.asrMethod === 'Hanafi' ? Madhab.Hanafi : Madhab.Shafi;
+
+  if (settings.highLatRule === 'SeventhOfTheNight') {
+    params.highLatitudeRule = AdhanHighLatRule.SeventhOfTheNight;
+  } else if (settings.highLatRule === 'MiddleOfTheNight') {
+    params.highLatitudeRule = AdhanHighLatRule.MiddleOfTheNight;
+  } else {
+    params.highLatitudeRule = AdhanHighLatRule.TwilightAngle;
+  }
+
+  params.adjustments = {
+    fajr: settings.manualOffsets?.fajr || 0,
+    sunrise: settings.manualOffsets?.sunrise || 0,
+    dhuhr: settings.manualOffsets?.dhuhr || 0,
+    asr: settings.manualOffsets?.asr || 0,
+    maghrib: settings.manualOffsets?.maghrib || 0,
+    isha: settings.manualOffsets?.isha || 0
+  };
+
+  return params;
 }
 
 /**
- * Astronomical High-Precision Prayer Times Calculation
+ * Local Offline Astronomical Prayer Times Calculation powered by Adhan JS (`adhan`)
+ * strictly using the selected city's coordinates and IANA timezone (never the device's timezone).
  */
 export function calculatePrecisePrayerTimes(
   city: CityLocation,
   date: Date = new Date(),
   customSettings?: Partial<PrayerCalculationSettings>
 ): CalculatedPrayerTimes {
+  const cc = inferCountryCodeFromCity(city);
+  const countryDefaultMethod = cc
+    ? getDefaultMethodForCountryCode(cc)
+    : city.defaultMethod || DEFAULT_PRAYER_SETTINGS.method;
+
   const settings: PrayerCalculationSettings = {
     ...DEFAULT_PRAYER_SETTINGS,
-    method: city.defaultMethod || DEFAULT_PRAYER_SETTINGS.method,
-    ...(customSettings || {})
+    ...(customSettings || {}),
+    method:
+      customSettings?.hasCustomMethod && customSettings.method
+        ? customSettings.method
+        : countryDefaultMethod
   };
 
-  const methodConfig = CALCULATION_METHODS[settings.method] || CALCULATION_METHODS.Egypt;
+  const tzIana = resolveCityIanaTimezone(city);
+  const tzOffset = tzIana
+    ? getTimezoneOffsetHoursForIana(tzIana, date)
+    : city.timezone !== undefined
+    ? city.timezone
+    : 3;
 
-  // Day of year
-  const startOfYear = new Date(date.getFullYear(), 0, 1);
-  const dayOfYear = Math.floor((date.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-  const B = (2 * Math.PI * (dayOfYear - 81)) / 365;
+  // Determine the exact calendar date in the target city's timezone (never the user's device zone!)
+  const cityParts = getCalendarPartsInZone(date, tzIana, tzOffset);
+  const cityDayDate = new Date(Date.UTC(cityParts.year, cityParts.month - 1, cityParts.day, 12, 0, 0));
 
-  // Equation of Time (EoT) in minutes
-  const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const coords = new Coordinates(city.lat, city.lng);
+  const params = buildAdhanParameters(settings);
 
-  // Solar declination in degrees & radians
-  const declination = 23.45 * Math.sin(((dayOfYear - 81) * 360 / 365) * (Math.PI / 180));
-  const declRad = (declination * Math.PI) / 180;
-  const latRad = (city.lat * Math.PI) / 180;
+  const pt = new PrayerTimes(coords, cityDayDate, params);
 
-  // Timezone offset
-  // If timezone is passed from city, use it; otherwise compute from local date
-  const tzOffset = city.timezone !== undefined ? city.timezone : -date.getTimezoneOffset() / 60;
-
-  // Solar noon in local hours
-  // solarNoon = 12 + tz - (lng / 15) - (eot / 60)
-  const noonHours = 12 + tzOffset - (city.lng / 15) - (eot / 60);
-
-  // Hour angle helper for a given solar altitude angle (alpha)
-  const getHourAngle = (altitudeAngle: number): number => {
-    const altRad = (altitudeAngle * Math.PI) / 180;
-    const cosHA = (Math.sin(altRad) - Math.sin(latRad) * Math.sin(declRad)) / (Math.cos(latRad) * Math.cos(declRad));
-    
-    // Check extreme latitudes / polar conditions
-    if (cosHA > 1) return 0;
-    if (cosHA < -1) return Math.PI;
-    return Math.acos(cosHA);
-  };
-
-  // 1. Sunrise & Sunset (geometric zenith -0.833° accounting for atmospheric refraction & solar radius)
-  const sunHA = getHourAngle(-0.833);
-  const sunriseHours = noonHours - (sunHA * 180 / Math.PI) / 15;
-  const sunsetHours = noonHours + (sunHA * 180 / Math.PI) / 15;
-
-  // 2. Fajr calculation
-  const fajrHA = getHourAngle(-methodConfig.fajrAngle);
-  let fajrHours = noonHours - (fajrHA * 180 / Math.PI) / 15;
-
-  // 3. Dhuhr calculation (noon + 1.5 minute precaution)
-  const dhuhrHours = noonHours + (1.5 / 60);
-
-  // 4. Asr calculation (Shafi/Maliki/Hanbali: factor=1; Hanafi: factor=2)
-  const shadowFactor = settings.asrMethod === 'Hanafi' ? 2 : 1;
-  const asrZenith = Math.atan(shadowFactor + Math.tan(Math.abs(latRad - declRad)));
-  const asrAltitude = 90 - (asrZenith * 180) / Math.PI;
-  const asrHA = getHourAngle(asrAltitude);
-  const asrHours = noonHours + (asrHA * 180 / Math.PI) / 15;
-
-  // 5. Maghrib calculation (Sunni consensus: immediately upon full solar disk sunset)
-  const maghribHours = sunsetHours;
-
-  // 6. Isha calculation
-  let ishaHours: number;
-  if (methodConfig.ishaIntervalMinutes) {
-    // Umm Al-Qura: fixed minutes after Maghrib (typically 90 min)
-    ishaHours = maghribHours + (methodConfig.ishaIntervalMinutes / 60);
-  } else {
-    const ishaHA = getHourAngle(-methodConfig.ishaAngle);
-    ishaHours = noonHours + (ishaHA * 180 / Math.PI) / 15;
-  }
-
-  // 7. Night length & High latitude adjustment check
-  const nightLength = (fajrHours + 24) - sunsetHours;
-  if (fajrHA === 0 || isNaN(fajrHours) || isNaN(ishaHours)) {
-    // High latitude adjustment fallback
-    if (settings.highLatRule === 'SeventhOfTheNight') {
-      fajrHours = sunriseHours - (nightLength / 7);
-      ishaHours = sunsetHours + (nightLength / 7);
-    } else {
-      // Middle of Night or AngleBased
-      fajrHours = sunriseHours - (nightLength / 2);
-      ishaHours = sunsetHours + (nightLength / 2);
+  // Format every prayer time strictly in the selected city's IANA timezone (or fixed offset fallback)
+  const formatInstant = (instant: Date): string => {
+    if (tzIana) {
+      return formatDateTo12HourArabic(instant, tzIana);
     }
-  }
-
-  // 8. Qiyam (Tahajjud - Last third of the night)
-  const qiyamHours = fajrHours - (nightLength / 3);
-
-  // Apply manual offsets (in minutes)
-  const applyOffset = (h: number, offsetMins: number) => h + (offsetMins / 60);
-
-  const finalFajr = applyOffset(fajrHours, settings.manualOffsets.fajr);
-  const finalSunrise = applyOffset(sunriseHours, settings.manualOffsets.sunrise);
-  const finalDhuhr = applyOffset(dhuhrHours, settings.manualOffsets.dhuhr);
-  const finalAsr = applyOffset(asrHours, settings.manualOffsets.asr);
-  const finalMaghrib = applyOffset(maghribHours, settings.manualOffsets.maghrib);
-  const finalIsha = applyOffset(ishaHours, settings.manualOffsets.isha);
-  const finalQiyam = qiyamHours;
-
-  // Helper to convert decimal hours to Date
-  const toDate = (h: number): Date => {
-    let norm = h % 24;
-    if (norm < 0) norm += 24;
-    const d = new Date(date);
-    const totalMins = Math.round(norm * 60);
-    d.setHours(Math.floor(totalMins / 60), totalMins % 60, 0, 0);
-    return d;
+    const p = getCalendarPartsInZone(instant, undefined, tzOffset);
+    const period = p.hour >= 12 ? 'م' : 'ص';
+    const displayHours = p.hour % 12 === 0 ? 12 : p.hour % 12;
+    return `${String(displayHours).padStart(2, '0')}:${String(p.minute).padStart(2, '0')} ${period}`;
   };
 
   const rawTimes = {
-    fajr: toDate(finalFajr),
-    sunrise: toDate(finalSunrise),
-    dhuhr: toDate(finalDhuhr),
-    asr: toDate(finalAsr),
-    maghrib: toDate(finalMaghrib),
-    isha: toDate(finalIsha)
+    fajr: pt.fajr,
+    sunrise: pt.sunrise,
+    dhuhr: pt.dhuhr,
+    asr: pt.asr,
+    maghrib: pt.maghrib,
+    isha: pt.isha
   };
 
-  // Determine next prayer and time remaining
-  const now = date.getTime();
+  // Compute tomorrow's Fajr for accurate Qiyam (last third of night) and post-Isha countdown
+  const tomorrowDayDate = new Date(Date.UTC(cityParts.year, cityParts.month - 1, cityParts.day + 1, 12, 0, 0));
+  const tomorrowPt = new PrayerTimes(coords, tomorrowDayDate, params);
+
+  const nightDurationMs = Math.max(0, tomorrowPt.fajr.getTime() - pt.maghrib.getTime());
+  const qiyamInstant = new Date(pt.maghrib.getTime() + (nightDurationMs * 2) / 3);
+
+  const nowMs = date.getTime();
   const prayerQueue = [
     { name: 'الفجر', date: rawTimes.fajr },
     { name: 'الشروق', date: rawTimes.sunrise },
@@ -314,82 +428,56 @@ export function calculatePrecisePrayerTimes(
     { name: 'العشاء', date: rawTimes.isha }
   ];
 
-  let nextP = prayerQueue.find(p => p.date.getTime() > now);
-  let diffSec = 0;
-
-  if (nextP) {
-    diffSec = Math.floor((nextP.date.getTime() - now) / 1000);
-  } else {
-    // Tomorrow's Fajr
-    const tomorrowFajr = new Date(rawTimes.fajr);
-    tomorrowFajr.setDate(tomorrowFajr.getDate() + 1);
-    nextP = { name: 'الفجر', date: tomorrowFajr };
-    diffSec = Math.floor((tomorrowFajr.getTime() - now) / 1000);
+  let nextP = prayerQueue.find((p) => p.date.getTime() > nowMs);
+  if (!nextP) {
+    nextP = { name: 'الفجر', date: tomorrowPt.fajr };
   }
 
+  const diffSec = Math.max(0, Math.floor((nextP.date.getTime() - nowMs) / 1000));
   const remHours = Math.floor(diffSec / 3600);
   const remMinutes = Math.floor((diffSec % 3600) / 60);
-  
-  let timeRemainingStr = '';
-  if (remHours > 0) {
-    timeRemainingStr = `${remHours} ساعة و ${remMinutes} دقيقة`;
-  } else {
-    timeRemainingStr = `${remMinutes} دقيقة`;
-  }
+  const timeRemainingStr =
+    remHours > 0 ? `${remHours} ساعة و ${remMinutes} دقيقة` : `${remMinutes} دقيقة`;
 
-  const cityDate = getCityCalendarDate(date, city.timezone);
-  const cityCurrentTime = formatDateTo12HourArabic(cityDate);
+  const cityCurrentTime = formatInstant(date);
 
   return {
-    fajr: formatTo12HourArabic(finalFajr),
-    sunrise: formatTo12HourArabic(finalSunrise),
-    dhuhr: formatTo12HourArabic(finalDhuhr),
-    asr: formatTo12HourArabic(finalAsr),
-    maghrib: formatTo12HourArabic(finalMaghrib),
-    isha: formatTo12HourArabic(finalIsha),
-    qiyam: formatTo12HourArabic(finalQiyam),
+    fajr: formatInstant(rawTimes.fajr),
+    sunrise: formatInstant(rawTimes.sunrise),
+    dhuhr: formatInstant(rawTimes.dhuhr),
+    asr: formatInstant(rawTimes.asr),
+    maghrib: formatInstant(rawTimes.maghrib),
+    isha: formatInstant(rawTimes.isha),
+    qiyam: formatInstant(qiyamInstant),
     rawTimes,
     nextPrayer: nextP.name,
-    nextPrayerTime: formatDateTo12HourArabic(nextP.date),
+    nextPrayerTime: formatInstant(nextP.date),
     timeRemaining: timeRemainingStr,
     timeRemainingSeconds: diffSec,
     cityCurrentTime,
-    timezoneOffset: city.timezone
+    timezoneOffset: tzOffset,
+    tzIana,
+    methodKey: settings.method
   };
 }
 
 /**
- * Calculates Qibla direction angle from True North clockwise using Great Circle Initial Bearing
+ * Calculates Qibla direction angle clockwise from True North using Adhan JS (`Qibla`)
+ * plus spherical Haversine distance to the Kaaba.
  */
-export function calculatePreciseQibla(userLat: number, userLng: number): { bearing: number; distanceKm: number } {
-  const KAABA_LAT = 21.4225;
-  const KAABA_LNG = 39.8262;
+export function calculatePreciseQibla(
+  userLat: number,
+  userLng: number
+): { bearing: number; distanceKm: number } {
+  const KAABA_LAT = 21.422487;
+  const KAABA_LNG = 39.826206;
 
-  const phiK = (KAABA_LAT * Math.PI) / 180;
-  const lambdaK = (KAABA_LNG * Math.PI) / 180;
-  const phi = (userLat * Math.PI) / 180;
-  const lambda = (userLng * Math.PI) / 180;
-
-  const deltaLambda = lambdaK - lambda;
-  const y = Math.sin(deltaLambda) * Math.cos(phiK);
-  const x = Math.cos(phi) * Math.sin(phiK) - Math.sin(phi) * Math.cos(phiK) * Math.cos(deltaLambda);
-
-  const bearingRad = Math.atan2(y, x);
-  const bearingDeg = (bearingRad * 180) / Math.PI;
-  const qibla = ((bearingDeg % 360) + 360) % 360;
-
-  // Haversine distance
-  const R = 6371; // Earth radius in km
-  const dLat = phiK - phi;
-  const dLng = lambdaK - lambda;
-  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(phi) * Math.cos(phiK) *
-            Math.sin(dLng / 2) * Math.sin(dLng / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  const distanceKm = Math.round(R * c * 10) / 10;
+  const qiblaDeg = Qibla(new Coordinates(userLat, userLng));
+  const normalized = ((qiblaDeg % 360) + 360) % 360;
+  const distanceKm = Math.round(haversineDistanceKm(userLat, userLng, KAABA_LAT, KAABA_LNG) * 10) / 10;
 
   return {
-    bearing: Math.round(qibla * 100) / 100,
+    bearing: Math.round(normalized * 100) / 100,
     distanceKm
   };
 }

@@ -37,6 +37,11 @@ import {
   VIDEO_HEIGHT,
   VIDEO_WIDTH
 } from '../utils/ayahVideoGenerator';
+import {
+  resolveShamarliCropRun,
+  resolveShamarliGlyphRun,
+  ShamarliRenderData
+} from '../utils/shamarliAssets';
 
 const BASMALAH_ENGLISH_TRANSLATION =
   'In the name of Allāh, the Entirely Merciful, the Especially Merciful.';
@@ -199,7 +204,11 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       setTotalAyahs(Math.max(...local.map((a) => a.numberInSurah)));
     }
     let cancelled = false;
-    fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/quran-uthmani`)
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/quran-uthmani`, {
+      signal: controller.signal
+    })
       .then((r) => r.json())
       .then((j) => {
         if (cancelled) return;
@@ -209,8 +218,13 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
           setTotalAyahs(j.data.numberOfAyahs || arr.length);
         }
       })
-      .catch(() => {});
-    return () => { cancelled = true; };
+      .catch(() => {})
+      .finally(() => window.clearTimeout(timer));
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [isOpen, surahNumber, ayahNumber, initialEndAyahNumber]);
 
   // جلب ترجمة كل آية إضافية في النطاق
@@ -252,8 +266,12 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
 
   const [exactPageNumber, setExactPageNumber] = useState<number>(pageNumber);
   const [fontInfo, setFontInfo] = useState<ResolvedVideoFontInfo | null>(null);
+  const [shamarliRenderData, setShamarliRenderData] = useState<ShamarliRenderData | null>(null);
+  const [shamarliResolvedKey, setShamarliResolvedKey] = useState<string>('');
   const [englishTranslation, setEnglishTranslation] = useState<string>('');
-  const [isLoadingAssets, setIsLoadingAssets] = useState<boolean>(false);
+  const [isLoadingBase, setIsLoadingBase] = useState<boolean>(false);
+  const [isLoadingRange, setIsLoadingRange] = useState<boolean>(false);
+  const isLoadingAssets = isLoadingBase || isLoadingRange;
   const [assetError, setAssetError] = useState<string | null>(null);
   const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
   const [previewPhraseIdx, setPreviewPhraseIdx] = useState<number>(0);
@@ -311,37 +329,159 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     setGeneratedVideo(null);
   }, []);
 
-  // Load exact page number, font, logo, and English translation when modal opens
+  const rangeAyahsRef = useRef(rangeAyahs);
+  const phrasesRef = useRef(phrases);
+  const shamarliResolvedKeyRef = useRef(shamarliResolvedKey);
+  const shamarliRenderDataRef = useRef(shamarliRenderData);
+  const fontInfoRef = useRef(fontInfo);
+  rangeAyahsRef.current = rangeAyahs;
+  phrasesRef.current = phrases;
+  shamarliResolvedKeyRef.current = shamarliResolvedKey;
+  shamarliRenderDataRef.current = shamarliRenderData;
+  fontInfoRef.current = fontInfo;
+
+  const rangePhrasesKey = useMemo(
+    () =>
+      `${surahNumber}:${ayahNumber}-${endAyah}:${rangeAyahs.map((a) => `${a.ayahNumber}:${a.text.length}`).join(',')}`,
+    [surahNumber, ayahNumber, endAyah, rangeAyahs]
+  );
+
+  const ensureUiFontsLoaded = useCallback(async () => {
+    if (typeof document !== 'undefined' && document.fonts) {
+      try {
+        await Promise.allSettled([
+          document.fonts.load('800 38px "Cairo"'),
+          document.fonts.load('700 32px "Cairo"'),
+          document.fonts.load('600 26px "Cairo"'),
+          document.fonts.load('500 34px "Noto Sans"'),
+          document.fonts.ready
+        ]);
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  const resolveShamarliAndFontForRange = useCallback(
+    async (
+      targetPage: number,
+      targetEndAyah: number,
+      targetPhrases: Array<{ text: string; ayahNumber?: number }>,
+      fullArabicText: string
+    ): Promise<{ fontInfo: ResolvedVideoFontInfo; renderData: ShamarliRenderData }> => {
+      await ensureUiFontsLoaded();
+
+      // 1) Try Elgharib Shamarli page fonts & word-glyph map (Surahs 1–3, pages 1–76)
+      const isExpectedGlyphRange = surahNumber >= 1 && surahNumber <= 3;
+      const glyphData = await resolveShamarliGlyphRun(
+        surahNumber,
+        ayahNumber,
+        targetEndAyah,
+        targetPhrases
+      );
+      if (glyphData) {
+        const pagesLabel =
+          glyphData.pages.length === 1
+            ? `صفحة ${toArabicDigitsStr(glyphData.pages[0])}`
+            : `صفحات ${glyphData.pages.map((pg) => toArabicDigitsStr(pg)).join('، ')}`;
+        return {
+          renderData: glyphData,
+          fontInfo: {
+            fontFamily: `"${glyphData.tokens[0]?.fontFamily || 'ElgharibShamarli_A001'}", serif`,
+            targetFontName: 'خط الشمرلي (أحمد الغريب)',
+            displayFontName: 'خط الشمرلي — أحمد الغريب',
+            pageNumber: targetPage,
+            isShamarliPageRange: true,
+            usedFallback: false,
+            reasonAr: `محارف كلمات أصلية مطابقة للمصحف (${pagesLabel})`,
+            fallbackNoticeAr: null
+          }
+        };
+      }
+
+      if (isExpectedGlyphRange) {
+        console.warn(
+          `[Shamarli] Glyph map/font unavailable for ${surahNumber}:${ayahNumber}-${targetEndAyah}; falling back to Mushaf crop.`
+        );
+      }
+
+      // 2) Crop authentic 522-page Shamarli Mushaf lines (Surahs 4–114 or glyph fallback)
+      const cropData = await resolveShamarliCropRun(
+        surahNumber,
+        ayahNumber,
+        targetEndAyah,
+        targetPhrases
+      );
+      if (cropData) {
+        const pagesLabel =
+          cropData.pages.length === 1
+            ? `صفحة الشمرلي ${toArabicDigitsStr(cropData.pages[0])}`
+            : `صفحات الشمرلي ${cropData.pages.map((pg) => toArabicDigitsStr(pg)).join('، ')}`;
+        return {
+          renderData: cropData,
+          fontInfo: {
+            fontFamily: 'ShamarliCrop',
+            targetFontName: 'مصحف الشمرلي الأصلي',
+            displayFontName: 'مصحف الشمرلي الأصلي (مقتصّ)',
+            pageNumber: targetPage,
+            isShamarliPageRange: true,
+            usedFallback: isExpectedGlyphRange,
+            reasonAr: `اقتصاص مباشر من ${pagesLabel}`,
+            fallbackNoticeAr: null
+          }
+        };
+      }
+
+      // 3) Network-failure-only fallback to UthmanicHafs (logged to console, no user banner)
+      console.warn(
+        `[Shamarli] Both glyphs and Mushaf crop failed for ${surahNumber}:${ayahNumber}-${targetEndAyah}; falling back to UthmanicHafs.`
+      );
+      const fallbackFont = await resolveAyahVideoFont(targetPage, fullArabicText);
+      return {
+        renderData: { kind: 'uthmani', reason: fallbackFont.reasonAr },
+        fontInfo: {
+          ...fallbackFont,
+          fallbackNoticeAr: null
+        }
+      };
+    },
+    [surahNumber, ayahNumber, ensureUiFontsLoaded]
+  );
+
+  // Load exact page number, logo, and English translation when modal opens
   const loadModalAssets = useCallback(async () => {
-    setIsLoadingAssets(true);
+    setIsLoadingBase(true);
     setAssetError(null);
+    setShamarliRenderData(null);
+    setShamarliResolvedKey('');
     try {
       const [resolvedPage, loadedLogo, translationText] = await Promise.all([
-        getHafsAyahExactPageNumber(surahNumber, ayahNumber),
-        loadOfficialLogoImage(),
-        fetchAyahEnglishTranslation(surahNumber, ayahNumber)
+        getHafsAyahExactPageNumber(surahNumber, ayahNumber).catch(() => pageNumber || 1),
+        loadOfficialLogoImage().catch(() => null),
+        fetchAyahEnglishTranslation(surahNumber, ayahNumber).catch(() => '')
       ]);
       const finalPage = resolvedPage || pageNumber || 1;
-      const resolvedFont = await resolveAyahVideoFont(finalPage, ayahText);
-
       setExactPageNumber(finalPage);
       setLogoImg(loadedLogo);
       setEnglishTranslation(translationText);
-      setFontInfo(resolvedFont);
     } catch (err) {
       setAssetError(
         err instanceof Error ? err.message : 'تعذر تجهيز بيانات الآية أو الترجمة حالياً'
       );
     } finally {
-      setIsLoadingAssets(false);
+      setIsLoadingBase(false);
     }
-  }, [surahNumber, ayahNumber, pageNumber, ayahText]);
+  }, [surahNumber, ayahNumber, pageNumber]);
 
   useEffect(() => {
     if (!isOpen) {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
       setIsRecording(false);
+      setIsLoadingBase(false);
+      setIsLoadingRange(false);
+      setShamarliRenderData(null);
+      setShamarliResolvedKey('');
       revokeGeneratedVideo();
       return;
     }
@@ -352,6 +492,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     setProgressPct(0);
     setElapsedSec(0);
     setDurationSec(0);
+    setRangeTranslations({});
     revokeGeneratedVideo();
     void loadModalAssets();
 
@@ -360,6 +501,79 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       abortControllerRef.current = null;
     };
   }, [isOpen, surahNumber, ayahNumber, revokeGeneratedVideo, loadModalAssets]);
+
+  // Resolve Shamarli fonts/glyphs (or Mushaf line crops) whenever the selected ayah range changes.
+  // Uses refs for phrases/rangeAyahs and separate isLoadingRange so parallel translation updates
+  // never cancel an in-flight resolve or leave the loading overlay permanently stuck.
+  useEffect(() => {
+    if (!isOpen || assetError) {
+      setIsLoadingRange(false);
+      return;
+    }
+    if (
+      shamarliResolvedKeyRef.current === rangePhrasesKey &&
+      shamarliRenderDataRef.current &&
+      fontInfoRef.current
+    ) {
+      setIsLoadingRange(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingRange(true);
+    const currentRangeAyahs = rangeAyahsRef.current;
+    const currentPhrases = phrasesRef.current;
+    const fullArabicText = currentRangeAyahs.map((a) => a.text).join(' ');
+    const targetPage = exactPageNumber || pageNumber || 1;
+
+    let timeoutId = 0;
+    const timeoutPromise = new Promise<{
+      fontInfo: ResolvedVideoFontInfo;
+      renderData: ShamarliRenderData;
+    }>((_, reject) => {
+      timeoutId = window.setTimeout(() => reject(new Error('shamarli-range-timeout')), 12000);
+    });
+
+    Promise.race([
+      resolveShamarliAndFontForRange(targetPage, endAyah, currentPhrases, fullArabicText),
+      timeoutPromise
+    ])
+      .catch(async () => {
+        console.warn(
+          `[Shamarli] Range resolution timed out for ${surahNumber}:${ayahNumber}-${endAyah}; falling back to UthmanicHafs.`
+        );
+        const fallbackFont = await resolveAyahVideoFont(targetPage, fullArabicText);
+        return {
+          renderData: { kind: 'uthmani' as const, reason: 'timeout-fallback' },
+          fontInfo: { ...fallbackFont, fallbackNoticeAr: null }
+        };
+      })
+      .then(({ fontInfo: resolvedFont, renderData }) => {
+        if (cancelled) return;
+        setFontInfo(resolvedFont);
+        setShamarliRenderData(renderData);
+        setShamarliResolvedKey(rangePhrasesKey);
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (!cancelled) setIsLoadingRange(false);
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [
+    isOpen,
+    assetError,
+    rangePhrasesKey,
+    surahNumber,
+    ayahNumber,
+    exactPageNumber,
+    pageNumber,
+    endAyah,
+    resolveShamarliAndFontForRange
+  ]);
 
   // Clear generated video when user switches theme so video matches newly chosen theme
   const handleSelectTheme = (themeId: AppColorThemeId) => {
@@ -370,11 +584,11 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     }
   };
 
-  // Repaint live 9:16 preview canvas whenever theme, font, translation, or preview phrase updates
+  // Repaint live 9:16 preview canvas whenever theme, font, Shamarli data, translation, or preview phrase updates
   useEffect(() => {
     if (!isOpen || generatedVideo || isRecording) return;
     const canvas = previewCanvasRef.current;
-    if (!canvas || !fontInfo) return;
+    if (!canvas || !fontInfo || !shamarliRenderData || shamarliResolvedKey !== rangePhrasesKey) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -401,7 +615,8 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         themeTokens: activeThemeOption.tokens,
         waveformPeaks: previewWaveform,
         durationSec: previewDur,
-        logoImg
+        logoImg,
+        shamarliRenderData
       },
       previewElapsed
     );
@@ -410,6 +625,9 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     generatedVideo,
     isRecording,
     fontInfo,
+    shamarliRenderData,
+    shamarliResolvedKey,
+    rangePhrasesKey,
     phrases,
     previewPhraseIdx,
     surahNumber,
@@ -440,15 +658,62 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     try {
       setRecordingStageLabel('جاري تحميل الترجمة والخط وتلاوة القارئ...');
       const translation =
-        englishTranslation || (await fetchAyahEnglishTranslation(surahNumber, ayahNumber));
-      if (!englishTranslation) setEnglishTranslation(translation);
+        englishTranslation ||
+        (await fetchAyahEnglishTranslation(surahNumber, ayahNumber).catch(() => ''));
+      if (!englishTranslation && translation) setEnglishTranslation(translation);
+
+      const mergedTranslations: Record<number, string> = { ...rangeTranslations };
+      if (endAyah > ayahNumber) {
+        const missingNums: number[] = [];
+        for (let n = ayahNumber + 1; n <= endAyah; n++) {
+          if (!mergedTranslations[n]) missingNums.push(n);
+        }
+        if (missingNums.length > 0) {
+          const fetchedEntries = await Promise.all(
+            missingNums.map(
+              async (n) =>
+                [n, await fetchAyahEnglishTranslation(surahNumber, n).catch(() => '')] as const
+            )
+          );
+          let changed = false;
+          for (const [n, t] of fetchedEntries) {
+            if (t) {
+              mergedTranslations[n] = t;
+              changed = true;
+            }
+          }
+          if (changed) setRangeTranslations(mergedTranslations);
+        }
+      }
+
+      const alignedPhrasesForRecord = rangeAyahs.flatMap((a) => {
+        const parts = segmentArabicAyahIntoPhrases(a.text);
+        const rawEn =
+          a.ayahNumber === ayahNumber ? translation : mergedTranslations[a.ayahNumber] || '';
+        const englishParts = alignEnglishWithArabicChunks(parts, rawEn, surahNumber, a.ayahNumber);
+        return parts.map((p, i) => ({
+          ...p,
+          ayahNumber: a.ayahNumber,
+          englishText: englishParts[i] || ''
+        }));
+      });
 
       const fullRangeArabicText = rangeAyahs.map((a) => a.text).join(' ');
-      const resolvedFont =
-        endAyah > ayahNumber || !fontInfo
-          ? await resolveAyahVideoFont(exactPageNumber, fullRangeArabicText)
-          : fontInfo;
-      setFontInfo(resolvedFont);
+      let resolvedFont = fontInfo;
+      let resolvedRenderData = shamarliRenderData;
+      if (!resolvedFont || !resolvedRenderData || shamarliResolvedKey !== rangePhrasesKey) {
+        const res = await resolveShamarliAndFontForRange(
+          exactPageNumber,
+          endAyah,
+          alignedPhrasesForRecord,
+          fullRangeArabicText
+        );
+        resolvedFont = res.fontInfo;
+        resolvedRenderData = res.renderData;
+        setFontInfo(resolvedFont);
+        setShamarliRenderData(resolvedRenderData);
+        setShamarliResolvedKey(rangePhrasesKey);
+      }
 
       const loadedLogo = logoImg || (await loadOfficialLogoImage());
       if (!logoImg && loadedLogo) setLogoImg(loadedLogo);
@@ -460,11 +725,11 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       }
 
       const joinedEnglish = rangeAyahs
-        .map((a) => (a.ayahNumber === ayahNumber ? translation : rangeTranslations[a.ayahNumber] || ''))
+        .map((a) => (a.ayahNumber === ayahNumber ? translation : mergedTranslations[a.ayahNumber] || ''))
         .filter(Boolean)
         .join(' ');
       const { timed, syncMethod } = buildTimedPhrases(
-        phrases,
+        alignedPhrasesForRecord,
         audioClip.durationSec,
         audioClip.wordSegments,
         audioClip.ayahBoundaries
@@ -491,7 +756,8 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
           themeTokens: activeThemeOption.tokens,
           waveformPeaks: audioClip.waveformPeaks,
           durationSec: audioClip.durationSec,
-          logoImg: loadedLogo
+          logoImg: loadedLogo,
+          shamarliRenderData: resolvedRenderData
         },
         audioClip,
         signal: controller.signal,

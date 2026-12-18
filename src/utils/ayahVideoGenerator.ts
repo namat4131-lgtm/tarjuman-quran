@@ -10,6 +10,12 @@ import { Reciter, Theme } from '../types';
 import { getSurahAudioUrl } from '../data/recitersData';
 import { OFFICIAL_APP_LOGO_URL } from './i18n';
 import { getSurahAyahTimings } from './mp3QuranTimings';
+import {
+  ShamarliCropRenderData,
+  ShamarliGlyphRenderData,
+  ShamarliGlyphToken,
+  ShamarliRenderData
+} from './shamarliAssets';
 
 export interface AyahVideoPhrase {
   index: number;
@@ -108,6 +114,7 @@ export interface AyahVideoRenderPayload {
   waveformPeaks: number[];
   durationSec: number;
   logoImg: HTMLImageElement | null;
+  shamarliRenderData?: ShamarliRenderData | null;
 }
 
 export interface GeneratedAyahVideoResult {
@@ -632,6 +639,19 @@ function cleanTranslationText(raw: string): string {
     .trim();
 }
 
+async function fetchWithTimeout(
+  url: string,
+  timeoutMs = 6000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { cache: 'force-cache', signal: controller.signal });
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
 /**
  * Fetch authentic English translation (Saheeh International) for the exact Surah:Ayah.
  */
@@ -645,9 +665,9 @@ export async function fetchAyahEnglishTranslation(
   }
 
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://api.quran.com/api/v4/verses/by_key/${key}?translations=20`,
-      { cache: 'force-cache' }
+      6000
     );
     if (res.ok) {
       const data = await res.json();
@@ -663,9 +683,9 @@ export async function fetchAyahEnglishTranslation(
   }
 
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://api.alquran.cloud/v1/ayah/${key}/en.sahih`,
-      { cache: 'force-cache' }
+      6000
     );
     if (res.ok) {
       const data = await res.json();
@@ -1530,54 +1550,376 @@ export function drawAyahVideoFrame(
       ? englishTranslation
       : splitTranslationChunks(englishTranslation, phrases.length)[activePhraseIdx] ||
         englishTranslation);
+  const shamarliData = payload.shamarliRenderData;
+  const hasEnglish = activeEnglishText.trim().length > 0;
+  // Smooth highlight intensity: full bright at preview midpoint (phraseAlpha=1), subtle lift during transition
+  const activeHighlightAlpha =
+    phrases.length > 1 && activePhraseIdx > 0 && timeInPhrase < fadeWindowSec
+      ? 0.42 + 0.58 * phraseAlpha
+      : 1;
 
-  const layout = fitArabicAndEnglishCardLayout(
-    ctx,
-    activeArabicText,
-    activeEnglishText,
-    fontInfo.fontFamily,
-    maxContentW,
-    contentAreaH
-  );
+  // Helper: wrap glyph tokens word-by-word with per-token Elgharib page fontFamily
+  const layoutGlyphLines = (
+    tokens: ShamarliGlyphToken[],
+    fontSize: number,
+    maxWidth: number
+  ): Array<Array<{ token: ShamarliGlyphToken; tokenIdx: number; width: number }>> => {
+    const lines: Array<Array<{ token: ShamarliGlyphToken; tokenIdx: number; width: number }>> = [];
+    const wordGap = Math.max(4, Math.round(fontSize * 0.14));
 
-  let cursorY = contentAreaTop + (contentAreaH - layout.totalHeight) / 2;
+    const basmalahItems: Array<{ token: ShamarliGlyphToken; tokenIdx: number; width: number }> = [];
+    const bodyItems: Array<{ token: ShamarliGlyphToken; tokenIdx: number; width: number }> = [];
 
-  // Draw Arabic Ayah (RTL, full ligatures & tashkeel, generous line-height so Shamarli/Uthmani marks never clip)
-  ctx.save();
-  ctx.globalAlpha = phraseAlpha;
-  ctx.direction = 'rtl';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = p.arabicText;
-  ctx.font = `${layout.arSize}px ${fontInfo.fontFamily}`;
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      ctx.font = `${fontSize}px "${t.fontFamily}", serif`;
+      const w = Math.max(8, ctx.measureText(t.ch).width);
+      const item = { token: t, tokenIdx: i, width: w };
+      if (t.isBasmalah) basmalahItems.push(item);
+      else bodyItems.push(item);
+    }
 
-  cursorY += layout.arLineHeight / 2;
-  for (const line of layout.arLines) {
-    ctx.fillText(line, W / 2, cursorY);
-    cursorY += layout.arLineHeight;
-  }
-  cursorY -= layout.arLineHeight / 2;
-  ctx.restore();
+    if (basmalahItems.length > 0) {
+      lines.push(basmalahItems);
+    }
 
-  // Draw Gold Ornament Divider + English Translation strictly INSIDE the inner card
-  if (layout.enLines.length > 0) {
-    const dividerCenterY = cursorY + layout.dividerGap + layout.dividerOrnamentH / 2;
-    drawGoldDividerOrnament(ctx, W / 2, dividerCenterY, Math.min(260, maxContentW * 0.34), p.goldDivider);
+    let cur: Array<{ token: ShamarliGlyphToken; tokenIdx: number; width: number }> = [];
+    let curW = 0;
+    for (const item of bodyItems) {
+      const nextW = cur.length > 0 ? curW + wordGap + item.width : item.width;
+      if (nextW > maxWidth && cur.length > 0) {
+        lines.push(cur);
+        cur = [item];
+        curW = item.width;
+      } else {
+        cur.push(item);
+        curW = nextW;
+      }
+    }
+    if (cur.length > 0) lines.push(cur);
+    return lines;
+  };
 
+  if (shamarliData?.kind === 'glyphs' && shamarliData.tokens.length > 0) {
+    // ── MODE 1: Authentic Elgharib Shamarli page word-glyphs (Surahs 1–3, pages 1–76) ──
+    const gData: ShamarliGlyphRenderData = shamarliData;
+    const tokenCount = gData.tokens.length;
+    const startGlyphSize = tokenCount <= 10 ? 112 : tokenCount <= 22 ? 96 : tokenCount <= 42 ? 80 : 66;
+    const startEnSize = activeEnglishText.length <= 90 ? 38 : 34;
+
+    let arSize = 36;
+    let arLineHeight = 64;
+    let arLines: Array<Array<{ token: ShamarliGlyphToken; tokenIdx: number; width: number }>> = [];
+    let enSize = 20;
+    let enLineHeight = 30;
+    let enLines: string[] = [];
+    let dividerGap = 32;
+    const dividerOrnamentH = 22;
+    let totalHeight = 0;
+
+    const steps = 38;
+    for (let i = 0; i <= steps; i++) {
+      const ratio = i / steps;
+      const candArSize = Math.round(startGlyphSize - ratio * (startGlyphSize - 26));
+      const candArLH = Math.round(candArSize * 1.62);
+      const candArLines = layoutGlyphLines(gData.tokens, candArSize, maxContentW);
+      const hasBasmalahLine =
+        candArLines.length > 1 && candArLines[0].every((it) => it.token.isBasmalah);
+      const basmalahExtraGap = hasBasmalahLine ? Math.round(candArSize * 0.28) : 0;
+      const arTotalH = candArLines.length * candArLH + basmalahExtraGap;
+
+      const candEnSize = Math.round(startEnSize - ratio * (startEnSize - 19));
+      const candEnLH = Math.round(candEnSize * 1.46);
+      let candEnLines: string[] = [];
+      let enTotalH = 0;
+      if (hasEnglish) {
+        ctx.font = `500 ${candEnSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
+        candEnLines = wrapEnglishWordsToLines(ctx, activeEnglishText, maxContentW - 20);
+        enTotalH = candEnLines.length * candEnLH;
+      }
+
+      const candGap = Math.round(46 - ratio * 22);
+      const candTotalH = hasEnglish
+        ? arTotalH + candGap + dividerOrnamentH + candGap + enTotalH
+        : arTotalH;
+
+      arSize = candArSize;
+      arLineHeight = candArLH;
+      arLines = candArLines;
+      enSize = candEnSize;
+      enLineHeight = candEnLH;
+      enLines = candEnLines;
+      dividerGap = candGap;
+      totalHeight = candTotalH;
+
+      if (candTotalH <= contentAreaH) break;
+    }
+
+    const activeRange = gData.phraseRanges.find((r) => r.phraseIndex === activePhraseIdx);
+    const hasBasmalahLine =
+      arLines.length > 1 && arLines[0].every((it) => it.token.isBasmalah);
+    const basmalahExtraGap = hasBasmalahLine ? Math.round(arSize * 0.28) : 0;
+    const wordGap = Math.max(4, Math.round(arSize * 0.14));
+
+    let cursorY = contentAreaTop + (contentAreaH - totalHeight) / 2 + arLineHeight / 2;
     ctx.save();
-    ctx.globalAlpha = phraseAlpha;
     ctx.direction = 'ltr';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = p.englishText;
-    ctx.font = `500 ${layout.enSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
 
-    let enY = dividerCenterY + layout.dividerOrnamentH / 2 + layout.dividerGap + layout.enLineHeight / 2;
-    for (const line of layout.enLines) {
-      ctx.fillText(line, W / 2, enY);
-      enY += layout.enLineHeight;
-    }
+    arLines.forEach((lineItems, lineIdx) => {
+      const lineTotalW =
+        lineItems.reduce((s, it) => s + it.width, 0) + Math.max(0, lineItems.length - 1) * wordGap;
+      // RTL order: first token sits at the rightmost position, moving leftward
+      let rightCursor = W / 2 + lineTotalW / 2;
+
+      for (const item of lineItems) {
+        const cx = rightCursor - item.width / 2;
+        const isActive =
+          phrases.length <= 1 ||
+          !activeRange ||
+          (item.tokenIdx >= activeRange.startTokenIdx && item.tokenIdx <= activeRange.endTokenIdx);
+
+        ctx.save();
+        ctx.font = `${arSize}px "${item.token.fontFamily}", serif`;
+        if (isActive) {
+          ctx.globalAlpha = activeHighlightAlpha;
+          ctx.fillStyle = p.arabicText;
+          ctx.shadowColor = 'rgba(224, 193, 122, 0.34)';
+          ctx.shadowBlur = 10;
+        } else {
+          ctx.globalAlpha = 0.40;
+          ctx.fillStyle = p.arabicText;
+        }
+        ctx.fillText(item.token.ch, cx, cursorY);
+        ctx.restore();
+
+        rightCursor -= item.width + wordGap;
+      }
+
+      cursorY += arLineHeight;
+      if (hasBasmalahLine && lineIdx === 0) {
+        cursorY += basmalahExtraGap;
+      }
+    });
+    cursorY -= arLineHeight / 2;
     ctx.restore();
+
+    if (enLines.length > 0) {
+      const dividerCenterY = cursorY + dividerGap + dividerOrnamentH / 2;
+      drawGoldDividerOrnament(ctx, W / 2, dividerCenterY, Math.min(260, maxContentW * 0.34), p.goldDivider);
+
+      ctx.save();
+      ctx.globalAlpha = phraseAlpha;
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = p.englishText;
+      ctx.font = `500 ${enSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
+
+      let enY = dividerCenterY + dividerOrnamentH / 2 + dividerGap + enLineHeight / 2;
+      for (const line of enLines) {
+        ctx.fillText(line, W / 2, enY);
+        enY += enLineHeight;
+      }
+      ctx.restore();
+    }
+  } else if (shamarliData?.kind === 'crop' && shamarliData.lines.length > 0) {
+    // ── MODE 2: Authentic cropped 522-page Shamarli Mushaf lines (Surahs 4–114) ──
+    const cData: ShamarliCropRenderData = shamarliData;
+    const activeHighlights = cData.phraseHighlights.filter((h) => h.phraseIndex === activePhraseIdx);
+    const hasBasmalahRow = Boolean(cData.basmalahGlyphs?.length && cData.basmalahFontFamily);
+
+    // Reserve comfortable space for English translation below the cropped lines
+    const enTargetSize = activeEnglishText.length <= 90 ? 37 : activeEnglishText.length <= 180 ? 32 : 28;
+    let enSize = enTargetSize;
+    let enLineHeight = Math.round(enSize * 1.46);
+    let enLines: string[] = [];
+    if (hasEnglish) {
+      ctx.font = `500 ${enSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
+      enLines = wrapEnglishWordsToLines(ctx, activeEnglishText, maxContentW - 20);
+      if (enLines.length > 5 && enSize > 22) {
+        enSize = Math.max(22, enSize - 6);
+        enLineHeight = Math.round(enSize * 1.44);
+        ctx.font = `500 ${enSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
+        enLines = wrapEnglishWordsToLines(ctx, activeEnglishText, maxContentW - 20);
+      }
+    }
+    const dividerGap = cData.lines.length >= 6 ? 28 : 42;
+    const dividerOrnamentH = 22;
+    const enBlockH = hasEnglish
+      ? dividerGap + dividerOrnamentH + dividerGap + enLines.length * enLineHeight
+      : 0;
+    const arMaxH = Math.max(240, contentAreaH - enBlockH);
+
+    // Compute natural stacked dimensions using a single unified scale factor across all cropped lines
+    const maxNaturalLineW = Math.max(...cData.lines.map((l) => l.sw), 1);
+    const lineGapPx = 10;
+    const naturalStackH =
+      cData.lines.reduce((s, l) => s + l.sh, 0) + Math.max(0, cData.lines.length - 1) * lineGapPx;
+    const basmalahRowH = hasBasmalahRow ? 104 : 0;
+    const basmalahGap = hasBasmalahRow ? 22 : 0;
+    const availLinesH = Math.max(120, arMaxH - basmalahRowH - basmalahGap);
+
+    const scaleX = maxContentW / maxNaturalLineW;
+    const scaleY = availLinesH / Math.max(1, naturalStackH);
+    const cropScale = Math.min(1.42, scaleX, scaleY);
+
+    const drawnLinesH =
+      cData.lines.reduce((s, l) => s + l.sh * cropScale, 0) +
+      Math.max(0, cData.lines.length - 1) * (lineGapPx * cropScale);
+    const totalArBlockH = basmalahRowH + basmalahGap + drawnLinesH;
+    const totalHeight = totalArBlockH + enBlockH;
+
+    let cursorY = contentAreaTop + (contentAreaH - totalHeight) / 2;
+
+    // Optional A001 Basmala row above ayah 1 outside glyph coverage
+    if (hasBasmalahRow && cData.basmalahGlyphs && cData.basmalahFontFamily) {
+      const bFontSize = Math.min(72, Math.max(46, Math.round(62 * Math.min(1.1, cropScale + 0.15))));
+      const bGap = Math.max(6, Math.round(bFontSize * 0.16));
+      ctx.save();
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${bFontSize}px "${cData.basmalahFontFamily}", serif`;
+
+      const measured = cData.basmalahGlyphs.map((t) => ({
+        ch: t.ch,
+        w: Math.max(10, ctx.measureText(t.ch).width)
+      }));
+      const totalBW = measured.reduce((s, m) => s + m.w, 0) + Math.max(0, measured.length - 1) * bGap;
+      let bx = W / 2 + totalBW / 2;
+      const bActive = phrases.length <= 1 || activeHighlights.some((h) => h.includesBasmalah);
+      ctx.fillStyle = p.arabicText;
+      ctx.globalAlpha = bActive ? activeHighlightAlpha : 0.40;
+      if (bActive) {
+        ctx.shadowColor = 'rgba(224, 193, 122, 0.34)';
+        ctx.shadowBlur = 10;
+      }
+      for (const m of measured) {
+        ctx.fillText(m.ch, bx - m.w / 2, cursorY + basmalahRowH / 2);
+        bx -= m.w + bGap;
+      }
+      ctx.restore();
+      cursorY += basmalahRowH + basmalahGap;
+    }
+
+    // Draw every cropped Shamarli line canvas in order (dimmed base + crisp highlighted active chunk)
+    cData.lines.forEach((lineObj, lineIdx) => {
+      const drawW = lineObj.sw * cropScale;
+      const drawH = lineObj.sh * cropScale;
+      const drawX = (W - drawW) / 2;
+      const drawY = cursorY;
+
+      const lineActiveSpans = activeHighlights.filter((h) => h.lineIndex === lineIdx);
+      const isWholeLineActive = phrases.length <= 1;
+
+      if (isWholeLineActive) {
+        ctx.save();
+        ctx.globalAlpha = 1;
+        ctx.shadowColor = 'rgba(224, 193, 122, 0.28)';
+        ctx.shadowBlur = 10;
+        ctx.drawImage(lineObj.canvas, drawX, drawY, drawW, drawH);
+        ctx.restore();
+      } else {
+        // Dimmed full line keeps entire ayah readable for context
+        ctx.save();
+        ctx.globalAlpha = 0.38;
+        ctx.drawImage(lineObj.canvas, drawX, drawY, drawW, drawH);
+        ctx.restore();
+
+        // Brightly highlight active chunk's horizontal span(s) on this line without clipping height
+        for (const sp of lineActiveSpans) {
+          const rightEdge = drawX + drawW * (1 - sp.startFromRight);
+          const leftEdge = drawX + drawW * (1 - sp.endFromRight);
+          const clipX = Math.max(drawX, Math.min(leftEdge, rightEdge) - 4);
+          const clipW = Math.min(drawX + drawW - clipX, Math.abs(rightEdge - leftEdge) + 8);
+          if (clipW <= 1) continue;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(clipX, drawY - 4, clipW, drawH + 8);
+          ctx.clip();
+          ctx.globalAlpha = activeHighlightAlpha;
+          ctx.shadowColor = 'rgba(224, 193, 122, 0.42)';
+          ctx.shadowBlur = 12;
+          ctx.drawImage(lineObj.canvas, drawX, drawY, drawW, drawH);
+          ctx.restore();
+        }
+      }
+
+      cursorY += drawH + lineGapPx * cropScale;
+    });
+
+    const bottomOfAr = cursorY - lineGapPx * cropScale;
+
+    if (enLines.length > 0) {
+      const dividerCenterY = bottomOfAr + dividerGap + dividerOrnamentH / 2;
+      drawGoldDividerOrnament(ctx, W / 2, dividerCenterY, Math.min(260, maxContentW * 0.34), p.goldDivider);
+
+      ctx.save();
+      ctx.globalAlpha = phraseAlpha;
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = p.englishText;
+      ctx.font = `500 ${enSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
+
+      let enY = dividerCenterY + dividerOrnamentH / 2 + dividerGap + enLineHeight / 2;
+      for (const line of enLines) {
+        ctx.fillText(line, W / 2, enY);
+        enY += enLineHeight;
+      }
+      ctx.restore();
+    }
+  } else {
+    // ── MODE 3: Network fallback ONLY — UthmanicHafs Unicode text ──
+    const layout = fitArabicAndEnglishCardLayout(
+      ctx,
+      activeArabicText,
+      activeEnglishText,
+      fontInfo.fontFamily,
+      maxContentW,
+      contentAreaH
+    );
+
+    let cursorY = contentAreaTop + (contentAreaH - layout.totalHeight) / 2;
+
+    ctx.save();
+    ctx.globalAlpha = phraseAlpha;
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = p.arabicText;
+    ctx.font = `${layout.arSize}px ${fontInfo.fontFamily}`;
+
+    cursorY += layout.arLineHeight / 2;
+    for (const line of layout.arLines) {
+      ctx.fillText(line, W / 2, cursorY);
+      cursorY += layout.arLineHeight;
+    }
+    cursorY -= layout.arLineHeight / 2;
+    ctx.restore();
+
+    if (layout.enLines.length > 0) {
+      const dividerCenterY = cursorY + layout.dividerGap + layout.dividerOrnamentH / 2;
+      drawGoldDividerOrnament(ctx, W / 2, dividerCenterY, Math.min(260, maxContentW * 0.34), p.goldDivider);
+
+      ctx.save();
+      ctx.globalAlpha = phraseAlpha;
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = p.englishText;
+      ctx.font = `500 ${layout.enSize}px "Noto Sans", "Cairo", system-ui, -apple-system, sans-serif`;
+
+      let enY = dividerCenterY + layout.dividerOrnamentH / 2 + layout.dividerGap + layout.enLineHeight / 2;
+      for (const line of layout.enLines) {
+        ctx.fillText(line, W / 2, enY);
+        enY += layout.enLineHeight;
+      }
+      ctx.restore();
+    }
   }
 
   // 3B. Inside card bottom: Surah Name & Ayah Number inside an elegant gold-trimmed pill + Reciter
