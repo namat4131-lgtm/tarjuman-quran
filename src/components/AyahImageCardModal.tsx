@@ -38,7 +38,77 @@ import {
   VIDEO_WIDTH
 } from '../utils/ayahVideoGenerator';
 
-function splitEnglishForPhrases(translation: string, phraseTexts: string[]): string[] { const words = translation.trim().split(/\s+/).filter(Boolean); if (!words.length) return phraseTexts.map(() => ''); const weights = phraseTexts.map((t) => Math.max(1, t.replace(/[^\u0621-\u064A]/g, '').length)); const total = weights.reduce((s, w) => s + w, 0); let cursor = 0; return weights.map((w, i) => { const end = i === weights.length - 1 ? words.length : Math.min(words.length, Math.max(cursor + 1, Math.round((words.length * weights.slice(0, i + 1).reduce((s, x) => s + x, 0)) / total))); const chunk = words.slice(cursor, end).join(' '); cursor = end; return chunk; }); }
+const BASMALAH_ENGLISH_TRANSLATION =
+  'In the name of Allāh, the Entirely Merciful, the Especially Merciful.';
+
+function normalizeArabicForBasmalahCheck(text: string): string {
+  return text
+    .replace(/\uFEFF/g, '')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function splitEnglishForPhrases(translation: string, phraseTexts: string[]): string[] {
+  const words = translation.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return phraseTexts.map(() => '');
+  const weights = phraseTexts.map((t) => Math.max(1, t.replace(/[^\u0621-\u064A]/g, '').length));
+  const total = weights.reduce((s, w) => s + w, 0);
+  let cursor = 0;
+  return weights.map((w, i) => {
+    const end =
+      i === weights.length - 1
+        ? words.length
+        : Math.min(
+            words.length,
+            Math.max(
+              cursor + 1,
+              Math.round((words.length * weights.slice(0, i + 1).reduce((s, x) => s + x, 0)) / total)
+            )
+          );
+    const chunk = words.slice(cursor, end).join(' ');
+    cursor = end;
+    return chunk;
+  });
+}
+
+function alignEnglishWithArabicChunks(
+  parts: Array<{ text: string }>,
+  rawEnglish: string,
+  surahNum: number,
+  ayahNum: number
+): string[] {
+  if (!parts.length) return [];
+  const trimmedEn = rawEnglish.trim();
+  const BASMALAH_NORM = 'بسم الله الرحمن الرحيم';
+  const enAlreadyHasBasmalah = /^in the name of all[aā]h/i.test(trimmedEn);
+
+  if (surahNum !== 1 && surahNum !== 9 && ayahNum === 1 && !enAlreadyHasBasmalah) {
+    const normFirst = normalizeArabicForBasmalahCheck(parts[0].text);
+    if (normFirst === BASMALAH_NORM) {
+      const restTexts = parts.slice(1).map((p) => p.text);
+      const restEnglish = restTexts.length ? splitEnglishForPhrases(trimmedEn, restTexts) : [];
+      return [BASMALAH_ENGLISH_TRANSLATION, ...restEnglish];
+    }
+    if (normFirst.startsWith(`${BASMALAH_NORM} `)) {
+      const firstNonBasmalah = parts[0].text
+        .replace(/^\uFEFF?\s*\S+\s+\S+\s+\S+\s+\S+\s*/, '')
+        .trim();
+      const alignedTexts = [firstNonBasmalah, ...parts.slice(1).map((p) => p.text)];
+      const enChunks = splitEnglishForPhrases(trimmedEn, alignedTexts);
+      enChunks[0] = enChunks[0]
+        ? `${BASMALAH_ENGLISH_TRANSLATION} ${enChunks[0]}`
+        : BASMALAH_ENGLISH_TRANSLATION;
+      return enChunks;
+    }
+  }
+
+  return splitEnglishForPhrases(
+    trimmedEn,
+    parts.map((p) => p.text)
+  );
+}
 
 export interface SharedAyahItem {
   numberInSurah: number;
@@ -212,13 +282,15 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     () =>
       rangeAyahs.flatMap((a) => {
         const parts = segmentArabicAyahIntoPhrases(a.text);
-        const englishParts = splitEnglishForPhrases(
+        const englishParts = alignEnglishWithArabicChunks(
+          parts,
           a.ayahNumber === ayahNumber ? englishTranslation : rangeTranslations[a.ayahNumber] || '',
-          parts.map((p) => p.text)
+          surahNumber,
+          a.ayahNumber
         );
         return parts.map((p, i) => ({ ...p, ayahNumber: a.ayahNumber, englishText: englishParts[i] || '' }));
       }),
-    [rangeAyahs, ayahNumber, englishTranslation, rangeTranslations]
+    [rangeAyahs, ayahNumber, surahNumber, englishTranslation, rangeTranslations]
   );
 
   const previewWaveform = useMemo(() => {
