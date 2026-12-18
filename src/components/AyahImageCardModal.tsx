@@ -387,7 +387,6 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         phrases,
         audioClip.durationSec,
         audioClip.wordSegments,
-        joinedEnglish || translation,
         audioClip.ayahBoundaries
       );
 

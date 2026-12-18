@@ -169,11 +169,18 @@ export default function App() {
     }
 
     const handlePopState = (event: PopStateEvent) => {
+      if (event.state && event.state.mushafBackGuard) {
+        return;
+      }
       const targetView = (event.state && (event.state.view as ViewType)) || '';
-      if (targetView && targetView !== currentViewRef.current) {
-        currentViewRef.current = targetView;
-        setCurrentViewState(targetView);
-      } else if (currentViewRef.current === 'qibla') {
+      if (targetView) {
+        if (targetView !== currentViewRef.current) {
+          currentViewRef.current = targetView;
+          setCurrentViewState(targetView);
+        }
+        return;
+      }
+      if (currentViewRef.current === 'qibla') {
         const fallback =
           previousViewRef.current && previousViewRef.current !== 'qibla'
             ? previousViewRef.current
@@ -306,8 +313,13 @@ export default function App() {
     }
   });
 
-  // Integrated Mushaf Top & Bottom Bars state (default visible, toggles smoothly on single empty-area tap)
-  const [isMushafControlsVisible, setIsMushafControlsVisible] = useState(true);
+  // Integrated Mushaf Top & Bottom Bars state (hidden on open for full-screen reading, toggles on single tap)
+  const [isMushafControlsVisible, setIsMushafControlsVisible] = useState(false);
+  useEffect(() => {
+    if (currentView === 'quran' || currentView === 'quran-mushaf') {
+      setIsMushafControlsVisible(false);
+    }
+  }, [currentView]);
   const [quranViewMode, setQuranViewMode] = useState<'mushaf' | 'surahs'>('mushaf');
   const isMushafFullscreenActive = (currentView === 'quran' || currentView === 'quran-mushaf') && quranViewMode === 'mushaf';
 

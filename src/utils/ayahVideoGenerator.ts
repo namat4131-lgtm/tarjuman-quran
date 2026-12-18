@@ -561,6 +561,12 @@ async function fetchQuranComVerseWordSegments(
  * - Falls back cleanly to proportional base-character weights with minimum display floor
  *   when word-level timestamps do not exist for the selected reciter.
  */
+function countBaseChars(text: string): number {
+  if (!text) return 1;
+  const stripped = text.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08FF]/g, '');
+  return Math.max(1, stripped.length);
+}
+
 export function buildTimedPhrases(
   phrases: AyahVideoPhrase[],
   durationSec: number,
@@ -835,7 +841,7 @@ export async function prepareAyahAudioClip(
         audioEl.load();
       });
 
-      const endMatch = timings.find((t) => t.ayah === endAyah) || match;
+      const endMatch = (timings || []).find((t) => t.ayah === endAyah) || match;
     const clampedEnd = Number.isFinite(audioEl.duration)
         ? Math.min(endMatch.endSec, audioEl.duration)
         : endMatch.endSec;
@@ -849,7 +855,7 @@ export async function prepareAyahAudioClip(
         sliceStartSec: match.startSec,
         sliceEndSec: clampedEnd,
       endAyahNumber: endAyah,
-      ayahBoundaries: timings.filter((t) => t.ayah >= ayahNumber && t.ayah <= endAyah).map((t) => ({ ayahNumber: t.ayah, startSec: Math.max(0, t.startSec - match.startSec), endSec: Math.max(0, Math.min(t.endSec, clampedEnd) - match.startSec) })),
+      ayahBoundaries: (timings || []).filter((t) => t.ayah >= ayahNumber && t.ayah <= endAyah).map((t) => ({ ayahNumber: t.ayah, startSec: Math.max(0, t.startSec - match.startSec), endSec: Math.max(0, Math.min(t.endSec, clampedEnd) - match.startSec) })),
         sourceLabel: rawSurahUrl,
         syncMethod: 'proportional',
         syncDescriptionAr:

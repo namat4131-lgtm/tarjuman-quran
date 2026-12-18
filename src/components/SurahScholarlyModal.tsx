@@ -103,6 +103,7 @@ export const SurahScholarlyModal: React.FC<SurahScholarlyModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            aria-label="إغلاق"
             className={`p-2 rounded-full border transition-colors cursor-pointer ${
               isDark
                 ? 'bg-white/5 border-white/10 text-neutral-300 hover:bg-white/10'
