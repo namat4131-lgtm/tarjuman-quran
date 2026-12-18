@@ -808,6 +808,7 @@ export const SurahFloralHeaderBand: React.FC<{
   compactLevel?: 0 | 1 | 2;
   verbatimTitle?: string;
   fontFamilyOverride?: string;
+  ayahCountOverride?: number;
   onOpenVirtue: () => void;
   onOpenReason: () => void;
 }> = ({
@@ -816,12 +817,14 @@ export const SurahFloralHeaderBand: React.FC<{
   compactLevel = 0,
   verbatimTitle,
   fontFamilyOverride,
+  ayahCountOverride,
   onOpenVirtue,
   onOpenReason
 }) => {
   const surahMeta = SURAHS_LIST.find((s) => s.number === surahNumber);
   const revelationArabic = surahMeta?.revelationType === 'Medinan' ? 'مدنية' : 'مكية';
-  const ayatCount = surahMeta?.numberOfAyahs;
+  const ayatCount =
+    typeof ayahCountOverride === 'number' ? ayahCountOverride : surahMeta?.numberOfAyahs;
 
   const bandHeightClass =
     compactLevel === 2
@@ -4393,6 +4396,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
                                 (s) => s.title.trim() === line.text.trim()
                               );
                             const sNum = surahEntry?.surah ?? canonicalSurahForPage.number;
+                            const matchedRiwayahSurah =
+                              surahEntry?.surah === sNum
+                                ? surahEntry
+                                : riwayahBundle.data.surahs.find((s) => s.surah === sNum);
                             const sName =
                               SURAHS_LIST.find((s) => s.number === sNum)?.name ||
                               canonicalSurahForPage.name;
@@ -4410,6 +4417,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                                   compactLevel={riwayahCompactLevel}
                                   verbatimTitle={line.text}
                                   fontFamilyOverride={riwayahFontCss}
+                                  ayahCountOverride={matchedRiwayahSurah?.ayahCount}
                                   onOpenVirtue={() => openSurahScholarlyModal(sNum, 'virtue')}
                                   onOpenReason={() => openSurahScholarlyModal(sNum, 'reason')}
                                 />
