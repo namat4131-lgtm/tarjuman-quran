@@ -19,11 +19,11 @@ import {
   RotateCcw,
   ScrollText,
   Library,
-  MapPin,
+  MapPin, Share2,
   Navigation
 } from 'lucide-react';
 import { IslamicArch } from '../components/IslamicIcons';
-import { NightTimesCard } from '../components/NightTimesCard';
+import { NightTimesCard } from '../components/NightTimesCard'; import { DesignStudioModal } from '../components/DesignStudioModal';
 import { ViewType, Theme, Language } from '../types';
 import { CityLocation } from '../data/geoDatabase';
 import { getLocalizedCityName, getLocalizedCountryName } from '../utils/locationI18n';
@@ -75,7 +75,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   prayerSettings = DEFAULT_PRAYER_SETTINGS
 }) => {
   const t = TRANSLATIONS[language];
-  const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
+  const [currentDate, setCurrentDate] = useState<Date>(() => new Date()); const [isDesignStudioOpen, setIsDesignStudioOpen] = useState(false);
   const [hourlyVerse, setHourlyVerse] = useState<HourlyVerseItem>(() => getCurrentHourlyVerse(new Date()));
   const [homeGpsLoading, setHomeGpsLoading] = useState(false);
   const [homeGpsError, setHomeGpsError] = useState<string | null>(null);
@@ -947,7 +947,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
-      {/* Services Grid */}
+      <button type="button" onClick={() => setIsDesignStudioOpen(true)} aria-label="فتح مستودع التصميم لمشاركة الآية" className="mt-4 flex w-full items-center justify-center gap-3 rounded-3xl border-2 border-amber-300 bg-gradient-to-l from-emerald-600 via-emerald-700 to-emerald-900 px-6 py-4 text-lg font-black text-white shadow-[0_18px_45px_rgba(6,95,70,.45)] transition hover:brightness-110 active:scale-[.99]"><Share2 className="h-6 w-6 text-amber-200" /><span>مستودع التصميم — شارك الآية فيديو</span></button><DesignStudioModal isOpen={isDesignStudioOpen} onClose={() => setIsDesignStudioOpen(false)} />{/* Services Grid */}
       <div>
         <div className="flex items-center justify-between mb-3 px-1">
           <h3 className={`text-base font-extrabold flex items-center gap-2 ${

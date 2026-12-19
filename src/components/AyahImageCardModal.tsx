@@ -190,7 +190,7 @@ interface AyahImageCardModalProps {
   selectedReciter?: Reciter;
   riwayahLabel?: string;
   onTextShare?: () => void;
-  onToast?: (message: string) => void;
+  onToast?: (message: string) => void; customBackgroundUrl?: string | null; initialThemeId?: string; studioTitle?: string;
 }
 
 interface GeneratedVideoState {
@@ -230,7 +230,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   ayahsList,
   initialReciterFolder,
   selectedReciter,
-  riwayahLabel,
+  riwayahLabel, customBackgroundUrl, initialThemeId, studioTitle,
   onTextShare,
   onToast
 }) => {
@@ -240,14 +240,14 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   const [totalAyahs, setTotalAyahs] = useState<number>(0);
   const [rangeTranslations, setRangeTranslations] = useState<Record<number, string>>({});
   const [selectedThemeId, setSelectedThemeId] = useState<AppColorThemeId>(
-    () => loadSavedAyahCardThemeId() || themeCatalog.activeThemeId
+    () => (initialThemeId as AppColorThemeId) || loadSavedAyahCardThemeId() || themeCatalog.activeThemeId
   );
 
   // Sync default theme to user's currently active app theme only if no card theme was explicitly saved
   useEffect(() => {
     if (isOpen) {
       const savedCardTheme = loadSavedAyahCardThemeId();
-      if (!savedCardTheme) {
+      if (!savedCardTheme && !initialThemeId) {
         setSelectedThemeId(themeCatalog.activeThemeId);
       }
     }
@@ -332,7 +332,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   const [isLoadingRange, setIsLoadingRange] = useState<boolean>(false);
   const isLoadingAssets = isLoadingBase || isLoadingRange;
   const [assetError, setAssetError] = useState<string | null>(null);
-  const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
+  const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null); const [customBgImg, setCustomBgImg] = useState<HTMLImageElement | null>(null); useEffect(() => { if (!customBackgroundUrl) { setCustomBgImg(null); return; } const img = new Image(); img.onload = () => setCustomBgImg(img); img.onerror = () => setCustomBgImg(null); img.src = customBackgroundUrl; }, [customBackgroundUrl]);
   const [previewPhraseIdx, setPreviewPhraseIdx] = useState<number>(0);
 
   const [isRecording, setIsRecording] = useState<boolean>(false);
@@ -671,7 +671,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         fontInfo,
         themeTokens: activeThemeOption.tokens,
         waveformPeaks: previewWaveform,
-        durationSec: previewDur,
+        durationSec: previewDur, backgroundImg: customBgImg,
         logoImg,
         shamarliRenderData
       },
@@ -809,7 +809,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
           themeTokens: activeThemeOption.tokens,
           waveformPeaks: audioClip.waveformPeaks,
           durationSec: audioClip.durationSec,
-          logoImg: loadedLogo,
+          logoImg: loadedLogo, backgroundImg: customBgImg,
           shamarliRenderData: resolvedRenderData
         },
         audioClip,
@@ -977,7 +977,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
             />
             <div className="min-w-0">
               <h3 className="font-extrabold text-sm sm:text-base truncate">
-                مشاركة الآية كفيديو مسموع
+                {studioTitle || 'مشاركة الآية كفيديو مسموع'}
               </h3>
               <p className="text-[11.5px] text-[var(--text-secondary,#545149)] truncate">
                 سورة {surahName} · الآية {toArabicDigitsStr(ayahNumber)} · الصفحة{' '}

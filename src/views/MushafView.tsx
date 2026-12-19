@@ -3690,7 +3690,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       setIsRiwayahTextShareOpen(true);
       return;
     }
-    setIsImageCardModalOpen(true);
+    setIsRiwayahTextShareOpen(true); // المشاركة المسموعة والتصاميم انتقلت إلى مستودع التصميم في الرئيسية
   };
 
   // ============================================================================

@@ -113,7 +113,7 @@ export interface AyahVideoRenderPayload {
   themeTokens: AppThemeModeTokens;
   waveformPeaks: number[];
   durationSec: number;
-  logoImg: HTMLImageElement | null;
+  logoImg: HTMLImageElement | null; backgroundImg?: HTMLImageElement | null;
   shamarliRenderData?: ShamarliRenderData | null;
 }
 
@@ -1399,7 +1399,7 @@ export function drawAyahVideoFrame(
     waveformPeaks,
     durationSec,
     logoImg
-  } = payload;
+  , backgroundImg } = payload;
 
   const p = resolveShareCardThemePalette(themeTokens);
   const W = VIDEO_WIDTH;
@@ -1415,7 +1415,7 @@ export function drawAyahVideoFrame(
   const outerAmbient = ctx.createRadialGradient(W / 2, H * 0.44, 60, W / 2, H * 0.44, W * 0.78);
   outerAmbient.addColorStop(0, 'rgba(224, 193, 122, 0.08)');
   outerAmbient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = outerAmbient;
+  if (backgroundImg) { const s = Math.max(W / backgroundImg.naturalWidth, H / backgroundImg.naturalHeight); const dw = backgroundImg.naturalWidth * s; const dh = backgroundImg.naturalHeight * s; ctx.save(); ctx.globalAlpha = 0.92; ctx.drawImage(backgroundImg, (W - dw) / 2, (H - dh) / 2, dw, dh); ctx.restore(); const ov = ctx.createLinearGradient(0, 0, 0, H); ov.addColorStop(0, 'rgba(4,26,18,0.62)'); ov.addColorStop(0.5, 'rgba(4,26,18,0.38)'); ov.addColorStop(1, 'rgba(4,26,18,0.72)'); ctx.fillStyle = ov; ctx.fillRect(0, 0, W, H); } ctx.fillStyle = outerAmbient;
   ctx.fillRect(0, 0, W, H);
 
   // 2. Top Branding: Official App Logo verbatim + «تطبيق ترجمان القرآن»
