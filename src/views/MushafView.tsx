@@ -1814,8 +1814,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
     });
   }, [activeMushafEdition, currentPage]);
 
-  // Only the two image Mushafs allow their chrome to be toggled by Android Back.
-  const [internalControlsVisible, setInternalControlsVisible] = useState<boolean>(true);
+  // Only Madinah and Shamarli allow their chrome to be toggled by Android Back and start in immersive full-screen mode (hidden controls).
+  const [internalControlsVisible, setInternalControlsVisible] = useState<boolean>(() => {
+    const initialEd = getMushafEdition(loadSavedMushafEdition());
+    if (initialEd.id === 'madinah' || initialEd.id === 'shamarli') {
+      return false;
+    }
+    return true;
+  });
   const canToggleMushafControls =
     activeMushafEdition.id === 'madinah' || activeMushafEdition.id === 'shamarli';
   const isControlsVisible =
@@ -2806,6 +2812,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
       activeMushafEditionRef.current = nextEd;
       setMushafEditionId(nextId);
       saveMushafEdition(nextId);
+      if (nextId === 'madinah' || nextId === 'shamarli') {
+        setInternalControlsVisible(false);
+      } else {
+        setInternalControlsVisible(true);
+      }
       setRiwayahRetryNonce(0);
       setPageImageStatus(nextEd.kind === 'image' ? 'loading' : 'loaded');
       setPngLayoutState(null);
@@ -4067,12 +4078,18 @@ export const MushafView: React.FC<MushafViewProps> = ({
         }
       }
 
+      if (canToggleMushafControls) {
+        toggleControls(!isControlsVisible);
+      }
     },
     [
       activePageAyahs,
       handleSelectAyahAndOpenSheet,
       isAyahSheetOpen,
-      selectedAyah
+      selectedAyah,
+      canToggleMushafControls,
+      isControlsVisible,
+      toggleControls
     ]
   );
 
