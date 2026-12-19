@@ -1242,7 +1242,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
               data-testid="generate-ayah-video-btn"
               disabled={isLoadingAssets || Boolean(assetError)}
               onClick={() => void handleGenerateVideo()}
-              className="w-full min-h-[48px] py-2.5 px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[48px] py-2.5 px-4 mb-2.5 sm:mb-3 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50"
             >
               <Video className="w-4.5 h-4.5" />
               <span>توليد الفيديو المسموع</span>
