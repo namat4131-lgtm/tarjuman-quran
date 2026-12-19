@@ -864,14 +864,14 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   const handleShareVideoFile = async () => {
     if (!generatedVideo) return;
     const { blob, fileName, mimeType } = generatedVideo.result;
-    const videoFile = new File([blob], fileName, { type: mimeType });
+    const videoFile = new File([blob], fileName, { type: mimeType.split(';')[0].trim() || 'video/mp4' });
 
     if (typeof navigator !== 'undefined' && navigator.share) {
       const canShareFiles =
         typeof navigator.canShare === 'function'
           ? navigator.canShare({ files: [videoFile] })
           : false;
-      if (canShareFiles) {
+      if (canShareFiles || typeof navigator.canShare !== 'function') {
         try {
           await navigator.share({
             title: `سورة ${surahName} — الآية ${toArabicDigitsStr(ayahNumber)}`,
@@ -887,7 +887,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       }
     }
 
-    // Fallback to direct browser download when OS file sharing isn't supported
+    try { await navigator.share({ title: 'ترجمان القرآن', text: ayahText, url: window.location.href }); return; } catch { /* fall through to download */ }
     triggerBrowserDownload(blob, fileName);
     onToast?.('المشاركة المباشرة غير مدعومة على هذا المتصفح — تم تنزيل ملف الفيديو للمشاركة');
   };
