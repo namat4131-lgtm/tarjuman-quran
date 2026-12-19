@@ -1218,7 +1218,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                       <button
                         type="button"
                         onClick={() =>
-                          startChannelPlayback(ch, 'youtube-primary')
+                          startChannelPlayback(ch, ch.id === 'madinah-sunnah' ? 'hls-video' : 'youtube-primary')
                         }
                         data-testid={`play-video-${ch.id}`}
                         className={`py-3 px-4 rounded-2xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shadow-sm ${
