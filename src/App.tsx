@@ -29,6 +29,12 @@ import {
   normalizeStoredLanguage
 } from './utils/i18n';
 import { loadLocationPermissionStatus } from './utils/userPreferences';
+import { loadSavedMushafEdition } from './data/mushafEditions';
+
+function shouldMushafStartWithControlsVisible(): boolean {
+  const ed = loadSavedMushafEdition();
+  return ed !== 'madinah' && ed !== 'shamarli';
+}
 
 const APP_VIEW_TYPES: ViewType[] = [
   'home', 'quran', 'quran-mushaf', 'prayer', 'qibla', 'adhkar', 'adhkar-sleep',
@@ -138,9 +144,14 @@ export default function App() {
   const previousViewRef = useRef<ViewType>('home');
   const currentViewRef = useRef<ViewType>(currentView);
   currentViewRef.current = currentView;
+  // Blocks any stale/delayed popstate carrying view='quran'|'quran-mushaf' from reopening Mushaf right after exit
+  const mushafExitBlockRef = useRef<boolean>(false);
 
-  // Unified navigation handler that pushes browser history state so phone Back button works naturally
+  // Unified navigation handler that avoids duplicate history entries for the same view
   const setCurrentView = React.useCallback((nextView: ViewType) => {
+    if (nextView === 'quran' || nextView === 'quran-mushaf') {
+      mushafExitBlockRef.current = false;
+    }
     const prev = currentViewRef.current;
     if (nextView !== prev) {
       if (prev !== 'qibla') {
@@ -150,7 +161,15 @@ export default function App() {
       setCurrentViewState(nextView);
       if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
         try {
-          window.history.pushState({ view: nextView, from: prev }, '');
+          const curState =
+            window.history.state && typeof window.history.state === 'object'
+              ? (window.history.state as Record<string, unknown>)
+              : null;
+          if (curState?.view === nextView && !curState?.mushafBackGuard) {
+            window.history.replaceState({ view: nextView, from: prev }, '');
+          } else {
+            window.history.pushState({ view: nextView, from: prev }, '');
+          }
         } catch {
           // ignore history restrictions in sandboxed environments
         }
@@ -169,19 +188,41 @@ export default function App() {
     setCurrentViewState(fallbackView);
   }, []);
 
+  // Mandatory Mushaf exit rule: always return directly to the main menu ('home') while preserving saved page & edition
   const handleBackFromQuran = React.useCallback(() => {
-    const prev = previousViewRef.current;
-    const fallbackView: ViewType =
-      prev && prev !== 'quran' && prev !== 'quran-mushaf' ? prev : 'home';
-    currentViewRef.current = fallbackView;
-    setCurrentViewState(fallbackView);
+    mushafExitBlockRef.current = true;
+    previousViewRef.current = 'home';
+    currentViewRef.current = 'home';
+    setCurrentViewState('home');
+    try {
+      localStorage.setItem('nur_app_current_view_v1', 'home');
+    } catch {
+      // ignore
+    }
+    if (typeof window !== 'undefined' && window.history) {
+      try {
+        window.history.replaceState({ view: 'home' }, '');
+      } catch {
+        // ignore
+      }
+    }
   }, []);
+
+  // Refs for top-level modals so Back/Escape close them before navigating
+  const isCitySelectorOpenRef = useRef<boolean>(false);
+  const isThemeModalOpenRef = useRef<boolean>(false);
 
   // Sync with phone hardware Back button (popstate) & Escape key
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      window.history.replaceState({ view: currentViewRef.current }, '');
+      const existing =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : null;
+      if (!existing?.mushafBackGuard) {
+        window.history.replaceState({ ...(existing || {}), view: currentViewRef.current }, '');
+      }
     } catch {
       // ignore
     }
@@ -190,7 +231,30 @@ export default function App() {
       if (event.state && event.state.mushafBackGuard) {
         return;
       }
+      if (isThemeModalOpenRef.current) {
+        setIsThemeModalOpen(false);
+        return;
+      }
+      if (isCitySelectorOpenRef.current) {
+        setIsCitySelectorOpen(false);
+        return;
+      }
       const targetView = (event.state && (event.state.view as ViewType)) || '';
+      if (
+        mushafExitBlockRef.current &&
+        (targetView === 'quran' || targetView === 'quran-mushaf')
+      ) {
+        try {
+          window.history.replaceState({ view: 'home' }, '');
+        } catch {
+          // ignore
+        }
+        if (currentViewRef.current !== 'home') {
+          currentViewRef.current = 'home';
+          setCurrentViewState('home');
+        }
+        return;
+      }
       if (targetView) {
         if (targetView !== currentViewRef.current) {
           currentViewRef.current = targetView;
@@ -212,7 +276,16 @@ export default function App() {
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && currentViewRef.current === 'qibla') {
+      if (event.key !== 'Escape') return;
+      if (isThemeModalOpenRef.current) {
+        setIsThemeModalOpen(false);
+        return;
+      }
+      if (isCitySelectorOpenRef.current) {
+        setIsCitySelectorOpen(false);
+        return;
+      }
+      if (currentViewRef.current === 'qibla') {
         handleBackFromQibla();
       }
     };
@@ -242,6 +315,7 @@ export default function App() {
   );
   const [previewColorTheme, setPreviewColorTheme] = useState<AppColorThemeId | null>(null);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
+  isThemeModalOpenRef.current = isThemeModalOpen;
 
   // Reload per-user saved theme preferences whenever account session changes
   useEffect(() => {
@@ -326,6 +400,8 @@ export default function App() {
     }
   });
 
+  isCitySelectorOpenRef.current = isCitySelectorOpen;
+
   // Medina Mushaf page state
   const [mushafPage, setMushafPage] = useState<number>(() => {
     try {
@@ -335,11 +411,13 @@ export default function App() {
     }
   });
 
-  // The Mushaf opens with both bars visible; only Madinah and Shamarli can toggle them.
-  const [isMushafControlsVisible, setIsMushafControlsVisible] = useState(true);
+  // Madinah & Shamarli start in immersive full-screen (controls hidden); the 7 Riwayat stay permanently visible.
+  const [isMushafControlsVisible, setIsMushafControlsVisible] = useState<boolean>(() =>
+    shouldMushafStartWithControlsVisible()
+  );
   useEffect(() => {
     if (currentView === 'quran' || currentView === 'quran-mushaf') {
-      setIsMushafControlsVisible(true);
+      setIsMushafControlsVisible(shouldMushafStartWithControlsVisible());
     }
   }, [currentView]);
   const [quranViewMode, setQuranViewMode] = useState<'mushaf' | 'surahs'>(() => {
@@ -354,13 +432,18 @@ export default function App() {
   useEffect(() => {
     const saveAppState = () => {
       try {
+        const persistedMadinahPage =
+          Number(localStorage.getItem('nur_mushaf_last_page')) || mushafPage;
         localStorage.setItem(
           'nur_app_state_v1',
-          JSON.stringify({ view: currentViewRef.current, quranViewMode, mushafPage })
+          JSON.stringify({
+            view: currentViewRef.current,
+            quranViewMode,
+            mushafPage: persistedMadinahPage
+          })
         );
         localStorage.setItem('nur_app_current_view_v1', currentViewRef.current);
         localStorage.setItem('nur_quran_view_mode', quranViewMode);
-        localStorage.setItem('nur_mushaf_last_page', String(mushafPage));
       } catch {
         // State is also saved by its owning features; storage may be unavailable in private mode.
       }
@@ -811,7 +894,7 @@ export default function App() {
                 // ignore
               }
               setQuranViewMode('mushaf');
-              setIsMushafControlsVisible(true);
+              setIsMushafControlsVisible(shouldMushafStartWithControlsVisible());
               setCurrentView('quran-mushaf');
             }}
           />
@@ -975,7 +1058,7 @@ export default function App() {
         setCurrentView={(view) => {
           setCurrentView(view);
           if (view === 'quran' || view === 'quran-mushaf') {
-            setIsMushafControlsVisible(true);
+            setIsMushafControlsVisible(shouldMushafStartWithControlsVisible());
           } else {
             setIsMushafControlsVisible(false);
           }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Home, Mic, MicOff, Palette } from 'lucide-react';
+import { ArrowRight, Mic, MicOff, Palette } from 'lucide-react';
 
 export interface UnifiedMushafChromeProps {
   isControlsVisible: boolean;
@@ -205,13 +205,17 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
         </div>
       </div>
 
-      {/* EDGE-TO-EDGE MUSHAF PAGE VIEWPORT (Zero outer frame, zero unused side margins) */}
+      {/* EDGE-TO-EDGE MUSHAF PAGE VIEWPORT (Aspect-preserved with safe left/right margins) */}
       <div
         ref={pageBoxRef}
         data-mushaf-page={pageNumber}
         data-mushaf-paper="true"
-        style={{ touchAction: 'pan-y' }}
-        className="relative flex-1 min-h-0 w-full mx-auto p-0 flex items-center justify-center overflow-hidden select-none cursor-pointer"
+        style={{
+          touchAction: 'pan-y',
+          paddingLeft: 'max(8px, var(--tj-safe-left, 0px))',
+          paddingRight: 'max(8px, var(--tj-safe-right, 0px))'
+        }}
+        className="box-border relative flex-1 min-h-0 w-full mx-auto py-0 flex items-center justify-center overflow-hidden select-none cursor-pointer"
       >
         {children}
       </div>
@@ -241,6 +245,8 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
               type="button"
               data-testid="mushaf-back-home-btn"
               tabIndex={isControlsVisible ? 0 : -1}
+              onTouchEnd={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
                 onBackHome();
@@ -254,7 +260,7 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
                 color: 'var(--mushaf-meta-text, #263628)'
               }}
             >
-              <Home className="w-[17px] h-[17px]" />
+              <ArrowRight className="w-[18px] h-[18px]" />
             </button>
 
             <button

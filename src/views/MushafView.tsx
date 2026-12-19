@@ -369,53 +369,21 @@ export interface MushafPageCrop {
 }
 
 /**
- * Display-only internal margin crop percentages per Mushaf edition & page:
- * - Trims empty inner paper margins around the text/border while keeping safe padding.
- * - Safe exceptions for illuminated opening pages (Shamarli 2–3 uncropped; Madinah 1–2 lighter).
+ * Display-only crop config per Mushaf edition & page.
+ * Zero-crop policy: every image Mushaf (Madinah 604 & Shamarli 522) displays 100% of the
+ * original page with its native margins, aspect ratio, and marginal ornaments intact.
  */
 export function getMushafPageCrop(
-  editionId: MushafEditionId,
-  page: number
+  _editionId: MushafEditionId,
+  _page: number
 ): MushafPageCrop {
-  if (editionId === 'shamarli') {
-    if (page <= 3) {
-      return {
-        leftPct: 0,
-        rightPct: 0,
-        topPct: 0,
-        bottomPct: 0,
-        keptWidthPct: 100,
-        keptHeightPct: 100
-      };
-    }
-    return {
-      leftPct: 8.0,
-      rightPct: 7.6,
-      topPct: 1.5,
-      bottomPct: 3.5,
-      keptWidthPct: 84.4,
-      keptHeightPct: 95.0
-    };
-  }
-
-  // Madinah (1..604)
-  if (page <= 2) {
-    return {
-      leftPct: 3.5,
-      rightPct: 3.5,
-      topPct: 0,
-      bottomPct: 0,
-      keptWidthPct: 93.0,
-      keptHeightPct: 100
-    };
-  }
   return {
-    leftPct: 4.2,
-    rightPct: 3.0,
-    topPct: 0.2,
-    bottomPct: 2.0,
-    keptWidthPct: 92.8,
-    keptHeightPct: 97.8
+    leftPct: 0,
+    rightPct: 0,
+    topPct: 0,
+    bottomPct: 0,
+    keptWidthPct: 100,
+    keptHeightPct: 100
   };
 }
 
@@ -863,7 +831,7 @@ export const SurahFloralHeaderBand: React.FC<{
       aria-hidden="true"
       viewBox="0 0 110 36"
       preserveAspectRatio="xMidYMid meet"
-      className={`h-full w-[42px] sm:w-[78px] shrink-0 pointer-events-none ${flip ? 'scale-x-[-1]' : ''}`}
+      className={`h-full w-[28px] sm:w-[78px] shrink-0 pointer-events-none ${flip ? 'scale-x-[-1]' : ''}`}
       fill="none"
     >
       <path
@@ -954,7 +922,7 @@ export const SurahFloralHeaderBand: React.FC<{
 
       {/* Center Classical Cartouche */}
       <div
-        className="relative z-10 flex items-center justify-center px-3.5 sm:px-5 h-[78%] rounded-full border-[1.35px] shrink min-w-0"
+        className="relative z-10 flex items-center justify-center px-2 sm:px-5 h-[78%] rounded-full border-[1.35px] shrink min-w-0"
         style={{
           backgroundColor: 'var(--mushaf-surah-cartouche, #FCF8EE)',
           borderColor: 'var(--mushaf-surah-border, #A47E35)'
@@ -1595,6 +1563,9 @@ export function findAyahInSegments(
   return null;
 }
 
+// Module-level instance counter guaranteeing only one active Mushaf Back/Escape listener ever runs
+let activeMushafBackInstanceId = 0;
+
 export const MushafView: React.FC<MushafViewProps> = ({
   initialPage = 504,
   onBackToSurahList,
@@ -1850,12 +1821,47 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const closeTopModalRef = useRef<() => boolean>(() => false);
   const baseHistoryStateRef = useRef<Record<string, unknown> | null>(null);
   const hasGuardEntryRef = useRef<boolean>(false);
+  const didPushGuardRef = useRef<boolean>(false);
   const isExitingViaUiRef = useRef<boolean>(false);
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
+  const onBackToSurahListRef = useRef(onBackToSurahList);
+  onBackToSurahListRef.current = onBackToSurahList;
 
-  // Android Back closes an open overlay first. Only Madinah and Shamarli use Back
-  // to toggle their bars; other editions allow the app's normal navigation handler.
+  // Clean UI exit via the Mushaf back arrow, Escape, or hardware Back when controls are visible.
+  // Always returns directly to the main menu ('home') synchronously with zero history.back() race,
+  // while keeping the saved edition & page intact.
+  const handleExitMushafHome = useCallback((_triggeredByPopState = false) => {
+    if (isExitingViaUiRef.current) return;
+    isExitingViaUiRef.current = true;
+    hasGuardEntryRef.current = false;
+    didPushGuardRef.current = false;
+
+    if (typeof window !== 'undefined' && window.history) {
+      try {
+        window.history.replaceState({ view: 'home' }, '');
+      } catch {
+        // ignore
+      }
+    }
+
+    if (onBackRef.current) {
+      onBackRef.current();
+    } else if (onBackToSurahListRef.current) {
+      onBackToSurahListRef.current();
+    }
+  }, []);
+
+  const handleExitMushafHomeRef = useRef(handleExitMushafHome);
+  handleExitMushafHomeRef.current = handleExitMushafHome;
+
+  // Single unified Back handler for Android Back (popstate) & Escape key:
+  // 1) If any modal/sheet/overlay/Tarteel inside Mushaf is open -> close it first.
+  // 2) If Madinah/Shamarli AND controls are hidden -> reveal controls (showing the clear Back arrow).
+  // 3) If controls are visible (2nd Back on Madinah/Shamarli, or 1st Back on all 7 Riwayat) -> exit straight to main menu.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.history) return;
+    const instanceId = ++activeMushafBackInstanceId;
     isExitingViaUiRef.current = false;
 
     const existingState =
@@ -1868,6 +1874,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       delete cleanedBase.mushafBackGuard;
       baseHistoryStateRef.current = cleanedBase;
       hasGuardEntryRef.current = true;
+      didPushGuardRef.current = false;
     } else {
       const baseState: Record<string, unknown> = existingState
         ? { ...existingState }
@@ -1876,34 +1883,62 @@ export const MushafView: React.FC<MushafViewProps> = ({
       try {
         window.history.pushState({ ...baseState, mushafBackGuard: true }, '');
         hasGuardEntryRef.current = true;
+        didPushGuardRef.current = true;
       } catch {
         hasGuardEntryRef.current = false;
+        didPushGuardRef.current = false;
       }
     }
 
-    const handlePopState = (event: PopStateEvent) => {
-      if (isExitingViaUiRef.current) return;
-      // Close topmost open modal/sheet/overlay inside Mushaf before toggling bars.
-      const closedOverlay = closeTopModalRef.current();
-      if (!closedOverlay && !canToggleMushafControlsRef.current) {
-        return;
-      }
-      event.stopImmediatePropagation();
-      if (!closedOverlay) toggleControlsRef.current(!isControlsVisibleRef.current);
-
-      // Immediately re-arm the single sentinel guard entry (depth stays constant).
+    const rearmGuard = () => {
       try {
         const base = baseHistoryStateRef.current || { view: 'quran-mushaf' };
         window.history.pushState({ ...base, mushafBackGuard: true }, '');
         hasGuardEntryRef.current = true;
+        didPushGuardRef.current = true;
       } catch {
         // ignore restricted history environments
       }
     };
 
+    const runUnifiedBack = (source: 'popstate' | 'escape', event?: Event) => {
+      if (activeMushafBackInstanceId !== instanceId || isExitingViaUiRef.current) return;
+
+      // Priority 1: close topmost open modal/sheet/overlay/Tarteel inside Mushaf
+      const closedOverlay = closeTopModalRef.current();
+      if (closedOverlay) {
+        event?.stopImmediatePropagation();
+        if (source === 'popstate') rearmGuard();
+        return;
+      }
+
+      // Priority 2: Madinah/Shamarli with controls hidden -> show controls & Back arrow (do NOT exit yet)
+      if (canToggleMushafControlsRef.current && !isControlsVisibleRef.current) {
+        event?.stopImmediatePropagation();
+        toggleControlsRef.current(true);
+        if (source === 'popstate') rearmGuard();
+        return;
+      }
+
+      // Priority 3: controls are visible (Madinah/Shamarli or permanently-visible 7 Riwayat) -> exit straight to home
+      event?.stopImmediatePropagation();
+      handleExitMushafHomeRef.current(source === 'popstate');
+    };
+
+    const handlePopState = (event: PopStateEvent) => {
+      runUnifiedBack('popstate', event);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      runUnifiedBack('escape', event);
+    };
+
     window.addEventListener('popstate', handlePopState, true);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       window.removeEventListener('popstate', handlePopState, true);
+      window.removeEventListener('keydown', handleKeyDown, true);
       if (
         !isExitingViaUiRef.current &&
         window.history.state &&
@@ -1922,68 +1957,6 @@ export const MushafView: React.FC<MushafViewProps> = ({
       }
     };
   }, []);
-
-  // Clean UI exit via the Mushaf back arrow: unwinds the sentinel guard (and Mushaf base entry
-  // when navigated from another in-app view) so zero stale history entries remain after exit.
-  const handleExitMushafHome = useCallback(() => {
-    isExitingViaUiRef.current = true;
-    const baseState = baseHistoryStateRef.current;
-    const fromView = typeof baseState?.from === 'string' ? baseState.from : '';
-    const hasValidFrom =
-      Boolean(fromView) && fromView !== 'quran' && fromView !== 'quran-mushaf';
-    const hasGuard = hasGuardEntryRef.current;
-    hasGuardEntryRef.current = false;
-
-    const exitToTarget = () => {
-      if (onBack) {
-        onBack();
-      } else if (onBackToSurahList) {
-        onBackToSurahList();
-      }
-    };
-
-    if (typeof window === 'undefined' || !window.history) {
-      exitToTarget();
-      return;
-    }
-
-    if (onBack && hasGuard && hasValidFrom && window.history.length >= 3) {
-      exitToTarget();
-      try {
-        window.history.go(-2);
-      } catch {
-        // ignore
-      }
-      return;
-    }
-
-    if (hasGuard) {
-      const cleanupPop = (e: PopStateEvent) => {
-        e.stopImmediatePropagation();
-        window.removeEventListener('popstate', cleanupPop, true);
-        if (onBack) {
-          try {
-            window.history.replaceState({ view: 'home' }, '');
-          } catch {
-            // ignore
-          }
-        }
-      };
-      window.addEventListener('popstate', cleanupPop, true);
-      window.setTimeout(() => {
-        window.removeEventListener('popstate', cleanupPop, true);
-      }, 250);
-      exitToTarget();
-      try {
-        window.history.back();
-      } catch {
-        window.removeEventListener('popstate', cleanupPop, true);
-      }
-      return;
-    }
-
-    exitToTarget();
-  }, [onBack, onBackToSurahList]);
 
   // Mushaf Root ref & Index Modal state (unified full-screen layout without zoom/fullscreen button)
   const mushafRootRef = useRef<HTMLDivElement | null>(null);
@@ -2813,9 +2786,9 @@ export const MushafView: React.FC<MushafViewProps> = ({
       setMushafEditionId(nextId);
       saveMushafEdition(nextId);
       if (nextId === 'madinah' || nextId === 'shamarli') {
-        setInternalControlsVisible(false);
+        toggleControls(false);
       } else {
-        setInternalControlsVisible(true);
+        toggleControls(true);
       }
       setRiwayahRetryNonce(0);
       setPageImageStatus(nextEd.kind === 'image' ? 'loading' : 'loaded');
@@ -2830,7 +2803,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       const localizedNext = getLocalizedMushafEditionMeta(nextEd, uiLanguage);
       showToast(`تم التبديل إلى ${localizedNext.name} — سورة ${currentSurahName}`);
     },
-    [currentSurahNumber, currentSurahName, goToPage, isPlayingAyahAudio, showToast, uiLanguage]
+    [currentSurahNumber, currentSurahName, goToPage, isPlayingAyahAudio, showToast, toggleControls, uiLanguage]
   );
 
   // Sync external initialPage prop changes ONLY when in Madinah edition and changed externally by parent
@@ -3864,25 +3837,45 @@ export const MushafView: React.FC<MushafViewProps> = ({
     const maxFont = isOpeningPage
       ? Math.min(44, Math.max(26, availWidth * 0.115))
       : Math.min(42, Math.max(28, availWidth * 0.092));
-    const minFont = 11.5;
+    const minFont = 8;
 
     const computeLh = (fs: number) => {
       if (isOpeningPage) return 1.62;
-      return fs >= 28 ? 1.38 : fs >= 22 ? 1.42 : 1.48;
+      return fs >= 28 ? 1.38 : fs >= 22 ? 1.42 : fs >= 16 ? 1.48 : 1.54;
     };
 
     const applyRiwayahVars = (fs: number) => {
       const lh = computeLh(fs);
       linesEl.style.setProperty('--riwayah-fs', `${fs.toFixed(2)}px`);
-      linesEl.style.setProperty('--riwayah-basmalah-fs', `${Math.max(15, fs * 0.96).toFixed(2)}px`);
+      linesEl.style.setProperty('--riwayah-basmalah-fs', `${Math.max(minFont, fs * 0.94).toFixed(2)}px`);
       linesEl.style.setProperty('--riwayah-lh', String(lh));
       return lh;
     };
 
+    const hasAnyHorizontalOverflow = (el: HTMLElement): boolean => {
+      if (el.scrollWidth > el.clientWidth) return true;
+      const elRect = el.getBoundingClientRect();
+      const cs = window.getComputedStyle(el);
+      const padL = parseFloat(cs.paddingLeft) || 0;
+      const padR = parseFloat(cs.paddingRight) || 0;
+      const contentLeft = elRect.left + padL;
+      const contentRight = elRect.right - padR;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rangeRect = range.getBoundingClientRect();
+      if (rangeRect.width > 0) {
+        if (rangeRect.left < contentLeft - 2 || rangeRect.right > contentRight + 2) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const fitsRiwayahContainer = (fs: number, lh: number): boolean => {
-      // 1) Intrinsic single-line width check (temporarily measure unstretched max-content width)
+      // 1) Intrinsic single-line width + justified scrollWidth & Range edge-bound checks
       for (const el of textLineEls) {
         const cw = el.clientWidth;
+        if (cw <= 0) continue;
         const prevWs = el.style.whiteSpace;
         const prevW = el.style.width;
         el.style.whiteSpace = 'nowrap';
@@ -3891,6 +3884,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         el.style.width = prevW;
         el.style.whiteSpace = prevWs;
         if (intrinsicWidth > cw - 4) return false;
+        if (hasAnyHorizontalOverflow(el)) return false;
       }
 
       // 2) Confirm zero soft line wrapping + vertical height fits comfortably inside frame
@@ -3911,7 +3905,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     let hi = maxFont;
     let bestFs = minFont;
 
-    for (let iter = 0; iter < 15; iter++) {
+    for (let iter = 0; iter < 16; iter++) {
       const mid = (lo + hi) / 2;
       const lh = applyRiwayahVars(mid);
       if (fitsRiwayahContainer(mid, lh)) {
@@ -3922,8 +3916,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
       }
     }
 
-    const safeFs = Math.max(minFont, Number((bestFs - 0.45).toFixed(2)));
+    let safeFs = Math.max(minFont, Number((bestFs - 0.5).toFixed(2)));
     applyRiwayahVars(safeFs);
+    // Final post-fit safety guard: step down if any line still overflows on either side
+    while (safeFs > minFont && textLineEls.some((el) => hasAnyHorizontalOverflow(el))) {
+      safeFs = Math.max(minFont, Number((safeFs - 0.25).toFixed(2)));
+      applyRiwayahVars(safeFs);
+    }
+
     const nextCompact: 0 | 1 | 2 =
       defaultCompact === 2
         ? 2
@@ -3951,12 +3951,19 @@ export const MushafView: React.FC<MushafViewProps> = ({
     };
     const ro = new ResizeObserver(scheduleFit);
     ro.observe(container);
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      document.fonts.ready.then(scheduleFit).catch(() => {});
+    const fontsSet = typeof document !== 'undefined' ? document.fonts : undefined;
+    if (fontsSet?.ready) {
+      fontsSet.ready.then(scheduleFit).catch(() => {});
     }
+    fontsSet?.addEventListener?.('loadingdone', scheduleFit);
+    window.addEventListener('resize', scheduleFit);
+    window.addEventListener('orientationchange', scheduleFit);
     return () => {
       cancelAnimationFrame(rafId);
       ro.disconnect();
+      fontsSet?.removeEventListener?.('loadingdone', scheduleFit);
+      window.removeEventListener('resize', scheduleFit);
+      window.removeEventListener('orientationchange', scheduleFit);
     };
   }, [isRiwayahEdition, riwayahLoadStatus, runAutoFitRiwayahPage]);
 
@@ -4481,7 +4488,9 @@ export const MushafView: React.FC<MushafViewProps> = ({
           backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
           color: 'var(--mushaf-ink, #16120C)'
         }}
-        className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-between overflow-hidden transition-colors duration-200 pt-[var(--tj-safe-top)] pb-[var(--tj-safe-bottom)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
+        className={`relative flex-1 min-h-0 w-full flex flex-col items-center justify-between overflow-hidden transition-colors duration-200 ${
+          isControlsVisible ? '' : 'pt-[var(--tj-safe-top)] pb-[var(--tj-safe-bottom)]'
+        }`}
       >
         <UnifiedMushafChrome
           isControlsVisible={isControlsVisible}
@@ -4510,7 +4519,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
           }}
           onOpenReason={() => openSurahScholarlyModal(currentSurahNumber, 'reason')}
           onOpenVirtue={() => openSurahScholarlyModal(currentSurahNumber, 'virtue')}
-          onBackHome={handleExitMushafHome}
+          onBackHome={() => handleExitMushafHome(false)}
           onToggleTarteel={() => {
             if (!activeMushafEdition.supportsAudioAndTarteel) {
               showToast('التلاوة الصوتية غير متاحة لهذه الرواية بعد');
@@ -4578,7 +4587,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                     data-quran-preserve="true"
                     data-riwayah-font="true"
                     style={{ touchAction: 'pan-y' }}
-                    className="relative w-full h-full px-1.5 sm:px-3 py-1.5 sm:py-2 flex flex-col justify-between overflow-hidden"
+                    className="box-border relative w-full h-full px-3 sm:px-5 py-1.5 sm:py-2 flex flex-col justify-between overflow-hidden"
                   >
                     {riwayahLoadStatus === 'error' ? (
                       <div
@@ -4696,50 +4705,63 @@ export const MushafView: React.FC<MushafViewProps> = ({
                                 data-riwayah-text-line="true"
                                 dir="rtl"
                                 data-quran-preserve="true"
-                                className="w-full text-center whitespace-nowrap shrink-0 select-none"
+                                className="box-border w-full px-2 text-center whitespace-nowrap shrink-0 select-none"
                                 style={{
                                   fontFamily: riwayahFontCss,
                                   fontSize: 'var(--riwayah-basmalah-fs, 20px)',
                                   lineHeight: 'var(--riwayah-lh, 1.45)',
-                                  color: 'var(--mushaf-ink, #16120C)'
+                                  color: 'var(--mushaf-ink, #16120C)',
+                                  fontFeatureSettings: '"kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1',
+                                  textRendering: 'optimizeLegibility'
                                 }}
                               >
-                                {line.text}
+                                {line.text.trim()}
                               </div>
                             );
                           }
 
-                          const isCenteredLine = line.align === 'center';
+                          // Display-only edge whitespace bounds (removes stray leading \t and trailing spaces without altering Quran text)
+                          const trimStartIdx = line.text.search(/\S/);
+                          const lineStart = trimStartIdx === -1 ? 0 : trimStartIdx;
+                          const trimmedRight = line.text.replace(/[ \t]+$/g, '');
+                          const lineEnd = Math.max(lineStart, trimmedRight.length);
+                          const displayText = line.text.slice(lineStart, lineEnd);
+                          const wordCount = displayText.trim().split(/\s+/).filter(Boolean).length;
+                          const isCenteredLine = line.align === 'center' || wordCount <= 1;
                           const sortedSpans = [...line.ayahs].sort((a, b) => a[2] - b[2]);
                           const nodes: React.ReactNode[] = [];
-                          let cursor = 0;
+                          let cursor = lineStart;
 
-                          sortedSpans.forEach(([sNum, aNum, start, end], sIdx) => {
+                          sortedSpans.forEach(([sNum, aNum, rawStart, rawEnd], sIdx) => {
+                            const start = Math.max(lineStart, Math.min(lineEnd, rawStart));
+                            const end = Math.max(start, Math.min(lineEnd, rawEnd));
                             if (start > cursor) {
                               nodes.push(line.text.slice(cursor, start));
                             }
                             const segText = line.text.slice(start, end);
-                            const verseKey = `${sNum}:${aNum}`;
-                            const isVerseSelected =
-                              isHighlightVisible && selectedVerseKey === verseKey;
-                            nodes.push(
-                              <span
-                                key={`${verseKey}-${sIdx}`}
-                                data-riwayah-verse-key={verseKey}
-                                className="cursor-pointer rounded-[4px]"
-                                style={
-                                  isVerseSelected
-                                    ? { backgroundColor: 'rgba(5, 150, 105, 0.17)' }
-                                    : undefined
-                                }
-                              >
-                                {segText}
-                              </span>
-                            );
+                            if (segText) {
+                              const verseKey = `${sNum}:${aNum}`;
+                              const isVerseSelected =
+                                isHighlightVisible && selectedVerseKey === verseKey;
+                              nodes.push(
+                                <span
+                                  key={`${verseKey}-${sIdx}`}
+                                  data-riwayah-verse-key={verseKey}
+                                  className="cursor-pointer rounded-[4px]"
+                                  style={
+                                    isVerseSelected
+                                      ? { backgroundColor: 'rgba(5, 150, 105, 0.17)' }
+                                      : undefined
+                                  }
+                                >
+                                  {segText}
+                                </span>
+                              );
+                            }
                             cursor = end;
                           });
-                          if (cursor < line.text.length) {
-                            nodes.push(line.text.slice(cursor));
+                          if (cursor < lineEnd) {
+                            nodes.push(line.text.slice(cursor, lineEnd));
                           }
 
                           return (
@@ -4752,15 +4774,16 @@ export const MushafView: React.FC<MushafViewProps> = ({
                               data-quran-preserve="true"
                               className={
                                 isCenteredLine
-                                  ? 'w-full text-center whitespace-nowrap shrink-0'
-                                  : 'w-full shrink-0'
+                                  ? 'box-border w-full px-2 text-center whitespace-nowrap shrink-0'
+                                  : 'box-border w-full px-2 whitespace-nowrap shrink-0'
                               }
                               style={{
                                 fontFamily: riwayahFontCss,
                                 fontSize: 'var(--riwayah-fs, 22px)',
                                 lineHeight: 'var(--riwayah-lh, 1.45)',
                                 color: 'var(--mushaf-ink, #16120C)',
-                                fontFeatureSettings: '"kern" 1, "liga" 1, "clig" 1, "calt" 1',
+                                fontFeatureSettings: '"kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1',
+                                textRendering: 'optimizeLegibility',
                                 ...(isCenteredLine
                                   ? {}
                                   : {
