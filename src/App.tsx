@@ -7,6 +7,7 @@ import {
 } from './data/prayerCalculation';
 import { SURAHS_LIST } from './data/quranData';
 import { Navbar } from './components/Navbar';
+import { AdhanRuntime } from './components/AdhanSettingsCard';
 import { BottomNav } from './components/BottomNav';
 import { AudioPlayerFloating } from './components/AudioPlayerFloating';
 import { CascadingLocationPickerModal } from './components/CascadingLocationPickerModal';
@@ -857,7 +858,8 @@ export default function App() {
           />
         )}
 
-        {currentView === 'prayer' && (
+        <AdhanRuntime city={selectedCity} prayerSettings={prayerSettings} />
+      {currentView === 'prayer' && (
           <PrayerTimesView
             selectedCity={selectedCity}
             onSelectCity={handleSelectCity}
