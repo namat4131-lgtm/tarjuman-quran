@@ -391,6 +391,16 @@ export function getMushafPageCrop(
       keptHeightPct: 82.8
     };
   }
+  if (editionId === 'madinah') {
+    return {
+      leftPct: 3.2,
+      rightPct: 3.2,
+      topPct: 0.6,
+      bottomPct: 1.4,
+      keptWidthPct: 93.6,
+      keptHeightPct: 98,
+    };
+  }
   return {
     leftPct: 0,
     rightPct: 0,
@@ -4555,7 +4565,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
           )}
           isTarteelMode={isTarteelMode}
           supportsAudioAndTarteel={activeMushafEdition.supportsAudioAndTarteel}
-          tightPagePadding={isRiwayahEdition || isShamarliEdition}
+          tightPagePadding={isRiwayahEdition || isShamarliEdition || mushafEditionId === 'madinah'}
           pageBoxRef={pageBoxRef}
           onOpenJuz={() => {
             setJuzModalTab('juz');
