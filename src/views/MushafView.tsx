@@ -4595,6 +4595,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
             setIsJumpModalOpen(true);
           }}
           onOpenTheme={() => setIsMushafThemeModalOpen(true)}
+          onOpenSearch={() => {
+            setJumpModalTab('search');
+            setIsJumpModalOpen(true);
+          }}
         >
           {/* Free Tarteel Recitation Training Mode Overlay */}
           {isTarteelMode ? (

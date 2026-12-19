@@ -287,7 +287,7 @@ export const AdhanRuntime: React.FC<RuntimeProps> = ({ city, prayerSettings }) =
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
     if (!settings.masterEnabled || !city) return;
-    const cityName = city.nameAr || '';
+    const cityName = city.name || '';
     const schedule = buildAdhanSchedule(city, prayerSettings, settings);
     const now = Date.now();
     for (const trigger of schedule) {
@@ -372,7 +372,7 @@ export const AdhanSettingsCard: React.FC<RuntimeProps> = ({ city, prayerSettings
   const testNotification = async () => {
     const result = await ensureNotificationPermission();
     setPermission(result);
-    const cityName = city?.nameAr || '';
+    const cityName = city?.name || '';
     const shown = showPrayerNotification(
       'ترجمان القرآن — تنبيه تجريبي',
       `التنبيهات تعمل${cityName ? ` — ${cityName}` : ''} — ${formatTime(new Date())}`
@@ -553,7 +553,7 @@ export const AdhanSettingsCard: React.FC<RuntimeProps> = ({ city, prayerSettings
       {testResult && <p className="mt-2 text-xs leading-6 text-slate-600">{testResult}</p>}
 
       <div className="mt-4 rounded-2xl bg-slate-50 p-3">
-        <p className="text-sm font-bold text-emerald-950">التنبيهات المجدولة القادمة{city?.nameAr ? ` — ${city.nameAr}` : ''}</p>
+        <p className="text-sm font-bold text-emerald-950">التنبيهات المجدولة القادمة{city?.name ? ` — ${city.name}` : ''}</p>
         {!settings.masterEnabled ? (
           <p className="mt-1 text-xs text-slate-600">غير مفعّلة حالياً؛ فعّل المفتاح أعلاه لجدولتها.</p>
         ) : schedule.length === 0 ? (

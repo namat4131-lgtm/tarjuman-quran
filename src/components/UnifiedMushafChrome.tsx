@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Mic, MicOff, Palette } from 'lucide-react';
+import { ArrowRight, Mic, MicOff, Palette, Search } from 'lucide-react';
 
 export interface UnifiedMushafChromeProps {
   isControlsVisible: boolean;
@@ -22,6 +22,7 @@ export interface UnifiedMushafChromeProps {
   onToggleTarteel: () => void;
   onOpenJump: () => void;
   onOpenTheme: () => void;
+  onOpenSearch: () => void;
   /** When true (Riwayat & Shamarli), remove extra 8px side margin while keeping Safe Area insets. Madinah stays false. */
   tightPagePadding?: boolean;
   children: React.ReactNode;
@@ -55,6 +56,7 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
   onToggleTarteel,
   onOpenJump,
   onOpenTheme,
+  onOpenSearch,
   tightPagePadding = false,
   children
 }) => {
@@ -103,7 +105,7 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
               onOpenJuz();
             }}
             title={`${juzLabel} — فهرس الأجزاء`}
-            className="shrink-0 max-w-[44%] sm:max-w-[36%] inline-flex items-center px-0.5 sm:px-1 py-1 min-h-[36px] text-[11.5px] sm:text-[13.5px] font-bold transition-opacity hover:opacity-75 cursor-pointer select-none truncate"
+            className="shrink-0 max-w-[42%] sm:max-w-[34%] inline-flex items-center px-0.5 sm:px-1 py-1 min-h-[36px] text-[13.5px] sm:text-[15.5px] font-bold transition-opacity hover:opacity-75 cursor-pointer select-none truncate"
             style={{
               fontFamily: "'Amiri', 'Cairo', serif",
               color: 'var(--mushaf-meta-text, #263628)'
@@ -112,8 +114,8 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
             <span className="truncate">{juzLabel}</span>
           </button>
 
-          {/* Center: (س) + Surah Number & Name + (ف) */}
-          <div className="flex-1 min-w-0 flex items-center justify-center gap-1 sm:gap-2">
+          {/* Center: (س) + Surah Number & Name + (ف) with clean spacing preventing overlap */}
+          <div className="flex-1 min-w-0 flex items-center justify-center gap-1.5 sm:gap-2.5 px-1">
             <button
               type="button"
               data-testid="mushaf-bar-surahs-btn"
@@ -144,7 +146,7 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
                 onOpenSurah();
               }}
               title={`${surahNumber} ${surahName} — فهرس السور`}
-              className="min-w-0 inline-flex items-center justify-center gap-1 px-0.5 sm:px-1 py-1 min-h-[36px] text-[12px] sm:text-[14.5px] font-bold transition-opacity hover:opacity-75 cursor-pointer select-none truncate"
+              className="min-w-0 inline-flex items-center justify-center gap-1.5 px-1 py-1 min-h-[36px] text-[14px] sm:text-[16.5px] font-bold transition-opacity hover:opacity-75 cursor-pointer select-none truncate"
               style={{
                 fontFamily: "'Amiri', 'Cairo', serif",
                 color: 'var(--mushaf-meta-text, #263628)'
@@ -193,7 +195,7 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
             }}
             title={`${hizbFullLabel} — اضغط لاختيار الحزب`}
             aria-label={hizbFullLabel}
-            className="shrink-0 inline-flex items-center gap-0.5 sm:gap-1 px-0.5 sm:px-1 py-1 min-h-[36px] text-[11.5px] sm:text-[13.5px] font-bold transition-opacity hover:opacity-75 cursor-pointer select-none whitespace-nowrap"
+            className="shrink-0 inline-flex items-center gap-0.5 sm:gap-1 px-0.5 sm:px-1 py-1 min-h-[36px] text-[13.5px] sm:text-[15.5px] font-bold transition-opacity hover:opacity-75 cursor-pointer select-none whitespace-nowrap"
             style={{
               fontFamily: "'Amiri', 'Cairo', serif",
               fontVariantNumeric: 'tabular-nums lining-nums',
@@ -345,8 +347,28 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
             </span>
           </button>
 
-          {/* Left Zone (4. Themes Button) */}
-          <div className="justify-self-end flex items-center">
+          {/* Left Zone (4. Search Button & 5. Themes Button) */}
+          <div className="justify-self-end flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="mushaf-search-btn"
+              tabIndex={isControlsVisible ? 0 : -1}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenSearch();
+              }}
+              title="بحث عن آية"
+              aria-label="بحث عن آية"
+              className="w-[38px] h-[38px] rounded-full border-[1.25px] flex items-center justify-center transition-transform cursor-pointer select-none active:scale-95"
+              style={{
+                backgroundColor: 'var(--mushaf-bar-btn-bg, #FCF8EE)',
+                borderColor: 'var(--mushaf-bar-border, #C5B58B)',
+                color: 'var(--mushaf-meta-text, #263628)'
+              }}
+            >
+              <Search className="w-[17px] h-[17px]" />
+            </button>
+
             <button
               type="button"
               data-testid="mushaf-theme-btn"

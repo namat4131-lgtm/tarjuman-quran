@@ -866,6 +866,36 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     const { blob, fileName, mimeType } = generatedVideo.result;
     const videoFile = new File([blob], fileName, { type: mimeType.split(';')[0].trim() || 'video/mp4' });
 
+    // 1. Check Android native bridge for direct video sharing if running in APK wrapper
+    const nativeBridge = (
+      window as unknown as {
+        Android?: {
+          shareFile?: (dataUrl: string, name: string, mime: string) => void;
+          shareVideo?: (dataUrl: string, name: string) => void;
+        };
+      }
+    ).Android;
+
+    if (nativeBridge) {
+      try {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64Data = reader.result as string;
+          if (typeof nativeBridge.shareFile === 'function') {
+            nativeBridge.shareFile(base64Data, fileName, videoFile.type);
+          } else if (typeof nativeBridge.shareVideo === 'function') {
+            nativeBridge.shareVideo(base64Data, fileName);
+          }
+        };
+        reader.readAsDataURL(blob);
+        onToast?.('جاري فتح قائمة المشاركة في النظام...');
+        return;
+      } catch {
+        // fall through
+      }
+    }
+
+    // 2. Web Share API with files
     if (typeof navigator !== 'undefined' && navigator.share) {
       const canShareFiles =
         typeof navigator.canShare === 'function'
@@ -887,9 +917,9 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       }
     }
 
-    try { await navigator.share({ title: 'ترجمان القرآن', text: ayahText, url: window.location.href }); return; } catch { /* fall through to download */ }
+    // 3. Fallback to direct download with smooth, friendly message
     triggerBrowserDownload(blob, fileName);
-    onToast?.('المشاركة المباشرة غير مدعومة على هذا المتصفح — تم تنزيل ملف الفيديو للمشاركة');
+    onToast?.('تم تنزيل ملف الفيديو بنجاح — يمكنك مشاركته فوراً عبر واتساب أو أي تطبيق آخر');
   };
 
   if (!isOpen) return null;
