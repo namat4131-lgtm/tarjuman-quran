@@ -13,7 +13,7 @@ import {
   BarChart3,
   RotateCcw,
   Check,
-  Award,
+  Trophy,
   Plus,
   Image as ImageIcon,
   Trash2
@@ -1977,7 +1977,7 @@ export const KidsView: React.FC<KidsViewProps> = ({ onBack, theme = 'light' }) =
                       : 'bg-[#1e5237]/30 border-[#559472]/50 text-[#8bc4a3]'
                   }`}
                 >
-                  <Award className="w-7 h-7" />
+                  <Trophy className="w-7 h-7" />
                 </div>
                 <p
                   data-no-dom-translate="true"

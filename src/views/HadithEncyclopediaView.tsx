@@ -4,7 +4,6 @@ import {
   AArrowUp,
   AlertOctagon,
   ArrowRight,
-  Award,
   BarChart3,
   BookMarked,
   BookOpen,

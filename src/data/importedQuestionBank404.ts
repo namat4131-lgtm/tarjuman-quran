@@ -242,7 +242,7 @@ export const KIDS_ENCYCLOPEDIA_SECTIONS: KidsTopicSection[] = [
     "id": "arkan-iman",
     "title": "أركان الإيمان",
     "subtitle": "ستة نؤمن بها",
-    "icon": "star",
+    "icon": "book",
     "lessons": [
       {
         "id": "iman-1",

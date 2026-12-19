@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ChevronDown, ChevronUp, Check, Layers, BookOpen, Volume2 } from 'lucide-react';
+import { X, ChevronDown, ChevronUp, Check, Layers, BookOpen, Bookmark, Volume2 } from 'lucide-react';
 import { IslamicOrnament, IslamicArch, IslamicFrame } from './IslamicIcons';
 import { QIRAAT_TREE } from '../data/recitersData';
 import { RiwayahItem } from '../types';
@@ -149,7 +149,7 @@ export const QiraatTreeModal: React.FC<QiraatTreeModalProps> = ({
                                 ? 'bg-emerald-600 text-white'
                                 : 'bg-stone-100 dark:bg-white/10 text-stone-600 dark:text-stone-300 group-hover:bg-amber-100 dark:group-hover:bg-amber-900/40 group-hover:text-amber-800'
                             }`}>
-                              {isSelected ? <Check className="w-4 h-4" /> : '۞'}
+                              {isSelected ? <Check className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
                             </span>
                             <div className="text-right">
                               <div className="flex items-center gap-2">

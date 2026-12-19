@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Award,
+  BadgeCheck,
   BookMarked,
   CheckCircle2,
   ChevronLeft,
@@ -331,7 +331,7 @@ export const SahabaEncyclopediaView: React.FC<SahabaEncyclopediaViewProps> = ({
             <div className={`rounded-2xl p-5 border space-y-3.5 ${cardBg}`}>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm md:text-base font-extrabold flex items-center gap-2">
-                  <Award className="w-4 h-4" style={{ color: accent }} />
+                  <BadgeCheck className="w-4 h-4" style={{ color: accent }} />
                   سؤال تفاعلي بعد القصة
                 </h3>
                 {postStoryChoice !== null && (
@@ -528,7 +528,7 @@ export const SahabaEncyclopediaView: React.FC<SahabaEncyclopediaViewProps> = ({
               {
                 id: 'quiz' as const,
                 label: `مسابقات الصحابة (${SAHABA_QUIZ_QUESTIONS_DB.length} سؤال)`,
-                icon: Award
+                icon: BadgeCheck
               },
               { id: 'sources' as const, label: 'المصادر ومنهج التوثيق', icon: Library }
             ].map((t) => {
@@ -795,7 +795,7 @@ export const SahabaEncyclopediaView: React.FC<SahabaEncyclopediaViewProps> = ({
 
             {quizFinished ? (
               <div className={`rounded-2xl p-8 text-center border space-y-4 ${subtleBg}`}>
-                <Award className="w-12 h-12 mx-auto text-emerald-600" />
+                <BadgeCheck className="w-12 h-12 mx-auto text-emerald-600" />
                 <h3 className="text-2xl font-extrabold">بارك الله فيك! أتممت الجولة</h3>
                 <p className="text-base font-bold">
                   نتيجتك: {quizScore} من {quizQuestions.length} إجابة صحيحة

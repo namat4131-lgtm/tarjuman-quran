@@ -881,7 +881,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "العقيدة والتوحيد",
     "diff": "medium",
     "level": "l2",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "ما معنى اسم الله «ذو الجلال والإكرام»؟",
     "correct": "صاحب العظمة والكمال والإحسان إلى عباده",
     "distractors": [
@@ -1983,7 +1983,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "أركان الإسلام والإيمان",
     "diff": "easy",
     "level": "l1",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "ماذا تعني شهادتنا أن محمداً رسول الله ﷺ؟",
     "correct": "نصدّقه ونطيعه ونتبع سنته",
     "distractors": [
@@ -2477,7 +2477,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "أركان الإسلام والإيمان",
     "diff": "easy",
     "level": "l1",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "من هو آخر الأنبياء والرسل الذي لا نبي بعده؟",
     "correct": "محمد ﷺ",
     "distractors": [
@@ -3294,7 +3294,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "أركان الإسلام والإيمان",
     "diff": "medium",
     "level": "l3",
-    "emoji": "⭐",
+    "emoji": "🏅",
     "q": "أولو العزم من الرسل خمسة، فأي نبيٍّ من هؤلاء ليس منهم؟",
     "correct": "يوسف عليه السلام",
     "distractors": [
@@ -3864,7 +3864,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "القرآن الكريم وعلومه",
     "diff": "easy",
     "level": "l1",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "سورة تبدأ بقوله تعالى: «الحمد لله رب العالمين»، فما هي؟",
     "correct": "سورة الفاتحة",
     "distractors": [
@@ -4054,7 +4054,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "القرآن الكريم وعلومه",
     "diff": "easy",
     "level": "l1",
-    "emoji": "⭐",
+    "emoji": "🏅",
     "q": "سورة تبدأ بقوله تعالى: «والسماء ذات البروج»، فما هي؟",
     "correct": "سورة البروج",
     "distractors": [
@@ -5536,7 +5536,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "القرآن الكريم وعلومه",
     "diff": "hard",
     "level": "l4",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "ما السور التي تُعرف باسم «المسبّحات»؟",
     "correct": "الإسراء والحديد والحشر والصف والجمعة والتغابن والأعلى",
     "distractors": [
@@ -5916,7 +5916,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "قصص الأنبياء",
     "diff": "easy",
     "level": "l1",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "من هو النبي الذي آمن لإبراهيم عليه السلام وصدّق دعوته إلى التوحيد؟",
     "correct": "لوط عليه السلام",
     "distractors": [
@@ -6315,7 +6315,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "قصص الأنبياء",
     "diff": "easy",
     "level": "l1",
-    "emoji": "⭐",
+    "emoji": "🏅",
     "q": "ماذا قال إبراهيم عليه السلام حين رأى كوكباً فظن قومه أنه ربهم؟",
     "correct": "قال: لا أحب الآفلين",
     "distractors": [
@@ -6980,7 +6980,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "قصص الأنبياء",
     "diff": "medium",
     "level": "l2",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "بأي أوصاف بشّرت الملائكة زكريا عليه السلام بابنه يحيى؟",
     "correct": "سيداً وحصوراً ونبياً من الصالحين",
     "distractors": [
@@ -7417,7 +7417,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "قصص الأنبياء",
     "diff": "hard",
     "level": "l3",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "كيف وصف الله عيسى عليه السلام في بشارة الملائكة لأمه مريم؟",
     "correct": "وجيهاً في الدنيا والآخرة ومن المقرّبين",
     "distractors": [
@@ -7626,7 +7626,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "السيرة النبوية",
     "diff": "easy",
     "level": "l1",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "ما الاسم الآخر للنبي ﷺ الذي بشّر به عيسى عليه السلام قومه؟",
     "correct": "أحمد",
     "distractors": [
@@ -7873,7 +7873,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "السيرة النبوية",
     "diff": "easy",
     "level": "l1",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "من أول من أسلم من الرجال الأحرار وصدّق النبي ﷺ دون تردد؟",
     "correct": "أبو بكر الصديق رضي الله عنه",
     "distractors": [
@@ -9621,7 +9621,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "الأخلاق والآداب الإسلامية",
     "diff": "easy",
     "level": "l1",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "نجحتَ في اختبارك وحصلت على درجة عالية، فما أول ما يليق بك فعله؟",
     "correct": "أشكر الله على نعمته وأفرح دون تكبّر على زملائي",
     "distractors": [
@@ -11388,7 +11388,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "الأخلاق والآداب الإسلامية",
     "diff": "hard",
     "level": "l4",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "ما علاقة حسن الخلق بكمال الإيمان كما بيّن النبي ﷺ؟",
     "correct": "أكمل المؤمنين إيماناً أحسنهم خلقاً",
     "distractors": [
@@ -12072,7 +12072,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "العبادات والطهارة والصلاة",
     "diff": "easy",
     "level": "l1",
-    "emoji": "⭐",
+    "emoji": "🏅",
     "q": "ما الليلة المباركة في رمضان التي هي خير من ألف شهر؟",
     "correct": "ليلة القدر",
     "distractors": [
@@ -13326,7 +13326,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "الصحابة والصحابيات",
     "diff": "easy",
     "level": "l1",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "من هو الصحابي في تعريف العلماء المشهور؟",
     "correct": "من لقي النبي ﷺ مؤمناً به ومات على الإسلام رضي الله عنه",
     "distractors": [
@@ -13858,7 +13858,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "الصحابة والصحابيات",
     "diff": "easy",
     "level": "l1",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "ما اللقب الذي عُرف به أسامة بن زيد رضي الله عنهما لمحبة النبي ﷺ له ولأبيه؟",
     "correct": "حِبّ رسول الله ﷺ وابن حِبّه",
     "distractors": [
@@ -14903,7 +14903,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "الصحابة والصحابيات",
     "diff": "hard",
     "level": "l3",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "من الصحابي رضي الله عنه الذي دعا له النبي ﷺ أن يكون من السبعين ألفاً الذين يدخلون الجنة بغير حساب؟",
     "correct": "عكاشة بن محصن رضي الله عنه",
     "distractors": [
@@ -17487,7 +17487,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "الآداب اليومية والأذكار",
     "diff": "easy",
     "level": "l1",
-    "emoji": "🌟",
+    "emoji": "🏅",
     "q": "ما فضل من توضأ ثم قال الشهادتين بعد وضوئه؟",
     "correct": "تُفتح له أبواب الجنة الثمانية يدخل من أيها شاء",
     "distractors": [

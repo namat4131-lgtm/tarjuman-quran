@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
-  Award,
+  BadgeCheck,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
@@ -644,7 +644,7 @@ export const AngelsEncyclopediaView: React.FC<AngelsEncyclopediaViewProps> = ({
             <section className={`rounded-3xl border p-6 space-y-5 ${cardBg}`}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <Award className="w-5 h-5" style={{ color: selectedAngel.accentHex }} />
+                  <BadgeCheck className="w-5 h-5" style={{ color: selectedAngel.accentHex }} />
                   <h2 className="text-lg font-extrabold">
                     اختبار قصير خاص بـ {selectedAngel.shortTitle} ({selectedAngel.miniQuiz.length} أسئلة)
                   </h2>
@@ -810,7 +810,7 @@ export const AngelsEncyclopediaView: React.FC<AngelsEncyclopediaViewProps> = ({
               {
                 id: 'quiz' as const,
                 label: `الاختبارات (${ANGELS_QUIZ_QUESTIONS_DB.length} سؤال)`,
-                icon: Award
+                icon: BadgeCheck
               }
             ].map((tab) => {
               const Icon = tab.icon;
@@ -1125,7 +1125,7 @@ export const AngelsEncyclopediaView: React.FC<AngelsEncyclopediaViewProps> = ({
 
             {quizFinished ? (
               <div className={`rounded-2xl p-8 text-center border space-y-4 ${subtleBg}`}>
-                <Award className="w-12 h-12 mx-auto text-emerald-600" />
+                <BadgeCheck className="w-12 h-12 mx-auto text-emerald-600" />
                 <h3 className="text-2xl font-extrabold">أحسنت! أتممت الجولة بنجاح</h3>
                 <p className="text-base font-bold">
                   نتيجتك: {quizScore} من {quizSessionQuestions.length} إجابة صحيحة

@@ -30,6 +30,22 @@ import {
 } from './utils/i18n';
 import { loadLocationPermissionStatus } from './utils/userPreferences';
 
+const APP_VIEW_TYPES: ViewType[] = [
+  'home', 'quran', 'quran-mushaf', 'prayer', 'qibla', 'adhkar', 'adhkar-sleep',
+  'tasbih', 'feelings', 'khitma', 'reciters', 'ruqyah', 'kids', 'quiz',
+  'dhikr-group', 'channels', 'hadith-encyclopedia', 'islamic-library',
+  'profile', 'settings', 'auth', 'about', 'owner'
+];
+
+function loadSavedAppView(): ViewType {
+  try {
+    const saved = localStorage.getItem('nur_app_current_view_v1');
+    return saved && APP_VIEW_TYPES.includes(saved as ViewType) ? (saved as ViewType) : 'home';
+  } catch {
+    return 'home';
+  }
+}
+
 // Eager HomeView for instant first paint; all other sections lazy-load on demand for fast startup & low RAM
 import { HomeView } from './views/HomeView';
 
@@ -105,8 +121,9 @@ export default function App() {
       if (viewParam === 'islamic-library') return 'islamic-library';
       if (viewParam === 'hadith') return 'hadith-encyclopedia';
       if (viewParam === 'channels') return 'channels';
+      return loadSavedAppView();
     }
-    return 'home';
+    return loadSavedAppView();
   });
 
   const [pendingLibraryBookId, setPendingLibraryBookId] = useState<string | null>(() => {
@@ -318,15 +335,47 @@ export default function App() {
     }
   });
 
-  // Integrated Mushaf Top & Bottom Bars state (hidden on open for full-screen reading, toggles on single tap)
-  const [isMushafControlsVisible, setIsMushafControlsVisible] = useState(false);
+  // The Mushaf opens with both bars visible; only Madinah and Shamarli can toggle them.
+  const [isMushafControlsVisible, setIsMushafControlsVisible] = useState(true);
   useEffect(() => {
     if (currentView === 'quran' || currentView === 'quran-mushaf') {
-      setIsMushafControlsVisible(false);
+      setIsMushafControlsVisible(true);
     }
   }, [currentView]);
-  const [quranViewMode, setQuranViewMode] = useState<'mushaf' | 'surahs'>('mushaf');
+  const [quranViewMode, setQuranViewMode] = useState<'mushaf' | 'surahs'>(() => {
+    try {
+      return localStorage.getItem('nur_quran_view_mode') === 'surahs' ? 'surahs' : 'mushaf';
+    } catch {
+      return 'mushaf';
+    }
+  });
   const isMushafFullscreenActive = (currentView === 'quran' || currentView === 'quran-mushaf') && quranViewMode === 'mushaf';
+
+  useEffect(() => {
+    const saveAppState = () => {
+      try {
+        localStorage.setItem(
+          'nur_app_state_v1',
+          JSON.stringify({ view: currentViewRef.current, quranViewMode, mushafPage })
+        );
+        localStorage.setItem('nur_app_current_view_v1', currentViewRef.current);
+        localStorage.setItem('nur_quran_view_mode', quranViewMode);
+        localStorage.setItem('nur_mushaf_last_page', String(mushafPage));
+      } catch {
+        // State is also saved by its owning features; storage may be unavailable in private mode.
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') saveAppState();
+    };
+    saveAppState();
+    window.addEventListener('pagehide', saveAppState);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', saveAppState);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [currentView, quranViewMode, mushafPage]);
 
   // Unified Audio state for Quran & Reciters
   const [audioUrl, setAudioUrl] = useState<string | null>(null);

@@ -17,9 +17,7 @@ import {
 import {
   PrayerCalculationSettings,
   CALCULATION_METHODS,
-  CalculationMethodKey,
-  calculatePrecisePrayerTimes,
-  calculatePreciseQibla
+  CalculationMethodKey
 } from '../data/prayerCalculation';
 import {
   GeoNamesIndex,
@@ -51,114 +49,8 @@ interface CascadingLocationPickerModalProps {
   language?: Language;
 }
 
-type RegionFilterId = 'all' | 'iraq' | 'saudi' | 'levant' | 'gulf' | 'africa' | 'world';
-
-const REGION_FILTERS: Array<{ id: RegionFilterId; label: string }> = [
-  { id: 'all', label: 'المدن الرئيسية' },
-  { id: 'iraq', label: 'العراق' },
-  { id: 'saudi', label: 'السعودية' },
-  { id: 'gulf', label: 'الخليج' },
-  { id: 'levant', label: 'بلاد الشام' },
-  { id: 'africa', label: 'مصر والمغرب' },
-  { id: 'world', label: 'العالم' }
-];
-
-const FEATURED_MAIN_CITY_IDS = new Set<string>([
-  'iq-baghdad-center',
-  'iq-ramadi',
-  'iq-fallujah',
-  'iq-mosul',
-  'iq-basra-center',
-  'iq-erbil-center',
-  'iq-sulaymaniyah-center',
-  'iq-duhok-center',
-  'iq-kirkuk-center',
-  'iq-najaf-center',
-  'iq-karbala-center',
-  'iq-hillah',
-  'iq-tikrit',
-  'iq-baqubah',
-  'iq-kut',
-  'iq-amarah',
-  'iq-nasiriyah',
-  'iq-samawah',
-  'iq-diwaniyah',
-  'sa-makkah',
-  'sa-madinah',
-  'sa-riyadh',
-  'sa-jeddah',
-  'sa-dammam',
-  'eg-cairo',
-  'eg-alexandria',
-  'jo-amman',
-  'ae-dubai',
-  'ae-abudhabi',
-  'kw-kuwait-city',
-  'qa-doha',
-  'bh-manama',
-  'om-muscat',
-  'sy-damascus',
-  'lb-beirut',
-  'ps-jerusalem',
-  'tr-istanbul',
-  'gb-london',
-  'fr-paris',
-  'de-berlin',
-  'us-newyork',
-  'ca-toronto',
-  'au-sydney'
-]);
-
 function normalizeArabicSearch(text: string): string {
   return normalizeArabicForGeoSearch(text);
-}
-
-function matchesRegionFilter(city: CityLocation, region: RegionFilterId): boolean {
-  if (region === 'all') return true;
-  const cEn = city.countryEn.toLowerCase();
-  if (region === 'iraq') return cEn === 'iraq';
-  if (region === 'saudi') return cEn === 'saudi arabia';
-  if (region === 'gulf') {
-    return ['united arab emirates', 'kuwait', 'qatar', 'bahrain', 'oman', 'yemen'].includes(cEn);
-  }
-  if (region === 'levant') {
-    return ['jordan', 'syria', 'lebanon', 'palestine'].includes(cEn);
-  }
-  if (region === 'africa') {
-    return [
-      'egypt',
-      'morocco',
-      'algeria',
-      'tunisia',
-      'libya',
-      'sudan',
-      'mauritania',
-      'somalia'
-    ].includes(cEn);
-  }
-  // world
-  return ![
-    'iraq',
-    'saudi arabia',
-    'united arab emirates',
-    'kuwait',
-    'qatar',
-    'bahrain',
-    'oman',
-    'yemen',
-    'jordan',
-    'syria',
-    'lebanon',
-    'palestine',
-    'egypt',
-    'morocco',
-    'algeria',
-    'tunisia',
-    'libya',
-    'sudan',
-    'mauritania',
-    'somalia'
-  ].includes(cEn);
 }
 
 export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModalProps> = ({
@@ -176,7 +68,6 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
   const isRtl = isRtlLanguage(language);
   const [activeTab, setActiveTab] = useState<'cities' | 'methods'>('cities');
   const [searchQuery, setSearchQuery] = useState('');
-  const [regionFilter, setRegionFilter] = useState<RegionFilterId>('all');
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [localSettings, setLocalSettings] = useState<PrayerCalculationSettings>(settings);
@@ -192,11 +83,17 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
     setLocalSettings(settings);
   }, [settings]);
 
-  // Reset GPS error and lazy-load local GeoNames cities5000 when modal opens
+  // Reset the compact picker when it opens; loading search data must not clear input.
   useEffect(() => {
     if (!isOpen) return;
     setGpsError(null);
-    if (geoDb) return;
+    setSearchQuery('');
+    setActiveTab('cities');
+  }, [isOpen]);
+
+  // Lazy-load local GeoNames cities5000 when the picker opens.
+  useEffect(() => {
+    if (!isOpen || geoDb) return;
     let cancelled = false;
     setGeoDbLoading(true);
     void loadGeoNamesDatabase()
@@ -211,56 +108,48 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
     };
   }, [isOpen, geoDb]);
 
-  // Search full local GeoNames cities5000 database when user types; keep quick region shortcuts when empty
+  // Keep the compact city card empty until the user explicitly searches.
   const visibleCities = useMemo(() => {
     const rawQuery = searchQuery.trim();
-    if (rawQuery.length > 0) {
-      if (geoDb) {
-        const gnResults = searchGeoNamesCities(geoDb, rawQuery, 60);
-        if (gnResults.length > 0) return gnResults;
-      }
-      const q = normalizeArabicSearch(rawQuery);
-      return MAIN_CITIES_LIST.filter((city) => {
-        const nameNorm = normalizeArabicSearch(city.name);
-        const nameEnNorm = city.nameEn.toLowerCase();
-        const localNameNorm = normalizeArabicSearch(getLocalizedCityName(city, language));
-        const govNorm = normalizeArabicSearch(city.governorate);
-        const countryNorm = normalizeArabicSearch(city.country);
-        const countryEnNorm = city.countryEn.toLowerCase();
-        const localCountryNorm = normalizeArabicSearch(getLocalizedCountryName(city, language));
-        return (
-          nameNorm.includes(q) ||
-          nameEnNorm.includes(q) ||
-          localNameNorm.includes(q) ||
-          govNorm.includes(q) ||
-          countryNorm.includes(q) ||
-          countryEnNorm.includes(q) ||
-          localCountryNorm.includes(q)
-        );
+    if (!rawQuery) return [];
+    if (geoDb) {
+      const gnResults = searchGeoNamesCities(geoDb, rawQuery, 60);
+      if (gnResults.length > 0) return gnResults;
+    }
+    const q = normalizeArabicSearch(rawQuery);
+    return MAIN_CITIES_LIST.filter((city) => {
+      const nameNorm = normalizeArabicSearch(city.name);
+      const nameEnNorm = city.nameEn.toLowerCase();
+      const localNameNorm = normalizeArabicSearch(getLocalizedCityName(city, language));
+      const govNorm = normalizeArabicSearch(city.governorate);
+      const countryNorm = normalizeArabicSearch(city.country);
+      const countryEnNorm = city.countryEn.toLowerCase();
+      const localCountryNorm = normalizeArabicSearch(getLocalizedCountryName(city, language));
+      return (
+        nameNorm.includes(q) ||
+        nameEnNorm.includes(q) ||
+        localNameNorm.includes(q) ||
+        govNorm.includes(q) ||
+        countryNorm.includes(q) ||
+        countryEnNorm.includes(q) ||
+        localCountryNorm.includes(q)
+      );
+    })
+      .sort((a, b) => {
+        const aExact =
+          normalizeArabicSearch(getLocalizedCityName(a, language)).startsWith(q) ||
+          normalizeArabicSearch(a.name).startsWith(q)
+            ? 0
+            : 1;
+        const bExact =
+          normalizeArabicSearch(getLocalizedCityName(b, language)).startsWith(q) ||
+          normalizeArabicSearch(b.name).startsWith(q)
+            ? 0
+            : 1;
+        return aExact - bExact;
       })
-        .sort((a, b) => {
-          const aExact =
-            normalizeArabicSearch(getLocalizedCityName(a, language)).startsWith(q) ||
-            normalizeArabicSearch(a.name).startsWith(q)
-              ? 0
-              : 1;
-          const bExact =
-            normalizeArabicSearch(getLocalizedCityName(b, language)).startsWith(q) ||
-            normalizeArabicSearch(b.name).startsWith(q)
-              ? 0
-              : 1;
-          return aExact - bExact;
-        })
-        .slice(0, 60);
-    }
-
-    if (regionFilter === 'all') {
-      const featured = MAIN_CITIES_LIST.filter((c) => FEATURED_MAIN_CITY_IDS.has(c.id));
-      return featured.length > 0 ? featured : MAIN_CITIES_LIST.slice(0, 50);
-    }
-
-    return MAIN_CITIES_LIST.filter((city) => matchesRegionFilter(city, regionFilter));
-  }, [searchQuery, regionFilter, language, geoDb]);
+      .slice(0, 60);
+  }, [searchQuery, language, geoDb]);
 
   // High-accuracy GPS Auto-detect — NO IP geolocation ever
   const handleGPSDetect = async () => {
@@ -289,22 +178,6 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
     onClose();
   };
 
-  const previewPrayerTimes = useMemo(
-    () =>
-      normalizedSelectedCity
-        ? calculatePrecisePrayerTimes(normalizedSelectedCity, new Date(), localSettings)
-        : null,
-    [normalizedSelectedCity, localSettings]
-  );
-
-  const previewQibla = useMemo(
-    () =>
-      normalizedSelectedCity
-        ? calculatePreciseQibla(normalizedSelectedCity.lat, normalizedSelectedCity.lng)
-        : null,
-    [normalizedSelectedCity]
-  );
-
   if (!isOpen) return null;
 
   return (
@@ -315,7 +188,7 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`border rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl flex flex-col max-h-[90vh] ${
+        className={`box-border border rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl flex flex-col max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-24px)] ${
           isDark
             ? 'bg-[#181614] border-white/10 text-neutral-100'
             : 'bg-[#faf7f0] border-stone-300/80 text-stone-900'
@@ -378,41 +251,7 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
 
         {/* Tab 1: Simple Main-City Selector */}
         {activeTab === 'cities' && (
-          <div className="flex flex-col flex-1 min-h-0 space-y-3">
-            {/* One-tap GPS Auto-Detection */}
-            <button
-              type="button"
-              data-testid="modal-gps-detect-btn"
-              onClick={handleGPSDetect}
-              disabled={gpsLoading}
-              className="w-full py-2.5 px-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 hover:bg-emerald-500/20 transition-all active:scale-[0.99] shrink-0 cursor-pointer"
-            >
-              <Navigation className={`w-4 h-4 ${gpsLoading ? 'animate-spin' : ''}`} />
-              <span>
-                {gpsLoading
-                  ? language === 'en'
-                    ? 'Detecting your GPS location...'
-                    : language === 'tr'
-                    ? 'GPS konumunuz belirleniyor...'
-                    : language === 'ku'
-                    ? 'شوێنی GPS دیاری دەکرێت...'
-                    : 'جاري تحديد موقعك عبر GPS...'
-                  : language === 'en'
-                  ? 'Use my GPS location'
-                  : language === 'tr'
-                  ? 'GPS Konumumu Kullan'
-                  : language === 'ku'
-                  ? 'بەکارهێنانی شوێنەکەم (GPS)'
-                  : 'استخدام موقعي GPS'}
-              </span>
-            </button>
-
-            {gpsError && (
-              <p className="text-[11px] text-rose-600 dark:text-rose-400 text-center font-medium shrink-0 bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
-                {gpsError}
-              </p>
-            )}
-
+          <div className="flex flex-col min-h-0 space-y-3">
             {/* Instant Global City Search (GeoNames cities5000 + Arabic normalization) */}
             <div className="relative shrink-0 space-y-1">
               <div className="relative">
@@ -447,30 +286,42 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
               )}
             </div>
 
-            {/* Region Filter Tabs (hidden while actively searching) */}
-            {!searchQuery.trim() && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 shrink-0">
-                {REGION_FILTERS.map((region) => (
-                  <button
-                    key={region.id}
-                    type="button"
-                    onClick={() => setRegionFilter(region.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      regionFilter === region.id
-                        ? 'bg-amber-600 text-white'
-                        : isDark
-                        ? 'bg-white/5 text-neutral-300 hover:bg-white/10'
-                        : 'bg-stone-200/70 text-stone-700 hover:bg-stone-200'
-                    }`}
-                  >
-                    {region.label}
-                  </button>
-                ))}
-              </div>
+            {/* One-tap GPS Auto-Detection */}
+            <button
+              type="button"
+              data-testid="modal-gps-detect-btn"
+              onClick={handleGPSDetect}
+              disabled={gpsLoading}
+              className="w-full py-2.5 px-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 hover:bg-emerald-500/20 transition-all active:scale-[0.99] shrink-0 cursor-pointer"
+            >
+              <Navigation className={`w-4 h-4 ${gpsLoading ? 'animate-spin' : ''}`} />
+              <span>
+                {gpsLoading
+                  ? language === 'en'
+                    ? 'Detecting your GPS location...'
+                    : language === 'tr'
+                    ? 'GPS konumunuz belirleniyor...'
+                    : language === 'ku'
+                    ? 'شوێنی GPS دیاری دەکرێت...'
+                    : 'جاري تحديد موقعك عبر GPS...'
+                  : language === 'en'
+                  ? 'Use my GPS location'
+                  : language === 'tr'
+                  ? 'GPS Konumumu Kullan'
+                  : language === 'ku'
+                  ? 'بەکارهێنانی شوێنەکەم (GPS)'
+                  : 'استخدام موقعي GPS'}
+              </span>
+            </button>
+            {gpsError && (
+              <p className="text-[11px] text-rose-600 dark:text-rose-400 text-center font-medium shrink-0 bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+                {gpsError}
+              </p>
             )}
 
             {/* Main Cities List */}
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-1.5 pl-1">
+            {searchQuery.trim() && (
+            <div className="max-h-[34dvh] min-h-0 overflow-y-auto custom-scrollbar space-y-1.5 pl-1">
               {visibleCities.length > 0 ? (
                 visibleCities.map((city) => {
                   const isGeoNamesRow = city.id.startsWith('gn-');
@@ -565,104 +416,28 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
                 </div>
               )}
             </div>
-
-            {/* Active City Summary OR Defer/Invitation Footer when no city is chosen yet */}
-            {normalizedSelectedCity && previewPrayerTimes && previewQibla ? (
-              <div
-                className={`p-3 rounded-2xl border text-xs space-y-2 shrink-0 ${
-                  isDark
-                    ? 'bg-black/35 border-white/10 text-neutral-300'
-                    : 'bg-white border-stone-200 text-stone-700'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold flex items-center gap-1.5 min-w-0">
-                    <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <span className="truncate">
-                      {formatGpsDisplayLabel(normalizedSelectedCity, language)}
-                    </span>
-                  </span>
-                  <span className="font-mono tabular-nums text-[11px] text-emerald-600 dark:text-emerald-400 font-bold whitespace-nowrap">
-                    {language === 'en'
-                      ? `Qibla ${Math.round(previewQibla.bearing)}°`
-                      : language === 'tr'
-                      ? `Kıble ${Math.round(previewQibla.bearing)}°`
-                      : language === 'ku'
-                      ? `قیبلە ${Math.round(previewQibla.bearing)}°`
-                      : `القبلة ${Math.round(previewQibla.bearing)}°`}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] opacity-80">
-                  <span>
-                    طريقة الحساب:{' '}
-                    <strong>
-                      {(CALCULATION_METHODS[previewPrayerTimes.methodKey] || CALCULATION_METHODS.MWL).name}
-                    </strong>
-                  </span>
-                  {previewPrayerTimes.tzIana && (
-                    <span className="font-mono">{previewPrayerTimes.tzIana}</span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-5 gap-1 text-center font-mono tabular-nums text-[10px]">
-                  {[
-                    { label: 'الفجر', val: previewPrayerTimes.fajr },
-                    { label: 'الظهر', val: previewPrayerTimes.dhuhr },
-                    { label: 'العصر', val: previewPrayerTimes.asr },
-                    { label: 'المغرب', val: previewPrayerTimes.maghrib },
-                    { label: 'العشاء', val: previewPrayerTimes.isha }
-                  ].map((item) => (
-                    <div
-                      key={item.label}
-                      className={`py-1 px-1 rounded-xl ${
-                        isDark ? 'bg-white/5' : 'bg-stone-100'
-                      }`}
-                    >
-                      <div className="font-sans opacity-75">{item.label}</div>
-                      <div className="font-bold text-amber-700 dark:text-amber-300">
-                        {item.val}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div
-                className={`p-3 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2 shrink-0 ${
-                  isDark
-                    ? 'bg-black/35 border-white/10 text-neutral-300'
-                    : 'bg-white border-stone-200 text-stone-700'
-                }`}
-              >
-                <span className="text-[11px] leading-relaxed">
-                  {language === 'en'
-                    ? 'Select your city or tap GPS to show accurate prayer times for your location.'
-                    : language === 'tr'
-                    ? 'Konumunuzun namaz vakitlerini görmek için şehrinizi seçin veya GPS kullanın.'
-                    : language === 'ku'
-                    ? 'شارەکەت هەڵبژێرە یان GPS بەکاربهێنە بۆ پیشاندانی کاتە وردەکانی نوێژی شوێنەکەت.'
-                    : 'اختر مدينتك من القائمة أو اضغط «استخدام موقعي GPS» لعرض مواقيت الصلاة بدقة لموقعك.'}
-                </span>
-                <button
-                  type="button"
-                  data-testid="modal-defer-location-btn"
-                  onClick={onClose}
-                  className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-colors ${
-                    isDark
-                      ? 'bg-white/5 hover:bg-white/10 border-white/10 text-neutral-300'
-                      : 'bg-stone-100 hover:bg-stone-200 border-stone-300 text-stone-700'
-                  }`}
-                >
-                  {language === 'en'
-                    ? 'Later'
-                    : language === 'tr'
-                    ? 'Daha Sonra'
-                    : language === 'ku'
-                    ? 'دواتر'
-                    : 'تأجيل الآن'}
-                </button>
-              </div>
             )}
+
+            <div
+              className={`rounded-2xl border px-3.5 py-3 text-xs font-bold flex items-center gap-2 ${
+                isDark
+                  ? 'bg-black/35 border-white/10 text-neutral-200'
+                  : 'bg-white border-stone-200 text-stone-700'
+              }`}
+            >
+              <MapPin className="w-4 h-4 text-amber-500 shrink-0" />
+              <span className="truncate">
+                {normalizedSelectedCity
+                  ? formatGpsDisplayLabel(normalizedSelectedCity, language)
+                  : language === 'en'
+                  ? 'No city selected'
+                  : language === 'tr'
+                  ? 'Şehir seçilmedi'
+                  : language === 'ku'
+                  ? 'شارێک هەڵنەبژێردراوە'
+                  : 'لم تُحدَّد مدينة بعد'}
+              </span>
+            </div>
           </div>
         )}
 

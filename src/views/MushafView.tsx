@@ -77,6 +77,7 @@ import {
   getHafsPage,
   getHafsAyahsByKeys,
   getHafsSurahAyahs,
+  getHafsAyahExactPageNumber,
   HafsRenderedPage,
   searchHafsAyahs
 } from '../utils/quranWsHafsLoader';
@@ -120,6 +121,13 @@ import {
   stripTrailingAyahEndMark,
   RiwayahLoadedBundle
 } from '../utils/riwayatLoader';
+import {
+  computeShamarliCropSegments,
+  loadShamarliCoords,
+  SHAMARLI_PAGE_HEIGHT,
+  SHAMARLI_PAGE_WIDTH,
+  ShamarliCoordsData
+} from '../utils/shamarliAssets';
 import { Language, OFFICIAL_APP_LOGO_URL, normalizeStoredLanguage } from '../utils/i18n';
 import { TarteelTrainingOverlay } from '../components/TarteelTrainingOverlay';
 import {
@@ -1806,18 +1814,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
     });
   }, [activeMushafEdition, currentPage]);
 
-  // Integrated Top/Bottom Mushaf Bars visibility (hidden on initial open, toggles cleanly on single empty-area tap)
-  const [internalControlsVisible, setInternalControlsVisible] = useState<boolean>(false);
+  // Only the two image Mushafs allow their chrome to be toggled by Android Back.
+  const [internalControlsVisible, setInternalControlsVisible] = useState<boolean>(true);
+  const canToggleMushafControls =
+    activeMushafEdition.id === 'madinah' || activeMushafEdition.id === 'shamarli';
   const isControlsVisible =
-    externalControlsVisible !== undefined ? externalControlsVisible : internalControlsVisible;
-
-  useEffect(() => {
-    setInternalControlsVisible(false);
-    if (onToggleControls) {
-      onToggleControls(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    !canToggleMushafControls ||
+    (externalControlsVisible !== undefined ? externalControlsVisible : internalControlsVisible);
 
   const toggleControls = useCallback(
     (force?: boolean) => {
@@ -1834,6 +1837,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
   // without re-pushing history entries on visibility changes.
   const isControlsVisibleRef = useRef<boolean>(isControlsVisible);
   isControlsVisibleRef.current = isControlsVisible;
+  const canToggleMushafControlsRef = useRef<boolean>(canToggleMushafControls);
+  canToggleMushafControlsRef.current = canToggleMushafControls;
   const toggleControlsRef = useRef(toggleControls);
   toggleControlsRef.current = toggleControls;
   const closeTopModalRef = useRef<() => boolean>(() => false);
@@ -1841,11 +1846,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const hasGuardEntryRef = useRef<boolean>(false);
   const isExitingViaUiRef = useRef<boolean>(false);
 
-  // Android back button / back gesture / popstate handler (unified across ALL Mushaf editions):
-  // 1. Never exits Mushaf regardless of repeated presses.
-  // 2. Closes any open in-Mushaf modal/sheet/overlay first if present.
-  // 3. Otherwise toggles ALL top & bottom controls (hidden -> visible, visible -> hidden).
-  // 4. Re-arms a single sentinel guard entry so history depth neither grows nor drains.
+  // Android Back closes an open overlay first. Only Madinah and Shamarli use Back
+  // to toggle their bars; other editions allow the app's normal navigation handler.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.history) return;
     isExitingViaUiRef.current = false;
@@ -1875,14 +1877,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
     const handlePopState = (event: PopStateEvent) => {
       if (isExitingViaUiRef.current) return;
-      // Stop App.tsx or other listeners from treating this press as a navigation exit.
-      event.stopImmediatePropagation();
-
       // Close topmost open modal/sheet/overlay inside Mushaf before toggling bars.
       const closedOverlay = closeTopModalRef.current();
-      if (!closedOverlay) {
-        toggleControlsRef.current(!isControlsVisibleRef.current);
+      if (!closedOverlay && !canToggleMushafControlsRef.current) {
+        return;
       }
+      event.stopImmediatePropagation();
+      if (!closedOverlay) toggleControlsRef.current(!isControlsVisibleRef.current);
 
       // Immediately re-arm the single sentinel guard entry (depth stays constant).
       try {
@@ -2026,6 +2027,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
   // Only select an Ayah when the user explicitly clicks/taps on it (or jumps to a specific saved bookmark/note/favorite).
   const [selectedAyah, setSelectedAyah] = useState<PageAyah | null>(null);
   const [isAyahSheetOpen, setIsAyahSheetOpen] = useState(false);
+  const [shamarliCoords, setShamarliCoords] = useState<ShamarliCoordsData | null>(null);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [sheetDragOffsetY, setSheetDragOffsetY] = useState(0);
   const sheetDragStartYRef = useRef<number | null>(null);
@@ -2056,7 +2058,21 @@ export const MushafView: React.FC<MushafViewProps> = ({
   const [selectedRiwayah, setSelectedRiwayah] = useState<RiwayahItem>(() => loadSavedRiwayah());
   const [isPlayingAyahAudio, setIsPlayingAyahAudio] = useState(false);
   const [playingAyahNumber, setPlayingAyahNumber] = useState<number | null>(null);
+  const isPlayingAyahAudioRef = useRef(isPlayingAyahAudio);
+  isPlayingAyahAudioRef.current = isPlayingAyahAudio;
+  const activeAudioAyahRef = useRef<PageAyah | null>(null);
   const handleAyahEndedRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    if (!isShamarliEdition || (!selectedAyah && !isPlayingAyahAudio)) return;
+    let cancelled = false;
+    void loadShamarliCoords().then((coords) => {
+      if (!cancelled && coords) setShamarliCoords(coords);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isShamarliEdition, Boolean(selectedAyah), isPlayingAyahAudio]);
 
   // Pre-warm Mp3Quran ayah timings on mount & when page/reciter changes so "تلاوة" starts at the exact Ayah with 0ms wait
   useEffect(() => {
@@ -2628,6 +2644,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     ) => {
       const ed = activeMushafEditionRef.current;
       const clamped = Math.max(ed.minPage, Math.min(ed.maxPage, newPage));
+      const preservePlayback = isPlayingAyahAudioRef.current;
       currentPageRef.current = clamped;
       prevInitialPageRef.current = clamped;
       setCurrentPage(clamped);
@@ -2637,13 +2654,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
         setPageAyahs([]);
         setPageAyahsPageNum(clamped);
         setPngLayoutState(null);
-        setSelectedAyah(null);
-        pendingTargetRef.current = null;
-        setIsPlayingAyahAudio(false);
-        setIsRangePlaying(false);
+        if (!preservePlayback) {
+          setSelectedAyah(null);
+          pendingTargetRef.current = null;
+          setIsPlayingAyahAudio(false);
+          setIsRangePlaying(false);
+        }
         setIsAyahSheetOpen(false);
         setSheetExpanded(false);
-        unifiedAudioEngine.stopSection('mushaf-ayah');
 
         try {
           localStorage.setItem(ed.lastPageStorageKey, String(clamped));
@@ -2663,7 +2681,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       if (ed.kind === 'riwayah') {
         setRenderedPage(null);
         setPngLayoutState(null);
-        setSelectedAyah(null);
+        if (!preservePlayback) setSelectedAyah(null);
         pendingTargetRef.current = hasExplicitTarget
           ? {
               page: clamped,
@@ -2672,13 +2690,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
               position: targetPosition
             }
           : null;
-        setIsPlayingAyahAudio(false);
-        setIsRangePlaying(false);
+        if (!preservePlayback) {
+          setIsPlayingAyahAudio(false);
+          setIsRangePlaying(false);
+        }
         if (!hasExplicitTarget) {
           setIsAyahSheetOpen(false);
           setSheetExpanded(false);
         }
-        unifiedAudioEngine.stopSection('mushaf-ayah');
 
         try {
           localStorage.setItem(ed.lastPageStorageKey, String(clamped));
@@ -2722,11 +2741,11 @@ export const MushafView: React.FC<MushafViewProps> = ({
           setSelectedAyah(found);
           pendingTargetRef.current = null;
         } else {
-          setSelectedAyah(null);
+          if (!preservePlayback) setSelectedAyah(null);
           pendingTargetRef.current = null;
         }
       } else {
-        setSelectedAyah(null);
+        if (!preservePlayback) setSelectedAyah(null);
         pendingTargetRef.current = hasExplicitTarget
           ? {
               page: clamped,
@@ -2737,13 +2756,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
           : null;
       }
 
-      setIsPlayingAyahAudio(false);
-      setIsRangePlaying(false);
+      if (!preservePlayback) {
+        setIsPlayingAyahAudio(false);
+        setIsRangePlaying(false);
+      }
       if (!hasExplicitTarget) {
         setIsAyahSheetOpen(false);
         setSheetExpanded(false);
       }
-      unifiedAudioEngine.stopSection('mushaf-ayah');
 
       try {
         localStorage.setItem('nur_mushaf_last_page', String(clamped));
@@ -2775,6 +2795,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
       if (!nextEd.supportsAudioAndTarteel) {
         unifiedAudioEngine.stopSection('mushaf-ayah');
+        activeAudioAyahRef.current = null;
         setIsPlayingAyahAudio(false);
         setIsRangePlaying(false);
         setIsTarteelMode(false);
@@ -2788,7 +2809,9 @@ export const MushafView: React.FC<MushafViewProps> = ({
       setRiwayahRetryNonce(0);
       setPageImageStatus(nextEd.kind === 'image' ? 'loading' : 'loaded');
       setPngLayoutState(null);
-      setSelectedAyah(null);
+      if (!isPlayingAyahAudio || !nextEd.supportsAudioAndTarteel) {
+        setSelectedAyah(null);
+      }
       setIsAyahSheetOpen(false);
       setSheetExpanded(false);
       setIsRiwayahTextShareOpen(false);
@@ -2796,7 +2819,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       const localizedNext = getLocalizedMushafEditionMeta(nextEd, uiLanguage);
       showToast(`تم التبديل إلى ${localizedNext.name} — سورة ${currentSurahName}`);
     },
-    [currentSurahNumber, currentSurahName, goToPage, showToast, uiLanguage]
+    [currentSurahNumber, currentSurahName, goToPage, isPlayingAyahAudio, showToast, uiLanguage]
   );
 
   // Sync external initialPage prop changes ONLY when in Madinah edition and changed externally by parent
@@ -3134,6 +3157,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
     }
     return pageAyahs;
   }, [pngLayoutState, currentPage, pageAyahs]);
+  const activePageAyahsRef = useRef(activePageAyahs);
+  activePageAyahsRef.current = activePageAyahs;
 
   // Step between Ayahs on the current page (used in Sheet Header & inside Library)
   const handleStepAyah = (direction: 'prev' | 'next') => {
@@ -3167,6 +3192,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     if (!activeMushafEditionRef.current.supportsAudioAndTarteel) {
       playRequestIdRef.current += 1;
       unifiedAudioEngine.stopSection('mushaf-ayah');
+      activeAudioAyahRef.current = null;
       setIsPlayingAyahAudio(false);
       setIsRangePlaying(false);
       showToast('التلاوة الصوتية غير متاحة لهذه الرواية بعد');
@@ -3186,6 +3212,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     ) {
       playRequestIdRef.current += 1;
       unifiedAudioEngine.stopSection('mushaf-ayah');
+      activeAudioAyahRef.current = null;
       setIsPlayingAyahAudio(false);
       return;
     }
@@ -3208,6 +3235,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     }
 
     setSelectedAyah(ayah);
+    activeAudioAyahRef.current = ayah;
     setPlayingAyahNumber(ayah.number);
     setIsPlayingAyahAudio(true);
     lastTrackedAyahRef.current = `${ayah.surah.number}:${ayah.numberInSurah}`;
@@ -3249,11 +3277,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
           onError: () => {
             setIsPlayingAyahAudio(false);
             setIsRangePlaying(false);
+            activeAudioAyahRef.current = null;
             showToast('تعذّر تشغيل المقطع الصوتي حالياً، يرجى المحاولة مرة أخرى');
           },
           onSectionPreempted: () => {
             setIsPlayingAyahAudio(false);
             setIsRangePlaying(false);
+            activeAudioAyahRef.current = null;
           }
         }
       );
@@ -3324,12 +3354,61 @@ export const MushafView: React.FC<MushafViewProps> = ({
           const key = `${ayah.surah.number}:${curAyahNum}`;
           if (lastTrackedAyahRef.current !== key) {
             lastTrackedAyahRef.current = key;
-            const matchedAyah = activePageAyahs.find(
+          const matchedAyah = activePageAyahsRef.current.find(
               (a) => a.surah.number === ayah.surah.number && a.numberInSurah === curAyahNum
             );
             if (matchedAyah) {
+            activeAudioAyahRef.current = matchedAyah;
               setSelectedAyah(matchedAyah);
               setPlayingAyahNumber(matchedAyah.number);
+          } else {
+            void getHafsSurahAyahs(ayah.surah.number).then(async (surahAyahs) => {
+              if (
+                playRequestIdRef.current !== reqId ||
+                lastTrackedAyahRef.current !== key
+              ) return;
+              const surahMeta = SURAHS_LIST.find((s) => s.number === ayah.surah.number);
+              const sourceAyah = surahAyahs[curAyahNum - 1];
+              if (!sourceAyah || !surahMeta) return;
+              const currentAyah: PageAyah = {
+                number: sourceAyah.ayahNumber,
+                numberInSurah: curAyahNum,
+                text: sourceAyah.text,
+                juz: ayah.juz,
+                hizbQuarter: ayah.hizbQuarter,
+                surah: {
+                  number: surahMeta.number,
+                  name: surahMeta.name,
+                  englishName: surahMeta.englishName
+                }
+              };
+              activeAudioAyahRef.current = currentAyah;
+              setSelectedAyah(currentAyah);
+              setPlayingAyahNumber(currentAyah.number);
+              const activeEditionId = activeMushafEditionRef.current.id;
+              let targetPage: number | null = null;
+              if (activeEditionId === 'madinah') {
+                targetPage = await getHafsAyahExactPageNumber(
+                  currentAyah.surah.number,
+                  currentAyah.numberInSurah
+                );
+              } else if (activeEditionId === 'shamarli') {
+                const coords = shamarliCoords || await loadShamarliCoords();
+                targetPage =
+                  coords?.[String(currentAyah.surah.number)]?.[
+                    currentAyah.numberInSurah - 1
+                  ]?.[0] ?? null;
+              }
+              if (targetPage) {
+                if (
+                  targetPage !== currentPageRef.current &&
+                  playRequestIdRef.current === reqId &&
+                  lastTrackedAyahRef.current === key
+                ) {
+                  goToPage(targetPage, currentAyah.numberInSurah, currentAyah.surah.number);
+                }
+              }
+            });
             }
             unifiedAudioEngine.updateActiveTrackMetadata({
               title: `سورة ${ayah.surah.name} — الآية ${toArabicDigits(curAyahNum)}`
@@ -3340,20 +3419,23 @@ export const MushafView: React.FC<MushafViewProps> = ({
         onError: () => {
           setIsPlayingAyahAudio(false);
           setIsRangePlaying(false);
+          activeAudioAyahRef.current = null;
           showToast('تعذّر تشغيل المقطع الصوتي حالياً، يرجى المحاولة مرة أخرى');
         },
         onSectionPreempted: () => {
           setIsPlayingAyahAudio(false);
           setIsRangePlaying(false);
+          activeAudioAyahRef.current = null;
         }
       }
     );
   };
 
-  const handleAyahAudioEnded = () => {
+  const handleAyahAudioEnded = async () => {
     if (playingAudioModeRef.current === 'surah') {
       setIsRangePlaying(false);
       setIsPlayingAyahAudio(false);
+      activeAudioAyahRef.current = null;
       return;
     }
     if (isRangePlaying && playRangeQueueRef.current.length > 0) {
@@ -3362,6 +3444,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         playRangeIndexRef.current = nextIndex;
         const nextAyah = playRangeQueueRef.current[nextIndex];
         setSelectedAyah(nextAyah);
+        activeAudioAyahRef.current = nextAyah;
         handlePlayAyahAudio(nextAyah, undefined, true);
         return;
       } else if (playRangeRemainingRepeatsRef.current > 1) {
@@ -3369,25 +3452,58 @@ export const MushafView: React.FC<MushafViewProps> = ({
         playRangeIndexRef.current = 0;
         const firstAyah = playRangeQueueRef.current[0];
         setSelectedAyah(firstAyah);
+        activeAudioAyahRef.current = firstAyah;
         handlePlayAyahAudio(firstAyah, undefined, true);
         return;
       }
-    } else if (selectedAyah && activePageAyahs.length > 0) {
-      // Continue sequentially from the selected ayah through the remaining ayahs on the page
-      const currIdx = activePageAyahs.findIndex(
-        (a) =>
-          a.surah.number === selectedAyah.surah.number &&
-          a.numberInSurah === selectedAyah.numberInSurah
-      );
-      if (currIdx >= 0 && currIdx + 1 < activePageAyahs.length) {
-        const nextAyah = activePageAyahs[currIdx + 1];
-        setSelectedAyah(nextAyah);
-        handlePlayAyahAudio(nextAyah, undefined, false);
-        return;
+    } else {
+      const currentAyah = activeAudioAyahRef.current || selectedAyah;
+      const surahMeta = currentAyah
+        ? SURAHS_LIST.find((s) => s.number === currentAyah.surah.number)
+        : undefined;
+      if (currentAyah && surahMeta && currentAyah.numberInSurah < surahMeta.numberOfAyahs) {
+        const requestId = playRequestIdRef.current;
+        const nextNumber = currentAyah.numberInSurah + 1;
+        const surahAyahs = await getHafsSurahAyahs(currentAyah.surah.number);
+        if (playRequestIdRef.current !== requestId) return;
+        const sourceAyah = surahAyahs[nextNumber - 1];
+        if (sourceAyah) {
+          const nextAyah: PageAyah = {
+            ...currentAyah,
+            number: sourceAyah.ayahNumber,
+            numberInSurah: nextNumber,
+            text: sourceAyah.text
+          };
+          setSelectedAyah(nextAyah);
+          activeAudioAyahRef.current = nextAyah;
+          setPlayingAyahNumber(nextAyah.number);
+          const activeEditionId = activeMushafEditionRef.current.id;
+          let targetPage: number | null = null;
+          if (activeEditionId === 'madinah') {
+            targetPage = await getHafsAyahExactPageNumber(
+              nextAyah.surah.number,
+              nextAyah.numberInSurah
+            );
+          } else if (activeEditionId === 'shamarli') {
+            const coords = shamarliCoords || await loadShamarliCoords();
+            targetPage =
+              coords?.[String(nextAyah.surah.number)]?.[nextAyah.numberInSurah - 1]?.[0] ??
+              null;
+          }
+          if (targetPage) {
+            if (playRequestIdRef.current !== requestId) return;
+            if (targetPage !== currentPageRef.current) {
+              goToPage(targetPage, nextAyah.numberInSurah, nextAyah.surah.number);
+            }
+          }
+          void handlePlayAyahAudio(nextAyah);
+          return;
+        }
       }
     }
     setIsRangePlaying(false);
     setIsPlayingAyahAudio(false);
+    activeAudioAyahRef.current = null;
   };
   handleAyahEndedRef.current = handleAyahAudioEnded;
 
@@ -3909,7 +4025,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
   /**
    * Unified 0ms Page Tap / Press Resolver:
    * - If an Ayah region ([data-verse-key]) is tapped -> open Ayah sheet WITHOUT toggling integrated bars.
-   * - If empty page background or outer margin is tapped -> smoothly toggle integrated Top & Bottom Bars.
+   * - Empty page taps never change bar visibility.
    */
   const handlePageTapAtClientCoords = useCallback(
     (clientX: number, clientY: number, directTarget?: HTMLElement | null) => {
@@ -3920,7 +4036,6 @@ export const MushafView: React.FC<MushafViewProps> = ({
         return;
       }
 
-      const boxEl = pageBoxRef.current;
       const hitEl = (directTarget?.closest?.('[data-verse-key], [data-riwayah-verse-key]') ||
         document
           .elementFromPoint(clientX, clientY)
@@ -3952,20 +4067,12 @@ export const MushafView: React.FC<MushafViewProps> = ({
         }
       }
 
-      if (boxEl) {
-        const vpEl = viewportRef.current || boxEl;
-        const vpRect = vpEl.getBoundingClientRect();
-        if (clientY < vpRect.top - 4 || clientY > vpRect.bottom + 4) return;
-      }
-
-      toggleControls();
     },
     [
       activePageAyahs,
       handleSelectAyahAndOpenSheet,
       isAyahSheetOpen,
-      selectedAyah,
-      toggleControls
+      selectedAyah
     ]
   );
 
@@ -4262,7 +4369,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
       `[data-verse-key="${selectedVerseKey}"], [data-riwayah-verse-key="${selectedVerseKey}"]`
     ) as HTMLElement | null;
     if (el) {
-      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      el.scrollIntoView({ block: 'nearest', behavior: 'auto' });
     }
   }, [selectedVerseKey, isPlayingAyahAudio, isAyahSheetOpen, currentPage]);
 
@@ -4280,6 +4387,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
     () => getMushafPageCrop(mushafEditionId, currentPage),
     [mushafEditionId, currentPage]
   );
+  const shamarliHighlightSegments = useMemo(() => {
+    if (!isShamarliEdition || !selectedAyah || !shamarliCoords) return [];
+    return computeShamarliCropSegments(
+      shamarliCoords,
+      selectedAyah.surah.number,
+      selectedAyah.numberInSurah,
+      selectedAyah.numberInSurah
+    ).filter((segment) => segment.page === currentPage);
+  }, [isShamarliEdition, selectedAyah, shamarliCoords, currentPage]);
   const croppedAspectWidth = activeMushafEdition.aspectWidth * (pageCrop.keptWidthPct / 100);
   const croppedAspectHeight = activeMushafEdition.aspectHeight * (pageCrop.keptHeightPct / 100);
 
@@ -4294,11 +4410,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
       onDoubleClick={(e) => e.preventDefault()}
       style={{
         ...mushafThemeVars,
+        height: '100dvh',
+        minHeight: '100dvh',
+        boxSizing: 'border-box',
         touchAction: 'manipulation',
         backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
         color: 'var(--mushaf-ink, #16120C)'
       }}
-      className="fixed inset-0 z-30 flex flex-col justify-between overflow-hidden select-none transition-colors duration-200"
+      className="fixed inset-0 h-[100dvh] z-30 flex flex-col justify-between overflow-hidden select-none transition-colors duration-200"
     >
       {/* Floating Feedback Toast */}
       {toastMessage && (
@@ -4310,8 +4429,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
       {/* =====================================================================
           UNIFIED FULL-SCREEN MUSHAF VIEWPORT FOR ALL EDITIONS
-          - On open: all bars hidden, Quran page fills maximum screen space
-          - Single tap: toggles calm Top Bar & Bottom Bar together
+          - On open: both bars are visible
+          - Android Back toggles the bars only for Madinah and Shamarli
           - Double tap: never triggers zoom
          ===================================================================== */}
       <div
@@ -4345,7 +4464,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
           backgroundColor: 'var(--mushaf-bg, #FAF5E8)',
           color: 'var(--mushaf-ink, #16120C)'
         }}
-        className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-between overflow-hidden transition-colors duration-200 pt-[env(safe-area-inset-top,0px)] pb-0 pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
+        className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-between overflow-hidden transition-colors duration-200 pt-[var(--tj-safe-top)] pb-[var(--tj-safe-bottom)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
       >
         <UnifiedMushafChrome
           isControlsVisible={isControlsVisible}
@@ -4590,13 +4709,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
                               <span
                                 key={`${verseKey}-${sIdx}`}
                                 data-riwayah-verse-key={verseKey}
-                                className="cursor-pointer rounded-[4px] transition-colors duration-150"
+                                className="cursor-pointer rounded-[4px]"
                                 style={
                                   isVerseSelected
-                                    ? {
-                                        backgroundColor: 'rgba(5, 150, 105, 0.17)',
-                                        boxShadow: 'inset 0 -2px 0 rgba(197, 155, 39, 0.55)'
-                                      }
+                                    ? { backgroundColor: 'rgba(5, 150, 105, 0.17)' }
                                     : undefined
                                 }
                               >
@@ -4678,20 +4794,47 @@ export const MushafView: React.FC<MushafViewProps> = ({
                                   <div
                                     key={`hl-${seg.key}`}
                                     data-highlighted-verse={seg.verseKey}
-                                    className="absolute rounded-[5px] transition-all duration-150"
+                                    className="absolute rounded-[5px]"
                                     style={{
                                       top: `${seg.topPct}%`,
                                       height: `${seg.heightPct}%`,
                                       left: `${leftPct}%`,
                                       width: `${seg.widthPct}%`,
-                                      backgroundColor: 'rgba(5, 150, 105, 0.17)',
-                                      boxShadow: 'inset 0 -2px 0 rgba(197, 155, 39, 0.55)'
+                                      backgroundColor: 'rgba(5, 150, 105, 0.17)'
                                     }}
                                   />
                                 );
                               })}
                           </div>
                         )}
+                        {isHighlightVisible && isShamarliEdition && selectedVerseKey &&
+                          shamarliHighlightSegments.map((segment, idx) => {
+                            const cropLeft = (pageCrop.leftPct / 100) * SHAMARLI_PAGE_WIDTH;
+                            const cropTop = (pageCrop.topPct / 100) * SHAMARLI_PAGE_HEIGHT;
+                            const cropWidth = (pageCrop.keptWidthPct / 100) * SHAMARLI_PAGE_WIDTH;
+                            const cropHeight = (pageCrop.keptHeightPct / 100) * SHAMARLI_PAGE_HEIGHT;
+                            const left = Math.max(segment.sx, cropLeft);
+                            const top = Math.max(segment.sy, cropTop);
+                            const right = Math.min(segment.sx + segment.sw, cropLeft + cropWidth);
+                            const bottom = Math.min(segment.sy + segment.sh, cropTop + cropHeight);
+                            if (right <= left || bottom <= top) return null;
+                            return (
+                              <div
+                                key={`shamarli-highlight-${segment.ayahNumber}-${idx}`}
+                                data-testid="mushaf-ayah-highlight"
+                                data-highlighted-verse={selectedVerseKey}
+                                aria-hidden="true"
+                                className="absolute z-[5] pointer-events-none rounded-[5px]"
+                                style={{
+                                  left: `${((left - cropLeft) / cropWidth) * 100}%`,
+                                  top: `${((top - cropTop) / cropHeight) * 100}%`,
+                                  width: `${((right - left) / cropWidth) * 100}%`,
+                                  height: `${((bottom - top) / cropHeight) * 100}%`,
+                                  backgroundColor: 'rgba(5, 150, 105, 0.17)'
+                                }}
+                              />
+                            );
+                          })}
 
                         <img
                           ref={mushafImgRef}

@@ -22,13 +22,18 @@
           if (saved === 'dark') {
             root.classList.add('dark');
             root.classList.remove('light');
+            root.style.backgroundColor = '#12110f';
+            var themeColor = document.querySelector('meta[name="theme-color"]');
+            if (themeColor) themeColor.setAttribute('content', '#12110f');
           } else {
             root.classList.add('light');
             root.classList.remove('dark');
+            root.style.backgroundColor = '#fcfaf6';
           }
         } catch(e) {
           document.documentElement.classList.add('light');
           document.documentElement.classList.remove('dark');
+          document.documentElement.style.backgroundColor = '#fcfaf6';
         }
       })();
     </script>
@@ -46,9 +51,9 @@
     <link rel="preconnect" href="https://everyayah.com" crossorigin>
     <link rel="preconnect" href="https://download.quranicaudio.com" crossorigin>
   </head>
-  <body class="bg-[#fcfaf6] text-stone-900 antialiased selection:bg-amber-500/30 selection:text-amber-900">
+  <body class="bg-[#fcfaf6] text-stone-900 antialiased selection:bg-amber-500/30 selection:text-amber-900" style="margin:0;background:#fcfaf6;color:#2d241e">
     <div id="root">
-      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#fcfaf6;color:#2d241e;font-family:'Cairo',system-ui,-apple-system,sans-serif;text-align:center;padding:24px;">
+      <div style="min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#fcfaf6;color:#2d241e;font-family:'Cairo',system-ui,-apple-system,sans-serif;text-align:center;padding:max(24px,env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));">
         <img src="/assets/aistudio/1794141781611_777c68a5.jpg" alt="شعار ترجمان القرآن" width="84" height="84" style="width:84px;height:84px;border-radius:22px;object-fit:cover;border:1px solid rgba(212,175,55,0.4);box-shadow:0 8px 24px rgba(0,0,0,0.08);" />
         <div style="font-size:22px;font-weight:800;letter-spacing:0.01em;color:#45331d;">ترجمان القرآن</div>
         <div style="font-size:13px;color:rgba(69,51,29,0.7);">جاري تهيئة التطبيق...</div>
@@ -56,6 +61,22 @@
         <style>@keyframes tq-spin{to{transform:rotate(360deg)}}</style>
       </div>
     </div>
+    <script>
+      (function() {
+        var dark = document.documentElement.classList.contains('dark');
+        var background = dark ? '#12110f' : '#fcfaf6';
+        var foreground = dark ? '#f2efe9' : '#2d241e';
+        document.body.style.backgroundColor = background;
+        document.body.style.color = foreground;
+        var splash = document.querySelector('#root > div');
+        if (splash) {
+          splash.style.backgroundColor = background;
+          splash.style.color = foreground;
+          var title = splash.querySelector('div');
+          if (title) title.style.color = foreground;
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
