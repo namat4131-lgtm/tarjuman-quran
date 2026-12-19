@@ -25,8 +25,7 @@ import {
   ChevronDown,
   Plus,
   Minus,
-  Loader2,
-  Sparkles
+  Loader2
 } from 'lucide-react';
 import {
   classifyNarratorJarhTadil,
@@ -1791,7 +1790,7 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
                                       : '#0F766E'
                                   }}
                                 >
-                                  {isPivot && <Sparkles className="w-2.5 h-2.5" />}
+                                  {isPivot && <GitBranch className="w-2.5 h-2.5" />}
                                   <span>{roleBadgeText}</span>
                                 </span>
                               )}
@@ -3273,7 +3272,7 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
                                   : '#0F766E'
                             }}
                           >
-                            {isPivotNode && <Sparkles className="w-2.5 h-2.5" />}
+                            {isPivotNode && <GitBranch className="w-2.5 h-2.5" />}
                             <span>{roleBadgeText}</span>
                           </span>
                         )}

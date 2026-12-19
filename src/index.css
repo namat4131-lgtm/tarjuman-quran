@@ -305,11 +305,6 @@ html[data-app-theme="custom"] h3 {
 /* Exact inline Ayah highlight that wraps strictly around the selected Ayah's words across 1, 2, or 3+ lines */
 .ayah-highlight-active {
   background-color: var(--mushaf-highlight, rgba(181, 146, 68, 0.24));
-  border-radius: 6px;
-  padding-top: 1px;
-  padding-bottom: 1px;
-  padding-right: 2px;
-  padding-left: 2px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }

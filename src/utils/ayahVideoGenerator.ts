@@ -1314,18 +1314,16 @@ function drawGoldCornerFlourish(
   color: string
 ): void {
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(flipX, flipY);
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(0, 34);
-  ctx.quadraticCurveTo(0, 0, 34, 0);
+  ctx.moveTo(x, y + 34 * flipY);
+  ctx.quadraticCurveTo(x, y, x + 34 * flipX, y);
   ctx.stroke();
 
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(13, 13, 3.2, 0, Math.PI * 2);
+  ctx.arc(x + 13 * flipX, y + 13 * flipY, 3.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -1621,7 +1619,7 @@ export function drawAyahVideoFrame(
     for (let i = 0; i <= steps; i++) {
       const ratio = i / steps;
       const candArSize = Math.round(startGlyphSize - ratio * (startGlyphSize - 26));
-      const candArLH = Math.round(candArSize * 1.62);
+      const candArLH = Math.round(candArSize * 1.9);
       const candArLines = layoutGlyphLines(gData.tokens, candArSize, maxContentW);
       const hasBasmalahLine =
         candArLines.length > 1 && candArLines[0].every((it) => it.token.isBasmalah);
@@ -1754,7 +1752,7 @@ export function drawAyahVideoFrame(
 
     // Compute natural stacked dimensions using a single unified scale factor across all cropped lines
     const maxNaturalLineW = Math.max(...cData.lines.map((l) => l.sw), 1);
-    const lineGapPx = 10;
+    const lineGapPx = 18;
     const naturalStackH =
       cData.lines.reduce((s, l) => s + l.sh, 0) + Math.max(0, cData.lines.length - 1) * lineGapPx;
     const basmalahRowH = hasBasmalahRow ? 104 : 0;
@@ -1814,39 +1812,20 @@ export function drawAyahVideoFrame(
       const lineActiveSpans = activeHighlights.filter((h) => h.lineIndex === lineIdx);
       const isWholeLineActive = phrases.length <= 1;
 
-      if (isWholeLineActive) {
-        ctx.save();
-        ctx.globalAlpha = 1;
-        ctx.shadowColor = 'rgba(224, 193, 122, 0.28)';
-        ctx.shadowBlur = 10;
-        ctx.drawImage(lineObj.canvas, drawX, drawY, drawW, drawH);
-        ctx.restore();
-      } else {
-        // Dimmed full line keeps entire ayah readable for context
-        ctx.save();
-        ctx.globalAlpha = 0.38;
-        ctx.drawImage(lineObj.canvas, drawX, drawY, drawW, drawH);
-        ctx.restore();
-
-        // Brightly highlight active chunk's horizontal span(s) on this line without clipping height
+      ctx.save();
+      if (!isWholeLineActive) {
+        ctx.fillStyle = `rgba(224, 193, 122, ${0.1 * activeHighlightAlpha})`;
         for (const sp of lineActiveSpans) {
           const rightEdge = drawX + drawW * (1 - sp.startFromRight);
           const leftEdge = drawX + drawW * (1 - sp.endFromRight);
           const clipX = Math.max(drawX, Math.min(leftEdge, rightEdge) - 4);
           const clipW = Math.min(drawX + drawW - clipX, Math.abs(rightEdge - leftEdge) + 8);
-          if (clipW <= 1) continue;
-
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(clipX, drawY - 4, clipW, drawH + 8);
-          ctx.clip();
-          ctx.globalAlpha = activeHighlightAlpha;
-          ctx.shadowColor = 'rgba(224, 193, 122, 0.42)';
-          ctx.shadowBlur = 12;
-          ctx.drawImage(lineObj.canvas, drawX, drawY, drawW, drawH);
-          ctx.restore();
+          if (clipW > 1) ctx.fillRect(clipX, drawY, clipW, drawH);
         }
       }
+      ctx.globalAlpha = isWholeLineActive ? 1 : lineActiveSpans.length > 0 ? 1 : 0.72;
+      ctx.drawImage(lineObj.canvas, drawX, drawY, drawW, drawH);
+      ctx.restore();
 
       cursorY += drawH + lineGapPx * cropScale;
     });

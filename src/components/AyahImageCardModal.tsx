@@ -904,7 +904,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         dir="rtl"
         data-testid="share-video-modal"
-        className="bg-[var(--menu-bg,#fbfaf6)] text-[var(--text-primary,#1c1b18)] border-t sm:border border-[var(--border-color,#d8d1c0)] rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-3.5 max-h-[95dvh] flex flex-col"
+        className="box-border bg-[var(--menu-bg,#fbfaf6)] text-[var(--text-primary,#1c1b18)] border-t sm:border border-[var(--border-color,#d8d1c0)] rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-5 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] shadow-2xl space-y-3.5 max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-8px)] sm:max-h-[95dvh] flex flex-col"
       >
         {/* Top Modal Header */}
         <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[var(--border-color,#d8d1c0)] shrink-0">
@@ -952,7 +952,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         </div>
 
         {/* Scrollable Content Body */}
-        <div className="flex-1 overflow-y-auto min-h-0 space-y-3 pr-0.5">
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-3 pr-0.5 pb-[calc(64px+env(safe-area-inset-bottom,0px))]">
           {/* Approved App Color Themes Selector */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-0.5 text-xs">
@@ -1194,7 +1194,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
           {totalAyahs > ayahNumber && totalAyahs - ayahNumber < 40 && (<button type="button" data-testid="whole-surah-to-end-btn" onClick={() => { setEndAyah(totalAyahs); setGeneratedVideo(null); }} className="min-h-[40px] rounded-lg border px-3 text-xs font-bold">حتى نهاية السورة</button>)}
         </div>
         {/* Bottom Action Bar */}
-        <div className="pt-2.5 border-t border-[var(--border-color,#d8d1c0)] shrink-0">
+        <div className="pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+16px)] border-t border-[var(--border-color,#d8d1c0)] shrink-0">
           {isRecording ? (
             <button
               type="button"

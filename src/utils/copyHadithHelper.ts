@@ -170,24 +170,16 @@ export function drawTarjumanLogoEmblem(
   ctx.save();
   ctx.translate(centerX, centerY);
 
-  // Outer 8-point Islamic star (Rub el Hizb)
+  // Rounded outer Quran frame
   ctx.fillStyle = fillColor;
   ctx.strokeStyle = strokeColor;
   ctx.lineWidth = Math.max(1.8, radius * 0.08);
 
   const side = radius * 1.38;
   ctx.beginPath();
-  ctx.rect(-side / 2, -side / 2, side, side);
+  ctx.roundRect(-side / 2, -side / 2, side, side, radius * 0.16);
   ctx.fill();
   ctx.stroke();
-
-  ctx.save();
-  ctx.rotate(Math.PI / 4);
-  ctx.beginPath();
-  ctx.rect(-side / 2, -side / 2, side, side);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
 
   // Inner circle + Quran open-book silhouette
   ctx.beginPath();

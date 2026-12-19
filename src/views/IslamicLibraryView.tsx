@@ -22,7 +22,6 @@ import {
   Download,
   WifiOff,
   RotateCw,
-  Sparkles,
   ExternalLink,
   Loader2
 } from 'lucide-react';
@@ -1764,7 +1763,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
             }}
             className="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Sparkles className="w-4 h-4" />
+            <Search className="w-4 h-4" />
             <span>البحث الذكي</span>
           </button>
         </form>
@@ -1806,7 +1805,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
             { id: 'categories' as LibraryMainTab, label: 'التصنيفات الـ ١٥', icon: <Layers className="w-4 h-4" /> },
             { id: 'authors' as LibraryMainTab, label: `المؤلفون (${authors.length})`, icon: <Users className="w-4 h-4" /> },
             { id: 'books' as LibraryMainTab, label: `فهرس الكتب (${totalActiveBooks})`, icon: <BookOpen className="w-4 h-4" /> },
-            { id: 'smart-search' as LibraryMainTab, label: 'البحث الذكي', icon: <Sparkles className="w-4 h-4" /> },
+            { id: 'smart-search' as LibraryMainTab, label: 'البحث الذكي', icon: <Search className="w-4 h-4" /> },
             { id: 'report' as LibraryMainTab, label: 'تقرير الإنجاز الحقيقي', icon: <BarChart3 className="w-4 h-4" /> },
             { id: 'admin' as LibraryMainTab, label: 'إدارة المكتبة', icon: <Settings className="w-4 h-4" /> }
           ].map((tab) => (
@@ -2342,7 +2341,7 @@ export const IslamicLibraryView: React.FC<IslamicLibraryViewProps> = ({
           <div className={`rounded-3xl border p-5 sm:p-6 space-y-4 ${surfaceCard}`}>
             <div>
               <h2 className="text-lg font-extrabold flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-amber-500" />
+                <Search className="w-5 h-5 text-amber-500" />
                 <span>البحث الذكي في المكتبة الإسلامية والمصادر المعتمدة</span>
               </h2>
               <p className="text-xs opacity-75 mt-1 leading-relaxed">
