@@ -22,6 +22,8 @@ export interface UnifiedMushafChromeProps {
   onToggleTarteel: () => void;
   onOpenJump: () => void;
   onOpenTheme: () => void;
+  /** When true (Riwayat & Shamarli), remove extra 8px side margin while keeping Safe Area insets. Madinah stays false. */
+  tightPagePadding?: boolean;
   children: React.ReactNode;
 }
 
@@ -53,6 +55,7 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
   onToggleTarteel,
   onOpenJump,
   onOpenTheme,
+  tightPagePadding = false,
   children
 }) => {
   // Brief 220ms synthetic-click guard when bars reveal so a single touch tap near top/bottom
@@ -212,8 +215,12 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
         data-mushaf-paper="true"
         style={{
           touchAction: 'pan-y',
-          paddingLeft: 'max(8px, var(--tj-safe-left, 0px))',
-          paddingRight: 'max(8px, var(--tj-safe-right, 0px))'
+          paddingLeft: tightPagePadding
+            ? 'var(--tj-safe-left, 0px)'
+            : 'max(8px, var(--tj-safe-left, 0px))',
+          paddingRight: tightPagePadding
+            ? 'var(--tj-safe-right, 0px)'
+            : 'max(8px, var(--tj-safe-right, 0px))'
         }}
         className="box-border relative flex-1 min-h-0 w-full mx-auto py-0 flex items-center justify-center overflow-hidden select-none cursor-pointer"
       >

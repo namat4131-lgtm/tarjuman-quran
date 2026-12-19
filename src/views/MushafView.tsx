@@ -369,14 +369,28 @@ export interface MushafPageCrop {
 }
 
 /**
- * Display-only crop config per Mushaf edition & page.
- * Zero-crop policy: every image Mushaf (Madinah 604 & Shamarli 522) displays 100% of the
- * original page with its native margins, aspect ratio, and marginal ornaments intact.
+ * Display-only reversible CSS crop config per Mushaf edition & page.
+ * - Madinah (604): untouched zero-crop policy (100% original page preserved).
+ * - Shamarli (522):
+ *   - Opening illuminated carpet pages (p002, p003): kept 100% uncropped so no ornament is clipped.
+ *   - Standard pages (p004..p522): removes outer cream margins & blue/yellow decorative frame
+ *     while maintaining positive safe margin from all measured Quranic ink, surah headers,
+ *     ayah markers, and diacritics (measured on 1240×1754 JPGs across start/middle/end pages).
  */
 export function getMushafPageCrop(
-  _editionId: MushafEditionId,
-  _page: number
+  editionId: MushafEditionId,
+  page: number
 ): MushafPageCrop {
+  if (editionId === 'shamarli' && page >= 4) {
+    return {
+      leftPct: 12.9,
+      rightPct: 11.7,
+      topPct: 8.1,
+      bottomPct: 9.1,
+      keptWidthPct: 75.4,
+      keptHeightPct: 82.8
+    };
+  }
   return {
     leftPct: 0,
     rightPct: 0,
@@ -3812,7 +3826,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
     };
   }, [runAutoFitMushafPage]);
 
-  // Auto-fit King Fahd Complex 7 Riwayat pages so every line fits on 1 single line with zero wrapping, zero clipping, and zero scroll
+  // Auto-fit King Fahd Complex 7 Riwayat pages to maximize font size & fill the available safe viewport
+  // between the permanently visible bars (~2px margin per side) with zero wrapping, zero clipping, and zero scroll.
   const runAutoFitRiwayahPage = useCallback(() => {
     if (!isRiwayahEdition || riwayahLoadStatus !== 'loaded') return;
     const container = riwayatPageContainerRef.current;
@@ -3825,6 +3840,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
     const availWidth = container.clientWidth;
     if (availHeight < 120 || availWidth < 120) return;
 
+    const csContainer = window.getComputedStyle(container);
+    const cPadL = parseFloat(csContainer.paddingLeft) || 0;
+    const cPadR = parseFloat(csContainer.paddingRight) || 0;
+    const cPadT = parseFloat(csContainer.paddingTop) || 0;
+    const cPadB = parseFloat(csContainer.paddingBottom) || 0;
+    const usableHeight = Math.max(80, availHeight - cPadT - cPadB);
+    const usableWidth = Math.max(80, availWidth - cPadL - cPadR);
+
     const surahCount = currentRiwayahPage.lines.filter((l) => l.kind === 'surah').length;
     const defaultCompact: 0 | 1 | 2 = surahCount >= 3 ? 2 : surahCount === 2 ? 1 : 0;
 
@@ -3833,15 +3856,15 @@ export const MushafView: React.FC<MushafViewProps> = ({
     );
     const allRowEls = Array.from(linesEl.children) as HTMLElement[];
 
-    const isOpeningPage = currentPage <= 2;
-    const maxFont = isOpeningPage
-      ? Math.min(44, Math.max(26, availWidth * 0.115))
-      : Math.min(42, Math.max(28, availWidth * 0.092));
+    const isShortPage = currentRiwayahPage.lines.length < 10;
+    const maxFont = isShortPage
+      ? Math.min(54, Math.max(30, usableWidth * 0.14))
+      : Math.min(48, Math.max(30, usableWidth * 0.125));
     const minFont = 8;
 
     const computeLh = (fs: number) => {
-      if (isOpeningPage) return 1.62;
-      return fs >= 28 ? 1.38 : fs >= 22 ? 1.42 : fs >= 16 ? 1.48 : 1.54;
+      if (isShortPage) return 1.56;
+      return fs >= 28 ? 1.32 : fs >= 22 ? 1.36 : fs >= 16 ? 1.44 : 1.50;
     };
 
     const applyRiwayahVars = (fs: number) => {
@@ -3853,26 +3876,37 @@ export const MushafView: React.FC<MushafViewProps> = ({
     };
 
     const hasAnyHorizontalOverflow = (el: HTMLElement): boolean => {
-      if (el.scrollWidth > el.clientWidth) return true;
-      const elRect = el.getBoundingClientRect();
-      const cs = window.getComputedStyle(el);
-      const padL = parseFloat(cs.paddingLeft) || 0;
-      const padR = parseFloat(cs.paddingRight) || 0;
-      const contentLeft = elRect.left + padL;
-      const contentRight = elRect.right - padR;
+      if (el.scrollWidth > el.clientWidth + 0.5) return true;
+      const containerRect = container.getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(el);
       const rangeRect = range.getBoundingClientRect();
       if (rangeRect.width > 0) {
-        if (rangeRect.left < contentLeft - 2 || rangeRect.right > contentRight + 2) {
+        if (
+          rangeRect.left < containerRect.left + 0.5 ||
+          rangeRect.right > containerRect.right - 0.5
+        ) {
           return true;
         }
       }
       return false;
     };
 
+    const measureTotalRowsHeight = (fs: number, lh: number): { totalH: number; wrapped: boolean } => {
+      let totalRowsH = 0;
+      const singleLineCeiling = fs * lh * 1.68;
+      for (const rowEl of allRowEls) {
+        const h = rowEl.getBoundingClientRect().height;
+        totalRowsH += h;
+        if (rowEl.getAttribute('data-riwayah-text-line') === 'true' && h > singleLineCeiling) {
+          return { totalH: totalRowsH, wrapped: true };
+        }
+      }
+      return { totalH: totalRowsH, wrapped: false };
+    };
+
     const fitsRiwayahContainer = (fs: number, lh: number): boolean => {
-      // 1) Intrinsic single-line width + justified scrollWidth & Range edge-bound checks
+      // 1) Intrinsic single-line width + Range edge-bound checks (~2px container safe margin per side)
       for (const el of textLineEls) {
         const cw = el.clientWidth;
         if (cw <= 0) continue;
@@ -3883,23 +3917,19 @@ export const MushafView: React.FC<MushafViewProps> = ({
         const intrinsicWidth = el.getBoundingClientRect().width;
         el.style.width = prevW;
         el.style.whiteSpace = prevWs;
-        if (intrinsicWidth > cw - 4) return false;
+        if (intrinsicWidth > cw - 0.5) return false;
         if (hasAnyHorizontalOverflow(el)) return false;
       }
 
-      // 2) Confirm zero soft line wrapping + vertical height fits comfortably inside frame
-      let totalRowsH = 0;
-      const singleLineCeiling = fs * lh * 1.68;
-      for (const rowEl of allRowEls) {
-        const h = rowEl.getBoundingClientRect().height;
-        totalRowsH += h;
-        if (rowEl.getAttribute('data-riwayah-text-line') === 'true' && h > singleLineCeiling) {
-          return false;
-        }
-      }
-      const minVerticalGap = Math.max(10, allRowEls.length * 1.35);
-      return totalRowsH + minVerticalGap <= availHeight - 4;
+      // 2) Confirm zero soft line wrapping + total row height fits comfortably inside usableHeight
+      const { totalH, wrapped } = measureTotalRowsHeight(fs, lh);
+      if (wrapped) return false;
+      const minVerticalGap = Math.max(4, (allRowEls.length - 1) * 0.5);
+      return totalH + minVerticalGap <= usableHeight;
     };
+
+    // Temporarily clear inline gap while measuring intrinsic height
+    linesEl.style.gap = '';
 
     let lo = minFont;
     let hi = maxFont;
@@ -3916,12 +3946,28 @@ export const MushafView: React.FC<MushafViewProps> = ({
       }
     }
 
-    let safeFs = Math.max(minFont, Number((bestFs - 0.5).toFixed(2)));
-    applyRiwayahVars(safeFs);
-    // Final post-fit safety guard: step down if any line still overflows on either side
-    while (safeFs > minFont && textLineEls.some((el) => hasAnyHorizontalOverflow(el))) {
-      safeFs = Math.max(minFont, Number((safeFs - 0.25).toFixed(2)));
-      applyRiwayahVars(safeFs);
+    let safeFs = Math.max(minFont, Number((bestFs - 0.2).toFixed(2)));
+    let safeLh = applyRiwayahVars(safeFs);
+    // Final post-fit safety guard: step down if any line still overflows on either side or vertically
+    while (safeFs > minFont) {
+      const hOverflow = textLineEls.some((el) => hasAnyHorizontalOverflow(el));
+      const { totalH, wrapped } = measureTotalRowsHeight(safeFs, safeLh);
+      const vOverflow = wrapped || totalH > usableHeight;
+      if (!hOverflow && !vOverflow) break;
+      safeFs = Math.max(minFont, Number((safeFs - 0.2).toFixed(2)));
+      safeLh = applyRiwayahVars(safeFs);
+    }
+
+    // Vertical distribution:
+    // - Full pages (>=10 lines): justify-between spans line 1 top to last line bottom (touching ~2px bounds)
+    // - Short pages (<10 lines, e.g. p1/p2/surah-ends): cap inter-line gap to prevent distorted spacing
+    if (isShortPage) {
+      const { totalH } = measureTotalRowsHeight(safeFs, safeLh);
+      const remaining = Math.max(0, usableHeight - totalH);
+      const cappedGap = Math.min(18, Math.max(4, Math.floor(remaining / (allRowEls.length + 1))));
+      linesEl.style.gap = `${cappedGap}px`;
+    } else {
+      linesEl.style.gap = '';
     }
 
     const nextCompact: 0 | 1 | 2 =
@@ -3958,12 +4004,14 @@ export const MushafView: React.FC<MushafViewProps> = ({
     fontsSet?.addEventListener?.('loadingdone', scheduleFit);
     window.addEventListener('resize', scheduleFit);
     window.addEventListener('orientationchange', scheduleFit);
+    window.visualViewport?.addEventListener('resize', scheduleFit);
     return () => {
       cancelAnimationFrame(rafId);
       ro.disconnect();
       fontsSet?.removeEventListener?.('loadingdone', scheduleFit);
       window.removeEventListener('resize', scheduleFit);
       window.removeEventListener('orientationchange', scheduleFit);
+      window.visualViewport?.removeEventListener('resize', scheduleFit);
     };
   }, [isRiwayahEdition, riwayahLoadStatus, runAutoFitRiwayahPage]);
 
@@ -4507,6 +4555,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
           )}
           isTarteelMode={isTarteelMode}
           supportsAudioAndTarteel={activeMushafEdition.supportsAudioAndTarteel}
+          tightPagePadding={isRiwayahEdition || isShamarliEdition}
           pageBoxRef={pageBoxRef}
           onOpenJuz={() => {
             setJuzModalTab('juz');
@@ -4587,7 +4636,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                     data-quran-preserve="true"
                     data-riwayah-font="true"
                     style={{ touchAction: 'pan-y' }}
-                    className="box-border relative w-full h-full px-3 sm:px-5 py-1.5 sm:py-2 flex flex-col justify-between overflow-hidden"
+                    className="box-border relative w-full h-full px-[2px] py-[2px] flex flex-col justify-between overflow-hidden"
                   >
                     {riwayahLoadStatus === 'error' ? (
                       <div
@@ -4651,8 +4700,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
                         dir="rtl"
                         data-quran-preserve="true"
                         data-riwayah-font="true"
-                        className={`w-full h-full py-[3px] flex flex-col ${
-                          currentPage <= 2 ? 'justify-center gap-1.5 sm:gap-2.5' : 'justify-between'
+                        className={`w-full h-full py-0 flex flex-col ${
+                          currentRiwayahPage.lines.length < 10 ? 'justify-center' : 'justify-between'
                         }`}
                       >
                         {currentRiwayahPage.lines.map((line, lineIdx) => {
@@ -4705,7 +4754,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
                                 data-riwayah-text-line="true"
                                 dir="rtl"
                                 data-quran-preserve="true"
-                                className="box-border w-full px-2 text-center whitespace-nowrap shrink-0 select-none"
+                                className="box-border w-full px-0 text-center whitespace-nowrap shrink-0 select-none"
                                 style={{
                                   fontFamily: riwayahFontCss,
                                   fontSize: 'var(--riwayah-basmalah-fs, 20px)',
@@ -4774,8 +4823,8 @@ export const MushafView: React.FC<MushafViewProps> = ({
                               data-quran-preserve="true"
                               className={
                                 isCenteredLine
-                                  ? 'box-border w-full px-2 text-center whitespace-nowrap shrink-0'
-                                  : 'box-border w-full px-2 whitespace-nowrap shrink-0'
+                                  ? 'box-border w-full px-0 text-center whitespace-nowrap shrink-0'
+                                  : 'box-border w-full px-0 whitespace-nowrap shrink-0'
                               }
                               style={{
                                 fontFamily: riwayahFontCss,
@@ -4849,14 +4898,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
                         )}
                         {isHighlightVisible && isShamarliEdition && selectedVerseKey &&
                           shamarliHighlightSegments.map((segment, idx) => {
-                            const cropLeft = (pageCrop.leftPct / 100) * SHAMARLI_PAGE_WIDTH;
-                            const cropTop = (pageCrop.topPct / 100) * SHAMARLI_PAGE_HEIGHT;
-                            const cropWidth = (pageCrop.keptWidthPct / 100) * SHAMARLI_PAGE_WIDTH;
-                            const cropHeight = (pageCrop.keptHeightPct / 100) * SHAMARLI_PAGE_HEIGHT;
-                            const left = Math.max(segment.sx, cropLeft);
-                            const top = Math.max(segment.sy, cropTop);
-                            const right = Math.min(segment.sx + segment.sw, cropLeft + cropWidth);
-                            const bottom = Math.min(segment.sy + segment.sh, cropTop + cropHeight);
+                            const left = Math.max(0, segment.sx);
+                            const top = Math.max(0, segment.sy);
+                            const right = Math.min(SHAMARLI_PAGE_WIDTH, segment.sx + segment.sw);
+                            const bottom = Math.min(SHAMARLI_PAGE_HEIGHT, segment.sy + segment.sh);
                             if (right <= left || bottom <= top) return null;
                             return (
                               <div
@@ -4866,10 +4911,10 @@ export const MushafView: React.FC<MushafViewProps> = ({
                                 aria-hidden="true"
                                 className="absolute z-[5] pointer-events-none rounded-[5px]"
                                 style={{
-                                  left: `${((left - cropLeft) / cropWidth) * 100}%`,
-                                  top: `${((top - cropTop) / cropHeight) * 100}%`,
-                                  width: `${((right - left) / cropWidth) * 100}%`,
-                                  height: `${((bottom - top) / cropHeight) * 100}%`,
+                                  left: `${(left / SHAMARLI_PAGE_WIDTH) * 100}%`,
+                                  top: `${(top / SHAMARLI_PAGE_HEIGHT) * 100}%`,
+                                  width: `${((right - left) / SHAMARLI_PAGE_WIDTH) * 100}%`,
+                                  height: `${((bottom - top) / SHAMARLI_PAGE_HEIGHT) * 100}%`,
                                   backgroundColor: 'rgba(5, 150, 105, 0.17)'
                                 }}
                               />
