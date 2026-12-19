@@ -216,10 +216,10 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
         style={{
           touchAction: 'pan-y',
           paddingLeft: tightPagePadding
-            ? 'var(--tj-safe-left, 0px)'
+            ? 'calc(var(--tj-safe-left, 0px) + 1.5mm)'
             : 'max(8px, var(--tj-safe-left, 0px))',
           paddingRight: tightPagePadding
-            ? 'var(--tj-safe-right, 0px)'
+            ? 'calc(var(--tj-safe-right, 0px) + 1.5mm)'
             : 'max(8px, var(--tj-safe-right, 0px))'
         }}
         className="box-border relative flex-1 min-h-0 w-full mx-auto py-0 flex items-center justify-center overflow-hidden select-none cursor-pointer"
