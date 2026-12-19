@@ -393,11 +393,11 @@ export function getMushafPageCrop(
   }
   if (editionId === 'madinah') {
     return {
-      leftPct: 3.2,
-      rightPct: 3.2,
+      leftPct: 0,
+      rightPct: 0,
       topPct: 0.6,
       bottomPct: 1.4,
-      keptWidthPct: 93.6,
+      keptWidthPct: 100,
       keptHeightPct: 98,
     };
   }
