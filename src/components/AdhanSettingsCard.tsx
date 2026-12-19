@@ -153,7 +153,7 @@ export async function ensureNotificationPermission(): Promise<NotificationPermis
 function showPrayerNotification(title: string, body: string) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return false;
   try {
-    new Notification(title, { body, tag: 'tarjuman-prayer', dir: 'rtl', lang: 'ar' });
+    new Notification(title, { body, tag: 'tarjuman-prayer', dir: 'rtl', lang: 'ar', icon: '/favicon.ico', badge: '/favicon.ico' });
     return true;
   } catch {
     return false;
