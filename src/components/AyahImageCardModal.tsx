@@ -203,10 +203,11 @@ function triggerBrowserDownload(blob: Blob, fileName: string) {
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;
+  a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 120000);
 }
 
 function formatFileSizeKbMb(bytes: number): string {
@@ -855,71 +856,101 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     onToast?.('تم إلغاء توليد الفيديو');
   };
 
-  const handleDownloadVideo = () => {
+  const normalizeVideoFile = (blob: Blob, fileName: string, mimeType?: string) => {
+    const baseMime = (mimeType || blob.type || 'video/mp4').split(';')[0].trim().toLowerCase() || 'video/mp4';
+    const extension = baseMime.includes('webm') ? 'webm' : baseMime.includes('quicktime') ? 'mov' : 'mp4';
+    const safeBase = (fileName || 'tarjuman-ayah-video').split('.')[0].replace(/[/:*?"<>|]+/g, '-').trim() || 'tarjuman-ayah-video';
+    const safeName = `${safeBase}.${extension}`;
+    const cleanBlob = blob.type === baseMime ? blob : new Blob([blob], { type: baseMime });
+    return { blob: cleanBlob, fileName: safeName, mimeType: baseMime, extension };
+  };
+
+  const blobToDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error || new Error('video read failed'));
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.readAsDataURL(blob);
+  });
+
+  // Only use a native bridge when it really exposes the requested method.
+  // Previously any bridge object caused an early return with a success
+  // toast even when no save/share method existed, so nothing was saved.
+  const callNativeBridge = async (methods: string[], blob: Blob, fileName: string, mimeType: string): Promise<boolean> => {
+    if (typeof window === 'undefined') return false;
+    const w = window as any;
+    const bridge = w.Android || w.AndroidBridge || w.NativeBridge || w.TurjumanNative || null;
+    if (!bridge) return false;
+    const method = methods.find((name) => typeof bridge[name] === 'function');
+    if (!method) return false;
+    const dataUrl = await blobToDataUrl(blob);
+    const result = bridge[method](dataUrl, fileName, mimeType);
+    if (result && typeof result.then === 'function') await result;
+    return true;
+  };
+
+  const saveVideoToDownloads = async (blob: Blob, fileName: string, mimeType?: string) => {
+    const file = normalizeVideoFile(blob, fileName, mimeType);
+    try {
+      const savedNatively = await callNativeBridge(['saveVideo', 'saveFile', 'downloadVideo', 'downloadFile'], file.blob, file.fileName, file.mimeType);
+      if (savedNatively) return { ...file, viaNative: true };
+    } catch {
+      // Fall through to the browser download below.
+    }
+    triggerBrowserDownload(file.blob, file.fileName);
+    return { ...file, viaNative: false };
+  };
+
+  const downloadStartedMessage = (fileName: string, extension: string) => extension === 'webm' ? `بدأ تنزيل الفيديو: ${fileName} — ابحث عنه في مجلد التنزيلات (Downloads). صيغة WebM قد لا تظهر في بعض تطبيقات المعرض.` : `بدأ تنزيل الفيديو: ${fileName} — ابحث عنه في مجلد التنزيلات (Downloads)، وسيظهر في المعرض.`;
+
+  const handleDownloadVideo = async () => {
     if (!generatedVideo) return;
-    triggerBrowserDownload(generatedVideo.result.blob, generatedVideo.result.fileName);
-    onToast?.(`تم تنزيل الفيديو (${generatedVideo.result.fileName})`);
+    try {
+      const saved = await saveVideoToDownloads(generatedVideo.result.blob, generatedVideo.result.fileName, generatedVideo.result.mimeType);
+      onToast?.(saved.viaNative ? `تم حفظ الفيديو في المعرض: ${saved.fileName}` : downloadStartedMessage(saved.fileName, saved.extension));
+    } catch {
+      onToast?.('تعذّر بدء تنزيل الفيديو. جرّب زر «مشاركة مباشرة» أو أعد المحاولة.');
+    }
   };
 
   const handleShareVideoFile = async () => {
     if (!generatedVideo) return;
     const { blob, fileName, mimeType } = generatedVideo.result;
-    const videoFile = new File([blob], fileName, { type: mimeType.split(';')[0].trim() || 'video/mp4' });
-
-    // 1. Check Android native bridge for direct video sharing if running in APK wrapper
-    const nativeBridge = (
-      window as unknown as {
-        Android?: {
-          shareFile?: (dataUrl: string, name: string, mime: string) => void;
-          shareVideo?: (dataUrl: string, name: string) => void;
-        };
-      }
-    ).Android;
-
-    if (nativeBridge) {
-      try {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const base64Data = reader.result as string;
-          if (typeof nativeBridge.shareFile === 'function') {
-            nativeBridge.shareFile(base64Data, fileName, videoFile.type);
-          } else if (typeof nativeBridge.shareVideo === 'function') {
-            nativeBridge.shareVideo(base64Data, fileName);
-          }
-        };
-        reader.readAsDataURL(blob);
-        onToast?.('جاري فتح قائمة المشاركة في النظام...');
+    const file = normalizeVideoFile(blob, fileName, mimeType);
+    try {
+      const sharedNatively = await callNativeBridge(['shareVideo', 'shareFile'], file.blob, file.fileName, file.mimeType);
+      if (sharedNatively) {
+        onToast?.('تم فتح مشاركة الفيديو المسموع من التطبيق.');
         return;
-      } catch {
-        // fall through
       }
+    } catch {
+      // Fall through to the Web Share API below.
     }
-
-    // 2. Web Share API with files
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      const canShareFiles =
-        typeof navigator.canShare === 'function'
-          ? navigator.canShare({ files: [videoFile] })
-          : false;
-      if (canShareFiles || typeof navigator.canShare !== 'function') {
+    const videoFile = new File([file.blob], file.fileName, { type: file.mimeType });
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      const canShareFiles = typeof navigator.canShare !== 'function' || navigator.canShare({ files: [videoFile] });
+      if (canShareFiles) {
         try {
           await navigator.share({
             title: `سورة ${surahName} — الآية ${toArabicDigitsStr(ayahNumber)}`,
-            text: `تلاوة سورة ${surahName} (الآية ${toArabicDigitsStr(ayahNumber)}) بصوت القارئ ${effectiveReciter.name} — تطبيق ترجمان القرآن`,
-            files: [videoFile]
+            text: `تطبيق ترجمان القرآن — بصوت القارئ ${effectiveReciter.name} — تلاوة سورة ${surahName} (الآية ${toArabicDigitsStr(ayahNumber)})`,
+            files: [videoFile],
           });
+          onToast?.('تمت مشاركة الفيديو المسموع.');
           return;
         } catch (err) {
           if (err instanceof Error && err.name === 'AbortError') {
+            onToast?.('أُلغيت المشاركة، ولم يُحفظ الفيديو.');
             return;
           }
         }
       }
     }
-
-    // 3. Fallback to direct download with smooth, friendly message
-    triggerBrowserDownload(blob, fileName);
-    onToast?.('تم تنزيل ملف الفيديو بنجاح — يمكنك مشاركته فوراً عبر واتساب أو أي تطبيق آخر');
+    try {
+      const saved = await saveVideoToDownloads(file.blob, file.fileName, file.mimeType);
+      onToast?.(saved.viaNative ? `تم حفظ الفيديو في المعرض: ${saved.fileName}` : `المشاركة المباشرة غير متاحة في هذا المتصفح، فبدأ تنزيل الفيديو بدلاً من ذلك: ${saved.fileName} — ابحث عنه في التنزيلات، وسيظهر في المعرض.`);
+    } catch {
+      onToast?.('تعذّرت المشاركة والحفظ. أعد المحاولة من متصفح حديث.');
+    }
   };
 
   if (!isOpen) return null;
