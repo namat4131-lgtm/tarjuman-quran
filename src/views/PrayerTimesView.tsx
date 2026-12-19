@@ -15,6 +15,7 @@ import {
   Navigation
 } from 'lucide-react';
 import { NightTimesCard } from '../components/NightTimesCard';
+import { AdhanSettingsCard, loadAdhanSettings, saveAdhanSettings, ensureNotificationPermission } from '../components/AdhanSettingsCard';
 import { CityLocation } from '../data/geoDatabase';
 import { 
   calculatePrecisePrayerTimes, 
@@ -59,7 +60,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
   const dir = getLanguageDir(language);
   const isRtl = isRtlLanguage(language);
   const [currentTime, setCurrentTime] = useState(new Date());
-  const [isAdhanEnabled, setIsAdhanEnabled] = useState(true);
+  const [isAdhanEnabled, setIsAdhanEnabled] = useState(() => loadAdhanSettings().masterEnabled);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
 
@@ -329,7 +330,7 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
             </button>
 
             <button
-              onClick={() => setIsAdhanEnabled(!isAdhanEnabled)}
+              onClick={async () => { const next = !isAdhanEnabled; setIsAdhanEnabled(next); if (next) await ensureNotificationPermission(); saveAdhanSettings({ ...loadAdhanSettings(), masterEnabled: next }); }}
               className={`p-2 rounded-xl border transition-all ${
                 isAdhanEnabled 
                   ? isLight
@@ -574,7 +575,9 @@ export const PrayerTimesView: React.FC<PrayerTimesViewProps> = ({
           );
         })}
 
-        {/* Collapsible Night Times Card (أوقات الليل) */}
+        <AdhanSettingsCard city={selectedCity} prayerSettings={prayerSettings} />
+
+      {/* Collapsible Night Times Card (أوقات الليل) */}
         <NightTimesCard
           selectedCity={selectedCity}
           prayerSettings={prayerSettings}
