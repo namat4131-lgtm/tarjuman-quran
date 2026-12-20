@@ -100,6 +100,94 @@ export interface ApprovedVideoThemeOption {
   tokens: AppThemeModeTokens;
 }
 
+export interface StudioColorSwatch {
+  id: string;
+  labelAr: string;
+  cardTop: string;
+  cardBottom: string;
+  swatchHex: string;
+  accentHex: string;
+}
+
+/**
+ * 21 curated colors arranged strictly in 3 rows of 7 (7+7+7) for the Design Studio theme bar.
+ */
+export const STUDIO_21_COLORS: readonly StudioColorSwatch[] = [
+  // Row 1 (7): Deep Warm Bronze, Gold, Amber, Earth & Espresso tones
+  { id: 'c01', labelAr: 'برونزي دافئ', cardTop: '#4A3818', cardBottom: '#2A1F0C', swatchHex: '#7A5E2B', accentHex: '#E0C17A' },
+  { id: 'c02', labelAr: 'ذهبي معتق', cardTop: '#564319', cardBottom: '#2E230B', swatchHex: '#A68332', accentHex: '#EBD18E' },
+  { id: 'c03', labelAr: 'زيتوني داكن', cardTop: '#354020', cardBottom: '#1C2210', swatchHex: '#596B35', accentHex: '#C9D69B' },
+  { id: 'c04', labelAr: 'كهرماني عميق', cardTop: '#5C3415', cardBottom: '#2F1908', swatchHex: '#A35C24', accentHex: '#F0BC88' },
+  { id: 'c05', labelAr: 'طوبي فاخر', cardTop: '#582920', cardBottom: '#2D140F', swatchHex: '#964738', accentHex: '#EAB4A5' },
+  { id: 'c06', labelAr: 'بنّي قرمزي', cardTop: '#432A22', cardBottom: '#221410', swatchHex: '#754A3C', accentHex: '#D8B7A6' },
+  { id: 'c07', labelAr: 'رملي ليلي', cardTop: '#3B3630', cardBottom: '#1E1B18', swatchHex: '#6E655A', accentHex: '#D9D0C3' },
+
+  // Row 2 (7): Tarjuman Emerald, Forest, Teal, Cyan & Ocean Blues
+  { id: 'c08', labelAr: 'زمردي ترجمان', cardTop: '#0F4533', cardBottom: '#07241B', swatchHex: '#059669', accentHex: '#6EE7B7' },
+  { id: 'c09', labelAr: 'أخضر مسجد', cardTop: '#164B38', cardBottom: '#0A281E', swatchHex: '#1B7A57', accentHex: '#86EFAC' },
+  { id: 'c10', labelAr: 'تركواز عميق', cardTop: '#0F474C', cardBottom: '#072528', swatchHex: '#0D9488', accentHex: '#7DD3C8' },
+  { id: 'c11', labelAr: 'بترولي هادئ', cardTop: '#123E52', cardBottom: '#08202B', swatchHex: '#1D6B8A', accentHex: '#8AD0EB' },
+  { id: 'c12', labelAr: 'كحلي ترجمان', cardTop: '#142F52', cardBottom: '#09172A', swatchHex: '#1E4E8C', accentHex: '#93C5FD' },
+  { id: 'c13', labelAr: 'نيلي سماء', cardTop: '#212A56', cardBottom: '#10142D', swatchHex: '#3B4DA3', accentHex: '#A5B4FC' },
+  { id: 'c14', labelAr: 'بحري غامق', cardTop: '#132538', cardBottom: '#08111B', swatchHex: '#2C4A6B', accentHex: '#9FBAD8' },
+
+  // Row 3 (7): Royal Plum, Burgundy, Rose, Slate, Graphite & Charcoal
+  { id: 'c15', labelAr: 'بنفسجي ملكي', cardTop: '#382152', cardBottom: '#1C0F2B', swatchHex: '#6D3FA1', accentHex: '#D8B4FE' },
+  { id: 'c16', labelAr: 'برقوقي داكن', cardTop: '#472145', cardBottom: '#241023', swatchHex: '#823D7E', accentHex: '#F0ABFC' },
+  { id: 'c17', labelAr: 'عنّابي أصيل', cardTop: '#521E2E', cardBottom: '#290E17', swatchHex: '#963452', accentHex: '#FDA4AF' },
+  { id: 'c18', labelAr: 'قرمزي هادئ', cardTop: '#4B1F24', cardBottom: '#260E11', swatchHex: '#8A3B44', accentHex: '#F3B4BC' },
+  { id: 'c19', labelAr: 'سليت أنيق', cardTop: '#2B3642', cardBottom: '#151B22', swatchHex: '#50647A', accentHex: '#CBD5E1' },
+  { id: 'c20', labelAr: 'جرافيت ناعم', cardTop: '#2B2D30', cardBottom: '#151618', swatchHex: '#54585E', accentHex: '#D4D4D8' },
+  { id: 'c21', labelAr: 'فحمي كلاسيكي', cardTop: '#1E1D1A', cardBottom: '#0E0D0C', swatchHex: '#33312B', accentHex: '#E0C17A' }
+];
+
+export interface VideoPerformanceProfile {
+  isLowEnd: boolean;
+  width: number;
+  height: number;
+  fps: number;
+  videoBitsPerSecond: number;
+  audioBitsPerSecond: number;
+  enableHeavyShadows: boolean;
+  labelAr: string;
+}
+
+export function detectVideoPerformanceProfile(): VideoPerformanceProfile {
+  const nav =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { deviceMemory?: number })
+      : null;
+  const cores = nav?.hardwareConcurrency ?? 4;
+  const memGb = nav?.deviceMemory ?? 4;
+  const ua = nav?.userAgent ?? '';
+  const isAndroid = /Android/i.test(ua);
+  const isLowEnd = memGb <= 3 || cores <= 4 || (isAndroid && (memGb <= 4 || cores <= 6));
+
+  if (isLowEnd) {
+    return {
+      isLowEnd: true,
+      width: 720,
+      height: 1280,
+      fps: 15,
+      videoBitsPerSecond: 1_200_000,
+      audioBitsPerSecond: 96_000,
+      enableHeavyShadows: false,
+      labelAr: 'وضع خفيف متكيّف للأجهزة الضعيفة (720×1280 · 15fps)'
+    };
+  }
+
+  return {
+    isLowEnd: false,
+    width: 1080,
+    height: 1920,
+    fps: 24,
+    videoBitsPerSecond: 2_200_000,
+    audioBitsPerSecond: 128_000,
+    enableHeavyShadows: true,
+    labelAr: 'وضع عالي الدقة (1080×1920 · 24fps)'
+  };
+}
+
 export interface AyahVideoRenderPayload {
   surahNumber: number;
   surahName: string;
@@ -108,12 +196,17 @@ export interface AyahVideoRenderPayload {
   pageNumber: number;
   reciterName: string;
   englishTranslation: string;
+  translationDirection?: 'ltr' | 'rtl';
   phrases: TimedAyahVideoPhrase[];
   fontInfo: ResolvedVideoFontInfo;
   themeTokens: AppThemeModeTokens;
   waveformPeaks: number[];
   durationSec: number;
-  logoImg: HTMLImageElement | null; backgroundImg?: HTMLImageElement | null;
+  logoImg: HTMLImageElement | null;
+  backgroundImg?: HTMLImageElement | null;
+  customBackgroundImg?: HTMLImageElement | null;
+  customCardPalette?: { cardTop: string; cardBottom: string; accentHex?: string } | null;
+  disableHeavyShadows?: boolean;
   shamarliRenderData?: ShamarliRenderData | null;
 }
 
@@ -1373,20 +1466,196 @@ function drawGoldDividerOrnament(
   ctx.restore();
 }
 
+function drawCoverImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number
+): void {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+  const scale = Math.max(dw / iw, dh / ih);
+  const sw = dw / scale;
+  const sh = dh / scale;
+  const sx = (iw - sw) / 2;
+  const sy = (ih - sh) / 2;
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
 /**
- * Draw a single unified 1080×1920 always-dark portrait Reels frame (shared by live preview AND exported video):
- * 1. Fixed warm charcoal/black outer canvas background (never tinted by theme).
- * 2. Top branding: Official App Logo + «تطبيق ترجمان القرآن» in light warm cream.
- * 3. Always-dark rounded inner card tinted with the selected theme's deep hue + double gold border & corners.
- * 4. Inside the inner card in exact order:
- *    Synced Arabic Ayah chunk -> Gold ornament divider -> English translation chunk -> Surah/Ayah pill (+ reciter/waveform).
- * 5. Bottom footer on outer dark background: Official App Logo + «بواسطة تطبيق ترجمان القرآن» in light tone.
+ * Draw the static outer background, branding header/footer, inner rounded card (or user image),
+ * and clean single gold border onto a reusable offscreen layer so every animation frame blits in <1ms.
+ */
+function paintStaticCardChrome(
+  ctx: CanvasRenderingContext2D,
+  payload: AyahVideoRenderPayload,
+  p: ShareCardThemePalette,
+  enableShadows: boolean
+): void {
+  const W = VIDEO_WIDTH;
+  const H = VIDEO_HEIGHT;
+  const { logoImg } = payload;
+  const customBackgroundImg = payload.customBackgroundImg || payload.backgroundImg || null;
+
+  // 1. Fixed Warm Charcoal/Black Outer Background (Tarjuman Identity)
+  const outerGrad = ctx.createLinearGradient(0, 0, 0, H);
+  outerGrad.addColorStop(0, p.outerBgTop);
+  outerGrad.addColorStop(1, p.outerBgBottom);
+  ctx.fillStyle = outerGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Top Branding: Official Tarjuman Logo + «تطبيق ترجمان القرآن» + delicate gold underline dash
+  const topLogoSize = 104;
+  const topLogoX = (W - topLogoSize) / 2;
+  const topLogoY = 54;
+
+  if (logoImg) {
+    ctx.save();
+    if (enableShadows) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 6;
+    }
+    ctx.beginPath();
+    ctx.roundRect(topLogoX, topLogoY, topLogoSize, topLogoSize, 24);
+    ctx.clip();
+    ctx.drawImage(logoImg, topLogoX, topLogoY, topLogoSize, topLogoSize);
+    ctx.restore();
+
+    ctx.strokeStyle = p.outerLogoBorder;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(topLogoX, topLogoY, topLogoSize, topLogoSize, 24);
+    ctx.stroke();
+  }
+
+  ctx.save();
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = p.outerBrandText;
+  ctx.font = '800 40px "Cairo", "Noto Sans Arabic", sans-serif';
+  ctx.fillText('تطبيق ترجمان القرآن', W / 2, topLogoY + topLogoSize + 44);
+  ctx.restore();
+
+  // Delicate small gold accent dash below top app title
+  ctx.save();
+  ctx.strokeStyle = p.goldStroke;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 48, 232);
+  ctx.lineTo(W / 2 + 48, 232);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. Large Rounded Inner Card carrying selected palette color (or user background image) + gold border
+  const cardX = 64;
+  const cardY = 264;
+  const cardW = W - 128; // 952px
+  const cardH = 1472;
+  const cardRadius = 42;
+
+  ctx.save();
+  if (enableShadows) {
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.56)';
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetY = 14;
+  }
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, cardRadius);
+  ctx.clip();
+
+  if (customBackgroundImg) {
+    drawCoverImage(ctx, customBackgroundImg, cardX, cardY, cardW, cardH);
+    const scrim = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
+    scrim.addColorStop(0, 'rgba(10, 9, 8, 0.62)');
+    scrim.addColorStop(0.5, 'rgba(10, 9, 8, 0.56)');
+    scrim.addColorStop(1, 'rgba(10, 9, 8, 0.72)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+  } else {
+    const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
+    cardGrad.addColorStop(0, p.cardBgTop);
+    cardGrad.addColorStop(1, p.cardBgBottom);
+    ctx.fillStyle = cardGrad;
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+  }
+  ctx.restore();
+
+  // Clean gold border frame (matching mockup #2)
+  ctx.strokeStyle = p.goldStroke;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, cardRadius);
+  ctx.stroke();
+
+  // 4. Bottom Footer Branding close to logo: «بواسطة تطبيق ترجمان القرآن» + small Tarjuman logo
+  const footerText = 'بواسطة تطبيق ترجمان القرآن';
+  const footerY = 1824;
+  const footerLogoSize = 52;
+  const footerGap = 14;
+
+  ctx.save();
+  ctx.direction = 'rtl';
+  ctx.font = '700 30px "Cairo", "Noto Sans Arabic", sans-serif';
+  const footerTextW = ctx.measureText(footerText).width;
+  const groupW = logoImg ? footerLogoSize + footerGap + footerTextW : footerTextW;
+  const groupLeftX = W / 2 - groupW / 2;
+
+  if (logoImg) {
+    const flx = groupLeftX;
+    const fly = footerY - footerLogoSize / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(flx, fly, footerLogoSize, footerLogoSize, 12);
+    ctx.clip();
+    ctx.drawImage(logoImg, flx, fly, footerLogoSize, footerLogoSize);
+    ctx.restore();
+    ctx.strokeStyle = p.outerLogoBorder;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(flx, fly, footerLogoSize, footerLogoSize, 12);
+    ctx.stroke();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = p.outerFooterText;
+  const textCenterX = logoImg
+    ? groupLeftX + footerLogoSize + footerGap + footerTextW / 2
+    : W / 2;
+  ctx.fillText(footerText, textCenterX, footerY + 1);
+  ctx.restore();
+}
+
+function resolveEffectivePalette(payload: AyahVideoRenderPayload): ShareCardThemePalette {
+  const base = resolveShareCardThemePalette(payload.themeTokens);
+  if (payload.customCardPalette) {
+    return {
+      ...base,
+      cardBgTop: payload.customCardPalette.cardTop,
+      cardBgBottom: payload.customCardPalette.cardBottom,
+      badgeBg: 'rgba(0, 0, 0, 0.24)',
+      progressFillStart: payload.customCardPalette.accentHex || base.progressFillStart
+    };
+  }
+  return base;
+}
+
+/**
+ * Draw a single unified 1080×1920 always-dark portrait Reels frame (shared by live preview,
+ * PNG export, AND adaptive video recording):
+ * Supports passing a pre-rendered `staticLayer` canvas to eliminate redundant work on weak phones.
  */
 export function drawAyahVideoFrame(
   ctx: CanvasRenderingContext2D,
   payload: AyahVideoRenderPayload,
   elapsedSec: number,
-  liveWaveformOverride?: number[]
+  liveWaveformOverride?: number[],
+  staticLayer?: HTMLCanvasElement | null
 ): void {
   const {
     surahName,
@@ -1399,125 +1668,25 @@ export function drawAyahVideoFrame(
     waveformPeaks,
     durationSec,
     logoImg
-  , backgroundImg } = payload;
+  } = payload;
 
-  const p = resolveShareCardThemePalette(themeTokens);
+  const p = resolveEffectivePalette(payload);
   const W = VIDEO_WIDTH;
   const H = VIDEO_HEIGHT;
+  const enableShadows = !payload.disableHeavyShadows;
+  const transDir: 'ltr' | 'rtl' = payload.translationDirection === 'rtl' ? 'rtl' : 'ltr';
 
-  // 1. Fixed Warm Charcoal/Black Outer Background (Instagram Reels aesthetic, independent of selected theme)
-  const outerGrad = ctx.createLinearGradient(0, 0, 0, H);
-  outerGrad.addColorStop(0, p.outerBgTop);
-  outerGrad.addColorStop(1, p.outerBgBottom);
-  ctx.fillStyle = outerGrad;
-  ctx.fillRect(0, 0, W, H);
-
-  const outerAmbient = ctx.createRadialGradient(W / 2, H * 0.44, 60, W / 2, H * 0.44, W * 0.78);
-  outerAmbient.addColorStop(0, 'rgba(224, 193, 122, 0.08)');
-  outerAmbient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  if (backgroundImg) { const s = Math.max(W / backgroundImg.naturalWidth, H / backgroundImg.naturalHeight); const dw = backgroundImg.naturalWidth * s; const dh = backgroundImg.naturalHeight * s; ctx.save(); ctx.globalAlpha = 0.92; ctx.drawImage(backgroundImg, (W - dw) / 2, (H - dh) / 2, dw, dh); ctx.restore(); const ov = ctx.createLinearGradient(0, 0, 0, H); ov.addColorStop(0, 'rgba(4,26,18,0.62)'); ov.addColorStop(0.5, 'rgba(4,26,18,0.38)'); ov.addColorStop(1, 'rgba(4,26,18,0.72)'); ctx.fillStyle = ov; ctx.fillRect(0, 0, W, H); } ctx.fillStyle = outerAmbient;
-  ctx.fillRect(0, 0, W, H);
-
-  // 2. Top Branding: Official App Logo verbatim + «تطبيق ترجمان القرآن»
-  const topLogoSize = 90;
-  const topLogoX = (W - topLogoSize) / 2;
-  const topLogoY = 64;
-
-  if (logoImg) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
-    ctx.beginPath();
-    ctx.roundRect(topLogoX, topLogoY, topLogoSize, topLogoSize, 20);
-    ctx.clip();
-    ctx.drawImage(logoImg, topLogoX, topLogoY, topLogoSize, topLogoSize);
-    ctx.restore();
-
-    ctx.strokeStyle = p.outerLogoBorder;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(topLogoX, topLogoY, topLogoSize, topLogoSize, 20);
-    ctx.stroke();
+  if (staticLayer) {
+    ctx.drawImage(staticLayer, 0, 0, W, H);
+  } else {
+    paintStaticCardChrome(ctx, payload, p, enableShadows);
   }
 
-  ctx.save();
-  ctx.direction = 'rtl';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = p.outerBrandText;
-  ctx.font = '800 36px "Cairo", "Noto Sans Arabic", sans-serif';
-  ctx.fillText('تطبيق ترجمان القرآن', W / 2, topLogoY + topLogoSize + 36);
-  ctx.restore();
-
-  // Delicate small gold accent dash under top app title
-  ctx.save();
-  ctx.strokeStyle = p.goldStroke;
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.moveTo(W / 2 - 44, 224);
-  ctx.lineTo(W / 2 + 44, 224);
-  ctx.stroke();
-  ctx.restore();
-
-  // 3. Large Always-Dark Rounded Inner Card carrying the selected Theme's deep tint + Double Gold Frame
   const cardX = 64;
-  const cardY = 256;
+  const cardY = 264;
   const cardW = W - 128; // 952px
-  const cardH = 1480;
-  const cardRadius = 44;
-
-  ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
-  ctx.shadowBlur = 46;
-  ctx.shadowOffsetY = 18;
-  const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
-  cardGrad.addColorStop(0, p.cardBgTop);
-  cardGrad.addColorStop(1, p.cardBgBottom);
-  ctx.fillStyle = cardGrad;
-  ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, cardRadius);
-  ctx.fill();
-  ctx.restore();
-
-  // Soft interior radial sheen tinted with the theme
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, cardRadius);
-  ctx.clip();
-  const innerGlow = ctx.createRadialGradient(
-    W / 2,
-    cardY + cardH * 0.36,
-    60,
-    W / 2,
-    cardY + cardH * 0.36,
-    cardW * 0.72
-  );
-  innerGlow.addColorStop(0, p.cardGlow);
-  innerGlow.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = innerGlow;
-  ctx.fillRect(cardX, cardY, cardW, cardH);
-  ctx.restore();
-
-  // Double gold border frame
-  ctx.strokeStyle = p.goldStroke;
-  ctx.lineWidth = 3.4;
-  ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, cardRadius);
-  ctx.stroke();
-
-  ctx.strokeStyle = p.goldInner;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.roundRect(cardX + 16, cardY + 16, cardW - 32, cardH - 32, cardRadius - 12);
-  ctx.stroke();
-
-  // Refined gold corner flourishes inside the double border
-  const cornerInset = 34;
-  drawGoldCornerFlourish(ctx, cardX + cornerInset, cardY + cornerInset, 1, 1, p.goldStroke);
-  drawGoldCornerFlourish(ctx, cardX + cardW - cornerInset, cardY + cornerInset, -1, 1, p.goldStroke);
-  drawGoldCornerFlourish(ctx, cardX + cornerInset, cardY + cardH - cornerInset, 1, -1, p.goldStroke);
-  drawGoldCornerFlourish(ctx, cardX + cardW - cornerInset, cardY + cardH - cornerInset, -1, -1, p.goldStroke);
+  const cardH = 1472;
+  void H;
 
   // Determine current active phrase & smooth fade-in transition
   const clampedElapsed = Math.max(0, Math.min(durationSec, elapsedSec));
@@ -1683,10 +1852,12 @@ export function drawAyahVideoFrame(
         if (isActive) {
           ctx.globalAlpha = activeHighlightAlpha;
           ctx.fillStyle = p.arabicText;
-          ctx.shadowColor = 'rgba(224, 193, 122, 0.34)';
-          ctx.shadowBlur = 10;
+          if (enableShadows) {
+            ctx.shadowColor = 'rgba(224, 193, 122, 0.28)';
+            ctx.shadowBlur = 8;
+          }
         } else {
-          ctx.globalAlpha = 0.40;
+          ctx.globalAlpha = 0.44;
           ctx.fillStyle = p.arabicText;
         }
         ctx.fillText(item.token.ch, cx, cursorY);
@@ -1705,11 +1876,11 @@ export function drawAyahVideoFrame(
 
     if (enLines.length > 0) {
       const dividerCenterY = cursorY + dividerGap + dividerOrnamentH / 2;
-      drawGoldDividerOrnament(ctx, W / 2, dividerCenterY, Math.min(260, maxContentW * 0.34), p.goldDivider);
+      drawGoldDividerOrnament(ctx, W / 2, dividerCenterY, Math.min(290, maxContentW * 0.42), p.goldDivider);
 
       ctx.save();
       ctx.globalAlpha = phraseAlpha;
-      ctx.direction = 'ltr';
+      ctx.direction = transDir;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = p.englishText;
@@ -1838,7 +2009,7 @@ export function drawAyahVideoFrame(
 
       ctx.save();
       ctx.globalAlpha = phraseAlpha;
-      ctx.direction = 'ltr';
+      ctx.direction = transDir;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = p.englishText;
@@ -1882,11 +2053,11 @@ export function drawAyahVideoFrame(
 
     if (layout.enLines.length > 0) {
       const dividerCenterY = cursorY + layout.dividerGap + layout.dividerOrnamentH / 2;
-      drawGoldDividerOrnament(ctx, W / 2, dividerCenterY, Math.min(260, maxContentW * 0.34), p.goldDivider);
+      drawGoldDividerOrnament(ctx, W / 2, dividerCenterY, Math.min(290, maxContentW * 0.42), p.goldDivider);
 
       ctx.save();
       ctx.globalAlpha = phraseAlpha;
-      ctx.direction = 'ltr';
+      ctx.direction = transDir;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = p.englishText;
@@ -2004,43 +2175,44 @@ export function drawAyahVideoFrame(
   ctx.fillText(formatVideoClockMmSs(durationSec), progX + progW, timeY);
   ctx.restore();
 
-  // 4. Bottom Footer Branding on fixed neutral outer background: Logo + «بواسطة تطبيق ترجمان القرآن»
-  const footerText = 'بواسطة تطبيق ترجمان القرآن';
-  const footerY = 1826;
-  const footerLogoSize = 40;
-  const footerGap = 14;
+  // 4. Bottom Footer is already rendered inside static layer / paintStaticCardChrome
+  void logoImg;
+  void cardH;
+  void cardX;
+}
 
-  ctx.save();
-  ctx.direction = 'rtl';
-  ctx.font = '700 28px "Cairo", "Noto Sans Arabic", sans-serif';
-  const footerTextW = ctx.measureText(footerText).width;
-  const groupW = logoImg ? footerLogoSize + footerGap + footerTextW : footerTextW;
-  const groupStartRightX = W / 2 + groupW / 2;
-
-  if (logoImg) {
-    const flx = groupStartRightX - footerLogoSize;
-    const fly = footerY - footerLogoSize / 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(flx, fly, footerLogoSize, footerLogoSize, 9);
-    ctx.clip();
-    ctx.drawImage(logoImg, flx, fly, footerLogoSize, footerLogoSize);
-    ctx.restore();
-    ctx.strokeStyle = p.outerLogoBorder;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(flx, fly, footerLogoSize, footerLogoSize, 9);
-    ctx.stroke();
-  }
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = p.outerFooterText;
-  const textCenterX = logoImg
-    ? groupStartRightX - footerLogoSize - footerGap - footerTextW / 2
-    : W / 2;
-  ctx.fillText(footerText, textCenterX, footerY + 1);
-  ctx.restore();
+/**
+ * Exports the exact Design Studio Ayah card as a crisp high-resolution PNG Blob.
+ */
+export async function exportAyahCardPngBlob(
+  payload: AyahVideoRenderPayload,
+  elapsedSec?: number
+): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = VIDEO_WIDTH;
+  canvas.height = VIDEO_HEIGHT;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('تعذر تهيئة لوحة تصدير الصورة');
+  const previewMid =
+    typeof elapsedSec === 'number'
+      ? elapsedSec
+      : payload.phrases[0]
+      ? payload.phrases[0].startSec +
+        (payload.phrases[0].endSec - payload.phrases[0].startSec) * 0.5
+      : 0;
+  drawAyahVideoFrame(ctx, payload, previewMid);
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        canvas.width = 0;
+        canvas.height = 0;
+        if (blob) resolve(blob);
+        else reject(new Error('تعذر تصدير بطاقة الصورة'));
+      },
+      'image/png',
+      0.95
+    );
+  });
 }
 
 async function patchMp4DurationMetadata(blob: Blob, durationSec: number): Promise<Blob> { try { const buf = await blob.arrayBuffer(); const view = new DataView(buf); const u8 = new Uint8Array(buf); let movieTimescale = 1000; const setDur = (off: number, version: number, timescale: number) => { const v = Math.round(durationSec * timescale); if (version === 1) view.setBigUint64(off, BigInt(v)); else view.setUint32(off, v); }; const walk = (start: number, end: number): void => { let o = start; while (o + 8 <= end) { let size = view.getUint32(o); const type = String.fromCharCode(u8[o + 4], u8[o + 5], u8[o + 6], u8[o + 7]); let header = 8; if (size === 1) { size = Number(view.getBigUint64(o + 8)); header = 16; } else if (size === 0) { size = end - o; } if (size < header || o + size > end) break; const body = o + header; const version = u8[body]; if (type === 'mvhd' || type === 'mdhd') { const tsOff = body + (version === 1 ? 20 : 12); const timescale = view.getUint32(tsOff); if (type === 'mvhd' && timescale > 0) movieTimescale = timescale; if (timescale > 0) setDur(tsOff + 4, version, timescale); } else if (type === 'tkhd') { setDur(body + (version === 1 ? 28 : 20), version, movieTimescale); } else if (type === 'mehd') { setDur(body + 4, version, movieTimescale); } else if (type === 'elst') { const count = view.getUint32(body + 4); if (count === 1) setDur(body + 8, version, movieTimescale); } else if (type === 'moov' || type === 'trak' || type === 'mdia' || type === 'mvex' || type === 'edts') { walk(body, o + size); } o += size; } }; walk(0, buf.byteLength); return new Blob([buf], { type: blob.type || 'video/mp4' }); } catch { return blob; } } async function probeGeneratedVideoDuration(blob: Blob): Promise<number> { return new Promise((resolve) => { const url = URL.createObjectURL(blob); const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; const done = (d: number) => { URL.revokeObjectURL(url); resolve(d); }; const timer = window.setTimeout(() => done(NaN), 8000); v.onloadedmetadata = () => { window.clearTimeout(timer); done(v.duration); }; v.onerror = () => { window.clearTimeout(timer); done(NaN); }; v.src = url; }); } function selectSupportedVideoMimeType(): { mimeType: string; extension: 'mp4' | 'webm' } {
@@ -2065,34 +2237,82 @@ async function patchMp4DurationMetadata(blob: Blob, durationSec: number): Promis
 }
 
 /**
- * Record a complete 1080×1920 audible MP4/WebM video combining synced Canvas frames + Ayah recitation audio.
+ * Record an audible MP4/WebM video combining synced Canvas frames + Ayah recitation audio.
+ * Optimized for low-end Android phones:
+ * - Adaptive resolution/fps/bitrate (720×1280 @ 15fps @ 1.2Mbps on weak devices, 1080×1920 @ 24fps @ 2.2Mbps otherwise).
+ * - Single cached static background layer (outer chrome + logo + card + border + footer) blitted per frame.
+ * - Non-blocking scheduled frame loop with periodic yields to the browser event loop (never freezes UI).
+ * - Zero frame array accumulation; MediaRecorder flushes chunks periodically (every 500ms).
+ * - Instant cancel/abort cleanly stops ALL audio buffer nodes, releases offscreen canvas & tracks.
  */
 export async function recordAyahVideo(params: {
   payload: AyahVideoRenderPayload;
   audioClip: PreparedAyahAudioClip;
   signal: AbortSignal;
   targetCanvas?: HTMLCanvasElement | null;
+  performanceProfile?: VideoPerformanceProfile;
   onProgress: (pct: number, elapsedSec: number, durationSec: number) => void;
 }): Promise<GeneratedAyahVideoResult> {
-  const { payload, audioClip, signal, targetCanvas, onProgress } = params;
+  const { payload, audioClip, signal, onProgress } = params;
   if (signal.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
 
+  const profile = params.performanceProfile || detectVideoPerformanceProfile();
   const { mimeType, extension } = selectSupportedVideoMimeType();
 
-  const canvas = targetCanvas || document.createElement('canvas');
-  if (canvas.width !== VIDEO_WIDTH) canvas.width = VIDEO_WIDTH;
-  if (canvas.height !== VIDEO_HEIGHT) canvas.height = VIDEO_HEIGHT;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
+  // Render on an offscreen scaled canvas so UI preview canvas never blocks/reallocates heavily
+  const recordCanvas = document.createElement('canvas');
+  recordCanvas.width = profile.width;
+  recordCanvas.height = profile.height;
+  const recordCtx = recordCanvas.getContext('2d', { alpha: false });
+  if (!recordCtx) {
     throw new Error('تعذر تهيئة سياق الرسم لتوليد الفيديو');
   }
+  const scaleX = profile.width / VIDEO_WIDTH;
+  const scaleY = profile.height / VIDEO_HEIGHT;
+
+  // Build reusable cached static background layer once
+  const staticLayer = document.createElement('canvas');
+  staticLayer.width = VIDEO_WIDTH;
+  staticLayer.height = VIDEO_HEIGHT;
+  const staticCtx = staticLayer.getContext('2d', { alpha: false });
+  const renderPayload: AyahVideoRenderPayload = {
+    ...payload,
+    disableHeavyShadows: !profile.enableHeavyShadows
+  };
+  if (staticCtx) {
+    paintStaticCardChrome(
+      staticCtx,
+      renderPayload,
+      resolveEffectivePalette(renderPayload),
+      profile.enableHeavyShadows
+    );
+  }
+
+  // Yield briefly after heavy static layer preparation so UI stays silky responsive
+  await new Promise((r) => window.setTimeout(r, 0));
+  if (signal.aborted) {
+    staticLayer.width = 0;
+    staticLayer.height = 0;
+    recordCanvas.width = 0;
+    recordCanvas.height = 0;
+    throw new DOMException('Aborted', 'AbortError');
+  }
+
+  const drawScaledFrame = (elapsed: number, liveBars?: number[]) => {
+    recordCtx.save();
+    recordCtx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    drawAyahVideoFrame(recordCtx, renderPayload, elapsed, liveBars, staticCtx ? staticLayer : null);
+    recordCtx.restore();
+  };
 
   // Paint initial frame synchronously before capturing stream
-  drawAyahVideoFrame(ctx, payload, 0);
+  drawScaledFrame(0);
 
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const audioCtx = new AudioCtx();
   if (audioCtx.state === 'suspended') {
     await audioCtx.resume();
@@ -2102,25 +2322,35 @@ export async function recordAyahVideo(params: {
   const analyser = audioCtx.createAnalyser();
   analyser.fftSize = 128;
 
-  let bufferSource: AudioBufferSourceNode | null = null;
   const bufferSources: AudioBufferSourceNode[] = [];
   let elementSource: MediaElementAudioSourceNode | null = null;
 
   if (audioClip.kind === 'buffer' && audioClip.audioBuffer) {
     analyser.connect(dest);
-    for (const buf of audioClip.audioBuffers?.length ? audioClip.audioBuffers : [audioClip.audioBuffer]) { const src = audioCtx.createBufferSource(); src.buffer = buf; src.connect(analyser); bufferSources.push(src); }
-    bufferSource = bufferSources[0] ?? null;
+    const allBuffers = audioClip.audioBuffers?.length
+      ? audioClip.audioBuffers
+      : [audioClip.audioBuffer];
+    for (const buf of allBuffers) {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(analyser);
+      bufferSources.push(src);
+    }
   } else if (audioClip.kind === 'element' && audioClip.audioElement) {
     audioClip.audioElement.currentTime = audioClip.sliceStartSec || 0;
     elementSource = audioCtx.createMediaElementSource(audioClip.audioElement);
     elementSource.connect(analyser);
     analyser.connect(dest);
   } else {
+    staticLayer.width = 0;
+    staticLayer.height = 0;
+    recordCanvas.width = 0;
+    recordCanvas.height = 0;
     void audioCtx.close().catch(() => {});
     throw new Error('بيانات الصوت غير صالحة للتسجيل');
   }
 
-  const canvasStream = canvas.captureStream(30);
+  const canvasStream = recordCanvas.captureStream(profile.fps);
   const combinedStream = new MediaStream([
     ...canvasStream.getVideoTracks(),
     ...dest.stream.getAudioTracks()
@@ -2128,8 +2358,8 @@ export async function recordAyahVideo(params: {
 
   const recorder = new MediaRecorder(combinedStream, {
     mimeType,
-    videoBitsPerSecond: 3_600_000,
-    audioBitsPerSecond: 128_000
+    videoBitsPerSecond: profile.videoBitsPerSecond,
+    audioBitsPerSecond: profile.audioBitsPerSecond
   });
 
   const chunks: BlobPart[] = [];
@@ -2139,25 +2369,29 @@ export async function recordAyahVideo(params: {
     }
   };
 
-  let rafId = 0;
-  let intervalId = 0;
+  let stepTimerId = 0;
+  let watchdogId = 0;
   let finished = false;
   const durationSec = Math.max(0.6, audioClip.durationSec);
+  const frameIntervalMs = Math.max(33, Math.round(1000 / profile.fps));
   const freqData = new Uint8Array(analyser.frequencyBinCount);
 
   const cleanupAll = () => {
-    if (rafId) cancelAnimationFrame(rafId);
-    if (intervalId) window.clearInterval(intervalId);
-    try {
-      bufferSource?.stop();
-    } catch {
-      // ignore
+    if (stepTimerId) window.clearTimeout(stepTimerId);
+    if (watchdogId) window.clearInterval(watchdogId);
+    for (const src of bufferSources) {
+      try {
+        src.stop();
+      } catch {
+        // ignore
+      }
+      try {
+        src.disconnect();
+      } catch {
+        // ignore
+      }
     }
-    try {
-      bufferSource?.disconnect();
-    } catch {
-      // ignore
-    }
+    bufferSources.length = 0;
     if (audioClip.kind === 'element' && audioClip.audioElement) {
       audioClip.audioElement.pause();
     }
@@ -2168,12 +2402,18 @@ export async function recordAyahVideo(params: {
     }
     combinedStream.getTracks().forEach((tr) => tr.stop());
     void audioCtx.close().catch(() => {});
+    // Immediately free offscreen canvas GPU/RAM allocations
+    staticLayer.width = 0;
+    staticLayer.height = 0;
+    recordCanvas.width = 0;
+    recordCanvas.height = 0;
   };
 
   return new Promise<GeneratedAyahVideoResult>((resolve, reject) => {
     const onAbort = () => {
       if (finished) return;
       finished = true;
+      chunks.length = 0;
       if (recorder.state !== 'inactive') {
         try {
           recorder.stop();
@@ -2190,6 +2430,7 @@ export async function recordAyahVideo(params: {
     recorder.onerror = () => {
       if (finished) return;
       finished = true;
+      chunks.length = 0;
       signal.removeEventListener('abort', onAbort);
       cleanupAll();
       reject(new Error('حدث خطأ أثناء تسجيل ملف الفيديو'));
@@ -2197,70 +2438,120 @@ export async function recordAyahVideo(params: {
 
     recorder.onstop = async () => {
       signal.removeEventListener('abort', onAbort);
+      const localChunks = chunks.slice();
+      chunks.length = 0;
       cleanupAll();
       if (finished) return;
       finished = true;
-      const rawBlob = new Blob(chunks, { type: mimeType }); const recordedSec = audioClip.durationSec + 0.25; const blob = extension === 'mp4' ? await patchMp4DurationMetadata(rawBlob, recordedSec) : rawBlob; const verifiedDurationSec = await probeGeneratedVideoDuration(blob); if (Number.isFinite(verifiedDurationSec) && verifiedDurationSec > 0 && verifiedDurationSec < audioClip.durationSec - 1) { reject(new Error('مدة الفيديو الناتجة (' + verifiedDurationSec.toFixed(1) + ' ثانية) أقصر من مدة التلاوة الكاملة (' + audioClip.durationSec.toFixed(1) + ' ثانية)، فلم يُقبل الملف المقتطع. أعد التوليد.')); return; }
+
+      // Yield before MP4 container patching so UI updates 100% smoothly
+      await new Promise((r) => window.setTimeout(r, 0));
+
+      const rawBlob = new Blob(localChunks, { type: mimeType });
+      localChunks.length = 0;
+      const recordedSec = audioClip.durationSec + 0.2;
+      const blob =
+        extension === 'mp4' ? await patchMp4DurationMetadata(rawBlob, recordedSec) : rawBlob;
+      const verifiedDurationSec = await probeGeneratedVideoDuration(blob);
+      if (
+        Number.isFinite(verifiedDurationSec) &&
+        verifiedDurationSec > 0 &&
+        verifiedDurationSec < audioClip.durationSec - 1
+      ) {
+        reject(
+          new Error(
+            'مدة الفيديو الناتجة (' +
+              verifiedDurationSec.toFixed(1) +
+              ' ثانية) أقصر من مدة التلاوة الكاملة (' +
+              audioClip.durationSec.toFixed(1) +
+              ' ثانية)، فلم يُقبل الملف المقتطع. أعد التوليد.'
+          )
+        );
+        return;
+      }
       if (blob.size < 1024) {
         reject(new Error('تعذر إخراج ملف فيديو مكتمل، يُرجى إعادة المحاولة'));
         return;
       }
-      const fileName = `tarjuman-surah-${payload.surahNumber}-ayah-${payload.ayahNumber}${payload.endAyahNumber && payload.endAyahNumber > payload.ayahNumber ? `-${payload.endAyahNumber}` : ''}.${extension}`;
+      const fileName = `tarjuman-surah-${payload.surahNumber}-ayah-${payload.ayahNumber}${
+        payload.endAyahNumber && payload.endAyahNumber > payload.ayahNumber
+          ? `-${payload.endAyahNumber}`
+          : ''
+      }.${extension}`;
       resolve({
         blob,
         mimeType,
         extension,
         fileName,
         durationSec,
-        verifiedDurationSec, width: VIDEO_WIDTH,
-        height: VIDEO_HEIGHT,
+        verifiedDurationSec,
+        width: profile.width,
+        height: profile.height,
         syncMethod: audioClip.syncMethod,
         syncDescriptionAr: audioClip.syncDescriptionAr,
         fontInfo: payload.fontInfo
       });
     };
 
-    recorder.start(1000);
+    // Flush encoded chunks every 500ms to prevent RAM spike on weak phones
+    recorder.start(500);
     const startWallTime = performance.now();
 
-    if (bufferSource) {
-      let when = audioCtx.currentTime + 0.05; for (const src of bufferSources) { src.start(when); when += src.buffer?.duration ?? 0; }
+    if (bufferSources.length > 0) {
+      let when = audioCtx.currentTime + 0.05;
+      for (const src of bufferSources) {
+        src.start(when);
+        when += src.buffer?.duration ?? 0;
+      }
     } else if (audioClip.kind === 'element' && audioClip.audioElement) {
       void audioClip.audioElement.play().catch(() => {});
     }
 
+    let lastProgressReport = -1;
+    let lastDrawWall = 0;
+
+    // Non-blocking adaptive frame loop that yields explicitly via setTimeout
+    const scheduleNext = (delayMs: number) => {
+      if (finished || signal.aborted) return;
+      stepTimerId = window.setTimeout(stepFrame, Math.max(8, delayMs));
+    };
+
     const stepFrame = () => {
       if (finished || signal.aborted) return;
+      const frameStart = performance.now();
 
-      let elapsed = (performance.now() - startWallTime) / 1000;
+      let elapsed = (frameStart - startWallTime) / 1000;
       if (audioClip.kind === 'element' && audioClip.audioElement) {
         const sliceStart = audioClip.sliceStartSec || 0;
-        const elElapsed = audioClip.audioElement.currentTime - sliceStart;
-        elapsed = elElapsed;
+        elapsed = audioClip.audioElement.currentTime - sliceStart;
       }
 
       const clampedElapsed = Math.min(durationSec, Math.max(0, elapsed));
 
-      // Compute subtle live waveform modulation combined with real peaks
+      // Modulate waveform bars smoothly from real audio peaks & analyser when available
       let liveBars: number[] | undefined;
       if (audioClip.kind === 'element') {
         analyser.getByteFrequencyData(freqData);
-        liveBars = payload.waveformPeaks.map((base, idx) => {
+        liveBars = renderPayload.waveformPeaks.map((base, idx) => {
           const bin = freqData[idx % freqData.length] || 0;
           const level = bin / 255;
           return Math.max(0.16, Math.min(1, base * 0.45 + level * 0.72));
         });
       }
 
-      drawAyahVideoFrame(ctx, payload, clampedElapsed, liveBars);
+      drawScaledFrame(clampedElapsed, liveBars);
+      lastDrawWall = performance.now();
+
       const pct = Math.min(99, Math.round((clampedElapsed / durationSec) * 100));
-      onProgress(pct, clampedElapsed, durationSec);
+      if (pct !== lastProgressReport) {
+        lastProgressReport = pct;
+        onProgress(pct, clampedElapsed, durationSec);
+      }
 
       if (elapsed >= durationSec - 0.05) {
-        // Draw final 100% frame cleanly before stopping recorder
-        drawAyahVideoFrame(ctx, payload, durationSec);
+        drawScaledFrame(durationSec);
         onProgress(100, durationSec, durationSec);
-        window.setTimeout(() => {
+        stepTimerId = window.setTimeout(() => {
           if (!finished && recorder.state !== 'inactive') {
             recorder.stop();
           }
@@ -2268,22 +2559,40 @@ export async function recordAyahVideo(params: {
         return;
       }
 
-      rafId = requestAnimationFrame(stepFrame);
+      const drawCostMs = lastDrawWall - frameStart;
+      // Ensure we always yield at least 8ms to keep touch/cancel button instant
+      scheduleNext(Math.max(8, frameIntervalMs - drawCostMs));
     };
 
-    rafId = requestAnimationFrame(stepFrame);
-    // Keep frames advancing smoothly even if rAF pauses briefly when tab loses focus
-    intervalId = window.setInterval(() => {
-      if (!finished && !signal.aborted) {
-        const wallElapsed = (performance.now() - startWallTime) / 1000;
-        let elapsed = wallElapsed;
-        if (audioClip.kind === 'element' && audioClip.audioElement) { const el = audioClip.audioElement; elapsed = el.currentTime - (audioClip.sliceStartSec ?? 0); if (elapsed < durationSec - 0.15 && (el.paused || el.ended)) { try { if ((el.ended && elapsed < durationSec - 1) || elapsed < -0.5) el.currentTime = audioClip.sliceStartSec ?? 0; void el.play(); } catch {} } if (wallElapsed > durationSec + 180 && elapsed < durationSec - 1) elapsed = durationSec + 1; }
-        if (elapsed >= durationSec - 0.05 && recorder.state !== 'inactive') {
-          drawAyahVideoFrame(ctx, payload, durationSec);
-          onProgress(100, durationSec, durationSec);
-          recorder.stop();
+    scheduleNext(0);
+
+    // Watchdog prevents stalling if tab loses focus or element audio pauses unexpectedly
+    watchdogId = window.setInterval(() => {
+      if (finished || signal.aborted) return;
+      const wallElapsed = (performance.now() - startWallTime) / 1000;
+      let elapsed = wallElapsed;
+      if (audioClip.kind === 'element' && audioClip.audioElement) {
+        const el = audioClip.audioElement;
+        elapsed = el.currentTime - (audioClip.sliceStartSec ?? 0);
+        if (elapsed < durationSec - 0.15 && (el.paused || el.ended)) {
+          try {
+            if ((el.ended && elapsed < durationSec - 1) || elapsed < -0.5) {
+              el.currentTime = audioClip.sliceStartSec ?? 0;
+            }
+            void el.play();
+          } catch {
+            // ignore
+          }
+        }
+        if (wallElapsed > durationSec + 180 && elapsed < durationSec - 1) {
+          elapsed = durationSec + 1;
         }
       }
-    }, 200);
+      if (elapsed >= durationSec - 0.05 && recorder.state !== 'inactive') {
+        drawScaledFrame(durationSec);
+        onProgress(100, durationSec, durationSec);
+        recorder.stop();
+      }
+    }, 350);
   });
 }

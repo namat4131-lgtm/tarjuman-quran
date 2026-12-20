@@ -292,7 +292,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "العقيدة والتوحيد",
     "diff": "easy",
     "level": "l1",
-    "emoji": "✨",
+    "emoji": "💡",
     "q": "ما معنى اسم الله «القُدُّوس»؟",
     "correct": "المنزّه عن كل نقص وعيب",
     "distractors": [
@@ -3047,7 +3047,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "أركان الإسلام والإيمان",
     "diff": "medium",
     "level": "l2",
-    "emoji": "✨",
+    "emoji": "🌙",
     "q": "ليلةٌ واحدةٌ في رمضان أجر العبادة فيها خيرٌ من عبادة كم شهر؟",
     "correct": "ألف شهر",
     "distractors": [
@@ -6125,7 +6125,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "قصص الأنبياء",
     "diff": "easy",
     "level": "l1",
-    "emoji": "✨",
+    "emoji": "🕊️",
     "q": "على من سلّم الله في سورة الصافات بقوله: ﴿سَلَامٌ عَلَىٰ إِلْ يَاسِينَ﴾؟",
     "correct": "على إلياس عليه السلام",
     "distractors": [
@@ -7265,7 +7265,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "قصص الأنبياء",
     "diff": "hard",
     "level": "l3",
-    "emoji": "✨",
+    "emoji": "📖",
     "q": "ماذا فعل سحرة فرعون حين رأوا آية موسى عليه السلام العظيمة؟",
     "correct": "ألقوا سجداً وقالوا: آمنا برب العالمين، رب موسى وهارون",
     "distractors": [
@@ -17677,7 +17677,7 @@ const RAW_KIDS_1000_SEEDS: RawKids1000Seed[] = [
     "chapterTitle": "الآداب اليومية والأذكار",
     "diff": "easy",
     "level": "l1",
-    "emoji": "✨",
+    "emoji": "🌿",
     "q": "ما معنى قولنا: «سبحان الله»؟",
     "correct": "أنزّه الله عن كل نقص وعيب",
     "distractors": [

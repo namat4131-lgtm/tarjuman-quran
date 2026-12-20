@@ -118,7 +118,7 @@ export const MUSHAF_THEMES: MushafThemeDefinition[] = [
   {
     id: 'cream',
     name: 'كريمي فاتح',
-    description: 'ورق كريمي دافئ على طراز مصحف روح وريحان',
+    description: 'ورق كريمي دافئ مريح للعين',
     bg: '#FAF5E8',
     outerBg: '#F3EBDA',
     ink: '#16120C',

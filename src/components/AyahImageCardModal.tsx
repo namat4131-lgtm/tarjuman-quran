@@ -26,6 +26,7 @@ import { getHafsAyahExactPageNumber } from '../utils/quranWsHafsLoader';
 import {
   AyahSyncMethod,
   buildTimedPhrases,
+  detectVideoPerformanceProfile,
   drawAyahVideoFrame,
   fetchAyahEnglishTranslation,
   formatVideoClockMmSs,
@@ -235,6 +236,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
   onToast
 }) => {
   const themeCatalog = useMemo(() => getApprovedVideoThemeOptions(), [isOpen]);
+  const perfProfile = useMemo(() => detectVideoPerformanceProfile(), []);
   const [endAyah, setEndAyah] = useState<number>(ayahNumber);
   const [surahAyahs, setSurahAyahs] = useState<Array<{ ayahNumber: number; text: string }>>([]);
   const [totalAyahs, setTotalAyahs] = useState<number>(0);
@@ -671,7 +673,9 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         fontInfo,
         themeTokens: activeThemeOption.tokens,
         waveformPeaks: previewWaveform,
-        durationSec: previewDur, backgroundImg: customBgImg,
+        durationSec: previewDur,
+        backgroundImg: customBgImg,
+        customBackgroundImg: customBgImg,
         logoImg,
         shamarliRenderData
       },
@@ -696,6 +700,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
     englishTranslation,
     activeThemeOption.tokens,
     previewWaveform,
+    customBgImg,
     logoImg
   ]);
 
@@ -809,12 +814,15 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
           themeTokens: activeThemeOption.tokens,
           waveformPeaks: audioClip.waveformPeaks,
           durationSec: audioClip.durationSec,
-          logoImg: loadedLogo, backgroundImg: customBgImg,
+          logoImg: loadedLogo,
+          backgroundImg: customBgImg,
+          customBackgroundImg: customBgImg,
           shamarliRenderData: resolvedRenderData
         },
         audioClip,
         signal: controller.signal,
         targetCanvas: previewCanvasRef.current,
+        performanceProfile: perfProfile,
         onProgress: (pct, curSec, totalSec) => {
           setProgressPct(pct);
           setElapsedSec(curSec);
@@ -1198,6 +1206,9 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
                     }}
                   />
                 </div>
+                <p className="text-[10.5px] font-semibold text-[var(--text-secondary,#545149)]">
+                  {perfProfile.labelAr}
+                </p>
               </div>
             )}
 
