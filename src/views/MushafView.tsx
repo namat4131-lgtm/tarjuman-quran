@@ -4554,7 +4554,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     >
       {/* Floating Feedback Toast */}
       {toastMessage && (
-        <div className="fixed top-[calc(3.75rem+var(--tj-safe-top))] left-1/2 transform -translate-x-1/2 z-[80] bg-[#1f2421]/95 text-[#f7f6f2] px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-[13.5px] font-bold pointer-events-none">
+        <div className="fixed top-[calc(3.75rem+var(--tj-safe-top))] left-1/2 transform -translate-x-1/2 z-[100] bg-[#1f2421]/95 text-[#f7f6f2] px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-[13.5px] font-bold pointer-events-none">
           <Check className="w-4 h-4 text-[#22a05b]" />
           <span>{toastMessage}</span>
         </div>
@@ -5877,7 +5877,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
         <div
           onClick={() => setIsLibraryOpen(false)}
           data-safe-area-managed="true"
-          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center pt-[max(12px,var(--tj-safe-top))] pb-[var(--tj-safe-bottom)] pl-[var(--tj-safe-left)] pr-[var(--tj-safe-right)] sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-[85] bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center pt-[max(12px,var(--tj-safe-top))] pb-[var(--tj-safe-bottom)] pl-[var(--tj-safe-left)] pr-[var(--tj-safe-right)] sm:p-4 animate-fade-in"
         >
           <div
             dir="rtl"
@@ -6177,7 +6177,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
             {/* 6. Bottom Navigation Bar: Previous Ayah / Next Ayah / Close (لا يغطي نص التفسير) */}
             <div
-              className={`px-4 sm:px-6 pt-3 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t flex items-center justify-between gap-2 shrink-0 ${
+              className={`px-4 sm:px-6 pt-3 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t flex items-center justify-between gap-2 shrink-0 relative z-10 ${
                 isDark ? 'bg-[#1d1b17] border-white/10' : 'bg-[#f4efe1] border-[#e3d9c1]'
               }`}
             >

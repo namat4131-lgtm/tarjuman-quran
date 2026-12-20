@@ -960,7 +960,7 @@ export function requestPasswordResetLink(email: string): {
   const baseUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}${window.location.pathname}`
-      : 'https://ruh-wa-rayhan.app/';
+      : 'https://tarjuman-al-quran.app/';
   const resetUrl = `${baseUrl}?reset_token=${encodeURIComponent(rawToken)}`;
 
   return {

@@ -286,7 +286,7 @@ export const Bidah100Section: React.FC<Bidah100SectionProps> = ({
     if (!sharePreviewUrl || !shareTarget) return;
     const link = document.createElement('a');
     link.href = sharePreviewUrl;
-    link.download = `ruh-wa-rayhan-bidah-${shareTarget.number}.png`;
+    link.download = `tarjuman-al-quran-bidah-${shareTarget.number}.png`;
     link.click();
   };
 

@@ -1214,7 +1214,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
         <div
           onClick={() => setSelectedTafsirAyah(null)}
           data-safe-area-managed="true"
-          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center pt-[max(12px,var(--tj-safe-top))] pb-[var(--tj-safe-bottom)] pl-[var(--tj-safe-left)] pr-[var(--tj-safe-right)] sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-[85] bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center pt-[max(12px,var(--tj-safe-top))] pb-[var(--tj-safe-bottom)] pl-[var(--tj-safe-left)] pr-[var(--tj-safe-right)] sm:p-4 animate-fade-in"
         >
           <div
             dir="rtl"
@@ -1476,7 +1476,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
             {/* 6. Bottom Navigation Bar: Previous Ayah / Next Ayah */}
             <div
-              className={`px-4 sm:px-6 pt-3 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t flex items-center justify-between gap-2 shrink-0 ${
+              className={`px-4 sm:px-6 pt-3 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t flex items-center justify-between gap-2 shrink-0 relative z-10 ${
                 isLight ? 'bg-[#f4efe1] border-[#e3d9c1]' : 'bg-[#1d1b17] border-white/10'
               }`}
             >

@@ -300,7 +300,7 @@ export const Sunnah100Section: React.FC<Sunnah100SectionProps> = ({
     if (!sharePreviewUrl || !shareTarget) return;
     const link = document.createElement('a');
     link.href = sharePreviewUrl;
-    link.download = `ruh-wa-rayhan-sunnah-${shareTarget.number}.png`;
+    link.download = `tarjuman-al-quran-sunnah-${shareTarget.number}.png`;
     link.click();
   };
 
