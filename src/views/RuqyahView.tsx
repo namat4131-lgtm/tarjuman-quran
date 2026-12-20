@@ -1396,7 +1396,7 @@ export const RuqyahView: React.FC<RuqyahViewProps> = ({ theme = 'light' }) => {
       {activeItem && (
         <div
           dir="rtl"
-          className="fixed bottom-16 left-0 right-0 z-40 px-3 sm:px-4 transition-all"
+          className="fixed bottom-[calc(4rem+var(--tj-safe-bottom))] left-0 right-0 z-40 pl-[max(0.75rem,var(--tj-safe-left))] pr-[max(0.75rem,var(--tj-safe-right))] sm:px-4 transition-all"
         >
           <div
             className={`max-w-4xl mx-auto rounded-3xl p-4 sm:p-5 border shadow-2xl backdrop-blur-md ${

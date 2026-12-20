@@ -916,7 +916,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
       const saved = await saveVideoToDownloads(generatedVideo.result.blob, generatedVideo.result.fileName, generatedVideo.result.mimeType);
       onToast?.(saved.viaNative ? `تم حفظ الفيديو في المعرض: ${saved.fileName}` : downloadStartedMessage(saved.fileName, saved.extension));
     } catch {
-      onToast?.('تعذّر بدء تنزيل الفيديو. جرّب زر «مشاركة مباشرة» أو أعد المحاولة.');
+      onToast?.('تعذّر بدء تنزيل الفيديو. أعد المحاولة.');
     }
   };
 
@@ -931,33 +931,31 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         return;
       }
     } catch {
-      // Fall through to the Web Share API below.
+      // Fall through to the Web Share API check below.
     }
     const videoFile = new File([file.blob], file.fileName, { type: file.mimeType });
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      const canShareFiles = typeof navigator.canShare !== 'function' || navigator.canShare({ files: [videoFile] });
-      if (canShareFiles) {
-        try {
-          await navigator.share({
-            title: `سورة ${surahName} — الآية ${toArabicDigitsStr(ayahNumber)}`,
-            text: `تطبيق ترجمان القرآن — بصوت القارئ ${effectiveReciter.name} — تلاوة سورة ${surahName} (الآية ${toArabicDigitsStr(ayahNumber)})`,
-            files: [videoFile],
-          });
-          onToast?.('تمت مشاركة الفيديو المسموع.');
-          return;
-        } catch (err) {
-          if (err instanceof Error && err.name === 'AbortError') {
-            onToast?.('أُلغيت المشاركة، ولم يُحفظ الفيديو.');
-            return;
-          }
-        }
-      }
+    const canShareFiles =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [videoFile] });
+    if (!canShareFiles) {
+      onToast?.('المشاركة المباشرة بالملفات غير متاحة على هذا المتصفح.');
+      return;
     }
     try {
-      const saved = await saveVideoToDownloads(file.blob, file.fileName, file.mimeType);
-      onToast?.(saved.viaNative ? `تم حفظ الفيديو في المعرض: ${saved.fileName}` : `المشاركة المباشرة غير متاحة في هذا المتصفح، فبدأ تنزيل الفيديو بدلاً من ذلك: ${saved.fileName} — ابحث عنه في التنزيلات، وسيظهر في المعرض.`);
-    } catch {
-      onToast?.('تعذّرت المشاركة والحفظ. أعد المحاولة من متصفح حديث.');
+      await navigator.share({
+        title: `سورة ${surahName} — الآية ${toArabicDigitsStr(ayahNumber)}`,
+        text: `تطبيق ترجمان القرآن — بصوت القارئ ${effectiveReciter.name} — تلاوة سورة ${surahName} (الآية ${toArabicDigitsStr(ayahNumber)})`,
+        files: [videoFile],
+      });
+      onToast?.('تمت مشاركة الفيديو المسموع.');
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        onToast?.('أُلغيت المشاركة.');
+      } else {
+        onToast?.('تعذّرت مشاركة الفيديو المسموع.');
+      }
     }
   };
 
@@ -973,7 +971,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         dir="rtl"
         data-testid="share-video-modal"
-        className="box-border bg-[var(--menu-bg,#fbfaf6)] text-[var(--text-primary,#1c1b18)] border-t sm:border border-[var(--border-color,#d8d1c0)] rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-5 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] shadow-2xl space-y-3.5 max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-8px)] sm:max-h-[95dvh] flex flex-col"
+        className="box-border bg-[var(--menu-bg,#fbfaf6)] text-[var(--text-primary,#1c1b18)] border-t sm:border border-[var(--border-color,#d8d1c0)] rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-4 sm:p-5 pb-[calc(var(--tj-safe-bottom)+12px)] shadow-2xl space-y-3.5 max-h-[calc(100dvh-var(--tj-safe-top)-var(--tj-safe-bottom)-8px)] sm:max-h-[95dvh] flex flex-col"
       >
         {/* Top Modal Header */}
         <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[var(--border-color,#d8d1c0)] shrink-0">
@@ -1021,7 +1019,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
         </div>
 
         {/* Scrollable Content Body */}
-        <div className="flex-1 overflow-y-auto min-h-0 space-y-3 pr-0.5 pb-[calc(64px+env(safe-area-inset-bottom,0px))]">
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-3 pr-0.5 pb-[calc(64px+var(--tj-safe-bottom))]">
           {/* Approved App Color Themes Selector */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-0.5 text-xs">
@@ -1266,7 +1264,7 @@ export const AyahImageCardModal: React.FC<AyahImageCardModalProps> = ({
           {totalAyahs > ayahNumber && totalAyahs - ayahNumber < 40 && (<button type="button" data-testid="whole-surah-to-end-btn" onClick={() => { setEndAyah(totalAyahs); setGeneratedVideo(null); }} className="min-h-[40px] rounded-lg border px-3 text-xs font-bold">حتى نهاية السورة</button>)}
         </div>
         {/* Bottom Action Bar */}
-        <div className="pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+16px)] border-t border-[var(--border-color,#d8d1c0)] shrink-0">
+        <div className="pt-2.5 pb-[calc(var(--tj-safe-bottom)+12px)] border-t border-[var(--border-color,#d8d1c0)] shrink-0">
           {isRecording ? (
             <button
               type="button"

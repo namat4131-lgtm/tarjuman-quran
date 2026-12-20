@@ -524,7 +524,7 @@ export const DhikrGroupView: React.FC<DhikrGroupViewProps> = ({ onBack, theme = 
         <div className="max-w-xl mx-auto space-y-5">
           {/* Top Toast Notification */}
           {feedbackBanner && (
-            <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-[#1e5237] border border-[#6ca888]/60 text-[#fbf9f4] text-xs font-bold shadow-2xl">
+            <div className="fixed top-[calc(5rem+var(--tj-safe-top))] left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-[#1e5237] border border-[#6ca888]/60 text-[#fbf9f4] text-xs font-bold shadow-2xl">
               {feedbackBanner}
             </div>
           )}
@@ -992,7 +992,7 @@ export const DhikrGroupView: React.FC<DhikrGroupViewProps> = ({ onBack, theme = 
       <div className="max-w-xl mx-auto space-y-5">
         {/* Top Toast Notification */}
         {feedbackBanner && (
-          <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-[#1e5237] border border-[#6ca888]/60 text-[#fbf9f4] text-xs font-bold shadow-2xl">
+          <div className="fixed top-[calc(5rem+var(--tj-safe-top))] left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-[#1e5237] border border-[#6ca888]/60 text-[#fbf9f4] text-xs font-bold shadow-2xl">
             {feedbackBanner}
           </div>
         )}

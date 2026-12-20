@@ -895,11 +895,6 @@ export const SUPPLEMENT_TRANSLATIONS: Record<string, TriLocaleEntry> = {
     tr: 'Yüksek çözünürlüklü sened ağacı görseli indirildi.',
     ku: 'وێنەی درەختی ئیسناد بە کوالیتی بەرز داگیرا.',
   },
-  'المشاركة بالملفات غير مدعومة هنا؛ تم تنزيل الصورة تلقائياً لتتمكن من مشاركتها مباشرة.': {
-    en: 'Direct file sharing is unavailable here; the PNG image was downloaded automatically so you can share it directly.',
-    tr: 'Doğrudan dosya paylaşımı burada desteklenmiyor; paylaşabilmeniz için PNG görseli otomatik indirildi.',
-    ku: 'هاوبەشکردنی ڕاستەوخۆی فایل لێرە بەردەست نییە؛ وێنەی PNG بە خۆکار داگیرا بۆ ئەوەی ڕاستەوخۆ هاوبەشی بکەیت.',
-  },
   'تعذّر إنشاء صورة شجرة الإسناد حالياً.': {
     en: 'Could not generate the Isnad tree image right now.',
     tr: 'Sened ağacı görseli şu an oluşturulamadı.',

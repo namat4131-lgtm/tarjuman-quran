@@ -4554,7 +4554,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
     >
       {/* Floating Feedback Toast */}
       {toastMessage && (
-        <div className="fixed top-[calc(3.75rem+env(safe-area-inset-top,0px))] left-1/2 transform -translate-x-1/2 z-[80] bg-[#1f2421]/95 text-[#f7f6f2] px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-[13.5px] font-bold pointer-events-none">
+        <div className="fixed top-[calc(3.75rem+var(--tj-safe-top))] left-1/2 transform -translate-x-1/2 z-[80] bg-[#1f2421]/95 text-[#f7f6f2] px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-[13.5px] font-bold pointer-events-none">
           <Check className="w-4 h-4 text-[#22a05b]" />
           <span>{toastMessage}</span>
         </div>
@@ -5116,7 +5116,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
               style={{
                 transform: `translateY(${Math.max(-40, sheetDragOffsetY)}px)`
               }}
-              className={`pointer-events-auto w-full max-w-lg mx-auto rounded-t-[28px] border-t shadow-[0_-14px_44px_rgba(0,0,0,0.38)] flex flex-col pb-[max(env(safe-area-inset-bottom,0px),12px)] transition-all duration-200 ease-out ${
+              className={`pointer-events-auto w-full max-w-lg mx-auto rounded-t-[28px] border-t shadow-[0_-14px_44px_rgba(0,0,0,0.38)] flex flex-col pb-[var(--tj-safe-bottom)] transition-all duration-200 ease-out ${
                 isDark
                   ? 'bg-[#191815] border-amber-500/20 text-[#f2ede2]'
                   : 'bg-[#f3f2ed] border-[#d5c49e] text-[#1f2421]'
@@ -5876,12 +5876,13 @@ export const MushafView: React.FC<MushafViewProps> = ({
       {isLibraryOpen && selectedAyah && (
         <div
           onClick={() => setIsLibraryOpen(false)}
-          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+          data-safe-area-managed="true"
+          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center pt-[max(12px,var(--tj-safe-top))] pb-[var(--tj-safe-bottom)] pl-[var(--tj-safe-left)] pr-[var(--tj-safe-right)] sm:p-4 animate-fade-in"
         >
           <div
             dir="rtl"
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-2xl h-[88dvh] sm:h-[90dvh] max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] border shadow-2xl flex flex-col overflow-hidden ${
+            className={`w-full max-w-2xl h-[calc(100dvh-var(--tj-safe-top)-var(--tj-safe-bottom)-16px)] max-h-[calc(100dvh-var(--tj-safe-top)-var(--tj-safe-bottom)-16px)] sm:h-[90dvh] sm:max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] border shadow-2xl flex flex-col overflow-hidden ${
               isDark
                 ? 'bg-[#161512] text-[#f2ede2] border-amber-500/20'
                 : 'bg-[#fbf9f1] text-[#1f2421] border-[#e3d9c1]'
@@ -6176,7 +6177,7 @@ export const MushafView: React.FC<MushafViewProps> = ({
 
             {/* 6. Bottom Navigation Bar: Previous Ayah / Next Ayah / Close (لا يغطي نص التفسير) */}
             <div
-              className={`px-4 sm:px-6 py-3 border-t flex items-center justify-between gap-2 shrink-0 ${
+              className={`px-4 sm:px-6 pt-3 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t flex items-center justify-between gap-2 shrink-0 ${
                 isDark ? 'bg-[#1d1b17] border-white/10' : 'bg-[#f4efe1] border-[#e3d9c1]'
               }`}
             >

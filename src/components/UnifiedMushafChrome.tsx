@@ -219,10 +219,10 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
           touchAction: 'pan-y',
           paddingLeft: tightPagePadding
             ? 'calc(var(--tj-safe-left, 0px) + 1.5mm)'
-            : 'max(8px, var(--tj-safe-left, 0px))',
+            : isControlsVisible ? 'max(8px, var(--tj-safe-left, 0px))' : 'max(calc(var(--tj-safe-left, 0px) + 1.5mm), calc(max(8px, var(--tj-safe-left, 0px)) - 0.25mm))',
           paddingRight: tightPagePadding
             ? 'calc(var(--tj-safe-right, 0px) + 1.5mm)'
-            : 'max(8px, var(--tj-safe-right, 0px))'
+            : isControlsVisible ? 'max(8px, var(--tj-safe-right, 0px))' : 'max(calc(var(--tj-safe-right, 0px) + 1.5mm), calc(max(8px, var(--tj-safe-right, 0px)) - 0.25mm))'
         }}
         className="box-border relative flex-1 min-h-0 w-full mx-auto py-0 flex items-center justify-center overflow-hidden select-none cursor-pointer"
       >
@@ -242,7 +242,7 @@ export const UnifiedMushafChrome: React.FC<UnifiedMushafChromeProps> = ({
         }`}
       >
         <div
-          className="w-full max-w-[920px] mx-auto border-t sm:border-x sm:rounded-t-2xl px-4 sm:px-6 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom,0px))] grid grid-cols-[1fr_auto_1fr] items-center gap-2 backdrop-blur-sm transition-colors"
+          className="w-full max-w-[920px] mx-auto border-t sm:border-x sm:rounded-t-2xl px-4 sm:px-6 pt-1.5 pb-[max(6px,var(--tj-safe-bottom))] grid grid-cols-[1fr_auto_1fr] items-center gap-2 backdrop-blur-sm transition-colors"
           style={{
             backgroundColor: 'var(--mushaf-bar-bg, rgba(244, 235, 215, 0.94))',
             borderColor: 'var(--mushaf-bar-border, #C5B58B)'

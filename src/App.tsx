@@ -817,7 +817,7 @@ export default function App() {
         className={
           isMushafFullscreenActive
             ? "flex-1 w-full p-0"
-            : "flex-1 max-w-4xl w-full mx-auto pt-3 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"
+            : "flex-1 max-w-4xl w-full mx-auto pt-3 pl-[max(1rem,var(--tj-safe-left))] pr-[max(1rem,var(--tj-safe-right))] pb-[calc(5.5rem+var(--tj-safe-bottom))]"
         }
       >
         {currentView === 'home' && (

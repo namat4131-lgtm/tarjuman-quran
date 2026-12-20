@@ -188,7 +188,7 @@ export const CascadingLocationPickerModal: React.FC<CascadingLocationPickerModal
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`box-border border rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl flex flex-col max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-24px)] ${
+        className={`box-border border rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl flex flex-col max-h-[calc(100dvh-var(--tj-safe-top)-var(--tj-safe-bottom)-24px)] ${
           isDark
             ? 'bg-[#181614] border-white/10 text-neutral-100'
             : 'bg-[#faf7f0] border-stone-300/80 text-stone-900'

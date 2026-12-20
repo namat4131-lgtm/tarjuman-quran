@@ -474,18 +474,21 @@ html.dark .mushaf-sajdah-mark {
 
 /* Mobile Safe Area protection for full-screen centered modals & bottom-sheet overlays */
 .fixed.inset-0.items-center:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) {
-  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
-  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
-  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-top: max(0.75rem, var(--tj-safe-top));
+  padding-bottom: max(0.75rem, var(--tj-safe-bottom));
+  padding-left: max(0.75rem, var(--tj-safe-left));
+  padding-right: max(0.75rem, var(--tj-safe-right));
 }
 
 .fixed.inset-0.items-end:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) {
-  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  padding-top: max(0.75rem, var(--tj-safe-top));
+  padding-bottom: var(--tj-safe-bottom);
+  padding-left: var(--tj-safe-left);
+  padding-right: var(--tj-safe-right);
 }
 
 .fixed.inset-0.items-end:not([data-mushaf-root="true"]):not([data-safe-area-managed="true"]) > div {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - var(--tj-safe-top) - var(--tj-safe-bottom) - 0.75rem);
 }
 
 /* 4-Language Typography & Strict Quranic Uthmani Preservation */

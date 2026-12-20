@@ -2615,7 +2615,7 @@ export const AdhkarView: React.FC<AdhkarViewProps> = ({
         if (!activeSleepItem) return null;
 
         return (
-          <div className="fixed bottom-20 left-3 right-3 z-40 max-w-2xl mx-auto">
+          <div className="fixed bottom-[calc(5rem+var(--tj-safe-bottom))] left-[max(0.75rem,var(--tj-safe-left))] right-[max(0.75rem,var(--tj-safe-right))] z-40 max-w-2xl mx-auto">
             <div className="p-3 sm:p-3.5 rounded-2xl bg-[#0e1512]/95 border border-emerald-500/40 shadow-2xl backdrop-blur-md text-white space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0 flex-1">

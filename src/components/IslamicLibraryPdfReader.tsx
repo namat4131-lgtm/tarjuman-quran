@@ -1186,7 +1186,7 @@ export const IslamicLibraryPdfReader: React.FC<IslamicLibraryPdfReaderProps> = (
     <div
       ref={containerRef}
       data-safe-area-managed="true"
-      className={`fixed inset-0 z-[70] flex flex-col select-none pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:pb-[max(1rem,env(safe-area-inset-bottom,0px))] ${canvasBackdrop}`}
+      className={`fixed inset-0 z-[70] flex flex-col select-none pt-[var(--tj-safe-top)] pl-[var(--tj-safe-left)] pr-[var(--tj-safe-right)] pb-[calc(4.5rem+var(--tj-safe-bottom))] sm:pb-[max(1rem,var(--tj-safe-bottom))] ${canvasBackdrop}`}
       dir="rtl"
       data-testid="book-reader-modal"
     >
@@ -1426,7 +1426,7 @@ export const IslamicLibraryPdfReader: React.FC<IslamicLibraryPdfReaderProps> = (
           <button
             type="button"
             onClick={() => setChromeVisible(true)}
-            className={`fixed top-3 right-3 z-20 px-3 py-1.5 rounded-xl border text-xs font-bold backdrop-blur-md shadow-sm ${barSurface}`}
+            className={`fixed top-[calc(0.75rem+var(--tj-safe-top))] right-[max(0.75rem,var(--tj-safe-right))] z-20 px-3 py-1.5 rounded-xl border text-xs font-bold backdrop-blur-md shadow-sm ${barSurface}`}
           >
             إظهار شريط القراءة
           </button>

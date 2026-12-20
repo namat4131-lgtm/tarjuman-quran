@@ -954,10 +954,12 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
         showNotice('تمت مشاركة بطاقة شجرة الإسناد بنجاح.', 'success');
       } else if (outcome.status === 'downloaded') {
         showNotice('تم تنزيل بطاقة شجرة الإسناد بصيغة PNG عالية الدقة.', 'success');
-      } else if (outcome.status === 'fallback-downloaded') {
+      } else if (outcome.status === 'cancelled') {
+        showNotice('أُلغيت المشاركة.', 'error');
+      } else if (outcome.status === 'unsupported') {
         showNotice(
-          'المشاركة المباشرة غير مدعومة في هذا المتصفح — تم تنزيل صورة الشجرة تلقائياً.',
-          'success'
+          outcome.message || 'المشاركة المباشرة بالملفات غير متاحة على هذا المتصفح.',
+          'error'
         );
       } else {
         showNotice(outcome.message || 'تعذّر إنشاء صورة شجرة الإسناد حالياً.', 'error');
@@ -2605,10 +2607,12 @@ export const LiveParsedIsnadDiagram: React.FC<LiveParsedIsnadDiagramProps> = ({
         showToast('تمت مشاركة بطاقة شجرة الإسناد بنجاح.', 'success');
       } else if (outcome.status === 'downloaded') {
         showToast('تم تنزيل بطاقة شجرة الإسناد بصيغة PNG عالية الدقة.', 'success');
-      } else if (outcome.status === 'fallback-downloaded') {
+      } else if (outcome.status === 'cancelled') {
+        showToast('أُلغيت المشاركة.', 'error');
+      } else if (outcome.status === 'unsupported') {
         showToast(
-          'المشاركة المباشرة غير مدعومة في هذا المتصفح — تم تنزيل صورة الشجرة تلقائياً.',
-          'success'
+          outcome.message || 'المشاركة المباشرة بالملفات غير متاحة على هذا المتصفح.',
+          'error'
         );
       } else {
         showToast(outcome.message || 'تعذّر إنشاء صورة شجرة الإسناد حالياً.', 'error');

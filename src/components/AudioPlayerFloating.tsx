@@ -72,7 +72,7 @@ export const AudioPlayerFloating: React.FC<AudioPlayerFloatingProps> = ({
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
       data-testid="floating-audio-player"
-      className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-[max(1rem,env(safe-area-inset-left,0px))] right-[max(1rem,env(safe-area-inset-right,0px))] max-w-lg mx-auto z-40 backdrop-blur-xl border rounded-2xl p-3 shadow-xl animate-slide-up ${
+      className={`fixed bottom-[calc(5rem+var(--tj-safe-bottom))] left-[max(1rem,var(--tj-safe-left))] right-[max(1rem,var(--tj-safe-right))] max-w-lg mx-auto z-40 backdrop-blur-xl border rounded-2xl p-3 shadow-xl animate-slide-up ${
         isLight
           ? 'bg-[#FFFDF8]/95 border-[#D8D1C0] shadow-[0_10px_28px_rgba(15,46,38,0.12)] text-[#0F2E26]'
           : 'bg-[#131917]/95 border-[#C59B27]/25 shadow-black/60 text-stone-100'

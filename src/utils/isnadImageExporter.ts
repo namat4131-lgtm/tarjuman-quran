@@ -86,7 +86,8 @@ export interface ExportCardRenderResult {
 export type ShareOrDownloadOutcome =
   | { status: 'shared'; filename: string }
   | { status: 'downloaded'; filename: string }
-  | { status: 'fallback-downloaded'; filename: string }
+  | { status: 'cancelled'; filename: string }
+  | { status: 'unsupported'; message: string }
   | { status: 'error'; message: string };
 
 const FONT_FAMILY = '"Cairo", "Tajawal", "Noto Sans Arabic", system-ui, sans-serif';
@@ -846,7 +847,7 @@ export async function shareOrDownloadIsnadCard(
       return { status: 'downloaded', filename };
     }
 
-    // Mode === 'share': attempt Web Share API with files first
+    // Mode === 'share': strictly share via Web Share API with files — NEVER auto-download!
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       const file = new File([blob], filename, { type: 'image/png' });
       const navWithCanShare = navigator as Navigator & {
@@ -860,17 +861,19 @@ export async function shareOrDownloadIsnadCard(
             files: [file]
           });
           return { status: 'shared', filename };
-        } catch {
-          // User denied / browser blocked share in iframe / platform error -> automatic PNG download fallback
-          triggerBlobDownload(blob, filename);
-          return { status: 'fallback-downloaded', filename };
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            return { status: 'cancelled', filename };
+          }
+          return { status: 'error', message: 'تعذّرت مشاركة صورة شجرة الإسناد.' };
         }
       }
     }
 
-    // Web Share with files not supported on this browser -> automatic PNG download fallback
-    triggerBlobDownload(blob, filename);
-    return { status: 'fallback-downloaded', filename };
+    return {
+      status: 'unsupported',
+      message: 'المشاركة المباشرة بالملفات غير متاحة على هذا المتصفح.'
+    };
   } catch (err) {
     return {
       status: 'error',

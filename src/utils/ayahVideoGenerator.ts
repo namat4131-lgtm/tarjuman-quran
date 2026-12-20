@@ -9,6 +9,7 @@ import {
 import { Reciter, Theme } from '../types';
 import { getSurahAudioUrl } from '../data/recitersData';
 import { OFFICIAL_APP_LOGO_URL } from './i18n';
+import { computeBackgroundBrightnessOverlay } from './studioThemeHelpers';
 import { getSurahAyahTimings } from './mp3QuranTimings';
 import {
   ShamarliCropRenderData,
@@ -287,6 +288,9 @@ export interface AyahVideoRenderPayload {
   logoImg: HTMLImageElement | null;
   backgroundImg?: HTMLImageElement | null;
   customBackgroundImg?: HTMLImageElement | null;
+  customBackgroundVideo?: HTMLVideoElement | null;
+  customBackgroundBrightness?: number;
+  transparentCardForVideoBg?: boolean;
   customCardPalette?: { cardTop: string; cardBottom: string; accentHex?: string } | null;
   disableHeavyShadows?: boolean;
   shamarliRenderData?: ShamarliRenderData | null;
@@ -1548,23 +1552,24 @@ function drawGoldDividerOrnament(
   ctx.restore();
 }
 
-function drawCoverImage(
+function drawCoverMedia(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  media: HTMLImageElement | HTMLVideoElement,
   dx: number,
   dy: number,
   dw: number,
   dh: number
 ): void {
-  const iw = img.naturalWidth || img.width;
-  const ih = img.naturalHeight || img.height;
+  const isVideo = typeof HTMLVideoElement !== 'undefined' && media instanceof HTMLVideoElement;
+  const iw = isVideo ? media.videoWidth : (media as HTMLImageElement).naturalWidth || media.width;
+  const ih = isVideo ? media.videoHeight : (media as HTMLImageElement).naturalHeight || media.height;
   if (!iw || !ih) return;
   const scale = Math.max(dw / iw, dh / ih);
   const sw = dw / scale;
   const sh = dh / scale;
   const sx = (iw - sw) / 2;
   const sy = (ih - sh) / 2;
-  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  ctx.drawImage(media, sx, sy, sw, sh, dx, dy, dw, dh);
 }
 
 /**
@@ -1650,13 +1655,22 @@ function paintStaticCardChrome(
   ctx.roundRect(cardX, cardY, cardW, cardH, cardRadius);
   ctx.clip();
 
-  if (customBackgroundImg) {
-    drawCoverImage(ctx, customBackgroundImg, cardX, cardY, cardW, cardH);
-    const scrim = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
-    scrim.addColorStop(0, 'rgba(10, 9, 8, 0.62)');
-    scrim.addColorStop(0.5, 'rgba(10, 9, 8, 0.56)');
-    scrim.addColorStop(1, 'rgba(10, 9, 8, 0.72)');
-    ctx.fillStyle = scrim;
+  const bgOverlay = computeBackgroundBrightnessOverlay(payload.customBackgroundBrightness);
+  const customBgVideo = payload.customBackgroundVideo || null;
+
+  if (payload.transparentCardForVideoBg) {
+    // Live preview mode with hardware-decoded looping <video> behind the rounded card frame:
+    // punch out the card region and paint the EXACT shared brightness scrim on top.
+    ctx.clearRect(cardX, cardY, cardW, cardH);
+    ctx.fillStyle = bgOverlay.overlayColor;
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+  } else if (customBgVideo && customBgVideo.readyState >= 2) {
+    drawCoverMedia(ctx, customBgVideo, cardX, cardY, cardW, cardH);
+    ctx.fillStyle = bgOverlay.overlayColor;
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+  } else if (customBackgroundImg) {
+    drawCoverMedia(ctx, customBackgroundImg, cardX, cardY, cardW, cardH);
+    ctx.fillStyle = bgOverlay.overlayColor;
     ctx.fillRect(cardX, cardY, cardW, cardH);
   } else {
     const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
@@ -2373,11 +2387,13 @@ export async function recordAyahVideo(params: {
   staticLayer.width = VIDEO_WIDTH;
   staticLayer.height = VIDEO_HEIGHT;
   const staticCtx = staticLayer.getContext('2d', { alpha: false });
+  const hasAnimatedVideoBg = Boolean(payload.customBackgroundVideo);
   const renderPayload: AyahVideoRenderPayload = {
     ...payload,
+    transparentCardForVideoBg: false,
     disableHeavyShadows: !profile.enableHeavyShadows
   };
-  if (staticCtx) {
+  if (staticCtx && !hasAnimatedVideoBg) {
     paintStaticCardChrome(
       staticCtx,
       renderPayload,
@@ -2399,7 +2415,13 @@ export async function recordAyahVideo(params: {
   const drawScaledFrame = (elapsed: number, liveBars?: number[]) => {
     recordCtx.save();
     recordCtx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-    drawAyahVideoFrame(recordCtx, renderPayload, elapsed, liveBars, staticCtx ? staticLayer : null);
+    drawAyahVideoFrame(
+      recordCtx,
+      renderPayload,
+      elapsed,
+      liveBars,
+      staticCtx && !hasAnimatedVideoBg ? staticLayer : null
+    );
     recordCtx.restore();
   };
 

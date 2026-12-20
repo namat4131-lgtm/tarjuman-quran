@@ -23,6 +23,7 @@ import {
   isSurahAvailableForReciter,
   reciterSupportsAyahByAyah
 } from '../data/recitersData';
+import { filterRecitersList } from '../utils/studioThemeHelpers';
 import { unifiedAudioEngine } from '../utils/unifiedAudioEngine';
 import {
   copyTextToClipboardSafe,
@@ -111,6 +112,11 @@ export const QuranView: React.FC<QuranViewProps> = ({
   language = 'ar'
 }) => {
   const isLight = theme === 'light';
+  const [quranReciterSearch, setQuranReciterSearch] = useState<string>('');
+  const filteredQuranReciters = React.useMemo(
+    () => filterRecitersList(RECITERS_LIST, quranReciterSearch),
+    [quranReciterSearch]
+  );
   const [viewMode, setViewMode] = useState<'mushaf' | 'surahs'>(() => {
     if (defaultToMushaf) return 'mushaf';
     try {
@@ -521,7 +527,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
         <div className="space-y-4 animate-fade-in">
           {/* Reader Top Bar */}
           <div
-            className={`flex items-center justify-between p-3.5 rounded-2xl border backdrop-blur-md sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-30 ${
+            className={`flex items-center justify-between p-3.5 rounded-2xl border backdrop-blur-md sticky top-[calc(4rem+var(--tj-safe-top))] z-30 ${
               isLight
                 ? 'bg-[#fffdf9]/95 border-amber-300 shadow-sm'
                 : 'bg-neutral-900/90 border-amber-500/20'
@@ -593,49 +599,65 @@ export const QuranView: React.FC<QuranViewProps> = ({
               isLight ? 'bg-[#fdfcf8] border-stone-200 shadow-2xs' : 'bg-[#161b18] border-white/[0.08]'
             }`}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className={isLight ? 'text-stone-600 font-bold' : 'text-neutral-400'}>القارئ:</span>
-              <select
-                value={selectedReciter.id}
-                onChange={(e) => {
-                  const rec = RECITERS_LIST.find(r => r.id === e.target.value);
-                  if (!rec) return;
-                  setSelectedReciter(rec);
-                  saveSelectedReciter(rec);
-                  setQuranAudioNotice(null);
-                  if (activeSurah && (isPlaying || isPlayingSurahAyah || hasActiveFloatingAudio)) {
-                    if (!isSurahAvailableForReciter(rec, activeSurah.number)) {
-                      unifiedAudioEngine.pause();
-                      setIsPlayingSurahAyah(false);
-                      setQuranAudioNotice(
-                        `سورة ${activeSurah.name} غير مسجلة حالياً للقارئ ${rec.name}.`
-                      );
-                      return;
-                    }
-                    const newUrl = getSurahAudioUrl(rec.server, activeSurah.number);
-                    if (isPlaying || isPlayingSurahAyah) {
-                      onPlaySurahAudio(activeSurah.number, activeSurah.name, rec.name, newUrl);
-                    } else {
-                      onUpdateActiveReciter?.(rec.name, activeSurah.number, activeSurah.name, newUrl);
-                    }
-                  }
-                }}
-                className={`border rounded-xl px-2.5 py-1 outline-none text-xs font-bold ${
+              <input
+                type="search"
+                value={quranReciterSearch}
+                onChange={(e) => setQuranReciterSearch(e.target.value)}
+                placeholder="ابحث عن قارئ..."
+                aria-label="بحث عن قارئ"
+                className={`w-32 sm:w-40 border rounded-xl px-2.5 py-1 outline-none text-xs font-bold ${
                   isLight
-                    ? 'bg-stone-50 border-amber-300 text-stone-900'
-                    : 'bg-neutral-900 border-amber-500/30 text-amber-200'
+                    ? 'bg-stone-50 border-stone-300 text-stone-900 placeholder:text-stone-400'
+                    : 'bg-neutral-900 border-white/15 text-neutral-100 placeholder:text-neutral-500'
                 }`}
-              >
-                {RECITERS_LIST.map((r) => (
-                  <option
-                    key={r.id}
-                    value={r.id}
-                    className={isLight ? 'bg-white text-stone-900' : 'bg-neutral-900 text-neutral-200'}
-                  >
-                    {r.name} ({r.style})
-                  </option>
-                ))}
-              </select>
+              />
+              {filteredQuranReciters.length === 0 ? (
+                <span className="text-[11px] font-bold text-amber-600">لا يوجد قارئ مطابق</span>
+              ) : (
+                <select
+                  value={selectedReciter.id}
+                  onChange={(e) => {
+                    const rec = RECITERS_LIST.find(r => r.id === e.target.value);
+                    if (!rec) return;
+                    setSelectedReciter(rec);
+                    saveSelectedReciter(rec);
+                    setQuranAudioNotice(null);
+                    if (activeSurah && (isPlaying || isPlayingSurahAyah || hasActiveFloatingAudio)) {
+                      if (!isSurahAvailableForReciter(rec, activeSurah.number)) {
+                        unifiedAudioEngine.pause();
+                        setIsPlayingSurahAyah(false);
+                        setQuranAudioNotice(
+                          `سورة ${activeSurah.name} غير مسجلة حالياً للقارئ ${rec.name}.`
+                        );
+                        return;
+                      }
+                      const newUrl = getSurahAudioUrl(rec.server, activeSurah.number);
+                      if (isPlaying || isPlayingSurahAyah) {
+                        onPlaySurahAudio(activeSurah.number, activeSurah.name, rec.name, newUrl);
+                      } else {
+                        onUpdateActiveReciter?.(rec.name, activeSurah.number, activeSurah.name, newUrl);
+                      }
+                    }
+                  }}
+                  className={`border rounded-xl px-2.5 py-1 outline-none text-xs font-bold ${
+                    isLight
+                      ? 'bg-stone-50 border-amber-300 text-stone-900'
+                      : 'bg-neutral-900 border-amber-500/30 text-amber-200'
+                  }`}
+                >
+                  {filteredQuranReciters.map((r) => (
+                    <option
+                      key={r.id}
+                      value={r.id}
+                      className={isLight ? 'bg-white text-stone-900' : 'bg-neutral-900 text-neutral-200'}
+                    >
+                      {r.name} ({r.style})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
@@ -1191,12 +1213,13 @@ export const QuranView: React.FC<QuranViewProps> = ({
       {selectedTafsirAyah && activeSurah && (
         <div
           onClick={() => setSelectedTafsirAyah(null)}
-          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+          data-safe-area-managed="true"
+          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center pt-[max(12px,var(--tj-safe-top))] pb-[var(--tj-safe-bottom)] pl-[var(--tj-safe-left)] pr-[var(--tj-safe-right)] sm:p-4 animate-fade-in"
         >
           <div
             dir="rtl"
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-2xl h-[88dvh] sm:h-[90dvh] max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] border shadow-2xl flex flex-col overflow-hidden ${
+            className={`w-full max-w-2xl h-[calc(100dvh-var(--tj-safe-top)-var(--tj-safe-bottom)-16px)] max-h-[calc(100dvh-var(--tj-safe-top)-var(--tj-safe-bottom)-16px)] sm:h-[90dvh] sm:max-h-[90dvh] rounded-t-[28px] sm:rounded-[28px] border shadow-2xl flex flex-col overflow-hidden ${
               isLight
                 ? 'bg-[#fbf9f1] text-[#1f2421] border-[#e3d9c1]'
                 : 'bg-[#161512] text-[#f2ede2] border-amber-500/20'
@@ -1453,7 +1476,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
             {/* 6. Bottom Navigation Bar: Previous Ayah / Next Ayah */}
             <div
-              className={`px-4 sm:px-6 py-3 border-t flex items-center justify-between gap-2 shrink-0 ${
+              className={`px-4 sm:px-6 pt-3 pb-[max(12px,env(safe-area-inset-bottom,0px))] border-t flex items-center justify-between gap-2 shrink-0 ${
                 isLight ? 'bg-[#f4efe1] border-[#e3d9c1]' : 'bg-[#1d1b17] border-white/10'
               }`}
             >
