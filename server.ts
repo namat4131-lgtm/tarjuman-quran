@@ -3139,6 +3139,25 @@ async function startServer() {
     app.use('/fonts', express.static(fontsDistPath, fontsStaticOptions));
   }
 
+  // Serve standalone QuranEnc.com translation packs (public/translations/*.json) directly in dev & prod
+  const translationsStaticOptions: Parameters<typeof express.static>[1] = {
+    maxAge: '1d',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.json')) {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+      }
+    }
+  };
+  const translationsPublicPath = path.resolve(process.cwd(), 'public', 'translations');
+  if (fs.existsSync(translationsPublicPath)) {
+    app.use('/translations', express.static(translationsPublicPath, translationsStaticOptions));
+  }
+  const translationsDistPath = path.resolve(process.cwd(), 'dist', 'translations');
+  if (fs.existsSync(translationsDistPath)) {
+    app.use('/translations', express.static(translationsDistPath, translationsStaticOptions));
+  }
+
   // Serve local pdfjs-dist assets (cmaps, standard_fonts, wasm, iccs) directly in both dev & prod
   const pdfjsStaticOptions: Parameters<typeof express.static>[1] = {
     maxAge: '7d',

@@ -1,0 +1,152 @@
+[
+  {
+    "code": "en",
+    "key": "english_rwwad",
+    "version": "1.0.22",
+    "lastUpdate": "09/12/2026",
+    "bytes": 851730,
+    "sha256": "cfc2d8caaac4c47641123f9eae96552249117f1e7f814a6487484ff4ed96f873",
+    "ayahCount": 6236,
+    "empties": 0,
+    "samples": {
+      "1:1": "In the name of Allah, the Most Compassionate, the Most Merciful.",
+      "18:10": "When the youths took refuge in the Cave, and said, “Our Lord, grant us mercy from Yourself",
+      "114:6": "from among jinn and mankind[1].”"
+    }
+  },
+  {
+    "code": "es",
+    "key": "spanish_garcia",
+    "version": "1.0.2",
+    "lastUpdate": "26/02/2026",
+    "bytes": 940811,
+    "sha256": "0a92944b08594b204be3964f27011ea0b02317ccc2b04e6898ba43c70d086f22",
+    "ayahCount": 6236,
+    "empties": 0,
+    "samples": {
+      "1:1": "1. En el nombre de Dios[1], el Compasivo con toda la creación, el Misericordioso con los c",
+      "18:10": "10. Cuando los jóvenes se refugiaron en la caverna dijeron: “¡Señor nuestro! Acógenos en T",
+      "114:6": "6. y existe entre los yinn y entre los seres humanos”."
+    }
+  },
+  {
+    "code": "fr",
+    "key": "french_rashid",
+    "version": "1.0.3",
+    "lastUpdate": "21/06/2026",
+    "bytes": 1021291,
+    "sha256": "e4c850b06d5fe19bf5acb4806b1ba637593a33b468f7995ff66c381fb0a22ca5",
+    "ayahCount": 6236,
+    "empties": 0,
+    "samples": {
+      "1:1": "Au nom d’Allah, le Tout Miséricordieux, le Très Miséricordieux[1].",
+      "18:10": "Lorsque, s’étant réfugiés dans une caverne[3], ces jeunes gens implorèrent : « Veuille, Se",
+      "114:6": "qu’il soit du nombre des djinns ou du nombre des hommes. »"
+    }
+  },
+  {
+    "code": "ru",
+    "key": "russian_rwwad",
+    "version": "1.0.1",
+    "lastUpdate": "29/03/2026",
+    "bytes": 1432203,
+    "sha256": "4e164a668df34e01fdc54d91dcd1245fc83929b7c016bccdaddecfb5bc1cc435",
+    "ayahCount": 6236,
+    "empties": 0,
+    "samples": {
+      "1:1": "С именем Аллаха, Всемилостивого, Милующего[1].",
+      "18:10": "Вот юноши укрылись в пещере и сказали: «Господь наш! Даруй нам от Себя милость и устрой на",
+      "114:6": "из числа джиннов и людей»."
+    }
+  },
+  {
+    "code": "zh",
+    "key": "chinese_suliman",
+    "version": "1.0.8",
+    "lastUpdate": "09/10/2025",
+    "bytes": 763128,
+    "sha256": "14dddd65eb680c57455d113664c8960a1d7a0e81ee350b3c88e6d6fb7c44873c",
+    "ayahCount": 6236,
+    "empties": 0,
+    "samples": {
+      "1:1": "奉至仁至慈的安拉之名　",
+      "18:10": "当时，有几个青年避居山洞中，他们说：“我们的养主啊！求你把你那里的恩惠赏赐我们，求你使我们的事业完全端正。”",
+      "114:6": "〔他是〕来自精灵和人类的。"
+    }
+  },
+  {
+    "code": "id",
+    "key": "indonesian_affairs",
+    "version": "1.0.1",
+    "lastUpdate": "23/06/2025",
+    "bytes": 1104291,
+    "sha256": "8b912b59f648badea1203c381b6f7de8e287f0938c773afeafdaa3971ae1aaaa",
+    "ayahCount": 6236,
+    "empties": 0,
+    "samples": {
+      "1:1": "Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.",
+      "18:10": "(Ingatlah) ketika pemuda-pemuda itu berlindung ke dalam gua lalu mereka berdoa, \"Ya Tuhan ",
+      "114:6": "dari (golongan) jin dan manusia.\""
+    }
+  },
+  {
+    "code": "ur",
+    "key": "urdu_junagarhi",
+    "version": "1.1.3",
+    "lastUpdate": "13/08/2025",
+    "bytes": 1459199,
+    "sha256": "b2ebfabbc5164486fb5f387eda7eb8eec2ec7e351430f7150233024d16dd1908",
+    "ayahCount": 6236,
+    "empties": 0,
+    "samples": {
+      "1:1": "شروع کرتا ہوں اللہ تعالیٰ کے نام سے جو بڑا مہربان نہایت رحم واﻻ ہے۔[1]",
+      "18:10": "ان چند نوجوانوں نے جب غار میں پناه لی تو دعا کی کہ اے ہمارے پروردگار! ہمیں اپنے پاس سے رحم",
+      "114:6": "(خواه) وه جن میں سے ہو یا انسان میں سے.[1]"
+    }
+  },
+  {
+    "code": "tr",
+    "key": "turkish_rwwad",
+    "version": "1.0.4",
+    "lastUpdate": "28/09/2025",
+    "bytes": 894946,
+    "sha256": "750829347f51a78e786f8be5b2070787eddadc4041b9e3644d815755b6f65f18",
+    "ayahCount": 6236,
+    "empties": 0,
+    "samples": {
+      "1:1": "Bismillâhirrahmânirrahîm",
+      "18:10": "Hani bir kaç genç mağaraya sığınmıştı ve şöyle demişlerdi: \"Rabbimiz, bize katından bir ra",
+      "114:6": "Gerek cinlerden, gerek insanlardan (olur)."
+    }
+  },
+  {
+    "code": "ku",
+    "key": "kurdish_bamoki",
+    "version": "1.1.1",
+    "lastUpdate": "16/02/2023",
+    "bytes": 1660192,
+    "sha256": "08ed12d659e8eda8b831dd91274825ece92169bc8c6cd4f8234e195fcaaeb00a",
+    "ayahCount": 6236,
+    "empties": 0,
+    "samples": {
+      "1:1": "بەناوی خوای بەخشندەی میهرەبان",
+      "18:10": "کاتێک کۆمەڵە گەنجێک پەنایان بردەبەر ئەشکەوتەکە ووتیان ئەی پەروەردگارمان لەلایەن خۆتەوە ڕەح",
+      "114:6": "لە جنۆکە و لە ئادەمیزاد"
+    }
+  },
+  {
+    "code": "sv",
+    "key": "swedish_rwwad",
+    "version": "1.0.2",
+    "lastUpdate": "28/06/2026",
+    "bytes": 866473,
+    "sha256": "5276afb40220a6df61f1cf61d3207d813c4c7af0522d7382f19866ad99917324",
+    "ayahCount": 6236,
+    "empties": 0,
+    "samples": {
+      "1:1": "I Guds namn, den Nåderike, den Barmhärtige.",
+      "18:10": "Minns när de unga männen sökte skydd i grottan och bad: ”Herre! Ge oss av din nåd och ordn",
+      "114:6": "vare sig han hör till jinnerna eller människorna.”"
+    }
+  }
+]

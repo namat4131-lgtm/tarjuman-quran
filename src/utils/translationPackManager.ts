@@ -15,16 +15,26 @@ export interface TranslationCatalogEntry {
   nameAr: string;
   nativeName: string;
   direction: 'ltr' | 'rtl';
+  /** Official QuranEnc.com translation key (e.g., english_rwwad) */
+  translationKey: string;
+  /** Exact version issued by QuranEnc.com */
+  version: string;
+  /** Last update date as published by QuranEnc.com (DD/MM/YYYY) */
+  lastUpdate: string;
   editionTitle: string;
   translatorAr: string;
   publisherAr: string;
-  /** Whether a verified KFGQPC edition is available ayah-by-ayah via direct CORS browser download */
+  /** Direct browse page on QuranEnc.com */
+  browseUrl: string;
+  /** Terms & Policies URL */
+  licenseUrl: string;
+  licenseLabelAr: string;
+  /** Whether the verified pack is available for on-demand download */
   enabled: boolean;
-  /** Official self-hosted pack URL (e.g., /translations/<code>.json) extracted strictly from verified qurancomplex.gov.sa files. Never bundled in JS! */
-  resourceId?: number;
+  /** Self-hosted standalone pack URL (/translations/<code>.json). Never bundled in JS! */
   sourceUrl?: string;
   sourceLabelAr: string;
-  /** Verified remote JSON payload size in bytes measured against the live endpoint */
+  /** Exact verified JSON pack file size in bytes */
   estimatedBytes: number;
   /** Honest reason shown to the user when enabled === false */
   disabledReasonAr?: string;
@@ -32,28 +42,35 @@ export interface TranslationCatalogEntry {
 
 export interface StoredTranslationPack {
   code: TranslationLangCode;
-  resourceId: number;
+  translationKey: string;
+  version: string;
   downloadedAt: number;
   sizeBytes: number;
   ayahCount: number;
-  /** Flat array of 6,236 cleaned ayah translation strings in standard Mushaf order (1:1 .. 114:6) */
+  /** Flat array of 6,236 unmodified ayah translation strings in standard Mushaf order (1:1 .. 114:6) */
   verses: string[];
 }
 
 export interface StoredTranslationMeta {
   code: TranslationLangCode;
+  translationKey?: string;
+  version?: string;
   downloadedAt: number;
   sizeBytes: number;
   ayahCount: number;
 }
 
+const QURANENC_TERMS_URL = 'https://quranenc.com/en/home';
+const QURANENC_LICENSE_LABEL_AR =
+  'شروط وسياسات QuranEnc.com (يُسمح بالتنزيل وإعادة النشر دون تعديل أو إضافة أو حذف، مع الإشارة للناشر والمصدر ورقم الإصدار، والتحديث لأحدث إصدار، ودون إعلانات غير لائقة)';
+
 /**
- * Single source of truth for the 10 requested translation languages.
- * Strict policy:
- * - Only editions published/adopted by King Fahd Glorious Quran Printing Complex (مجمع الملك فهد لطباعة المصحف الشريف).
- * - ZERO translation text is bundled inside the application package or source code.
- * - Direct browser CORS download on user demand only (saved locally in IndexedDB for offline use).
- * - Languages lacking a verified ayah-by-ayah KFGQPC digital text over a direct CORS API remain disabled with an honest explanation.
+ * Single source of truth for all 10 QuranEnc.com licensed translation packs.
+ * - ZERO translation text is bundled inside the application JS bundle.
+ * - Each language is served as its own standalone JSON pack under /translations/<code>.json
+ *   and downloaded to the user's device (IndexedDB) strictly on demand.
+ * - Exact translation text is preserved verbatim (NO modification, addition, or deletion)
+ *   per QuranEnc.com Terms and Policies.
  */
 export const VERIFIED_TRANSLATION_CATALOG: readonly TranslationCatalogEntry[] = [
   {
@@ -61,150 +78,194 @@ export const VERIFIED_TRANSLATION_CATALOG: readonly TranslationCatalogEntry[] = 
     nameAr: 'الإنجليزية',
     nativeName: 'English',
     direction: 'ltr',
-    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
-    translatorAr: '—',
-    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
-    enabled: false,
-    sourceLabelAr:
-      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/english_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
-    estimatedBytes: 0,
-    disabledReasonAr:
-      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
+    translationKey: 'english_rwwad',
+    version: '1.0.22',
+    lastUpdate: '09/12/2026',
+    editionTitle: 'الترجمة الإنجليزية - مركز رواد الترجمة',
+    translatorAr:
+      'فريق مركز رواد الترجمة بالتعاون مع جمعية الدعوة بالربوة وجمعية خدمة المحتوى الإسلامي باللغات وموقع IslamHouse.com',
+    publisherAr: 'Rowwad Translation Center · المصدر: QuranEnc.com',
+    browseUrl: 'https://quranenc.com/en/browse/english_rwwad',
+    licenseUrl: QURANENC_TERMS_URL,
+    licenseLabelAr: QURANENC_LICENSE_LABEL_AR,
+    enabled: true,
+    sourceUrl: '/translations/en.json',
+    sourceLabelAr: 'QuranEnc.com — english_rwwad (v1.0.22)',
+    estimatedBytes: 851730
   },
   {
     code: 'es',
     nameAr: 'الإسبانية',
     nativeName: 'Español',
     direction: 'ltr',
-    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
-    translatorAr: '—',
-    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
-    enabled: false,
-    sourceLabelAr:
-      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/spanish_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
-    estimatedBytes: 0,
-    disabledReasonAr:
-      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): مسار spanish_nqt.pdf القديم يعود 404، وصفحة /isdarat-translations/ تحوّل إلى الرئيسية، ولم تُستبدل بأي مصدر غير رسمي.'
+    translationKey: 'spanish_garcia',
+    version: '1.0.2',
+    lastUpdate: '26/02/2026',
+    editionTitle: 'الترجمة الإسبانية (أمريكا اللاتينية) - عيسى غارسيا',
+    translatorAr: 'محمد عيسى غارسيا (Muhammad Isa Garcia)',
+    publisherAr: 'Muhammad Isa Garcia · المصدر: QuranEnc.com',
+    browseUrl: 'https://quranenc.com/en/browse/spanish_garcia',
+    licenseUrl: QURANENC_TERMS_URL,
+    licenseLabelAr: QURANENC_LICENSE_LABEL_AR,
+    enabled: true,
+    sourceUrl: '/translations/es.json',
+    sourceLabelAr: 'QuranEnc.com — spanish_garcia (v1.0.2)',
+    estimatedBytes: 940811
   },
   {
     code: 'fr',
     nameAr: 'الفرنسية',
     nativeName: 'Français',
     direction: 'ltr',
-    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
-    translatorAr: '—',
-    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
-    enabled: false,
-    sourceLabelAr:
-      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/french_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
-    estimatedBytes: 0,
-    disabledReasonAr:
-      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
+    translationKey: 'french_rashid',
+    version: '1.0.3',
+    lastUpdate: '21/06/2026',
+    editionTitle: 'الترجمة الفرنسية - رشيد معاش',
+    translatorAr: 'رشيد معاش (Rachid Maach)',
+    publisherAr: 'Rachid Maach · المصدر: QuranEnc.com',
+    browseUrl: 'https://quranenc.com/en/browse/french_rashid',
+    licenseUrl: QURANENC_TERMS_URL,
+    licenseLabelAr: QURANENC_LICENSE_LABEL_AR,
+    enabled: true,
+    sourceUrl: '/translations/fr.json',
+    sourceLabelAr: 'QuranEnc.com — french_rashid (v1.0.3)',
+    estimatedBytes: 1021291
   },
   {
     code: 'ru',
     nameAr: 'الروسية',
     nativeName: 'Русский',
     direction: 'ltr',
-    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
-    translatorAr: '—',
-    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
-    enabled: false,
-    sourceLabelAr:
-      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/russian_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
-    estimatedBytes: 0,
-    disabledReasonAr:
-      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
+    translationKey: 'russian_rwwad',
+    version: '1.0.1',
+    lastUpdate: '29/03/2026',
+    editionTitle: 'الترجمة الروسية - مركز رواد الترجمة',
+    translatorAr:
+      'فريق مركز رواد الترجمة بالتعاون مع جمعية الدعوة بالربوة وجمعية خدمة المحتوى الإسلامي باللغات وموقع IslamHouse.com',
+    publisherAr: 'Rowwad Translation Center · المصدر: QuranEnc.com',
+    browseUrl: 'https://quranenc.com/en/browse/russian_rwwad',
+    licenseUrl: QURANENC_TERMS_URL,
+    licenseLabelAr: QURANENC_LICENSE_LABEL_AR,
+    enabled: true,
+    sourceUrl: '/translations/ru.json',
+    sourceLabelAr: 'QuranEnc.com — russian_rwwad (v1.0.1)',
+    estimatedBytes: 1432203
   },
   {
     code: 'zh',
     nameAr: 'الصينية',
     nativeName: '中文',
     direction: 'ltr',
-    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
-    translatorAr: '—',
-    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
-    enabled: false,
-    sourceLabelAr:
-      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/chinese-nqt-1.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
-    estimatedBytes: 0,
-    disabledReasonAr:
-      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): مسار chinese-nqt-1.pdf القديم يعود 404، وصفحة /isdarat-translations/ تحوّل إلى الرئيسية، ولم تُستبدل بأي مصدر غير رسمي.'
+    translationKey: 'chinese_suliman',
+    version: '1.0.8',
+    lastUpdate: '09/10/2025',
+    editionTitle: 'الترجمة الصينية - محمد سليمان',
+    translatorAr: 'محمد مكين، مراجعة محمد سليمان وآخرين من المختصين',
+    publisherAr: 'Muhammad Makeen / Muhammad Sulaiman · المصدر: QuranEnc.com',
+    browseUrl: 'https://quranenc.com/en/browse/chinese_suliman',
+    licenseUrl: QURANENC_TERMS_URL,
+    licenseLabelAr: QURANENC_LICENSE_LABEL_AR,
+    enabled: true,
+    sourceUrl: '/translations/zh.json',
+    sourceLabelAr: 'QuranEnc.com — chinese_suliman (v1.0.8)',
+    estimatedBytes: 763128
   },
   {
     code: 'id',
     nameAr: 'الإندونيسية',
     nativeName: 'Bahasa Indonesia',
     direction: 'ltr',
-    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
-    translatorAr: '—',
-    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
-    enabled: false,
-    sourceLabelAr:
-      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/indonesian_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502). أُزيل مصدر api.quran.com التزاماً بقصر المصادر على المجمع الرسمي فقط.',
-    estimatedBytes: 0,
-    disabledReasonAr:
-      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): مسار indonesian_nqt.pdf يعود 404، وصفحة /isdarat-translations/ تحوّل للرئيسية. أُزيل الاعتماد السابق على api.quran.com التزاماً بحصر المصدر في بوابة المجمع الرسمية فقط.'
+    translationKey: 'indonesian_affairs',
+    version: '1.0.1',
+    lastUpdate: '23/06/2025',
+    editionTitle: 'الترجمة الإندونيسية - وزارة الشؤون الدينية',
+    translatorAr: 'وزارة الشؤون الدينية الإندونيسية (بإشراف مركز رواد الترجمة)',
+    publisherAr: 'Indonesian Ministry of Religious Affairs · المصدر: QuranEnc.com',
+    browseUrl: 'https://quranenc.com/en/browse/indonesian_affairs',
+    licenseUrl: QURANENC_TERMS_URL,
+    licenseLabelAr: QURANENC_LICENSE_LABEL_AR,
+    enabled: true,
+    sourceUrl: '/translations/id.json',
+    sourceLabelAr: 'QuranEnc.com — indonesian_affairs (v1.0.1)',
+    estimatedBytes: 1104291
   },
   {
     code: 'ur',
     nameAr: 'الأردية',
     nativeName: 'اردو',
     direction: 'rtl',
-    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
-    translatorAr: '—',
-    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
-    enabled: false,
-    sourceLabelAr:
-      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/urdu_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
-    estimatedBytes: 0,
-    disabledReasonAr:
-      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
+    translationKey: 'urdu_junagarhi',
+    version: '1.1.3',
+    lastUpdate: '13/08/2025',
+    editionTitle: 'الترجمة الأردية - محمد جوناكرهي',
+    translatorAr: 'محمد إبراهيم جوناكري (بإشراف مركز رواد الترجمة)',
+    publisherAr: 'Muhammad Ibrahim Junagarhi · المصدر: QuranEnc.com',
+    browseUrl: 'https://quranenc.com/en/browse/urdu_junagarhi',
+    licenseUrl: QURANENC_TERMS_URL,
+    licenseLabelAr: QURANENC_LICENSE_LABEL_AR,
+    enabled: true,
+    sourceUrl: '/translations/ur.json',
+    sourceLabelAr: 'QuranEnc.com — urdu_junagarhi (v1.1.3)',
+    estimatedBytes: 1459199
   },
   {
     code: 'tr',
     nameAr: 'التركية',
     nativeName: 'Türkçe',
     direction: 'ltr',
-    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
-    translatorAr: '—',
-    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
-    enabled: false,
-    sourceLabelAr:
-      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/turkish_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
-    estimatedBytes: 0,
-    disabledReasonAr:
-      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
+    translationKey: 'turkish_rwwad',
+    version: '1.0.4',
+    lastUpdate: '28/09/2025',
+    editionTitle: 'الترجمة التركية - مركز رواد الترجمة',
+    translatorAr:
+      'فريق مركز رواد الترجمة بالتعاون مع جمعية الدعوة بالربوة وجمعية خدمة المحتوى الإسلامي باللغات وموقع IslamHouse.com',
+    publisherAr: 'Rowwad Translation Center · المصدر: QuranEnc.com',
+    browseUrl: 'https://quranenc.com/en/browse/turkish_rwwad',
+    licenseUrl: QURANENC_TERMS_URL,
+    licenseLabelAr: QURANENC_LICENSE_LABEL_AR,
+    enabled: true,
+    sourceUrl: '/translations/tr.json',
+    sourceLabelAr: 'QuranEnc.com — turkish_rwwad (v1.0.4)',
+    estimatedBytes: 894946
   },
   {
     code: 'ku',
     nameAr: 'الكردية السورانية',
     nativeName: 'کوردی (سۆرانی)',
     direction: 'rtl',
-    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
-    translatorAr: '—',
-    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
-    enabled: false,
-    sourceLabelAr:
-      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/kurdish_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
-    estimatedBytes: 0,
-    disabledReasonAr:
-      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
+    translationKey: 'kurdish_bamoki',
+    version: '1.1.1',
+    lastUpdate: '16/02/2023',
+    editionTitle: 'الترجمة الكردية - محمد صالح باموكي',
+    translatorAr: 'محمد صالح باموكي (بإشراف مركز رواد الترجمة)',
+    publisherAr: 'Muhammad Salih Bamoki · المصدر: QuranEnc.com',
+    browseUrl: 'https://quranenc.com/en/browse/kurdish_bamoki',
+    licenseUrl: QURANENC_TERMS_URL,
+    licenseLabelAr: QURANENC_LICENSE_LABEL_AR,
+    enabled: true,
+    sourceUrl: '/translations/ku.json',
+    sourceLabelAr: 'QuranEnc.com — kurdish_bamoki (v1.1.1)',
+    estimatedBytes: 1660192
   },
   {
     code: 'sv',
     nameAr: 'السويدية',
     nativeName: 'Svenska',
     direction: 'ltr',
-    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
-    translatorAr: '—',
-    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
-    enabled: false,
-    sourceLabelAr:
-      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/swedish_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
-    estimatedBytes: 0,
-    disabledReasonAr:
-      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
+    translationKey: 'swedish_rwwad',
+    version: '1.0.2',
+    lastUpdate: '28/06/2026',
+    editionTitle: 'الترجمة السويدية - رواد الترجمة',
+    translatorAr:
+      'فريق مركز رواد الترجمة بالتعاون مع جمعية الدعوة بالربوة وجمعية خدمة المحتوى الإسلامي باللغات وموقع IslamHouse.com',
+    publisherAr: 'Rowwad Translation Center · المصدر: QuranEnc.com',
+    browseUrl: 'https://quranenc.com/en/browse/swedish_rwwad',
+    licenseUrl: QURANENC_TERMS_URL,
+    licenseLabelAr: QURANENC_LICENSE_LABEL_AR,
+    enabled: true,
+    sourceUrl: '/translations/sv.json',
+    sourceLabelAr: 'QuranEnc.com — swedish_rwwad (v1.0.2)',
+    estimatedBytes: 866473
   }
 ];
 
@@ -279,19 +340,18 @@ export function getGlobalAyahIndex(surahNumber: number, ayahNumber: number): num
 }
 
 /**
- * Strips nested `<sup foot_note=...>...</sup >` markers cleanly, including malformed nested
- * footnote markup observed in resource 134 (Indonesian King Fahad Quran Complex).
+ * Legacy helper retained solely for external compatibility.
+ * QuranEnc.com translation packs are NEVER passed through this helper because
+ * QuranEnc.com Terms & Policies forbid any modification, addition, or deletion.
  */
 export function cleanVerifiedTranslationText(raw: string): string {
   if (!raw) return '';
   let s = raw;
-  // Iteratively peel nested <sup ...>...</sup> tags
   for (let pass = 0; pass < 5; pass++) {
     const next = s.replace(/<sup\b[^>]*>(?:(?!<sup\b).)*?<\/sup>/gis, '');
     if (next === s) break;
     s = next;
   }
-  // Handle malformed nested Indonesian KFGQPC markup like `<sup foot_note=682<sup ...>2</sup>2>1</sup>`
   s = s.replace(/<sup\b[^<]*?\d+>\d+<\/sup>/gi, '');
   s = s.replace(/<sup\b[^>]*>/gi, '');
   s = s.replace(/\d+>\d+<\/sup>/gi, '');
@@ -339,9 +399,11 @@ export async function listInstalledTranslationPacks(): Promise<
       req.onsuccess = () => {
         const items = (req.result || []) as StoredTranslationPack[];
         for (const item of items) {
-          if (item && item.code && Array.isArray(item.verses) && item.verses.length > 0) {
+          if (item && item.code && Array.isArray(item.verses) && item.verses.length === 6236) {
             result[item.code] = {
               code: item.code,
+              translationKey: item.translationKey,
+              version: item.version,
               downloadedAt: item.downloadedAt,
               sizeBytes: item.sizeBytes,
               ayahCount: item.ayahCount
@@ -377,7 +439,7 @@ export async function getInstalledTranslationPack(
       tx.oncomplete = () => db.close();
       tx.onerror = () => db.close();
     });
-    if (pack && Array.isArray(pack.verses) && pack.verses.length >= 6236) {
+    if (pack && Array.isArray(pack.verses) && pack.verses.length === 6236) {
       memoryCache.set(code, pack);
       return pack;
     }
@@ -397,7 +459,7 @@ export async function getAyahTranslationFromInstalledPack(
   const pack = await getInstalledTranslationPack(code);
   if (!pack) return null;
   const idx = getGlobalAyahIndex(surahNumber, ayahNumber);
-  return pack.verses[idx] || '';
+  return pack.verses[idx] ?? '';
 }
 
 export async function deleteTranslationPack(code: TranslationLangCode): Promise<void> {
@@ -415,9 +477,9 @@ export async function deleteTranslationPack(code: TranslationLangCode): Promise<
 }
 
 /**
- * Downloads the full 6,236-ayah verified translation pack DIRECTLY from the official
- * CORS-enabled endpoint into the user's device (IndexedDB) for offline use.
- * Zero proxy, zero bundling in app package.
+ * Downloads the standalone 6,236-ayah QuranEnc.com translation pack from
+ * /translations/<code>.json into the user's device (IndexedDB) for offline use.
+ * Preserves the exact translation text verbatim (no modification, addition, or deletion).
  */
 export async function downloadTranslationPack(
   code: TranslationLangCode,
@@ -427,18 +489,17 @@ export async function downloadTranslationPack(
   }
 ): Promise<StoredTranslationPack> {
   const entry = getTranslationCatalogEntry(code);
-  if (!entry || !entry.enabled || !entry.sourceUrl || !entry.resourceId) {
+  if (!entry || !entry.enabled || !entry.sourceUrl) {
     throw new Error(entry?.disabledReasonAr || 'هذه اللغة غير مفعّلة للتحميل حالياً');
   }
 
   const res = await fetch(entry.sourceUrl, {
     signal: options?.signal,
-    mode: 'cors',
-    credentials: 'omit'
+    cache: 'no-cache'
   });
 
   if (!res.ok) {
-    throw new Error(`تعذّر تنزيل الترجمة مباشرة من المصدر الرسمي (HTTP ${res.status})`);
+    throw new Error(`تعذّر تنزيل ملف الترجمة (HTTP ${res.status})`);
   }
 
   const headerTotal = Number(res.headers.get('content-length')) || 0;
@@ -470,33 +531,33 @@ export async function downloadTranslationPack(
     rawJsonText = parts.join('');
   } else {
     rawJsonText = await res.text();
-    loadedBytes = rawJsonText.length;
+    loadedBytes = new TextEncoder().encode(rawJsonText).byteLength;
   }
 
   if (options?.onProgress) {
     options.onProgress(95, loadedBytes, totalBytes || loadedBytes);
   }
 
-  const parsed = JSON.parse(rawJsonText);
-  const rawList: unknown[] = Array.isArray(parsed?.translations) ? parsed.translations : [];
-  if (rawList.length < 6236) {
-    throw new Error('ملف الترجمة المُنزّل غير مكتمل — أعد المحاولة');
+  const parsed = JSON.parse(rawJsonText) as {
+    code?: string;
+    key?: string;
+    version?: string;
+    ayahCount?: number;
+    verses?: unknown[];
+  };
+  const rawVerses = Array.isArray(parsed?.verses) ? parsed.verses : [];
+  if (rawVerses.length !== 6236) {
+    throw new Error('ملف الترجمة المُنزّل غير مكتمل (لا يطابق 6,236 آية)');
   }
 
-  const verses: string[] = new Array(rawList.length);
-  for (let i = 0; i < rawList.length; i++) {
-    const item = rawList[i] as { text?: string };
-    verses[i] = cleanVerifiedTranslationText(typeof item?.text === 'string' ? item.text : '');
-    // Yield periodically on weak phones during text sanitization
-    if (i > 0 && i % 1500 === 0) {
-      await new Promise((r) => setTimeout(r, 0));
-    }
-  }
+  // Store verbatim strings without altering, adding, or deleting any word or footnote marker.
+  const verses: string[] = rawVerses.map((v) => (typeof v === 'string' ? v : String(v ?? '')));
+  const storedSizeBytes = loadedBytes > 0 ? loadedBytes : entry.estimatedBytes;
 
-  const storedSizeBytes = new TextEncoder().encode(JSON.stringify(verses)).byteLength;
   const pack: StoredTranslationPack = {
     code,
-    resourceId: entry.resourceId,
+    translationKey: parsed.key || entry.translationKey,
+    version: parsed.version || entry.version,
     downloadedAt: Date.now(),
     sizeBytes: storedSizeBytes,
     ayahCount: verses.length,
