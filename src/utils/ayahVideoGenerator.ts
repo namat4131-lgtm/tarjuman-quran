@@ -152,7 +152,87 @@ export interface VideoPerformanceProfile {
   labelAr: string;
 }
 
-export function detectVideoPerformanceProfile(): VideoPerformanceProfile {
+export type VideoQualityPresetId = '720p' | '1080p';
+export type ImageQualityPresetId = '1080p' | '2160p';
+
+export interface VideoQualityPreset {
+  id: VideoQualityPresetId;
+  width: number;
+  height: number;
+  fps: number;
+  videoBitsPerSecond: number;
+  audioBitsPerSecond: number;
+  enableHeavyShadows: boolean;
+  shortLabelAr: string;
+  descAr: string;
+}
+
+export interface ImageQualityPreset {
+  id: ImageQualityPresetId;
+  width: number;
+  height: number;
+  shortLabelAr: string;
+  descAr: string;
+}
+
+export const VIDEO_QUALITY_PRESETS: Record<VideoQualityPresetId, VideoQualityPreset> = {
+  '720p': {
+    id: '720p',
+    width: 720,
+    height: 1280,
+    fps: 15,
+    videoBitsPerSecond: 1_200_000,
+    audioBitsPerSecond: 96_000,
+    enableHeavyShadows: false,
+    shortLabelAr: '720×1280',
+    descAr: 'خفيفة للهواتف الضعيفة'
+  },
+  '1080p': {
+    id: '1080p',
+    width: 1080,
+    height: 1920,
+    fps: 24,
+    videoBitsPerSecond: 2_200_000,
+    audioBitsPerSecond: 128_000,
+    enableHeavyShadows: true,
+    shortLabelAr: '1080×1920',
+    descAr: 'عالية الدقة'
+  }
+};
+
+export const IMAGE_QUALITY_PRESETS: Record<ImageQualityPresetId, ImageQualityPreset> = {
+  '1080p': {
+    id: '1080p',
+    width: 1080,
+    height: 1920,
+    shortLabelAr: '1080×1920',
+    descAr: 'عالية قياسية'
+  },
+  '2160p': {
+    id: '2160p',
+    width: 2160,
+    height: 3840,
+    shortLabelAr: '2160×3840',
+    descAr: 'فائقة الدقة 4K'
+  }
+};
+
+export function estimateVideoSizeBytes(presetId: VideoQualityPresetId, durationSec: number): number {
+  const preset = VIDEO_QUALITY_PRESETS[presetId];
+  const safeSec = Math.max(1, Number.isFinite(durationSec) ? durationSec : 8);
+  const totalBitsPerSec = preset.videoBitsPerSecond + preset.audioBitsPerSecond;
+  // ~0.82 factor accounts for mostly static frames in H.264/VP8/VP9 VBR encoding
+  return Math.round(((totalBitsPerSec * safeSec) / 8) * 0.82);
+}
+
+export function estimateImageSizeBytes(presetId: ImageQualityPresetId, hasCustomBg: boolean): number {
+  if (presetId === '2160p') {
+    return hasCustomBg ? 4_800_000 : 1_850_000;
+  }
+  return hasCustomBg ? 1_450_000 : 620_000;
+}
+
+export function isLowEndDeviceForVideo(): boolean {
   const nav =
     typeof navigator !== 'undefined'
       ? (navigator as Navigator & { deviceMemory?: number })
@@ -161,31 +241,33 @@ export function detectVideoPerformanceProfile(): VideoPerformanceProfile {
   const memGb = nav?.deviceMemory ?? 4;
   const ua = nav?.userAgent ?? '';
   const isAndroid = /Android/i.test(ua);
-  const isLowEnd = memGb <= 3 || cores <= 4 || (isAndroid && (memGb <= 4 || cores <= 6));
+  return memGb <= 3 || cores <= 4 || (isAndroid && (memGb <= 4 || cores <= 6));
+}
 
-  if (isLowEnd) {
-    return {
-      isLowEnd: true,
-      width: 720,
-      height: 1280,
-      fps: 15,
-      videoBitsPerSecond: 1_200_000,
-      audioBitsPerSecond: 96_000,
-      enableHeavyShadows: false,
-      labelAr: 'وضع خفيف متكيّف للأجهزة الضعيفة (720×1280 · 15fps)'
-    };
-  }
+export function getDefaultVideoQualityPreset(): VideoQualityPresetId {
+  return isLowEndDeviceForVideo() ? '720p' : '1080p';
+}
 
+export function buildVideoPerformanceProfile(presetId?: VideoQualityPresetId): VideoPerformanceProfile {
+  const resolvedId = presetId || getDefaultVideoQualityPreset();
+  const preset = VIDEO_QUALITY_PRESETS[resolvedId];
   return {
-    isLowEnd: false,
-    width: 1080,
-    height: 1920,
-    fps: 24,
-    videoBitsPerSecond: 2_200_000,
-    audioBitsPerSecond: 128_000,
-    enableHeavyShadows: true,
-    labelAr: 'وضع عالي الدقة (1080×1920 · 24fps)'
+    isLowEnd: resolvedId === '720p',
+    width: preset.width,
+    height: preset.height,
+    fps: preset.fps,
+    videoBitsPerSecond: preset.videoBitsPerSecond,
+    audioBitsPerSecond: preset.audioBitsPerSecond,
+    enableHeavyShadows: preset.enableHeavyShadows,
+    labelAr:
+      resolvedId === '720p'
+        ? `جودة خفيفة للهواتف الضعيفة (${preset.width}×${preset.height} · ${preset.fps}fps)`
+        : `جودة عالية الدقة (${preset.width}×${preset.height} · ${preset.fps}fps)`
   };
+}
+
+export function detectVideoPerformanceProfile(): VideoPerformanceProfile {
+  return buildVideoPerformanceProfile(getDefaultVideoQualityPreset());
 }
 
 export interface AyahVideoRenderPayload {
@@ -2182,15 +2264,19 @@ export function drawAyahVideoFrame(
 }
 
 /**
- * Exports the exact Design Studio Ayah card as a crisp high-resolution PNG Blob.
+ * Exports the exact Design Studio Ayah card as a crisp high-resolution PNG Blob
+ * at the real requested pixel dimensions (e.g., 1080×1920 or 2160×3840).
  */
 export async function exportAyahCardPngBlob(
   payload: AyahVideoRenderPayload,
-  elapsedSec?: number
+  elapsedSec?: number,
+  options?: { width?: number; height?: number }
 ): Promise<Blob> {
+  const targetW = Math.max(100, Math.round(options?.width || VIDEO_WIDTH));
+  const targetH = Math.max(100, Math.round(options?.height || VIDEO_HEIGHT));
   const canvas = document.createElement('canvas');
-  canvas.width = VIDEO_WIDTH;
-  canvas.height = VIDEO_HEIGHT;
+  canvas.width = targetW;
+  canvas.height = targetH;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('تعذر تهيئة لوحة تصدير الصورة');
   const previewMid =
@@ -2200,14 +2286,24 @@ export async function exportAyahCardPngBlob(
       ? payload.phrases[0].startSec +
         (payload.phrases[0].endSec - payload.phrases[0].startSec) * 0.5
       : 0;
+
+  // Yield briefly before drawing large canvases (e.g. 2160×3840) so UI stays responsive
+  await new Promise((r) => window.setTimeout(r, 0));
+  const scaleX = targetW / VIDEO_WIDTH;
+  const scaleY = targetH / VIDEO_HEIGHT;
+  ctx.save();
+  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
   drawAyahVideoFrame(ctx, payload, previewMid);
+  ctx.restore();
+
+  await new Promise((r) => window.setTimeout(r, 0));
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
         canvas.width = 0;
         canvas.height = 0;
         if (blob) resolve(blob);
-        else reject(new Error('تعذر تصدير بطاقة الصورة'));
+        else reject(new Error('تعذر تصدير بطاقة الصورة بهذه الدقة'));
       },
       'image/png',
       0.95
@@ -2215,7 +2311,7 @@ export async function exportAyahCardPngBlob(
   });
 }
 
-async function patchMp4DurationMetadata(blob: Blob, durationSec: number): Promise<Blob> { try { const buf = await blob.arrayBuffer(); const view = new DataView(buf); const u8 = new Uint8Array(buf); let movieTimescale = 1000; const setDur = (off: number, version: number, timescale: number) => { const v = Math.round(durationSec * timescale); if (version === 1) view.setBigUint64(off, BigInt(v)); else view.setUint32(off, v); }; const walk = (start: number, end: number): void => { let o = start; while (o + 8 <= end) { let size = view.getUint32(o); const type = String.fromCharCode(u8[o + 4], u8[o + 5], u8[o + 6], u8[o + 7]); let header = 8; if (size === 1) { size = Number(view.getBigUint64(o + 8)); header = 16; } else if (size === 0) { size = end - o; } if (size < header || o + size > end) break; const body = o + header; const version = u8[body]; if (type === 'mvhd' || type === 'mdhd') { const tsOff = body + (version === 1 ? 20 : 12); const timescale = view.getUint32(tsOff); if (type === 'mvhd' && timescale > 0) movieTimescale = timescale; if (timescale > 0) setDur(tsOff + 4, version, timescale); } else if (type === 'tkhd') { setDur(body + (version === 1 ? 28 : 20), version, movieTimescale); } else if (type === 'mehd') { setDur(body + 4, version, movieTimescale); } else if (type === 'elst') { const count = view.getUint32(body + 4); if (count === 1) setDur(body + 8, version, movieTimescale); } else if (type === 'moov' || type === 'trak' || type === 'mdia' || type === 'mvex' || type === 'edts') { walk(body, o + size); } o += size; } }; walk(0, buf.byteLength); return new Blob([buf], { type: blob.type || 'video/mp4' }); } catch { return blob; } } async function probeGeneratedVideoDuration(blob: Blob): Promise<number> { return new Promise((resolve) => { const url = URL.createObjectURL(blob); const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; const done = (d: number) => { URL.revokeObjectURL(url); resolve(d); }; const timer = window.setTimeout(() => done(NaN), 8000); v.onloadedmetadata = () => { window.clearTimeout(timer); done(v.duration); }; v.onerror = () => { window.clearTimeout(timer); done(NaN); }; v.src = url; }); } function selectSupportedVideoMimeType(): { mimeType: string; extension: 'mp4' | 'webm' } {
+async function patchMp4DurationMetadata(blob: Blob, durationSec: number): Promise<Blob> { try { const buf = await blob.arrayBuffer(); const view = new DataView(buf); const u8 = new Uint8Array(buf); let movieTimescale = 1000; const setDur = (off: number, version: number, timescale: number) => { const v = Math.round(durationSec * timescale); if (version === 1) view.setBigUint64(off, BigInt(v)); else view.setUint32(off, v); }; const walk = (start: number, end: number): void => { let o = start; while (o + 8 <= end) { let size = view.getUint32(o); const type = String.fromCharCode(u8[o + 4], u8[o + 5], u8[o + 6], u8[o + 7]); let header = 8; if (size === 1) { size = Number(view.getBigUint64(o + 8)); header = 16; } else if (size === 0) { size = end - o; } if (size < header || o + size > end) break; const body = o + header; const version = u8[body]; if (type === 'mvhd' || type === 'mdhd') { const tsOff = body + (version === 1 ? 20 : 12); const timescale = view.getUint32(tsOff); if (type === 'mvhd' && timescale > 0) movieTimescale = timescale; if (timescale > 0) setDur(tsOff + 4, version, timescale); } else if (type === 'tkhd') { setDur(body + (version === 1 ? 28 : 20), version, movieTimescale); } else if (type === 'mehd') { setDur(body + 4, version, movieTimescale); } else if (type === 'elst') { const count = view.getUint32(body + 4); if (count === 1) setDur(body + 8, version, movieTimescale); } else if (type === 'moov' || type === 'trak' || type === 'mdia' || type === 'mvex' || type === 'edts') { walk(body, o + size); } o += size; } }; walk(0, buf.byteLength); return new Blob([buf], { type: blob.type || 'video/mp4' }); } catch { return blob; } } async function probeGeneratedVideoMetadata(blob: Blob): Promise<{ durationSec: number; width: number; height: number }> { return new Promise((resolve) => { const url = URL.createObjectURL(blob); const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; const done = (durationSec: number, width: number, height: number) => { URL.revokeObjectURL(url); resolve({ durationSec, width, height }); }; const timer = window.setTimeout(() => done(NaN, 0, 0), 8000); v.onloadedmetadata = () => { window.clearTimeout(timer); done(v.duration, v.videoWidth || 0, v.videoHeight || 0); }; v.onerror = () => { window.clearTimeout(timer); done(NaN, 0, 0); }; v.src = url; }); } function selectSupportedVideoMimeType(): { mimeType: string; extension: 'mp4' | 'webm' } {
   if (typeof MediaRecorder === 'undefined') {
     throw new Error('المتصفح الحالي لا يدعم تسجيل الفيديو (MediaRecorder)');
   }
@@ -2452,7 +2548,8 @@ export async function recordAyahVideo(params: {
       const recordedSec = audioClip.durationSec + 0.2;
       const blob =
         extension === 'mp4' ? await patchMp4DurationMetadata(rawBlob, recordedSec) : rawBlob;
-      const verifiedDurationSec = await probeGeneratedVideoDuration(blob);
+      const probed = await probeGeneratedVideoMetadata(blob);
+      const verifiedDurationSec = probed.durationSec;
       if (
         Number.isFinite(verifiedDurationSec) &&
         verifiedDurationSec > 0 &&
@@ -2485,8 +2582,8 @@ export async function recordAyahVideo(params: {
         fileName,
         durationSec,
         verifiedDurationSec,
-        width: profile.width,
-        height: profile.height,
+        width: probed.width > 0 ? probed.width : profile.width,
+        height: probed.height > 0 ? probed.height : profile.height,
         syncMethod: audioClip.syncMethod,
         syncDescriptionAr: audioClip.syncDescriptionAr,
         fontInfo: payload.fontInfo

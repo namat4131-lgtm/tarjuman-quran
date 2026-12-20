@@ -20,7 +20,7 @@ export interface TranslationCatalogEntry {
   publisherAr: string;
   /** Whether a verified KFGQPC edition is available ayah-by-ayah via direct CORS browser download */
   enabled: boolean;
-  /** Remote CORS-enabled JSON endpoint (api.quran.com/api/v4/quran/translations/{id}). Never bundled in app! */
+  /** Official self-hosted pack URL (e.g., /translations/<code>.json) extracted strictly from verified qurancomplex.gov.sa files. Never bundled in JS! */
   resourceId?: number;
   sourceUrl?: string;
   sourceLabelAr: string;
@@ -61,141 +61,150 @@ export const VERIFIED_TRANSLATION_CATALOG: readonly TranslationCatalogEntry[] = 
     nameAr: 'الإنجليزية',
     nativeName: 'English',
     direction: 'ltr',
-    editionTitle: 'غير مفعّلة — غير مثبت تطابق النص وتصريحه الرقمي من المجمع',
+    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
     translatorAr: '—',
-    publisherAr: '—',
+    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
     enabled: false,
-    sourceLabelAr: 'في api.quran.com المورد 203 منسوب إلى Al-Hilali & Khan فقط (info فارغ)',
+    sourceLabelAr:
+      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/english_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
     estimatedBytes: 0,
     disabledReasonAr:
-      'غير متوفرة حالياً بنص رقمي مصرح مقسم آية آية من مجمع الملك فهد لطباعة المصحف الشريف. بيانات api.quran.com للمورد 203 تنسبه إلى «Al-Hilali & Khan» فقط دون نسبة صريحة للمجمع ودون وثيقة تصريح توزيع رقمي، لذلك عُطّلت ولم تُستبدل بأي مصدر آخر.'
+      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
   },
   {
     code: 'es',
     nameAr: 'الإسبانية',
     nativeName: 'Español',
     direction: 'ltr',
-    editionTitle: 'غير مفعّلة — غير متوفرة بنص رقمي مصرح من المجمع',
+    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
     translatorAr: '—',
-    publisherAr: '—',
+    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
     enabled: false,
-    sourceLabelAr: 'غير متوفرة رقمياً آية آية بنسخة المجمع عبر واجهة مفتوحة CORS',
+    sourceLabelAr:
+      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/spanish_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
     estimatedBytes: 0,
     disabledReasonAr:
-      'غير متوفرة حالياً بنص رقمي مصرح مقسم آية آية من مجمع الملك فهد لطباعة المصحف الشريف، ولم تُستبدل بأي مصدر آخر.'
+      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): مسار spanish_nqt.pdf القديم يعود 404، وصفحة /isdarat-translations/ تحوّل إلى الرئيسية، ولم تُستبدل بأي مصدر غير رسمي.'
   },
   {
     code: 'fr',
     nameAr: 'الفرنسية',
     nativeName: 'Français',
     direction: 'ltr',
-    editionTitle: 'غير مفعّلة — غير مثبت تطابق النص وتصريحه الرقمي من المجمع',
+    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
     translatorAr: '—',
-    publisherAr: '—',
+    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
     enabled: false,
-    sourceLabelAr: 'في api.quran.com المورد 31 منسوب إلى Muhammad Hamidullah فقط',
+    sourceLabelAr:
+      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/french_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
     estimatedBytes: 0,
     disabledReasonAr:
-      'غير متوفرة حالياً بنص رقمي مصرح مقسم آية آية من مجمع الملك فهد لطباعة المصحف الشريف. بيانات api.quran.com للمورد 31 تنسبه إلى «Muhammad Hamidullah» فقط دون نسبة صريحة للمجمع ودون وثيقة تصريح توزيع رقمي، لذلك عُطّلت ولم تُستبدل بأي مصدر آخر.'
+      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
   },
   {
     code: 'ru',
     nameAr: 'الروسية',
     nativeName: 'Русский',
     direction: 'ltr',
-    editionTitle: 'غير مفعّلة — غير مثبت تطابق النص وتصريحه الرقمي من المجمع',
+    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
     translatorAr: '—',
-    publisherAr: '—',
+    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
     enabled: false,
-    sourceLabelAr: 'في api.quran.com المورد 45 منسوب إلى Elmir Kuliev فقط',
+    sourceLabelAr:
+      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/russian_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
     estimatedBytes: 0,
     disabledReasonAr:
-      'غير متوفرة حالياً بنص رقمي مصرح مقسم آية آية من مجمع الملك فهد لطباعة المصحف الشريف. بيانات api.quran.com للمورد 45 تنسبه إلى «Elmir Kuliev» فقط دون نسبة صريحة للمجمع ودون وثيقة تصريح توزيع رقمي، لذلك عُطّلت ولم تُستبدل بأي مصدر آخر.'
+      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
   },
   {
     code: 'zh',
     nameAr: 'الصينية',
     nativeName: '中文',
     direction: 'ltr',
-    editionTitle: 'غير مفعّلة — غير مثبت تطابق النص وتصريحه الرقمي من المجمع',
+    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
     translatorAr: '—',
-    publisherAr: '—',
+    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
     enabled: false,
-    sourceLabelAr: 'في api.quran.com المورد 109 منسوب إلى Muhammad Makin فقط',
+    sourceLabelAr:
+      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/chinese-nqt-1.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
     estimatedBytes: 0,
     disabledReasonAr:
-      'غير متوفرة حالياً بنص رقمي مصرح مقسم آية آية من مجمع الملك فهد لطباعة المصحف الشريف. بيانات api.quran.com للمورد 109 تنسبه إلى «Muhammad Makin» فقط دون نسبة صريحة للمجمع ودون وثيقة تصريح توزيع رقمي، لذلك عُطّلت ولم تُستبدل بأي مصدر آخر.'
+      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): مسار chinese-nqt-1.pdf القديم يعود 404، وصفحة /isdarat-translations/ تحوّل إلى الرئيسية، ولم تُستبدل بأي مصدر غير رسمي.'
   },
   {
     code: 'id',
     nameAr: 'الإندونيسية',
     nativeName: 'Bahasa Indonesia',
     direction: 'ltr',
-    editionTitle: 'King Fahad Quran Complex (resource 134)',
-    translatorAr: 'King Fahad Quran Complex',
-    publisherAr: 'منسوب صراحةً إلى King Fahad Quran Complex عبر api.quran.com (مورد 134)',
-    enabled: true,
-    resourceId: 134,
-    sourceUrl: 'https://api.quran.com/api/v4/quran/translations/134',
+    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
+    translatorAr: '—',
+    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
+    enabled: false,
     sourceLabelAr:
-      'api.quran.com/api/v4/quran/translations/134 — الإسناد في بيانات API: King Fahad Quran Complex (ملاحظة: حقل info فارغ ولا يرفق وثيقة ترخيص منفصلة من المجمع)',
-    estimatedBytes: 1_362_492
+      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/indonesian_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502). أُزيل مصدر api.quran.com التزاماً بقصر المصادر على المجمع الرسمي فقط.',
+    estimatedBytes: 0,
+    disabledReasonAr:
+      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): مسار indonesian_nqt.pdf يعود 404، وصفحة /isdarat-translations/ تحوّل للرئيسية. أُزيل الاعتماد السابق على api.quran.com التزاماً بحصر المصدر في بوابة المجمع الرسمية فقط.'
   },
   {
     code: 'ur',
     nameAr: 'الأردية',
     nativeName: 'اردو',
     direction: 'rtl',
-    editionTitle: 'غير مفعّلة — غير مثبت تطابق النص وتصريحه الرقمي من المجمع',
+    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
     translatorAr: '—',
-    publisherAr: '—',
+    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
     enabled: false,
-    sourceLabelAr: 'في api.quran.com المورد 54 منسوب إلى Maulana Muhammad Junagarhi فقط',
+    sourceLabelAr:
+      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/urdu_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
     estimatedBytes: 0,
     disabledReasonAr:
-      'غير متوفرة حالياً بنص رقمي مصرح مقسم آية آية من مجمع الملك فهد لطباعة المصحف الشريف. بيانات api.quran.com للمورد 54 تنسبه إلى «Maulana Muhammad Junagarhi» فقط دون نسبة صريحة للمجمع ودون وثيقة تصريح توزيع رقمي، لذلك عُطّلت ولم تُستبدل بأي مصدر آخر.'
+      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
   },
   {
     code: 'tr',
     nameAr: 'التركية',
     nativeName: 'Türkçe',
     direction: 'ltr',
-    editionTitle: 'غير مفعّلة — غير مثبت تطابق النص وتصريحه الرقمي من المجمع',
+    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
     translatorAr: '—',
-    publisherAr: '—',
+    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
     enabled: false,
-    sourceLabelAr: 'في api.quran.com المورد 124 منسوب إلى Muslim Shahin فقط (info فارغ)',
+    sourceLabelAr:
+      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/turkish_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
     estimatedBytes: 0,
     disabledReasonAr:
-      'غير متوفرة حالياً بنص رقمي مصرح مقسم آية آية من مجمع الملك فهد لطباعة المصحف الشريف. بيانات api.quran.com للمورد 124 تنسبه إلى «Muslim Shahin» فقط دون نسبة صريحة للمجمع ودون وثيقة تصريح توزيع رقمي، لذلك عُطّلت ولم تُستبدل بأي مصدر آخر.'
+      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
   },
   {
     code: 'ku',
     nameAr: 'الكردية السورانية',
     nativeName: 'کوردی (سۆرانی)',
     direction: 'rtl',
-    editionTitle: 'غير مفعّلة — غير مثبت تطابق النص وتصريحه الرقمي من المجمع',
+    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
     translatorAr: '—',
-    publisherAr: '—',
+    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
     enabled: false,
-    sourceLabelAr: 'في api.quran.com المورد 143 منسوب إلى Muhammad Saleh Bamoki فقط',
+    sourceLabelAr:
+      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/kurdish_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
     estimatedBytes: 0,
     disabledReasonAr:
-      'غير متوفرة حالياً بنص رقمي مصرح مقسم آية آية من مجمع الملك فهد لطباعة المصحف الشريف. بيانات api.quran.com للمورد 143 تنسبه إلى «Muhammad Saleh Bamoki» فقط دون نسبة صريحة للمجمع ودون وثيقة تصريح توزيع رقمي، لذلك عُطّلت ولم تُستبدل بأي مصدر آخر.'
+      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
   },
   {
     code: 'sv',
     nameAr: 'السويدية',
     nativeName: 'Svenska',
     direction: 'ltr',
-    editionTitle: 'غير مفعّلة — غير مثبت تطابق النص وتصريحه الرقمي من المجمع',
+    editionTitle: 'غير متاحة حالياً على البوابة الرسمية للمجمع',
     translatorAr: '—',
-    publisherAr: '—',
+    publisherAr: 'مجمع الملك فهد لطباعة المصحف الشريف (qurancomplex.gov.sa)',
     enabled: false,
-    sourceLabelAr: 'في api.quran.com المورد 48 منسوب إلى Knut Bernström فقط',
+    sourceLabelAr:
+      'qurancomplex.gov.sa: /isdarat-translations/ يُحوّل للرئيسية (308→200)، مسار wp-content/uploads/isdarat/translations/swedish_nqt.pdf يعود 404، وepub.qurancomplex.gov.sa لا يُحلّ (502).',
     estimatedBytes: 0,
     disabledReasonAr:
-      'غير متوفرة حالياً بنص رقمي مصرح مقسم آية آية من مجمع الملك فهد لطباعة المصحف الشريف. بيانات api.quran.com للمورد 48 تنسبه إلى «Knut Bernström» فقط دون نسبة صريحة للمجمع ودون وثيقة تصريح توزيع رقمي، لذلك عُطّلت ولم تُستبدل بأي مصدر آخر.'
+      'غير متوفرة رقمياً حالياً على البوابة الرسمية لمجمع الملك فهد (qurancomplex.gov.sa): صفحة /isdarat-translations/ تحوّل إلى الرئيسية، مسار PDF القديم يعود 404، ونطاق epub.qurancomplex.gov.sa غير متاح، ولم تُستبدل بأي مصدر غير رسمي.'
   }
 ];
 
@@ -383,6 +392,8 @@ export async function getAyahTranslationFromInstalledPack(
   surahNumber: number,
   ayahNumber: number
 ): Promise<string | null> {
+  const entry = getTranslationCatalogEntry(code);
+  if (!entry || !entry.enabled) return null;
   const pack = await getInstalledTranslationPack(code);
   if (!pack) return null;
   const idx = getGlobalAyahIndex(surahNumber, ayahNumber);

@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Search,
   Share2,
+  SlidersHorizontal,
   Trash2,
   Video,
   X
@@ -26,12 +27,18 @@ import { getHafsAyahExactPageNumber } from '../utils/quranWsHafsLoader';
 import {
   AyahSyncMethod,
   buildTimedPhrases,
-  detectVideoPerformanceProfile,
+  buildVideoPerformanceProfile,
   drawAyahVideoFrame,
+  estimateImageSizeBytes,
+  estimateVideoSizeBytes,
   exportAyahCardPngBlob,
   formatVideoClockMmSs,
   GeneratedAyahVideoResult,
   getApprovedVideoThemeOptions,
+  getDefaultVideoQualityPreset,
+  IMAGE_QUALITY_PRESETS,
+  ImageQualityPresetId,
+  isLowEndDeviceForVideo,
   loadOfficialLogoImage,
   prepareAyahAudioClip,
   recordAyahVideo,
@@ -41,7 +48,9 @@ import {
   STUDIO_21_COLORS,
   toArabicDigitsStr,
   VIDEO_HEIGHT,
-  VIDEO_WIDTH
+  VIDEO_QUALITY_PRESETS,
+  VIDEO_WIDTH,
+  VideoQualityPresetId
 } from '../utils/ayahVideoGenerator';
 import {
   isBasmalahStandaloneText,
@@ -66,6 +75,8 @@ import {
 } from '../utils/translationPackManager';
 
 const STUDIO_COLOR_STORAGE_KEY = 'tarjuman_studio_color_id_v1';
+const STUDIO_VIDEO_QUALITY_STORAGE_KEY = 'tarjuman_studio_video_quality_v1';
+const STUDIO_IMAGE_QUALITY_STORAGE_KEY = 'tarjuman_studio_image_quality_v1';
 const APP_STAMP = 'بواسطة تطبيق ترجمان القرآن';
 const BASMALAH_EN_LINE = 'In the name of Allah, the Entirely Merciful, the Especially Merciful.';
 
@@ -121,6 +132,69 @@ function saveStudioColorId(id: string): void {
   } catch {
     // ignore
   }
+}
+
+function loadSavedVideoQuality(): VideoQualityPresetId {
+  try {
+    const saved = localStorage.getItem(STUDIO_VIDEO_QUALITY_STORAGE_KEY);
+    if (saved === '720p' || saved === '1080p') return saved;
+  } catch {
+    // ignore
+  }
+  return getDefaultVideoQualityPreset();
+}
+
+function saveVideoQuality(id: VideoQualityPresetId): void {
+  try {
+    localStorage.setItem(STUDIO_VIDEO_QUALITY_STORAGE_KEY, id);
+  } catch {
+    // ignore
+  }
+}
+
+function loadSavedImageQuality(): ImageQualityPresetId {
+  try {
+    const saved = localStorage.getItem(STUDIO_IMAGE_QUALITY_STORAGE_KEY);
+    if (saved === '1080p' || saved === '2160p') return saved;
+  } catch {
+    // ignore
+  }
+  return '1080p';
+}
+
+function saveImageQuality(id: ImageQualityPresetId): void {
+  try {
+    localStorage.setItem(STUDIO_IMAGE_QUALITY_STORAGE_KEY, id);
+  } catch {
+    // ignore
+  }
+}
+
+async function probeImageBlobDimensions(blob: Blob): Promise<{ width: number; height: number } | null> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bmp = await createImageBitmap(blob);
+      const dims = { width: bmp.width, height: bmp.height };
+      bmp.close();
+      return dims;
+    } catch {
+      // fall through to Image probe
+    }
+  }
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const dims = { width: img.naturalWidth || img.width, height: img.naturalHeight || img.height };
+      URL.revokeObjectURL(url);
+      resolve(dims);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
 }
 
 function splitTranslationAcrossPhrases(
@@ -288,7 +362,11 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
   onToast
 }) => {
   const themeCatalog = useMemo(() => getApprovedVideoThemeOptions(), []);
-  const perfProfile = useMemo(() => detectVideoPerformanceProfile(), []);
+  const deviceIsLowEnd = useMemo(() => isLowEndDeviceForVideo(), []);
+  const [videoQuality, setVideoQuality] = useState<VideoQualityPresetId>(() => loadSavedVideoQuality());
+  const [imageQuality, setImageQuality] = useState<ImageQualityPresetId>(() => loadSavedImageQuality());
+  const activeVideoProfile = useMemo(() => buildVideoPerformanceProfile(videoQuality), [videoQuality]);
+  const activeImagePreset = useMemo(() => IMAGE_QUALITY_PRESETS[imageQuality], [imageQuality]);
 
   // Verse selection state (default: Al-Baqarah 153 matching mockup layout feel)
   const [surahNumber, setSurahNumber] = useState<number>(2);
@@ -311,6 +389,8 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
   const [customBgUrl, setCustomBgUrl] = useState<string | null>(null);
   const [customBgName, setCustomBgName] = useState<string>('');
   const [customBgImg, setCustomBgImg] = useState<HTMLImageElement | null>(null);
+  const [customBgLoading, setCustomBgLoading] = useState<boolean>(false);
+  const customBgUrlRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Reciter selection
@@ -447,23 +527,15 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
     };
   }, [isOpen, revokeVideo]);
 
-  // Clean up object URL for custom background image
-  useEffect(() => {
-    if (!customBgUrl) {
-      setCustomBgImg(null);
-      return;
-    }
-    const img = new Image();
-    img.onload = () => setCustomBgImg(img);
-    img.onerror = () => setCustomBgImg(null);
-    img.src = customBgUrl;
-  }, [customBgUrl]);
-
+  // Revoke any active object URL only on actual component unmount (StrictMode-safe)
   useEffect(() => {
     return () => {
-      if (customBgUrl) URL.revokeObjectURL(customBgUrl);
+      if (customBgUrlRef.current && customBgUrlRef.current.startsWith('blob:')) {
+        URL.revokeObjectURL(customBgUrlRef.current);
+      }
+      customBgUrlRef.current = null;
     };
-  }, [customBgUrl]);
+  }, []);
 
   // Fetch surah ayahs when surahNumber changes
   useEffect(() => {
@@ -774,28 +846,86 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
     setToAyah(1);
   };
 
+  const clearCustomBackground = useCallback(() => {
+    if (customBgUrlRef.current && customBgUrlRef.current.startsWith('blob:')) {
+      URL.revokeObjectURL(customBgUrlRef.current);
+    }
+    customBgUrlRef.current = null;
+    setCustomBgUrl(null);
+    setCustomBgName('');
+    setCustomBgImg(null);
+    setCustomBgLoading(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }, []);
+
   const handlePickColor = (id: string) => {
     setSelectedColorId(id);
     saveStudioColorId(id);
-    if (customBgUrl) {
-      URL.revokeObjectURL(customBgUrl);
-      setCustomBgUrl(null);
-      setCustomBgName('');
+    if (customBgUrlRef.current) {
+      clearCustomBackground();
     }
     if (generatedVideo) revokeVideo();
   };
 
   const handleBgFileSelect = (file?: File | null) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      onToast?.('يرجى اختيار ملف صورة صالح');
+    const isImageMime = file.type ? file.type.startsWith('image/') : false;
+    const isImageExt = /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|svg)$/i.test(file.name || '');
+    if (!isImageMime && !isImageExt) {
+      onToast?.('يرجى اختيار ملف صورة صالح (JPG أو PNG أو WebP)');
       return;
     }
-    if (customBgUrl) URL.revokeObjectURL(customBgUrl);
-    setCustomBgUrl(URL.createObjectURL(file));
-    setCustomBgName(file.name);
-    if (generatedVideo) revokeVideo();
-    onToast?.('تم تطبيق خلفية الصورة المختارة');
+
+    setCustomBgLoading(true);
+    const applyLoadedImage = (src: string, img: HTMLImageElement) => {
+      if (customBgUrlRef.current && customBgUrlRef.current !== src && customBgUrlRef.current.startsWith('blob:')) {
+        URL.revokeObjectURL(customBgUrlRef.current);
+      }
+      customBgUrlRef.current = src;
+      setCustomBgUrl(src);
+      setCustomBgName(file.name || 'صورة خلفية');
+      setCustomBgImg(img);
+      setCustomBgLoading(false);
+      if (generatedVideo) revokeVideo();
+      onToast?.('تم تطبيق خلفية الصورة المختارة على البطاقة');
+    };
+
+    const loadViaDataUrlFallback = () => {
+      const reader = new FileReader();
+      reader.onerror = () => {
+        setCustomBgLoading(false);
+        onToast?.('تعذّر قراءة الصورة المختارة، جرّب صورة بصيغة JPG أو PNG');
+      };
+      reader.onload = () => {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        if (!dataUrl) {
+          setCustomBgLoading(false);
+          onToast?.('تعذّر قراءة الصورة المختارة');
+          return;
+        }
+        const img = new Image();
+        img.onload = () => applyLoadedImage(dataUrl, img);
+        img.onerror = () => {
+          setCustomBgLoading(false);
+          onToast?.('صيغة الصورة غير مدعومة في هذا المتصفح، جرّب JPG أو PNG');
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    try {
+      const blobUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => applyLoadedImage(blobUrl, img);
+      img.onerror = () => {
+        URL.revokeObjectURL(blobUrl);
+        loadViaDataUrlFallback();
+      };
+      img.src = blobUrl;
+    } catch {
+      loadViaDataUrlFallback();
+    }
   };
 
   const handleDownloadPack = async (code: TranslationLangCode) => {
@@ -991,10 +1121,19 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
           },
           shamarliRenderData: activeData
         },
-        elapsed
+        elapsed,
+        {
+          width: activeImagePreset.width,
+          height: activeImagePreset.height
+        }
       );
 
-      const fileName = `tarjuman-card-${surahNumber}-${fromAyah}${toAyah > fromAyah ? `-${toAyah}` : ''}.png`;
+      const probedDims = await probeImageBlobDimensions(blob);
+      const dimsLabel = probedDims
+        ? `${probedDims.width}×${probedDims.height}`
+        : `${activeImagePreset.width}×${activeImagePreset.height}`;
+
+      const fileName = `tarjuman-card-${surahNumber}-${fromAyah}${toAyah > fromAyah ? `-${toAyah}` : ''}-${dimsLabel}.png`;
       const nativeOk = await callNativeBridge(
         ['shareImage', 'shareFile'],
         blob,
@@ -1002,7 +1141,7 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
         'image/png'
       ).catch(() => false);
       if (nativeOk) {
-        onToast?.('تم فتح مشاركة بطاقة الآية');
+        onToast?.(`تم فتح مشاركة بطاقة الآية (${dimsLabel})`);
         return;
       }
       const imgFile = new File([blob], fileName, { type: 'image/png' });
@@ -1017,14 +1156,14 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
             text: APP_STAMP,
             files: [imgFile]
           });
-          onToast?.('تمت مشاركة بطاقة الآية');
+          onToast?.(`تمت مشاركة بطاقة الآية (${dimsLabel})`);
           return;
         } catch (err) {
           if (err instanceof Error && err.name === 'AbortError') return;
         }
       }
       triggerBrowserDownload(blob, fileName);
-      onToast?.('تم تنزيل بطاقة الصورة للمشاركة');
+      onToast?.(`تم تنزيل بطاقة الصورة (${dimsLabel} · ${formatFileSize(blob.size)})`);
     } catch {
       onToast?.('تعذّر تصدير بطاقة الصورة، أعد المحاولة');
     } finally {
@@ -1113,7 +1252,7 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
         },
         audioClip,
         signal: ctrl.signal,
-        performanceProfile: perfProfile,
+        performanceProfile: activeVideoProfile,
         onProgress: (pct, cur, total) => {
           setProgressPct(pct);
           setElapsedSec(cur);
@@ -1224,6 +1363,13 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
       : activeLangEntry && activeLangEntry.enabled
       ? `${activeLangEntry.nameAr}${installedPacks[selectedLang] ? ' · منزّلة' : ' · غير منزّلة'}`
       : 'بدون ترجمة';
+
+  const estVideoDurationSec =
+    durationSec > 0 ? durationSec : Math.max(5, Math.min(180, Math.max(1, phrases.length) * 4.5));
+  const estVideo720Bytes = estimateVideoSizeBytes('720p', estVideoDurationSec);
+  const estVideo1080Bytes = estimateVideoSizeBytes('1080p', estVideoDurationSec);
+  const estImage1080Bytes = estimateImageSizeBytes('1080p', Boolean(customBgImg));
+  const estImage2160Bytes = estimateImageSizeBytes('2160p', Boolean(customBgImg));
 
   return (
     <div
@@ -1473,7 +1619,7 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
                 />
               </div>
               <p className="mt-1.5 text-[10.5px] font-semibold text-[#5C6673]">
-                {perfProfile.labelAr}
+                {activeVideoProfile.labelAr}
               </p>
               <button
                 type="button"
@@ -1552,6 +1698,7 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
               onClick={() => {
                 setIsLangPanelOpen((prev) => !prev);
                 setIsThemesOpen(false);
+                setShowHitsDropdown(false);
               }}
               className="flex flex-1 cursor-pointer items-center justify-between rounded-2xl border border-[#D7CEBA] bg-white px-3.5 py-2.5 text-right shadow-xs"
             >
@@ -1576,6 +1723,7 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
               onClick={() => {
                 setIsThemesOpen((prev) => !prev);
                 setIsLangPanelOpen(false);
+                setShowHitsDropdown(false);
               }}
               className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-2xl border-2 px-3 py-2 shadow-xs transition-all ${
                 isThemesOpen
@@ -1625,7 +1773,7 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
             <div className="space-y-2 rounded-2xl border border-[#D7CEBA] bg-white p-3 shadow-md">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black text-[#0E2B50]">
-                  ترجمات مجمع الملك فهد (تُنزَّل عند الطلب فقط)
+                  ترجمات مجمع الملك فهد الرسمية (حالة التوفر)
                 </span>
                 <button
                   type="button"
@@ -1793,40 +1941,62 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
                 })}
               </div>
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  handleBgFileSelect(e.target.files?.[0]);
-                  e.currentTarget.value = '';
-                }}
-              />
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#0B335E]/45 bg-[#F7F4EC] py-2.5 text-xs font-extrabold text-[#0B335E] hover:bg-[#EFE9DC]"
+                <label
+                  htmlFor="studio-bg-file-input"
+                  className="relative flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl border border-dashed border-[#0B335E]/50 bg-[#F7F4EC] px-3 py-2.5 text-xs font-extrabold text-[#0B335E] transition-colors hover:bg-[#EFE9DC] active:bg-[#E7DFCE]"
                 >
-                  <ImageIcon className="h-4 w-4" />
-                  <span>خلفية من اختيار ملف{customBgName ? ` (${customBgName})` : ''}</span>
-                </button>
+                  <input
+                    id="studio-bg-file-input"
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+                    aria-label="اختيار صورة خلفية من المعرض أو الملفات"
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] || null;
+                      handleBgFileSelect(picked);
+                      e.currentTarget.value = '';
+                    }}
+                  />
+                  {customBgLoading ? (
+                    <Loader2 className="pointer-events-none h-4 w-4 shrink-0 animate-spin text-[#059669]" />
+                  ) : customBgUrl ? (
+                    <img
+                      src={customBgUrl}
+                      alt=""
+                      className="pointer-events-none h-5 w-5 shrink-0 rounded object-cover ring-1 ring-[#C59B27]"
+                    />
+                  ) : (
+                    <ImageIcon className="pointer-events-none h-4 w-4 shrink-0" />
+                  )}
+                  <span className="pointer-events-none truncate">
+                    {customBgLoading
+                      ? 'جارٍ تحميل الصورة...'
+                      : customBgName
+                      ? `خلفية: ${customBgName}`
+                      : 'خلفية من اختيار ملف'}
+                  </span>
+                </label>
                 {customBgUrl && (
                   <button
                     type="button"
                     onClick={() => {
-                      URL.revokeObjectURL(customBgUrl);
-                      setCustomBgUrl(null);
-                      setCustomBgName('');
+                      clearCustomBackground();
                       if (generatedVideo) revokeVideo();
+                      onToast?.('تمت إزالة خلفية الصورة والعودة للون السمة');
                     }}
-                    className="shrink-0 cursor-pointer rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700"
+                    className="shrink-0 cursor-pointer rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
                   >
                     إزالة
                   </button>
                 )}
               </div>
+              {customBgUrl && (
+                <p className="text-[10.5px] font-semibold text-[#059669]">
+                  تم تطبيق الصورة خلفية لبطاقة التصميم مع طبقة تعتيم خفيفة لوضوح الآية.
+                </p>
+              )}
             </div>
           )}
         </section>
@@ -1857,6 +2027,110 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
               </option>
             ))}
           </select>
+        </section>
+
+        {/* جودة التصدير (Video & Image resolution selector persisted in localStorage) */}
+        <section
+          aria-label="جودة التصدير"
+          className="space-y-2.5 rounded-2xl border border-[#D7CEBA] bg-white p-3 shadow-xs"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 text-xs font-black text-[#0E2B50]">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#059669]" />
+              <span>جودة التصدير</span>
+            </h3>
+            <span className="text-[10.5px] font-bold text-[#5C6673]">
+              الافتراضي لجهازك: {deviceIsLowEnd ? '720×1280' : '1080×1920'}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#374151]">
+              <span>جودة الفيديو المصدر</span>
+              <span className="text-[10px] font-semibold text-[#6B7280]">
+                الحجم تقديري للمقطع الحالي (~{toArabicDigitsStr(Math.round(estVideoDurationSec))} ث)
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(['720p', '1080p'] as VideoQualityPresetId[]).map((presetId) => {
+                const preset = VIDEO_QUALITY_PRESETS[presetId];
+                const selected = videoQuality === presetId;
+                const estBytes = presetId === '720p' ? estVideo720Bytes : estVideo1080Bytes;
+                return (
+                  <button
+                    key={presetId}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setVideoQuality(presetId);
+                      saveVideoQuality(presetId);
+                      if (generatedVideo) revokeVideo();
+                    }}
+                    className={`cursor-pointer rounded-xl border px-2.5 py-2 text-right transition-colors ${
+                      selected
+                        ? 'border-[#059669] bg-emerald-50 text-emerald-950 ring-1 ring-[#059669]/30'
+                        : 'border-[#DDD5C4] bg-[#FBF9F4] text-[#0E2B50] hover:bg-[#F3EDE0]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span dir="ltr" className="font-mono text-xs font-black">
+                        {preset.shortLabelAr}
+                      </span>
+                      {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#059669]" />}
+                    </div>
+                    <span className="mt-0.5 block text-[10px] font-bold text-[#4B5563]">
+                      {preset.descAr} · {preset.fps}fps
+                    </span>
+                    <span dir="ltr" className="mt-0.5 block font-mono text-[10px] font-bold text-[#059669]">
+                      ~{formatFileSize(estBytes)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5 border-t border-[#ECE6D7] pt-2">
+            <span className="block text-[11px] font-bold text-[#374151]">
+              جودة الصورة المصدرة (PNG)
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {(['1080p', '2160p'] as ImageQualityPresetId[]).map((presetId) => {
+                const preset = IMAGE_QUALITY_PRESETS[presetId];
+                const selected = imageQuality === presetId;
+                const estBytes = presetId === '1080p' ? estImage1080Bytes : estImage2160Bytes;
+                return (
+                  <button
+                    key={presetId}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setImageQuality(presetId);
+                      saveImageQuality(presetId);
+                    }}
+                    className={`cursor-pointer rounded-xl border px-2.5 py-2 text-right transition-colors ${
+                      selected
+                        ? 'border-[#0B335E] bg-[#0B335E]/5 text-[#0B335E] ring-1 ring-[#0B335E]/25'
+                        : 'border-[#DDD5C4] bg-[#FBF9F4] text-[#0E2B50] hover:bg-[#F3EDE0]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span dir="ltr" className="font-mono text-xs font-black">
+                        {preset.shortLabelAr}
+                      </span>
+                      {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#0B335E]" />}
+                    </div>
+                    <span className="mt-0.5 block text-[10px] font-bold text-[#4B5563]">
+                      {preset.descAr}
+                    </span>
+                    <span dir="ltr" className="mt-0.5 block font-mono text-[10px] font-bold text-[#0B335E]">
+                      ~{formatFileSize(estBytes)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </section>
 
         {/* EXACTLY 4 ACTION BUTTONS (No duplicate video button!) */}
