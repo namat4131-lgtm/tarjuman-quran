@@ -2139,13 +2139,6 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
             </button>
           </div>
 
-          {/* Attribution bar when an enabled translation is selected (QuranEnc.com terms #2 & #3) */}
-          {selectedLang !== 'none' && activeLangEntry?.enabled && isSelectedLangInstalled && !isLangPanelOpen && (
-            <p className="rounded-xl border border-[#DDD5C4] bg-white/80 px-3 py-1.5 text-[10.5px] font-semibold leading-5 text-[#4B5563]">
-              المصدر: <a href={activeLangEntry.browseUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-[#0B335E] underline">QuranEnc.com</a> · {activeLangEntry.editionTitle} · <span dir="ltr" className="font-mono font-bold">v{activeLangEntry.version}</span>
-            </p>
-          )}
-
           {/* Inline prompt if selected enabled language is NOT yet downloaded */}
           {selectedLang !== 'none' && activeLangEntry?.enabled && !isSelectedLangInstalled && !isLangPanelOpen && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs">
@@ -2178,7 +2171,7 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
             <div className="space-y-2 rounded-2xl border border-[#D7CEBA] bg-white p-3 shadow-md">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black text-[#0E2B50]">
-                  ترجمات معاني القرآن (QuranEnc.com)
+                  ترجمات معاني القرآن
                 </span>
                 <button
                   type="button"
@@ -2189,9 +2182,6 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <p className="rounded-xl bg-[#F7F4EC] px-2.5 py-1.5 text-[10.5px] font-semibold leading-5 text-[#4B5563]">
-                المصدر: <a href="https://quranenc.com/en/home" target="_blank" rel="noopener noreferrer" className="font-bold text-[#0B335E] underline">QuranEnc.com</a> — تُعرض كل ترجمة بنصّها الأصلي دون تعديل أو حذف مع ذكر الناشر ورقم الإصدار، وتُنزّل على جهازك عند الطلب فقط.
-              </p>
 
               {downloadError && (
                 <p className="rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] font-bold text-rose-800">
@@ -2273,18 +2263,12 @@ export const DesignStudioModal: React.FC<DesignStudioModalProps> = ({
                             <span className="text-[11px] font-semibold text-[#5C6673]">
                               {entry.nativeName}
                             </span>
-                            <span dir="ltr" className="rounded bg-[#0B335E]/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#0B335E]">
-                              v{entry.version}
-                            </span>
                             {isSelected && <Check className="h-3.5 w-3.5 text-[#059669]" />}
                           </div>
-                          <span className="mt-0.5 block truncate text-[10px] font-semibold text-[#5C6673]">
-                            {entry.editionTitle}
-                          </span>
                           <span className="mt-0.5 block text-[10.5px] font-semibold text-[#6B7280]">
                             {meta
-                              ? `منزّلة دون إنترنت · v${meta.version || entry.version} · ${formatPackSizeMb(meta.sizeBytes)}`
-                              : `الحجم قبل التنزيل: ${formatPackSizeMb(entry.estimatedBytes)} · ${entry.lastUpdate}`}
+                              ? `منزّلة دون إنترنت · ${formatPackSizeMb(meta.sizeBytes)}`
+                              : `الحجم قبل التنزيل: ${formatPackSizeMb(entry.estimatedBytes)}`}
                           </span>
                         </button>
 
