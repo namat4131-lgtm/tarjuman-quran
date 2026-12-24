@@ -819,15 +819,14 @@ export function updateUserRoleAsOwner(params: {
   }
 
   const targetNorm = normalizeEmail(params.targetEmail);
-  if (target.role === 'owner') {
+  const users = loadAllUsersAccounts();
+  const idx = users.findIndex((u) => normalizeEmail(u.email) === targetNorm);
+  if (idx >= 0 && users[idx].role === 'owner') {
     return {
       ok: false,
       message: 'حماية سيادية: لا يمكن تعديل صلاحيات مالك التطبيق أو تعطيل حسابه.'
     };
   }
-
-  const users = loadAllUsersAccounts();
-  const idx = users.findIndex((u) => normalizeEmail(u.email) === targetNorm);
   if (idx < 0) {
     return { ok: false, message: 'لم يتم العثور على الحساب المطلوب.' };
   }
@@ -860,14 +859,13 @@ export function deleteUserAccountAsOwner(params: {
   }
 
   const targetNorm = normalizeEmail(params.targetEmail);
-  if (target.role === 'owner') {
+  const users = loadAllUsersAccounts();
+  if (users.some((u) => normalizeEmail(u.email) === targetNorm && u.role === 'owner')) {
     return {
       ok: false,
       message: 'حماية سيادية: لا يمكن حذف حساب مالك التطبيق تحت أي ظرف.'
     };
   }
-
-  const users = loadAllUsersAccounts();
   const filtered = users.filter((u) => normalizeEmail(u.email) !== targetNorm);
   saveAllUsersAccounts(filtered, 'owner-delete-user');
 
