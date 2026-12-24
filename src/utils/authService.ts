@@ -814,7 +814,7 @@ export function updateUserRoleAsOwner(params: {
   if (!isVerifiedAppOwner(params.actorSession)) {
     return {
       ok: false,
-      message: 'غير مصرح: هذه الصلاحية محصورة بمالك التطبيق الموثق (Namat4131@gmail.com) فقط.'
+      message: 'غير مصرح: هذه الصلاحية محصورة بمالك التطبيق الموثق فقط.'
     };
   }
 
@@ -822,7 +822,7 @@ export function updateUserRoleAsOwner(params: {
   if (target.role === 'owner') {
     return {
       ok: false,
-      message: 'حماية سيادية: لا يمكن تعديل صلاحيات مالك التطبيق (Namat4131@gmail.com) أو تعطيل حسابه.'
+      message: 'حماية سيادية: لا يمكن تعديل صلاحيات مالك التطبيق أو تعطيل حسابه.'
     };
   }
 
@@ -855,7 +855,7 @@ export function deleteUserAccountAsOwner(params: {
   if (!isVerifiedAppOwner(params.actorSession)) {
     return {
       ok: false,
-      message: 'غير مصرح: هذه الصلاحية محصورة بمالك التطبيق الموثق (Namat4131@gmail.com) فقط.'
+      message: 'غير مصرح: هذه الصلاحية محصورة بمالك التطبيق الموثق فقط.'
     };
   }
 
@@ -863,7 +863,7 @@ export function deleteUserAccountAsOwner(params: {
   if (target.role === 'owner') {
     return {
       ok: false,
-      message: 'حماية سيادية: لا يمكن حذف حساب مالك التطبيق (Namat4131@gmail.com) تحت أي ظرف.'
+      message: 'حماية سيادية: لا يمكن حذف حساب مالك التطبيق تحت أي ظرف.'
     };
   }
 
