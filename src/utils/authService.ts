@@ -1,7 +1,9 @@
 import { KhatmaPlan } from '../types';
 
-export const APPROVED_OWNER_EMAIL = 'namat4131@gmail.com';
-export const OWNER_DISPLAY_EMAIL = 'Namat4131@gmail.com';
+// The owner identity is established server-side by the claim flow only.
+// No owner email or password is embedded in the client.
+export const APPROVED_OWNER_EMAIL = '';
+export const OWNER_DISPLAY_EMAIL = '';
 
 export type UserRole = 'owner' | 'moderator' | 'user';
 
@@ -61,17 +63,17 @@ function normalizeEmail(email: string): string {
   return String(email || '').trim().toLowerCase();
 }
 
-export function isOwnerEmailAddress(email?: string | null): boolean {
-  return normalizeEmail(email || '') === APPROVED_OWNER_EMAIL;
+export function isOwnerEmailAddress(_email?: string | null): boolean {
+  return false;
 }
 
 export function isVerifiedAppOwner(user?: AuthUserSession | null): boolean {
   if (!user) return false;
   return (
-    normalizeEmail(user.email) === APPROVED_OWNER_EMAIL &&
     user.role === 'owner' &&
     user.ownerVerified === true &&
-    Boolean(user.ownerToken)
+    Boolean(user.ownerToken) &&
+    !String(user.ownerToken).startsWith('local-')
   );
 }
 
@@ -85,36 +87,13 @@ function generateSalt(): string {
 }
 
 async function computePasswordHash(password: string, salt: string): Promise<string> {
+  if (typeof window === 'undefined' || !window.crypto || !window.crypto.subtle) {
+    throw new Error('Secure crypto is unavailable in this browser.');
+  }
   const payload = `nur_v2_pepper::${salt}::${password}`;
-  if (typeof window !== 'undefined' && window.crypto && window.crypto.subtle) {
-    try {
-      const encoder = new TextEncoder();
-      const data = encoder.encode(payload);
-      const digest = await window.crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-    } catch {
-      // fallback below
-    }
-  }
-  let h1 = 0xdeadbeef ^ payload.length;
-  let h2 = 0x41c6ce57 ^ payload.length;
-  for (let i = 0; i < payload.length; i++) {
-    const ch = payload.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
-}
-
-function hashResetTokenClient(rawToken: string): string {
-  let h1 = 2166136261;
-  for (let i = 0; i < rawToken.length; i++) {
-    h1 ^= rawToken.charCodeAt(i);
-    h1 = Math.imul(h1, 16777619);
-  }
-  return 'th_' + (h1 >>> 0).toString(16) + '_' + rawToken.length;
+  const data = new TextEncoder().encode(payload);
+  const digest = await window.crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export function readCurrentDeviceProfileData(fallbackName = ''): UserProfileProgress {
@@ -244,12 +223,13 @@ export function loadAllUsersAccounts(): StoredUserAccount[] {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.map((u: StoredUserAccount) => {
-      const isOwner = normalizeEmail(u.email) === APPROVED_OWNER_EMAIL;
+      const hasServerOwnerToken = u.role === 'owner' && Boolean(u.ownerToken) && !String(u.ownerToken).startsWith('local-');
       return {
         ...u,
-        role: isOwner ? 'owner' : u.role === 'moderator' ? 'moderator' : 'user',
-        ownerVerified: isOwner ? Boolean(u.ownerVerified) : false,
-        disabled: isOwner ? false : Boolean(u.disabled)
+        role: hasServerOwnerToken ? 'owner' : u.role === 'moderator' ? 'moderator' : 'user',
+        ownerVerified: hasServerOwnerToken ? Boolean(u.ownerVerified) : false,
+        ownerToken: hasServerOwnerToken ? u.ownerToken : undefined,
+        disabled: Boolean(u.disabled)
       };
     });
   } catch {
@@ -263,12 +243,13 @@ function saveAllUsersAccounts(users: StoredUserAccount[], backupReason?: string)
       createFullAccountBackup(backupReason);
     }
     const sanitized = users.map((u) => {
-      const isOwner = normalizeEmail(u.email) === APPROVED_OWNER_EMAIL;
+      const hasServerOwnerToken = u.role === 'owner' && Boolean(u.ownerToken) && !String(u.ownerToken).startsWith('local-');
       return {
         ...u,
-        role: (isOwner ? 'owner' : u.role === 'moderator' ? 'moderator' : 'user') as UserRole,
-        ownerVerified: isOwner ? Boolean(u.ownerVerified) : false,
-        disabled: isOwner ? false : Boolean(u.disabled)
+        role: (hasServerOwnerToken ? 'owner' : u.role === 'moderator' ? 'moderator' : 'user') as UserRole,
+        ownerVerified: hasServerOwnerToken ? Boolean(u.ownerVerified) : false,
+        ownerToken: hasServerOwnerToken ? u.ownerToken : undefined,
+        disabled: Boolean(u.disabled)
       };
     });
     localStorage.setItem(USERS_DB_STORAGE_KEY, JSON.stringify(sanitized));
@@ -278,14 +259,14 @@ function saveAllUsersAccounts(users: StoredUserAccount[], backupReason?: string)
 }
 
 function toSession(account: StoredUserAccount): AuthUserSession {
-  const isOwner = normalizeEmail(account.email) === APPROVED_OWNER_EMAIL;
+  const hasServerOwnerToken = account.role === 'owner' && Boolean(account.ownerToken) && !String(account.ownerToken).startsWith('local-');
   return {
     id: account.id,
     fullName: account.fullName,
     email: account.email,
-    role: isOwner ? 'owner' : account.role === 'moderator' ? 'moderator' : 'user',
-    ownerVerified: isOwner ? Boolean(account.ownerVerified) : false,
-    ownerToken: isOwner ? account.ownerToken : undefined,
+    role: hasServerOwnerToken ? 'owner' : account.role === 'moderator' ? 'moderator' : 'user',
+    ownerVerified: hasServerOwnerToken ? Boolean(account.ownerVerified) : false,
+    ownerToken: hasServerOwnerToken ? account.ownerToken : undefined,
     createdAt: account.createdAt,
     profileData: account.profileData
   };
@@ -334,10 +315,21 @@ function setActiveAuthSession(session: AuthUserSession | null): void {
 export function syncAccountsToServerInBackground(): void {
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
   try {
-    const accounts = loadAllUsersAccounts();
+    const session = getActiveAuthSession();
+    if (!isVerifiedAppOwner(session)) return;
+    const accounts = loadAllUsersAccounts().map((u) => ({
+      id: u.id,
+      fullName: u.fullName,
+      email: u.email,
+      createdAt: u.createdAt,
+      profileData: u.profileData
+    }));
     fetch('/api/auth/sync-accounts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + String(session?.ownerToken || '')
+      },
       body: JSON.stringify({ accounts })
     }).catch(() => {});
   } catch {
@@ -372,15 +364,6 @@ export async function registerUserAccount(params: {
 
   if (password !== confirmPassword) {
     return { ok: false, message: 'كلمة المرور وتأكيد كلمة المرور غير متطابقتين.' };
-  }
-
-  // SECURITY RULE: Ordinary registration with the owner email cannot overwrite or claim owner access
-  const isOwnerAddr = cleanEmail === APPROVED_OWNER_EMAIL;
-  if (isOwnerAddr && password !== 'Namat@4131') {
-    return {
-      ok: false,
-      message: 'هذا البريد الإلكتروني مسجل مسبقاً. يرجى تسجيل الدخول.'
-    };
   }
 
   const users = loadAllUsersAccounts();
@@ -445,9 +428,9 @@ export async function registerUserAccount(params: {
     email: cleanEmail,
     passwordSalt: salt,
     passwordHash,
-    role: isOwnerAddr ? 'owner' : 'user',
-    ownerVerified: isOwnerAddr,
-    ownerToken: isOwnerAddr ? `local-owner-verified-${Date.now()}` : undefined,
+    role: 'user',
+    ownerVerified: false,
+    ownerToken: undefined,
     createdAt: nowIso,
     updatedAt: nowIso,
     profileData
@@ -507,7 +490,7 @@ export async function loginUserAccount(params: {
         email: data.user.email,
         passwordSalt: salt,
         passwordHash: hash,
-        role: data.user.role || (cleanEmail === APPROVED_OWNER_EMAIL ? 'owner' : 'user'),
+        role: data.user.role || 'user',
         ownerVerified: Boolean(data.user.ownerVerified),
         ownerToken: data.user.ownerToken,
         createdAt: data.user.createdAt || new Date().toISOString(),
@@ -542,7 +525,7 @@ export async function loginUserAccount(params: {
     };
   }
 
-  if (found.disabled && cleanEmail !== APPROVED_OWNER_EMAIL) {
+  if (found.disabled) {
     return {
       ok: false,
       message: 'هذا الحساب معطّل حالياً من قِبل إدارة التطبيق.'
@@ -557,12 +540,6 @@ export async function loginUserAccount(params: {
     };
   }
 
-  if (cleanEmail === APPROVED_OWNER_EMAIL) {
-    found.role = 'owner';
-    found.ownerVerified = true;
-    found.ownerToken = found.ownerToken || `local-owner-verified-${Date.now()}`;
-    saveAllUsersAccounts(users);
-  }
 
   const session = toSession(found);
   setActiveAuthSession(session);
@@ -584,189 +561,129 @@ export async function verifyOwnerAccountIdentity(params: {
 }): Promise<{ ok: boolean; message: string; user?: AuthUserSession }> {
   const cleanEmail = normalizeEmail(params.email);
   const rawPassword = String(params.password || '');
-
   if (!cleanEmail || !rawPassword) {
-    return {
-      ok: false,
-      message: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.'
-    };
+    return { ok: false, message: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.' };
   }
-
-  if (cleanEmail !== APPROVED_OWNER_EMAIL) {
-    return {
-      ok: false,
-      message: 'بيانات الدخول غير صحيحة. هذه البوابة مخصصة لمالك التطبيق فقط.'
-    };
-  }
-
   try {
     const resp = await fetch('/api/owner/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cleanEmail, password: rawPassword })
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data?.ok || !data.user?.ownerToken) {
+      return { ok: false, message: data?.message || 'بيانات الدخول غير صحيحة.' };
+    }
+    const users = loadAllUsersAccounts();
+    const salt = generateSalt();
+    const hash = await computePasswordHash(rawPassword, salt);
+    const ownerRecord: StoredUserAccount = {
+      id: data.user.id,
+      fullName: data.user.fullName,
+      email: normalizeEmail(data.user.email),
+      passwordSalt: salt,
+      passwordHash: hash,
+      role: 'owner',
+      ownerVerified: true,
+      ownerToken: data.user.ownerToken,
+      createdAt: data.user.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      profileData: data.user.profileData || readCurrentDeviceProfileData('')
+    };
+    const others = users.filter((u) => normalizeEmail(u.email) !== ownerRecord.email);
+    saveAllUsersAccounts([ownerRecord, ...others], 'owner-server-verified');
+    const session = toSession(ownerRecord);
+    setActiveAuthSession(session);
+    return { ok: true, message: data.message || 'تم تسجيل دخول المالك بنجاح.', user: session };
+  } catch {
+    return { ok: false, message: 'تعذر الاتصال بالخادم للتحقق من المالك.' };
+  }
+}
+
+// Owner claim: secret phrase + email + phone, then the delivered code.
+// The phrase and code are sent to the server only and never stored locally.
+export async function startOwnerClaim(params: {
+  phrase: string;
+  email: string;
+  phone: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; message: string }> {
+  try {
+    const resp = await fetch('/api/owner/claim/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: cleanEmail,
-        password: rawPassword
+        phrase: String(params.phrase || ''),
+        email: normalizeEmail(params.email),
+        phone: String(params.phone || '').trim(),
+        newPassword: String(params.newPassword || '')
       })
     });
-    const data = await resp.json();
-    if (data && data.ok && data.user) {
-      const users = loadAllUsersAccounts();
-      const idx = users.findIndex((u) => normalizeEmail(u.email) === APPROVED_OWNER_EMAIL);
-      const profileData =
-        idx >= 0 ? users[idx].profileData : readCurrentDeviceProfileData(data.user.fullName);
-      const salt = idx >= 0 ? users[idx].passwordSalt : generateSalt();
-      const hash = await computePasswordHash(rawPassword, salt);
-
-      const ownerRecord: StoredUserAccount = {
-        id: data.user.id,
-        fullName: data.user.fullName,
-        email: APPROVED_OWNER_EMAIL,
-        passwordSalt: salt,
-        passwordHash: hash,
-        role: 'owner',
-        ownerVerified: true,
-        ownerToken: data.ownerToken || data.user.ownerToken,
-        disabled: false,
-        createdAt: data.user.createdAt || new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        profileData
-      };
-
-      if (idx >= 0) {
-        users[idx] = ownerRecord;
-      } else {
-        users.unshift(ownerRecord);
-      }
-      saveAllUsersAccounts(users, 'owner-verified');
-      const session = toSession(ownerRecord);
-      setActiveAuthSession(session);
-      return {
-        ok: true,
-        message: data.message || 'تم تسجيل دخول المالك بنجاح.',
-        user: session
-      };
-    }
-    if (data && !data.ok) {
-      return {
-        ok: false,
-        message: data.message || 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
-      };
-    }
+    const data = await resp.json().catch(() => null);
+    return { ok: Boolean(resp.ok && data?.ok), message: data?.message || 'تعذر بدء تثبيت المالك.' };
   } catch {
-    // Offline fallback verification
+    return { ok: false, message: 'تعذر الاتصال بالخادم.' };
   }
+}
 
-  const users = loadAllUsersAccounts();
-  const existingOwner = users.find((u) => normalizeEmail(u.email) === APPROVED_OWNER_EMAIL);
-  let passValid = rawPassword === 'Namat@4131';
-
-  if (existingOwner) {
-    const h = await computePasswordHash(rawPassword, existingOwner.passwordSalt);
-    passValid = h === existingOwner.passwordHash;
-  }
-
-  if (!passValid) {
-    return {
-      ok: false,
-      message: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+export async function confirmOwnerClaim(params: {
+  email: string;
+  code: string;
+}): Promise<{ ok: boolean; message: string; user?: AuthUserSession }> {
+  const cleanEmail = normalizeEmail(params.email);
+  try {
+    const resp = await fetch('/api/owner/claim/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cleanEmail, code: String(params.code || '').trim() })
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data?.ok || !data.user?.ownerToken) {
+      return { ok: false, message: data?.message || 'تعذر تثبيت المالك.' };
+    }
+    const users = loadAllUsersAccounts();
+    const ownerRecord: StoredUserAccount = {
+      id: data.user.id,
+      fullName: data.user.fullName,
+      email: normalizeEmail(data.user.email),
+      passwordSalt: '',
+      passwordHash: '',
+      role: 'owner',
+      ownerVerified: true,
+      ownerToken: data.user.ownerToken,
+      createdAt: data.user.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      profileData: data.user.profileData || readCurrentDeviceProfileData('')
     };
+    const others = users.filter((u) => normalizeEmail(u.email) !== ownerRecord.email);
+    saveAllUsersAccounts([ownerRecord, ...others], 'owner-claimed');
+    const session = toSession(ownerRecord);
+    setActiveAuthSession(session);
+    return { ok: true, message: data.message || 'ثُبّت مالك التطبيق بنجاح.', user: session };
+  } catch {
+    return { ok: false, message: 'تعذر الاتصال بالخادم.' };
   }
-
-  const salt = existingOwner?.passwordSalt || generateSalt();
-  const hash =
-    existingOwner?.passwordHash || (await computePasswordHash(rawPassword, salt));
-  const nowIso = new Date().toISOString();
-
-  const verifiedOwner: StoredUserAccount = {
-    id: existingOwner?.id || 'owner-namat4131',
-    fullName: existingOwner?.fullName ? existingOwner.fullName.replace('روح وريحان', 'ترجمان القرآن') : 'مالك التطبيق — ترجمان القرآن',
-    email: APPROVED_OWNER_EMAIL,
-    passwordSalt: salt,
-    passwordHash: hash,
-    role: 'owner',
-    ownerVerified: true,
-    ownerToken: `local-owner-token-${Date.now()}`,
-    disabled: false,
-    createdAt: existingOwner?.createdAt || nowIso,
-    updatedAt: nowIso,
-    profileData: existingOwner?.profileData || readCurrentDeviceProfileData('مالك التطبيق')
-  };
-
-  const otherUsers = users.filter((u) => normalizeEmail(u.email) !== APPROVED_OWNER_EMAIL);
-  saveAllUsersAccounts([verifiedOwner, ...otherUsers], 'owner-verified-local');
-
-  const session = toSession(verifiedOwner);
-  setActiveAuthSession(session);
-
-  return {
-    ok: true,
-    message: 'تم تسجيل دخول المالك بنجاح.',
-    user: session
-  };
 }
 
 export async function requestOwnerPasswordResetLink(email: string): Promise<{
   ok: boolean;
   message: string;
-  resetUrl?: string;
-  resetToken?: string;
 }> {
   const cleanEmail = normalizeEmail(email);
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(cleanEmail)) {
-    return { ok: false, message: 'يرجى إدخال صيغة بريد إلكتروني صحيحة.' };
-  }
-
-  if (cleanEmail !== APPROVED_OWNER_EMAIL) {
-    return {
-      ok: false,
-      message: 'البريد الإلكتروني المدخل غير مطابق لحساب المالك المعتمد.'
-    };
-  }
-
-  // Generate local token & sync with server
-  const localRes = requestPasswordResetLink(cleanEmail);
-
+  if (!cleanEmail) return { ok: false, message: 'يرجى إدخال البريد الإلكتروني.' };
   try {
     const resp = await fetch('/api/owner/forgot-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: cleanEmail })
     });
-    const data = await resp.json();
-    if (data && data.ok) {
-      // Also store server token in local tokens list so both server & client validate it
-      if (data.resetToken) {
-        const tokenHash = hashResetTokenClient(data.resetToken);
-        const now = Date.now();
-        const existingTokens = loadResetTokens();
-        existingTokens.push({
-          tokenHash,
-          email: cleanEmail,
-          userId: 'owner-namat4131',
-          createdAt: new Date(now).toISOString(),
-          expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
-          used: false
-        });
-        saveResetTokens(existingTokens);
-      }
-      return {
-        ok: true,
-        message: 'تم إرسال رابط استعادة كلمة المرور الآمن والمحدود الصلاحية (٣٠ دقيقة).',
-        resetUrl: data.resetUrl || localRes.resetUrl,
-        resetToken: data.resetToken || localRes.resetToken
-      };
-    }
+    const data = await resp.json().catch(() => null);
+    // The reset link is delivered to the owner email only; it is never
+    // returned to the browser.
+    return { ok: Boolean(resp.ok && data?.ok), message: data?.message || 'تعذر إرسال رابط الاستعادة.' };
   } catch {
-    // fallback to localRes
+    return { ok: false, message: 'تعذر الاتصال بالخادم.' };
   }
-
-  return {
-    ok: true,
-    message: 'تم إرسال رابط استعادة كلمة المرور الآمن والمحدود الصلاحية (٣٠ دقيقة).',
-    resetUrl: localRes.resetUrl,
-    resetToken: localRes.resetToken
-  };
 }
 
 export async function completeOwnerPasswordReset(params: {
@@ -774,56 +691,7 @@ export async function completeOwnerPasswordReset(params: {
   newPassword: string;
   confirmPassword: string;
 }): Promise<{ ok: boolean; message: string }> {
-  const cleanToken = String(params.token || '').trim();
-  const newPassword = String(params.newPassword || '');
-  const confirmPassword = String(params.confirmPassword || '');
-
-  if (!cleanToken) {
-    return { ok: false, message: 'رمز الاستعادة غير موجود. لا يُسمح بتغيير كلمة المرور دون إثبات ملكية الحساب.' };
-  }
-  if (newPassword.length < 6) {
-    return { ok: false, message: 'كلمة المرور الجديدة يجب أن تتكون من ٦ أحرف أو أرقام على الأقل.' };
-  }
-  if (newPassword !== confirmPassword) {
-    return { ok: false, message: 'كلمتا المرور غير متطابقتين.' };
-  }
-
-  let serverSuccess = false;
-  try {
-    const resp = await fetch('/api/auth/reset-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        token: cleanToken,
-        newPassword,
-        confirmPassword
-      })
-    });
-    const data = await resp.json();
-    if (data && data.ok) {
-      serverSuccess = true;
-    }
-  } catch {
-    // fallback
-  }
-
-  const localResult = await completePasswordResetWithToken({
-    token: cleanToken,
-    newPassword,
-    confirmPassword
-  });
-
-  if (serverSuccess || localResult.ok) {
-    return {
-      ok: true,
-      message: 'تم تحديث كلمة المرور بنجاح. يمكنك الآن تسجيل دخول المالك بكلمة المرور الجديدة.'
-    };
-  }
-
-  return {
-    ok: false,
-    message: localResult.message || 'رابط استعادة كلمة المرور غير صالح أو منتهي الصلاحية.'
-  };
+  return completePasswordResetWithToken(params);
 }
 
 export function logoutUserAccount(): void {
@@ -876,136 +744,37 @@ export function updateLoggedInUserProfile(
 }
 
 // ============================================================================
-// Secure Password Recovery (Anti-Enumeration + 30-Min Temporary Reset Link)
-// ============================================================================
-
-function loadResetTokens(): PasswordResetTokenRecord[] {
-  try {
-    const raw = localStorage.getItem(RESET_TOKENS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveResetTokens(tokens: PasswordResetTokenRecord[]): void {
-  try {
-    localStorage.setItem(RESET_TOKENS_STORAGE_KEY, JSON.stringify(tokens.slice(-50)));
-  } catch {
-    // ignore
-  }
-}
-
-export function requestPasswordResetLink(email: string): {
+export async function requestPasswordResetLink(email: string): Promise<{
   ok: boolean;
   message: string;
-  resetUrl?: string;
-  resetToken?: string;
-} {
+}> {
   const cleanEmail = normalizeEmail(email);
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(cleanEmail)) {
-    return { ok: false, message: 'يرجى إدخال صيغة بريد إلكتروني صحيحة.' };
-  }
-
-  // Unified Anti-Enumeration message: never reveals whether an email is registered
-  // and never includes old or new passwords.
-  const antiEnumerationMessage =
-    'إذا كان البريد الإلكتروني مسجلاً لدينا، فقد تم إنشاء رابط إعادة تعيين آمن ومؤقت (صالح لمدة ٣٠ دقيقة فقط) دون إرسال أي كلمة مرور قديمة أو جديدة.';
-
-  const users = loadAllUsersAccounts();
-  const found = users.find((u) => normalizeEmail(u.email) === cleanEmail);
-
-  // Also trigger server token generation in background
-  if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-    fetch('/api/auth/forgot-password', {
+  if (!cleanEmail) return { ok: false, message: 'يرجى إدخال البريد الإلكتروني.' };
+  try {
+    const resp = await fetch('/api/auth/forgot-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: cleanEmail })
-    }).catch(() => {});
+    });
+    const data = await resp.json().catch(() => null);
+    return { ok: Boolean(resp.ok && data?.ok), message: data?.message || 'تعذر إرسال رابط الاستعادة.' };
+  } catch {
+    return { ok: false, message: 'تعذر الاتصال بالخادم.' };
   }
-
-  if (!found && cleanEmail !== APPROVED_OWNER_EMAIL) {
-    return {
-      ok: true,
-      message: antiEnumerationMessage
-    };
-  }
-
-  const rawToken =
-    'rst_' +
-    Math.random().toString(36).slice(2, 12) +
-    '_' +
-    Date.now().toString(36);
-  const tokenHash = hashResetTokenClient(rawToken);
-  const now = Date.now();
-  const expiresAt = new Date(now + 30 * 60 * 1000).toISOString();
-
-  const existingTokens = loadResetTokens().map((t) =>
-    normalizeEmail(t.email) === cleanEmail ? { ...t, used: true } : t
-  );
-
-  existingTokens.push({
-    tokenHash,
-    email: cleanEmail,
-    userId: found?.id || 'owner-namat4131',
-    createdAt: new Date(now).toISOString(),
-    expiresAt,
-    used: false
-  });
-  saveResetTokens(existingTokens);
-
-  const baseUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}`
-      : 'https://tarjuman-al-quran.app/';
-  const resetUrl = `${baseUrl}?reset_token=${encodeURIComponent(rawToken)}`;
-
-  return {
-    ok: true,
-    message: antiEnumerationMessage,
-    resetUrl,
-    resetToken: rawToken
-  };
 }
 
-export function validatePasswordResetToken(
-  token: string,
-  email?: string
-): { valid: boolean; email?: string; message?: string } {
-  const cleanToken = String(token || '').trim();
-  if (!cleanToken) {
-    return { valid: false, message: 'رابط استعادة كلمة المرور غير مكتمل.' };
+export async function validatePasswordResetToken(token: string): Promise<{ valid: boolean; message?: string }> {
+  try {
+    const resp = await fetch('/api/auth/verify-reset-token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: String(token || '').trim() })
+    });
+    const data = await resp.json().catch(() => null);
+    return { valid: Boolean(resp.ok && data?.valid), message: data?.message };
+  } catch {
+    return { valid: false, message: 'تعذر الاتصال بالخادم.' };
   }
-
-  const tokenHash = hashResetTokenClient(cleanToken);
-  const tokens = loadResetTokens();
-  const record = tokens.find((t) => t.tokenHash === tokenHash && !t.used);
-
-  if (!record) {
-    return {
-      valid: false,
-      message: 'رابط استعادة كلمة المرور غير صالح أو تم استخدامه مسبقاً.'
-    };
-  }
-
-  if (email && normalizeEmail(email) !== normalizeEmail(record.email)) {
-    return {
-      valid: false,
-      message: 'رابط الاستعادة لا يطابق البريد الإلكتروني المدخل.'
-    };
-  }
-
-  if (Date.now() > new Date(record.expiresAt).getTime()) {
-    return {
-      valid: false,
-      message: 'انتهت صلاحية رابط استعادة كلمة المرور (٣٠ دقيقة). يرجى طلب رابط جديد.'
-    };
-  }
-
-  return { valid: true, email: record.email };
 }
 
 export async function completePasswordResetWithToken(params: {
@@ -1013,81 +782,28 @@ export async function completePasswordResetWithToken(params: {
   newPassword: string;
   confirmPassword: string;
 }): Promise<{ ok: boolean; message: string }> {
-  const check = validatePasswordResetToken(params.token);
-  if (!check.valid || !check.email) {
-    return { ok: false, message: check.message || 'رابط الاستعادة غير صالح.' };
+  if (String(params.newPassword || '').length < 6) {
+    return { ok: false, message: 'كلمة المرور الجديدة يجب أن تتكون من ٦ أحرف على الأقل.' };
   }
-
-  const newPassword = String(params.newPassword || '');
-  const confirmPassword = String(params.confirmPassword || '');
-
-  if (newPassword.length < 6) {
-    return {
-      ok: false,
-      message: 'كلمة المرور الجديدة يجب أن تتكون من ٦ أحرف أو أرقام على الأقل.'
-    };
+  if (params.newPassword !== params.confirmPassword) {
+    return { ok: false, message: 'كلمتا المرور غير متطابقتين.' };
   }
-
-  if (newPassword !== confirmPassword) {
-    return {
-      ok: false,
-      message: 'كلمة المرور الجديدة وتأكيدها غير متطابقتين.'
-    };
-  }
-
-  // Create automatic backup before updating password
-  createFullAccountBackup('pre-password-reset');
-
-  const users = loadAllUsersAccounts();
-  const idx = users.findIndex((u) => normalizeEmail(u.email) === normalizeEmail(check.email!));
-
-  const newSalt = generateSalt();
-  const newPasswordHash = await computePasswordHash(newPassword, newSalt);
-  const nowIso = new Date().toISOString();
-
-  if (idx >= 0) {
-    // Preserve 100% of user's profileData, scores, bookmarks, and khatma
-    users[idx] = {
-      ...users[idx],
-      passwordSalt: newSalt,
-      passwordHash: newPasswordHash,
-      updatedAt: nowIso
-    };
-  } else if (normalizeEmail(check.email) === APPROVED_OWNER_EMAIL) {
-    users.unshift({
-      id: 'owner-namat4131',
-      fullName: 'مالك التطبيق — ترجمان القرآن',
-      email: APPROVED_OWNER_EMAIL,
-      passwordSalt: newSalt,
-      passwordHash: newPasswordHash,
-      role: 'owner',
-      ownerVerified: true,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-      profileData: readCurrentDeviceProfileData('مالك التطبيق')
+  try {
+    const resp = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: String(params.token || '').trim(),
+        newPassword: params.newPassword,
+        confirmPassword: params.confirmPassword
+      })
     });
-  } else {
-    return { ok: false, message: 'لم يتم العثور على الحساب المرتبط بهذا الرابط.' };
+    const data = await resp.json().catch(() => null);
+    return { ok: Boolean(resp.ok && data?.ok), message: data?.message || 'تعذر تحديث كلمة المرور.' };
+  } catch {
+    return { ok: false, message: 'تعذر الاتصال بالخادم.' };
   }
-
-  saveAllUsersAccounts(users, 'password-reset-complete');
-
-  const tokenHash = hashResetTokenClient(params.token.trim());
-  const tokens = loadResetTokens().map((t) =>
-    t.tokenHash === tokenHash ? { ...t, used: true } : t
-  );
-  saveResetTokens(tokens);
-
-  return {
-    ok: true,
-    message:
-      'تم تحديث كلمة المرور بنجاح مع الحفاظ الكامل على جميع بياناتك المحفوظة. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.'
-  };
 }
-
-// ============================================================================
-// Owner Role & User Administration Helpers (Strict Hierarchy: owner > moderator > user)
-// ============================================================================
 
 export function updateUserRoleAsOwner(params: {
   actorSession: AuthUserSession | null;
@@ -1103,7 +819,7 @@ export function updateUserRoleAsOwner(params: {
   }
 
   const targetNorm = normalizeEmail(params.targetEmail);
-  if (targetNorm === APPROVED_OWNER_EMAIL) {
+  if (target.role === 'owner') {
     return {
       ok: false,
       message: 'حماية سيادية: لا يمكن تعديل صلاحيات مالك التطبيق (Namat4131@gmail.com) أو تعطيل حسابه.'
@@ -1144,7 +860,7 @@ export function deleteUserAccountAsOwner(params: {
   }
 
   const targetNorm = normalizeEmail(params.targetEmail);
-  if (targetNorm === APPROVED_OWNER_EMAIL) {
+  if (target.role === 'owner') {
     return {
       ok: false,
       message: 'حماية سيادية: لا يمكن حذف حساب مالك التطبيق (Namat4131@gmail.com) تحت أي ظرف.'

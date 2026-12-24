@@ -1,30 +1,7 @@
 {
   "version": 3,
   "lastUpdatedAt": "2026-12-18T10:40:55.929Z",
-  "users": [
-    {
-      "id": "owner-namat4131",
-      "fullName": "مالك التطبيق — ترجمان القرآن",
-      "email": "namat4131@gmail.com",
-      "passwordSalt": "dcf6309e0a0fea4da1d2b57e758c7b6d",
-      "passwordHash": "05a486de6241973e6561c8389244718364cb6d714c0d12f5648ad24a6a9ffa50",
-      "role": "owner",
-      "ownerVerified": true,
-      "disabled": false,
-      "createdAt": "2026-12-10T20:49:49.804Z",
-      "updatedAt": "2026-12-10T20:49:49.804Z",
-      "profileData": {
-        "bookmarkedSurah": 1,
-        "mushafLastPage": 604,
-        "favoriteAdhkar": {},
-        "quizPlayerName": "علي",
-        "vibrationEnabled": true,
-        "notificationsEnabled": true,
-        "adhanSoundEnabled": true,
-        "fontScale": "medium"
-      }
-    }
-  ],
+  "users": [],
   "resetTokens": [],
   "broadcasts": [
     {
@@ -146,5 +123,7 @@
       "reason": "initial-bootstrap",
       "usersCount": 1
     }
-  ]
+  ],
+  "ownerClaim": null,
+  "ownerClaimPending": null
 }

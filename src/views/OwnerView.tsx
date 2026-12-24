@@ -28,11 +28,12 @@ import {
 } from 'lucide-react';
 import { Theme, ViewType, QuizQuestion, Language } from '../types';
 import {
-  APPROVED_OWNER_EMAIL,
   AuthUserSession,
   StoredUserAccount,
   isVerifiedAppOwner,
   verifyOwnerAccountIdentity,
+  startOwnerClaim,
+  confirmOwnerClaim,
   requestOwnerPasswordResetLink,
   completeOwnerPasswordReset,
   loadAllUsersAccounts,
@@ -202,6 +203,15 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
   });
   const [ownerEmailInput, setOwnerEmailInput] = useState('');
   const [ownerPasswordInput, setOwnerPasswordInput] = useState('');
+  // Owner claim state: secret phrase reveals email + phone fields, then code.
+  const [claimPhraseInput, setClaimPhraseInput] = useState('');
+  const [claimEmailInput, setClaimEmailInput] = useState('');
+  const [claimPhoneInput, setClaimPhoneInput] = useState('');
+  const [claimPasswordInput, setClaimPasswordInput] = useState('');
+  const [claimCodeInput, setClaimCodeInput] = useState('');
+  const [claimCodeSent, setClaimCodeSent] = useState(false);
+  const [claimStatus, setClaimStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isClaimLoading, setIsClaimLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [verifySuccess, setVerifySuccess] = useState<string | null>(null);
@@ -216,7 +226,6 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
     }
     return '';
   });
-  const [generatedResetLink, setGeneratedResetLink] = useState<string | null>(null);
   const [newResetPassword, setNewResetPassword] = useState('');
   const [confirmResetPassword, setConfirmResetPassword] = useState('');
   const [recoveryStatus, setRecoveryStatus] = useState<{
@@ -523,11 +532,46 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
     }
   };
 
+  const handleStartOwnerClaim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setClaimStatus(null);
+    setIsClaimLoading(true);
+    try {
+      const res = await startOwnerClaim({
+        phrase: claimPhraseInput,
+        email: claimEmailInput,
+        phone: claimPhoneInput,
+        newPassword: claimPasswordInput
+      });
+      setClaimStatus({ type: res.ok ? 'success' : 'error', text: res.message });
+      if (res.ok) setClaimCodeSent(true);
+    } finally {
+      setIsClaimLoading(false);
+    }
+  };
+
+  const handleConfirmOwnerClaim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setClaimStatus(null);
+    setIsClaimLoading(true);
+    try {
+      const res = await confirmOwnerClaim({ email: claimEmailInput, code: claimCodeInput });
+      if (!res.ok || !res.user) {
+        setClaimStatus({ type: 'error', text: res.message });
+      } else {
+        setClaimPhraseInput('');
+        setClaimCodeInput('');
+        onAuthUserChange(res.user);
+      }
+    } finally {
+      setIsClaimLoading(false);
+    }
+  };
+
   // Handle Owner Forgot Password Request
   const handleRequestOwnerReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setRecoveryStatus(null);
-    setGeneratedResetLink(null);
     setIsRecoveryLoading(true);
 
     try {
@@ -539,12 +583,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
           type: 'success',
           text: res.message
         });
-        if (res.resetToken) {
-          setRecoveryToken(res.resetToken);
-        }
-        if (res.resetUrl) {
-          setGeneratedResetLink(res.resetUrl);
-        }
+        // Reset link arrives by email only; nothing secret is shown here.
       }
     } finally {
       setIsRecoveryLoading(false);
@@ -571,8 +610,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
         setNewResetPassword('');
         setConfirmResetPassword('');
         setRecoveryEmailInput('');
-        setGeneratedResetLink(null);
-        if (typeof window !== 'undefined' && window.location.search.includes('owner_reset_token=')) {
+            if (typeof window !== 'undefined' && window.location.search.includes('owner_reset_token=')) {
           window.history.replaceState({}, '', window.location.pathname);
         }
         window.setTimeout(() => {
@@ -1005,6 +1043,94 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                   <span>{isVerifying ? t.verifyingButton : t.loginButton}</span>
                 </button>
               </form>
+
+              {/* Owner claim: secret phrase, then email + phone, then code */}
+              <div className="mt-8 border-t border-amber-500/25 pt-6">
+                <p className={`text-xs font-bold mb-3 ${isLight ? 'text-stone-700' : 'text-neutral-300'}`}>
+                  تثبيت المالك أول مرة
+                </p>
+                {claimStatus && (
+                  <div className={`mb-4 rounded-2xl border p-3.5 text-xs ${claimStatus.type === 'success' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-red-300 bg-red-50 text-red-800'}`}>
+                    {claimStatus.text}
+                  </div>
+                )}
+                {!claimCodeSent ? (
+                  <form onSubmit={handleStartOwnerClaim} className="space-y-3" autoComplete="off">
+                    <input
+                      type="password"
+                      dir="ltr"
+                      autoComplete="off"
+                      value={claimPhraseInput}
+                      onChange={(e) => setClaimPhraseInput(e.target.value)}
+                      placeholder="الكلمة المشفرة"
+                      className={`w-full rounded-xl border px-4 py-3 text-sm focus:outline-none ${isLight ? 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600' : 'bg-black/40 border-white/15 text-white focus:border-amber-400'}`}
+                    />
+                    {claimPhraseInput.length > 0 && (
+                      <>
+                        <input
+                          type="email"
+                          dir="ltr"
+                          required
+                          autoComplete="off"
+                          value={claimEmailInput}
+                          onChange={(e) => setClaimEmailInput(e.target.value)}
+                          placeholder="الإيميل الشخصي"
+                          className={`w-full rounded-xl border px-4 py-3 text-sm focus:outline-none ${isLight ? 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600' : 'bg-black/40 border-white/15 text-white focus:border-amber-400'}`}
+                        />
+                        <input
+                          type="tel"
+                          dir="ltr"
+                          required
+                          autoComplete="off"
+                          value={claimPhoneInput}
+                          onChange={(e) => setClaimPhoneInput(e.target.value)}
+                          placeholder="رقم الهاتف"
+                          className={`w-full rounded-xl border px-4 py-3 text-sm focus:outline-none ${isLight ? 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600' : 'bg-black/40 border-white/15 text-white focus:border-amber-400'}`}
+                        />
+                        <input
+                          type="password"
+                          dir="ltr"
+                          required
+                          autoComplete="new-password"
+                          value={claimPasswordInput}
+                          onChange={(e) => setClaimPasswordInput(e.target.value)}
+                          placeholder="كلمة مرور جديدة للمالك"
+                          className={`w-full rounded-xl border px-4 py-3 text-sm focus:outline-none ${isLight ? 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600' : 'bg-black/40 border-white/15 text-white focus:border-amber-400'}`}
+                        />
+                        <button
+                          type="submit"
+                          disabled={isClaimLoading}
+                          className="w-full py-3 rounded-xl bg-[#3d7259] hover:bg-[#325c49] text-white font-bold text-sm cursor-pointer"
+                        >
+                          إرسال كود الموافقة
+                        </button>
+                      </>
+                    )}
+                  </form>
+                ) : (
+                  <form onSubmit={handleConfirmOwnerClaim} className="space-y-3" autoComplete="off">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      dir="ltr"
+                      required
+                      autoComplete="one-time-code"
+                      value={claimCodeInput}
+                      onChange={(e) => setClaimCodeInput(e.target.value)}
+                      placeholder="كود الموافقة"
+                      className={`w-full rounded-xl border px-4 py-3 text-sm focus:outline-none ${isLight ? 'bg-stone-50 border-stone-300 text-stone-900 focus:border-amber-600' : 'bg-black/40 border-white/15 text-white focus:border-amber-400'}`}
+                    />
+                    <button
+                      type="submit"
+                      disabled={isClaimLoading}
+                      className="w-full py-3 rounded-xl bg-[#3d7259] hover:bg-[#325c49] text-white font-bold text-sm cursor-pointer"
+                    >
+                      تثبيت المالك
+                    </button>
+                  </form>
+                )}
+              </div>
+
             </>
           )}
 
@@ -1073,30 +1199,6 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
                 </button>
               </form>
 
-              {generatedResetLink && recoveryToken && (
-                <div
-                  className={`rounded-2xl border p-4 space-y-2.5 text-xs ${
-                    isLight
-                      ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
-                      : 'bg-emerald-950/25 border-emerald-500/35 text-emerald-200'
-                  }`}
-                >
-                  <div className="font-bold flex items-center gap-1.5">
-                    <KeyRound className="w-4 h-4 text-emerald-500" />
-                    <span>{t.recoveryGeneratedBadge}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRecoveryStatus(null);
-                      setAuthSubMode('forgot-reset');
-                    }}
-                    className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500 transition cursor-pointer"
-                  >
-                    {t.openRecoveryLinkButton}
-                  </button>
-                </div>
-              )}
 
               <div className="pt-1">
                 <button
@@ -2359,7 +2461,7 @@ export const OwnerView: React.FC<OwnerViewProps> = ({
 
           <div className="space-y-2.5">
             {filteredUsers.map((u) => {
-              const isOwnerRow = u.email.toLowerCase() === APPROVED_OWNER_EMAIL;
+              const isOwnerRow = u.role === 'owner';
               return (
                 <div
                   key={u.id}

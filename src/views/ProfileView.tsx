@@ -117,8 +117,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [showRegPassword, setShowRegPassword] = useState(false);
 
   const [forgotEmail, setForgotEmail] = useState('');
-  const [generatedResetUrl, setGeneratedResetUrl] = useState<string | null>(null);
-  const [generatedResetToken, setGeneratedResetToken] = useState<string | null>(null);
   const [copiedResetLink, setCopiedResetLink] = useState(false);
 
   const [resetTokenInput, setResetTokenInput] = useState('');
@@ -161,22 +159,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     const tokenParam = params.get('reset_token');
     const emailParam = params.get('email') || '';
     if (tokenParam) {
-      const check = validatePasswordResetToken(tokenParam, emailParam || undefined);
       setActiveSection('auth');
       setAuthMode('reset');
       setResetTokenInput(tokenParam);
-      setResetEmailTarget(check.email || emailParam);
-      if (!check.valid) {
-        setAuthFeedback({
-          type: 'error',
-          text: check.message || 'رابط استعادة كلمة المرور غير صالح أو منتهي الصلاحية.'
-        });
-      } else {
-        setAuthFeedback({
-          type: 'success',
-          text: `تم التحقق من رابط الاستعادة للحساب (${check.email}). يرجى إدخال كلمة المرور الجديدة أدناه.`
-        });
-      }
+      setResetEmailTarget(emailParam);
+      validatePasswordResetToken(tokenParam).then((check) => {
+        if (!check.valid) {
+          setAuthFeedback({
+            type: 'error',
+            text: check.message || 'رابط استعادة كلمة المرور غير صالح أو منتهي الصلاحية.'
+          });
+        } else {
+          setAuthFeedback({
+            type: 'success',
+            text: 'تم التحقق من رابط الاستعادة. يرجى إدخال كلمة المرور الجديدة أدناه.'
+          });
+        }
+      });
     }
   }, []);
 
@@ -329,37 +328,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   };
 
-  const handleForgotSubmit = (e: React.FormEvent) => {
+  const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthFeedback(null);
-    setGeneratedResetUrl(null);
-    setGeneratedResetToken(null);
-
-    const res = requestPasswordResetLink(forgotEmail);
-    if (!res.ok) {
-      setAuthFeedback({ type: 'error', text: res.message });
-      return;
-    }
-
-    setGeneratedResetUrl(res.resetUrl || null);
-    setGeneratedResetToken(res.resetToken || null);
-    setResetTokenInput(res.resetToken || '');
-    setResetEmailTarget(forgotEmail.trim());
-    setAuthFeedback({
-      type: 'success',
-      text: res.message
-    });
+    // The reset link is sent to the account email only; it is never
+    // shown in the browser.
+    const res = await requestPasswordResetLink(forgotEmail);
+    setAuthFeedback({ type: res.ok ? 'success' : 'error', text: res.message });
   };
 
-  const handleOpenResetLinkNow = () => {
-    if (!generatedResetToken) return;
-    setResetTokenInput(generatedResetToken);
-    setAuthMode('reset');
-    setAuthFeedback({
-      type: 'success',
-      text: `الرابط صالح ومفعّل للحساب (${forgotEmail.trim()}). أدخل كلمة المرور الجديدة الآن.`
-    });
-  };
 
   const handleResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1442,45 +1419,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </form>
 
                 {/* Generated Working Reset Link Card */}
-                {generatedResetUrl && (
-                  <div className={`p-4 rounded-2xl border space-y-3 ${subCardSurface}`}>
-                    <div className="flex items-center justify-between">
-                      <span className={`text-xs font-bold ${accentEmerald}`}>
-                        رابط استعادة كلمة المرور الفعّال:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (navigator.clipboard) {
-                            navigator.clipboard.writeText(generatedResetUrl);
-                            setCopiedResetLink(true);
-                            setTimeout(() => setCopiedResetLink(false), 2000);
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer ${cardSurface}`}
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{copiedResetLink ? 'تم النسخ' : 'نسخ الرابط'}</span>
-                      </button>
-                    </div>
-
-                    <p
-                      dir="ltr"
-                      className={`text-[11px] font-mono break-all p-2.5 rounded-xl border ${cardSurface}`}
-                    >
-                      {generatedResetUrl}
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={handleOpenResetLinkNow}
-                      className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      <span>فتح رابط إعادة تعيين كلمة المرور الآن</span>
-                    </button>
-                  </div>
-                )}
 
                 <div className="pt-2 border-t border-black/10 dark:border-white/10 text-center">
                   <button

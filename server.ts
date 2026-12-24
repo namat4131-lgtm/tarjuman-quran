@@ -58,9 +58,83 @@ function resolveServerPort(): number {
 }
 
 const PORT = resolveServerPort();
-const APPROVED_OWNER_EMAIL = 'namat4131@gmail.com';
-const SERVER_HMAC_SECRET =
-  process.env.OWNER_HMAC_SECRET || 'ruh-wa-rayhan-owner-sovereign-key-2026-v3';
+// Owner security: secrets come from environment variables only. Nothing secret
+// is stored in this repository. Owner operations refuse to run (503) until
+// OWNER_HMAC_SECRET and OWNER_CLAIM_PHRASE are set in the hosting secrets panel.
+const SERVER_HMAC_SECRET = String(process.env.OWNER_HMAC_SECRET || '');
+const OWNER_CLAIM_PHRASE = String(process.env.OWNER_CLAIM_PHRASE || '');
+const OWNER_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+
+function ownerSecurityConfigured(): boolean {
+  return SERVER_HMAC_SECRET.length >= 32 && OWNER_CLAIM_PHRASE.length >= 8;
+}
+
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const ba = Buffer.from(String(a), 'utf8');
+  const bb = Buffer.from(String(b), 'utf8');
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+// Simple in-memory rate limit for credential endpoints.
+const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
+function rateLimited(key: string, max: number, windowMs: number): boolean {
+  const now = Date.now();
+  const bucket = rateLimitBuckets.get(key);
+  if (!bucket || now > bucket.resetAt) {
+    rateLimitBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return false;
+  }
+  bucket.count += 1;
+  return bucket.count > max;
+}
+function clientKey(req: any, scope: string): string {
+  return scope + ':' + String(req.ip || req.headers?.['x-forwarded-for'] || 'unknown');
+}
+
+// Outbound code/link delivery. Email via Resend HTTP API when RESEND_API_KEY and
+// MAIL_FROM are set; WhatsApp via Meta Cloud API when WHATSAPP_TOKEN,
+// WHATSAPP_PHONE_NUMBER_ID and an approved template (WHATSAPP_TEMPLATE_NAME)
+// are set. Returns which channels actually delivered; never returns the code.
+async function deliverSecretMessage(email: string, phone: string, subject: string, text: string, code: string): Promise<string[]> {
+  const delivered: string[] = [];
+  const resendKey = String(process.env.RESEND_API_KEY || '');
+  const mailFrom = String(process.env.MAIL_FROM || '');
+  if (resendKey && mailFrom && email) {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + resendKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: mailFrom, to: [email], subject, text })
+      });
+      if (r.ok) delivered.push('email');
+    } catch { /* channel unavailable */ }
+  }
+  const waToken = String(process.env.WHATSAPP_TOKEN || '');
+  const waPhoneId = String(process.env.WHATSAPP_PHONE_NUMBER_ID || '');
+  const waTemplate = String(process.env.WHATSAPP_TEMPLATE_NAME || '');
+  const waTo = String(phone || '').replace(/[^0-9]/g, '');
+  if (waToken && waPhoneId && waTemplate && waTo) {
+    try {
+      const r = await fetch('https://graph.facebook.com/v21.0/' + waPhoneId + '/messages', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + waToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: waTo,
+          type: 'template',
+          template: {
+            name: waTemplate,
+            language: { code: String(process.env.WHATSAPP_TEMPLATE_LANG || 'ar') },
+            components: [{ type: 'body', parameters: [{ type: 'text', text: code }] }]
+          }
+        })
+      });
+      if (r.ok) delivered.push('whatsapp');
+    } catch { /* channel unavailable */ }
+  }
+  return delivered;
+}
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const BACKUP_DIR = path.resolve(DATA_DIR, 'backups');
@@ -76,6 +150,8 @@ export interface ServerUserAccount {
   passwordHash: string;
   role: UserRole;
   ownerVerified: boolean;
+  phone?: string;
+  passwordIterations?: number;
   disabled?: boolean;
   createdAt: string;
   updatedAt: string;
@@ -112,6 +188,18 @@ export interface AppDatabaseSchema {
   lastUpdatedAt: string;
   users: ServerUserAccount[];
   resetTokens: ServerResetToken[];
+  ownerClaim?: { email: string; phone: string; claimedAt: string } | null;
+  ownerClaimPending?: {
+    email: string;
+    phone: string;
+    codeHash: string;
+    passwordSalt: string;
+    passwordHash: string;
+    passwordIterations: number;
+    createdAt: string;
+    expiresAt: string;
+    attempts: number;
+  } | null;
   broadcasts: BroadcastNotification[];
   sections: AppSectionConfig[];
   appSettings: {
@@ -166,10 +254,19 @@ function ensureDirectories() {
   }
 }
 
-function hashPasswordServer(password: string, salt: string): string {
+const PASSWORD_ITERATIONS = 210000;
+function hashPasswordServer(password: string, salt: string, iterations: number = PASSWORD_ITERATIONS): string {
   return crypto
-    .pbkdf2Sync(password, salt, 10000, 32, 'sha256')
+    .pbkdf2Sync(password, salt, iterations, 32, 'sha256')
     .toString('hex');
+}
+function passwordMatches(password: string, user: ServerUserAccount): boolean {
+  if (!user.passwordHash || !user.passwordSalt) return false;
+  const computed = hashPasswordServer(password, user.passwordSalt, user.passwordIterations || 10000);
+  return timingSafeEqualStr(computed, user.passwordHash);
+}
+function claimedOwnerEmail(db: AppDatabaseSchema): string {
+  return String(db.ownerClaim?.email || '').trim().toLowerCase();
 }
 
 function hashResetToken(rawToken: string): string {
@@ -177,22 +274,25 @@ function hashResetToken(rawToken: string): string {
 }
 
 export function signOwnerAuthToken(userId: string, email: string): string {
+  if (!ownerSecurityConfigured()) {
+    throw new Error('Owner security is not configured');
+  }
   const normEmail = email.trim().toLowerCase();
-  if (normEmail !== APPROVED_OWNER_EMAIL) {
+  const db = loadDatabase();
+  if (!normEmail || normEmail !== claimedOwnerEmail(db)) {
     throw new Error('Unauthorized email for owner token');
   }
+  const now = Date.now();
   const payload = JSON.stringify({
     sub: userId,
     email: normEmail,
     role: 'owner',
     ownerVerified: true,
-    iat: Date.now()
+    iat: now,
+    exp: now + OWNER_TOKEN_TTL_MS
   });
   const b64 = Buffer.from(payload, 'utf8').toString('base64url');
-  const sig = crypto
-    .createHmac('sha256', SERVER_HMAC_SECRET)
-    .update(b64)
-    .digest('base64url');
+  const sig = crypto.createHmac('sha256', SERVER_HMAC_SECRET).update(b64).digest('base64url');
   return `${b64}.${sig}`;
 }
 
@@ -201,23 +301,25 @@ export function verifyOwnerAuthToken(token: string | undefined): {
   email?: string;
   userId?: string;
 } {
+  if (!ownerSecurityConfigured()) return { valid: false };
   if (!token || typeof token !== 'string' || !token.includes('.')) {
     return { valid: false };
   }
   const [b64, sig] = token.split('.');
-  const expectedSig = crypto
-    .createHmac('sha256', SERVER_HMAC_SECRET)
-    .update(b64)
-    .digest('base64url');
-  if (sig !== expectedSig) {
+  const expectedSig = crypto.createHmac('sha256', SERVER_HMAC_SECRET).update(b64).digest('base64url');
+  if (!sig || !timingSafeEqualStr(sig, expectedSig)) {
     return { valid: false };
   }
   try {
     const decoded = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'));
+    const db = loadDatabase();
     if (
-      decoded.email === APPROVED_OWNER_EMAIL &&
+      decoded.email &&
+      decoded.email === claimedOwnerEmail(db) &&
       decoded.role === 'owner' &&
-      decoded.ownerVerified === true
+      decoded.ownerVerified === true &&
+      typeof decoded.exp === 'number' &&
+      decoded.exp > Date.now()
     ) {
       return { valid: true, email: decoded.email, userId: decoded.sub };
     }
@@ -229,37 +331,14 @@ export function verifyOwnerAuthToken(token: string | undefined): {
 
 function createInitialDatabase(): AppDatabaseSchema {
   const nowIso = new Date().toISOString();
-  const ownerSalt = crypto.randomBytes(16).toString('hex');
-  const ownerDefaultHash = hashPasswordServer('Namat@4131', ownerSalt);
-
-  // Pre-seed the verified Owner account for Namat4131@gmail.com
-  const ownerAccount: ServerUserAccount = {
-    id: 'owner-namat4131',
-    fullName: 'مالك التطبيق — ترجمان القرآن',
-    email: APPROVED_OWNER_EMAIL,
-    passwordSalt: ownerSalt,
-    passwordHash: ownerDefaultHash,
-    role: 'owner',
-    ownerVerified: true,
-    disabled: false,
-    createdAt: nowIso,
-    updatedAt: nowIso,
-    profileData: {
-      bookmarkedSurah: 1,
-      mushafLastPage: 24,
-      favoriteAdhkar: {},
-      quizPlayerName: 'مالك التطبيق',
-      vibrationEnabled: true,
-      notificationsEnabled: true,
-      adhanSoundEnabled: true,
-      fontScale: 'medium'
-    }
-  };
-
+  // No owner is seeded. The first owner is established only through the
+  // claim flow (secret phrase + email + phone + delivered code).
   return {
-    version: 3,
+    version: 4,
+    ownerClaim: null,
+    ownerClaimPending: null,
     lastUpdatedAt: nowIso,
-    users: [ownerAccount],
+    users: [],
     resetTokens: [],
     broadcasts: [
       {
@@ -297,20 +376,19 @@ function loadDatabase(): AppDatabaseSchema {
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf8');
     const parsed = JSON.parse(raw) as AppDatabaseSchema;
-    // Always guarantee owner account exists and cannot be stripped of owner role
-    const hasOwner = parsed.users.some(
-      (u) => u.email.toLowerCase() === APPROVED_OWNER_EMAIL
-    );
-    if (!hasOwner) {
-      const seed = createInitialDatabase();
-      parsed.users.unshift(seed.users[0]);
-    } else {
-      parsed.users = parsed.users.map((u) =>
-        u.email.toLowerCase() === APPROVED_OWNER_EMAIL
-          ? { ...u, role: 'owner', disabled: false }
-          : u
-      );
-    }
+    // Security migration: exactly one claimed owner may exist. Any legacy
+    // owner role without a completed claim is demoted and its password is
+    // cleared, so the old owner login no longer works.
+    const claimEmail = claimedOwnerEmail(parsed);
+    parsed.users = (parsed.users || []).map((u) => {
+      const isClaimed = claimEmail !== '' && u.email.toLowerCase() === claimEmail;
+      if (isClaimed) return { ...u, role: 'owner' as UserRole, disabled: false };
+      if (u.role === 'owner' || u.ownerVerified) {
+        return { ...u, role: 'user' as UserRole, ownerVerified: false, passwordHash: '', passwordSalt: '' };
+      }
+      return u;
+    });
+    if (!Array.isArray(parsed.resetTokens)) parsed.resetTokens = [];
     if (parsed.appSettings) {
       parsed.appSettings.appName = 'ترجمان القرآن';
       if (parsed.appSettings.announcementBanner?.includes('روح وريحان')) {
@@ -355,15 +433,12 @@ function createBackupSnapshot(db: AppDatabaseSchema, reason: string) {
 function saveDatabase(db: AppDatabaseSchema, backupReason?: string) {
   ensureDirectories();
   db.lastUpdatedAt = new Date().toISOString();
-  // Enforce invariant: Namat4131@gmail.com is ALWAYS role: 'owner' and NEVER disabled
+  // Enforce invariant: only the single claimed owner keeps the owner role.
+  const claimEmail = claimedOwnerEmail(db);
   db.users = db.users.map((u) =>
-    u.email.toLowerCase() === APPROVED_OWNER_EMAIL
-      ? { ...u, role: 'owner', disabled: false }
-      : {
-          ...u,
-          // No other email can ever have 'owner' role
-          role: u.role === 'owner' ? 'user' : u.role
-        }
+    claimEmail !== '' && u.email.toLowerCase() === claimEmail
+      ? { ...u, role: 'owner' as UserRole, disabled: false }
+      : { ...u, role: u.role === 'owner' ? ('user' as UserRole) : u.role, ownerVerified: false }
   );
   inMemoryDbCache = db;
   if (backupReason) {
@@ -399,8 +474,25 @@ export function createApiRouter() {
     });
   });
 
-  // Sync client-side accounts into server backup safely without losing any existing user
-  router.post('/auth/sync-accounts', (req, res) => {
+  const requireVerifiedOwner: express.RequestHandler = (req, res, next) => {
+    const authHeader = String(req.headers.authorization || '');
+    const token = authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : String(req.headers['x-owner-token'] || '');
+    const check = verifyOwnerAuthToken(token);
+    if (!check.valid) {
+      res.status(403).json({
+        ok: false,
+        message: 'غير مصرح: يتطلب هذا الإجراء تسجيل دخول صالحاً لمالك التطبيق.'
+      });
+      return;
+    }
+    next();
+  };
+
+  // Sync client-side accounts: owner-authenticated only. Client-supplied
+  // roles and password material are never accepted.
+  router.post('/auth/sync-accounts', requireVerifiedOwner, (req, res) => {
     const clientAccounts = Array.isArray(req.body?.accounts) ? req.body.accounts : [];
     const db = loadDatabase();
     let mergedCount = 0;
@@ -411,14 +503,13 @@ export function createApiRouter() {
       if (!cleanEmail) continue;
       const existing = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
       if (!existing) {
-        const isOwnerEmail = cleanEmail === APPROVED_OWNER_EMAIL;
         db.users.push({
           id: acc.id || `usr-${Date.now().toString(36)}-${mergedCount}`,
           fullName: String(acc.fullName || 'مستخدم ترجمان القرآن'),
           email: cleanEmail,
-          passwordSalt: String(acc.passwordSalt || crypto.randomBytes(16).toString('hex')),
-          passwordHash: String(acc.passwordHash || ''),
-          role: isOwnerEmail ? 'owner' : 'user',
+          passwordSalt: '',
+          passwordHash: '',
+          role: 'user',
           ownerVerified: false,
           disabled: false,
           createdAt: acc.createdAt || new Date().toISOString(),
@@ -442,6 +533,10 @@ export function createApiRouter() {
 
   // 1. Register User
   router.post('/auth/register', (req, res) => {
+    if (rateLimited(clientKey(req, 'register'), 10, 15 * 60 * 1000)) {
+      res.status(429).json({ ok: false, message: 'محاولات كثيرة. حاول لاحقاً.' });
+      return;
+    }
     const { fullName, email, password } = req.body || {};
     const cleanName = String(fullName || '').trim();
     const cleanEmail = String(email || '').trim().toLowerCase();
@@ -482,6 +577,7 @@ export function createApiRouter() {
       email: cleanEmail,
       passwordSalt: salt,
       passwordHash: hash,
+      passwordIterations: PASSWORD_ITERATIONS,
       role: 'user',
       ownerVerified: false,
       disabled: false,
@@ -510,6 +606,10 @@ export function createApiRouter() {
 
   // 2. Login User
   router.post('/auth/login', (req, res) => {
+    if (rateLimited(clientKey(req, 'login'), 10, 15 * 60 * 1000)) {
+      res.status(429).json({ ok: false, message: 'محاولات دخول كثيرة. حاول لاحقاً.' });
+      return;
+    }
     const { email, password } = req.body || {};
     const cleanEmail = String(email || '').trim().toLowerCase();
     const rawPass = String(password || '');
@@ -525,7 +625,7 @@ export function createApiRouter() {
       return;
     }
 
-    if (user.disabled && user.email.toLowerCase() !== APPROVED_OWNER_EMAIL) {
+    if (user.disabled && user.email.toLowerCase() !== claimedOwnerEmail(db)) {
       res.status(403).json({
         ok: false,
         message: 'هذا الحساب معطّل حالياً من قِبل إدارة التطبيق.'
@@ -533,8 +633,7 @@ export function createApiRouter() {
       return;
     }
 
-    const computedHash = hashPasswordServer(rawPass, user.passwordSalt);
-    if (computedHash !== user.passwordHash) {
+    if (!passwordMatches(rawPass, user)) {
       res.status(401).json({
         ok: false,
         message: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
@@ -542,7 +641,7 @@ export function createApiRouter() {
       return;
     }
 
-    const isOwner = user.email.toLowerCase() === APPROVED_OWNER_EMAIL;
+    const isOwner = claimedOwnerEmail(db) !== '' && user.email.toLowerCase() === claimedOwnerEmail(db);
     let ownerToken: string | undefined;
     let ownerVerified = false;
 
@@ -572,7 +671,11 @@ export function createApiRouter() {
   });
 
   // 3. Forgot Password (Anti-Enumeration + Temporary 30-Min Token, Never Sending Passwords)
-  router.post('/auth/forgot-password', (req, res) => {
+  router.post('/auth/forgot-password', async (req, res) => {
+    if (rateLimited(clientKey(req, 'forgot'), 5, 15 * 60 * 1000)) {
+      res.status(429).json({ ok: false, message: 'محاولات كثيرة. حاول لاحقاً.' });
+      return;
+    }
     const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       res.status(400).json({
@@ -622,19 +725,14 @@ export function createApiRouter() {
 
     saveDatabase(db);
 
-    const origin = String(req.headers.origin || req.headers.referer || 'http://localhost:3000').replace(
-      /\/$/,
-      ''
-    );
-    const resetUrl = `${origin}/?reset_token=${encodeURIComponent(rawToken)}`;
-
-    res.json({
-      ok: true,
-      message: unifiedMessage,
-      resetToken: rawToken,
-      resetUrl,
-      expiresInMinutes: 30
-    });
+    const origin = String(process.env.APP_URL || req.headers.origin || '').replace(/\/$/, '');
+    const resetUrl = origin + '/?owner_reset_token=' + encodeURIComponent(rawToken);
+    const delivered = await deliverSecretMessage(user.email, String(user.phone || ''), 'استعادة كلمة المرور — ترجمان القرآن', 'رابط استعادة كلمة المرور (صالح ٣٠ دقيقة): ' + resetUrl, rawToken);
+    if (delivered.length === 0) {
+      db.resetTokens = db.resetTokens.map((t) => (t.tokenHash === tokenHash ? { ...t, used: true } : t));
+    }
+    saveDatabase(db);
+    res.json({ ok: true, message: unifiedMessage, expiresInMinutes: 30 });
   });
 
   // 4. Verify Reset Token
@@ -721,6 +819,7 @@ export function createApiRouter() {
     const newSalt = crypto.randomBytes(16).toString('hex');
     user.passwordSalt = newSalt;
     user.passwordHash = hashPasswordServer(newPassword, newSalt);
+    user.passwordIterations = PASSWORD_ITERATIONS;
     user.updatedAt = new Date().toISOString();
     record.used = true;
 
@@ -737,7 +836,168 @@ export function createApiRouter() {
   // OWNER VERIFICATION & CONTROL ENDPOINTS
   // ============================================================================
 
+
+  // Owner claim: secret phrase -> email + phone -> delivered code -> the
+  // first (and only) owner. No code or phrase is ever returned in a response.
+  router.get('/owner/claim/status', (_req, res) => {
+    const db = loadDatabase();
+    res.json({ ok: true, claimed: claimedOwnerEmail(db) !== '', configured: ownerSecurityConfigured() });
+  });
+
+  router.post('/owner/claim/start', async (req, res) => {
+    if (rateLimited(clientKey(req, 'owner-claim'), 5, 15 * 60 * 1000)) {
+      res.status(429).json({ ok: false, message: 'محاولات كثيرة. حاول لاحقاً.' });
+      return;
+    }
+    if (!ownerSecurityConfigured()) {
+      res.status(503).json({ ok: false, message: 'إعدادات أمان المالك غير مكتملة في الخادم بعد.' });
+      return;
+    }
+    const phrase = String(req.body?.phrase || '');
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const phone = String(req.body?.phone || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+    const db = loadDatabase();
+    if (claimedOwnerEmail(db) !== '') {
+      res.status(409).json({ ok: false, message: 'مالك التطبيق مثبت مسبقاً، ولا يمكن تثبيت مالك ثانٍ.' });
+      return;
+    }
+    if (!timingSafeEqualStr(phrase, OWNER_CLAIM_PHRASE)) {
+      res.status(403).json({ ok: false, message: 'الكلمة المشفرة غير صحيحة.' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || phone.replace(/[^0-9]/g, '').length < 9) {
+      res.status(400).json({ ok: false, message: 'يرجى إدخال بريد إلكتروني ورقم هاتف صحيحين.' });
+      return;
+    }
+    if (newPassword.length < 8) {
+      res.status(400).json({ ok: false, message: 'كلمة مرور المالك الجديدة يجب أن تكون ٨ أحرف على الأقل.' });
+      return;
+    }
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    const codeHash = crypto.createHmac('sha256', SERVER_HMAC_SECRET).update(email + ':' + code).digest('hex');
+    const salt = crypto.randomBytes(16).toString('hex');
+    db.ownerClaimPending = {
+      email,
+      phone,
+      codeHash,
+      passwordSalt: salt,
+      passwordHash: hashPasswordServer(newPassword, salt),
+      passwordIterations: PASSWORD_ITERATIONS,
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      attempts: 0
+    };
+    const delivered = await deliverSecretMessage(
+      email,
+      phone,
+      'كود تثبيت مالك ترجمان القرآن',
+      'كود موافقة تثبيت المالك (صالح ١٠ دقائق): ' + code,
+      code
+    );
+    if (delivered.length === 0) {
+      db.ownerClaimPending = null;
+      saveDatabase(db);
+      res.status(503).json({ ok: false, message: 'قناة إرسال الكود (البريد أو واتساب) غير مهيأة في الخادم بعد، فلم يُرسل أي كود.' });
+      return;
+    }
+    saveDatabase(db);
+    res.json({ ok: true, message: 'أُرسل كود الموافقة إلى بريدك أو واتساب رقمك. أدخله خلال ١٠ دقائق.', channels: delivered });
+  });
+
+  router.post('/owner/claim/confirm', (req, res) => {
+    if (rateLimited(clientKey(req, 'owner-claim-confirm'), 10, 15 * 60 * 1000)) {
+      res.status(429).json({ ok: false, message: 'محاولات كثيرة. حاول لاحقاً.' });
+      return;
+    }
+    if (!ownerSecurityConfigured()) {
+      res.status(503).json({ ok: false, message: 'إعدادات أمان المالك غير مكتملة في الخادم بعد.' });
+      return;
+    }
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').trim();
+    const db = loadDatabase();
+    if (claimedOwnerEmail(db) !== '') {
+      res.status(409).json({ ok: false, message: 'مالك التطبيق مثبت مسبقاً، ولا يمكن تثبيت مالك ثانٍ.' });
+      return;
+    }
+    const pending = db.ownerClaimPending;
+    if (!pending || pending.email !== email || Date.now() > new Date(pending.expiresAt).getTime()) {
+      res.status(400).json({ ok: false, message: 'لا يوجد طلب تثبيت صالح أو انتهت صلاحية الكود. ابدأ من جديد.' });
+      return;
+    }
+    pending.attempts += 1;
+    if (pending.attempts > 5) {
+      db.ownerClaimPending = null;
+      saveDatabase(db);
+      res.status(429).json({ ok: false, message: 'تجاوزت محاولات إدخال الكود. ابدأ من جديد.' });
+      return;
+    }
+    const codeHash = crypto.createHmac('sha256', SERVER_HMAC_SECRET).update(email + ':' + code).digest('hex');
+    if (!timingSafeEqualStr(codeHash, pending.codeHash)) {
+      saveDatabase(db);
+      res.status(401).json({ ok: false, message: 'الكود غير صحيح.' });
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    let ownerUser = db.users.find((u) => u.email.toLowerCase() === email);
+    if (!ownerUser) {
+      ownerUser = {
+        id: 'owner-' + crypto.randomBytes(6).toString('hex'),
+        fullName: 'مالك التطبيق — ترجمان القرآن',
+        email,
+        passwordSalt: pending.passwordSalt,
+        passwordHash: pending.passwordHash,
+        passwordIterations: pending.passwordIterations,
+        role: 'owner',
+        ownerVerified: true,
+        phone: pending.phone,
+        disabled: false,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        profileData: {}
+      };
+      db.users.unshift(ownerUser);
+    } else {
+      ownerUser.passwordSalt = pending.passwordSalt;
+      ownerUser.passwordHash = pending.passwordHash;
+      ownerUser.passwordIterations = pending.passwordIterations;
+      ownerUser.role = 'owner';
+      ownerUser.ownerVerified = true;
+      ownerUser.phone = pending.phone;
+      ownerUser.disabled = false;
+      ownerUser.updatedAt = nowIso;
+    }
+    db.ownerClaim = { email, phone: pending.phone, claimedAt: nowIso };
+    db.ownerClaimPending = null;
+    saveDatabase(db, 'owner-claimed');
+    const ownerToken = signOwnerAuthToken(ownerUser.id, ownerUser.email);
+    res.json({
+      ok: true,
+      message: 'ثُبّت مالك التطبيق بنجاح.',
+      ownerToken,
+      user: {
+        id: ownerUser.id,
+        fullName: ownerUser.fullName,
+        email: ownerUser.email,
+        role: 'owner',
+        ownerVerified: true,
+        ownerToken,
+        createdAt: ownerUser.createdAt,
+        profileData: ownerUser.profileData
+      }
+    });
+  });
+
   router.post('/owner/verify', (req, res) => {
+    if (rateLimited(clientKey(req, 'owner-verify'), 10, 15 * 60 * 1000)) {
+      res.status(429).json({ ok: false, message: 'محاولات دخول كثيرة. حاول لاحقاً.' });
+      return;
+    }
+    if (!ownerSecurityConfigured()) {
+      res.status(503).json({ ok: false, message: 'إعدادات أمان المالك غير مكتملة في الخادم بعد.' });
+      return;
+    }
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
 
@@ -749,24 +1009,21 @@ export function createApiRouter() {
       return;
     }
 
-    if (email !== APPROVED_OWNER_EMAIL) {
+    const db = loadDatabase();
+    if (claimedOwnerEmail(db) === '' || email !== claimedOwnerEmail(db)) {
       res.status(403).json({
         ok: false,
         message: 'بيانات الدخول غير صحيحة. هذه البوابة مخصصة لمالك التطبيق فقط.'
       });
       return;
     }
-
-    const db = loadDatabase();
-    const ownerUser = db.users.find((u) => u.email.toLowerCase() === APPROVED_OWNER_EMAIL);
+    const ownerUser = db.users.find((u) => u.email.toLowerCase() === claimedOwnerEmail(db));
     if (!ownerUser) {
       res.status(404).json({ ok: false, message: 'حساب المالك غير موجود.' });
       return;
     }
 
-    const passMatch =
-      password.length > 0 &&
-      hashPasswordServer(password, ownerUser.passwordSalt) === ownerUser.passwordHash;
+    const passMatch = password.length > 0 && passwordMatches(password, ownerUser);
 
     if (!passMatch) {
       res.status(401).json({
@@ -800,7 +1057,11 @@ export function createApiRouter() {
   });
 
   // Owner Forgot Password Endpoint (Validates Owner email ownership, never reveals email in UI)
-  router.post('/owner/forgot-password', (req, res) => {
+  router.post('/owner/forgot-password', async (req, res) => {
+    if (rateLimited(clientKey(req, 'owner-forgot'), 5, 15 * 60 * 1000)) {
+      res.status(429).json({ ok: false, message: 'محاولات كثيرة. حاول لاحقاً.' });
+      return;
+    }
     const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       res.status(400).json({
@@ -810,16 +1071,15 @@ export function createApiRouter() {
       return;
     }
 
-    if (cleanEmail !== APPROVED_OWNER_EMAIL) {
+    const db = loadDatabase();
+    if (claimedOwnerEmail(db) === '' || cleanEmail !== claimedOwnerEmail(db)) {
       res.status(403).json({
         ok: false,
-        message: 'البريد الإلكتروني المدخل غير مطابق لحساب المالك المعتمد.'
+        message: 'البريد الإلكتروني المدخل غير مطابق لحساب المالك المثبت.'
       });
       return;
     }
-
-    const db = loadDatabase();
-    const ownerUser = db.users.find((u) => u.email.toLowerCase() === APPROVED_OWNER_EMAIL);
+    const ownerUser = db.users.find((u) => u.email.toLowerCase() === claimedOwnerEmail(db));
     if (!ownerUser) {
       res.status(404).json({
         ok: false,
@@ -829,7 +1089,7 @@ export function createApiRouter() {
     }
 
     db.resetTokens = db.resetTokens.map((t) =>
-      t.email.toLowerCase() === APPROVED_OWNER_EMAIL ? { ...t, used: true } : t
+      t.email.toLowerCase() === claimedOwnerEmail(db) ? { ...t, used: true } : t
     );
 
     const rawToken =
@@ -852,38 +1112,19 @@ export function createApiRouter() {
 
     saveDatabase(db);
 
-    const origin = String(req.headers.origin || req.headers.referer || 'http://localhost:3000').replace(
-      /\/$/,
-      ''
-    );
-    const resetUrl = `${origin}/?owner_reset_token=${encodeURIComponent(rawToken)}`;
-
-    res.json({
-      ok: true,
-      message: 'تم إرسال رابط استعادة كلمة المرور الآمن والمحدود الصلاحية (٣٠ دقيقة).',
-      resetToken: rawToken,
-      resetUrl,
-      expiresInMinutes: 30
-    });
-  });
-
-  // Middleware to protect all /owner/* routes
-  const requireVerifiedOwner: express.RequestHandler = (req, res, next) => {
-    const authHeader = String(req.headers.authorization || '');
-    const token = authHeader.startsWith('Bearer ')
-      ? authHeader.slice(7).trim()
-      : String(req.headers['x-owner-token'] || '');
-
-    const check = verifyOwnerAuthToken(token);
-    if (!check.valid || check.email !== APPROVED_OWNER_EMAIL) {
-      res.status(403).json({
-        ok: false,
-        message: 'غير مصرح: يتطلب هذا الإجراء تسجيل دخول صالحاً لمالك التطبيق.'
-      });
+    const origin = String(process.env.APP_URL || req.headers.origin || '').replace(/\/$/, '');
+    const resetUrl = origin + '/?owner_reset_token=' + encodeURIComponent(rawToken);
+    const delivered = await deliverSecretMessage(ownerUser.email, String(ownerUser.phone || ''), 'استعادة كلمة مرور مالك ترجمان القرآن', 'رابط استعادة كلمة المرور (صالح ٣٠ دقيقة): ' + resetUrl, rawToken);
+    if (delivered.length === 0) {
+      db.resetTokens = db.resetTokens.map((t) => (t.tokenHash === tokenHash ? { ...t, used: true } : t));
+      saveDatabase(db);
+      res.status(503).json({ ok: false, message: 'قناة إرسال رابط الاستعادة غير مهيأة في الخادم بعد.' });
       return;
     }
-    next();
-  };
+    saveDatabase(db);
+    res.json({ ok: true, message: 'أُرسل رابط استعادة كلمة المرور الآمن والمحدود الصلاحية (٣٠ دقيقة) إلى بريد المالك.', expiresInMinutes: 30 });
+  });
+
 
   router.get('/owner/overview', requireVerifiedOwner, (_req, res) => {
     const db = loadDatabase();
@@ -911,16 +1152,16 @@ export function createApiRouter() {
     const db = loadDatabase();
     res.json({
       ok: true,
-      ownerEmail: APPROVED_OWNER_EMAIL,
+      ownerEmail: claimedOwnerEmail(db),
       version: db.version,
       lastUpdatedAt: db.lastUpdatedAt,
       users: db.users.map((u) => ({
         id: u.id,
         fullName: u.fullName,
         email: u.email,
-        role: u.email.toLowerCase() === APPROVED_OWNER_EMAIL ? 'owner' : u.role,
+        role: claimedOwnerEmail(db) !== '' && u.email.toLowerCase() === claimedOwnerEmail(db) ? 'owner' : u.role,
         ownerVerified: u.ownerVerified,
-        disabled: u.email.toLowerCase() === APPROVED_OWNER_EMAIL ? false : !!u.disabled,
+        disabled: claimedOwnerEmail(db) !== '' && u.email.toLowerCase() === claimedOwnerEmail(db) ? false : !!u.disabled,
         createdAt: u.createdAt,
         updatedAt: u.updatedAt
       })),
@@ -949,10 +1190,10 @@ export function createApiRouter() {
     }
 
     // Supreme Protection Rule: No one can ever downgrade, disable, or delete the Owner account
-    if (target.email.toLowerCase() === APPROVED_OWNER_EMAIL) {
+    if (claimedOwnerEmail(db) !== '' && target.email.toLowerCase() === claimedOwnerEmail(db)) {
       res.status(403).json({
         ok: false,
-        message: 'حماية سيادية: لا يمكن تعديل صلاحيات مالك التطبيق (Namat4131@gmail.com) أو تعطيل حسابه.'
+        message: 'حماية سيادية: لا يمكن تعديل صلاحيات مالك التطبيق  أو تعطيل حسابه.'
       });
       return;
     }
@@ -986,10 +1227,10 @@ export function createApiRouter() {
       return;
     }
 
-    if (target.email.toLowerCase() === APPROVED_OWNER_EMAIL) {
+    if (claimedOwnerEmail(db) !== '' && target.email.toLowerCase() === claimedOwnerEmail(db)) {
       res.status(403).json({
         ok: false,
-        message: 'حماية سيادية: يمنع النظام حذف حساب مالك التطبيق (Namat4131@gmail.com) تحت أي ظرف.'
+        message: 'حماية سيادية: يمنع النظام حذف حساب مالك التطبيق  تحت أي ظرف.'
       });
       return;
     }
@@ -1079,7 +1320,12 @@ export function createApiRouter() {
       message: 'تم إنشاء نسخة احتياطية كاملة لقاعدة البيانات والحسابات بنجاح.',
       backup: entry,
       backupHistory: db.backupHistory,
-      fullSnapshot: db
+      fullSnapshot: {
+        ...db,
+        resetTokens: [],
+        ownerClaimPending: null,
+        users: db.users.map((u) => ({ ...u, passwordHash: '', passwordSalt: '' }))
+      }
     });
   });
 
