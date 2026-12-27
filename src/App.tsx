@@ -40,7 +40,7 @@ function shouldMushafStartWithControlsVisible(): boolean {
 const APP_VIEW_TYPES: ViewType[] = [
   'home', 'quran', 'quran-mushaf', 'prayer', 'qibla', 'adhkar', 'adhkar-sleep',
   'tasbih', 'feelings', 'khitma', 'reciters', 'ruqyah', 'kids', 'quiz',
-  'dhikr-group', 'channels', 'hadith-encyclopedia', 'islamic-library',
+  'dhikr-group', 'channels', 'asma-sifat', 'hadith-encyclopedia', 'islamic-library',
   'profile', 'settings', 'auth', 'about', 'owner'
 ];
 
@@ -100,6 +100,9 @@ const QiblaView = React.lazy(() =>
 );
 const ChannelsView = React.lazy(() =>
   import('./views/ChannelsView').then((m) => ({ default: m.ChannelsView }))
+);
+const AsmaWaSifatSection = React.lazy(() =>
+  import('./views/AsmaWaSifatSection').then((m) => ({ default: m.AsmaWaSifatSection }))
 );
 const HadithEncyclopediaView = React.lazy(() =>
   import('./views/HadithEncyclopediaView').then((m) => ({ default: m.HadithEncyclopediaView }))
@@ -975,6 +978,17 @@ export default function App() {
               }}
             />
           </React.Suspense>
+        )}
+
+        {currentView === 'asma-sifat' && (
+          <div className="pb-28 pt-1 space-y-4">
+            <button type="button" onClick={() => setCurrentView('home')} className={`p-2.5 rounded-2xl border transition-all active:scale-95 cursor-pointer ${theme === 'dark' ? 'bg-white/5 border-white/10 text-amber-300 hover:bg-white/10' : 'bg-stone-100 border-stone-300 text-amber-900 hover:bg-stone-200'}`} title="رجوع" aria-label="رجوع">
+              <span aria-hidden="true" className="block text-lg leading-none">←</span>
+            </button>
+            <React.Suspense fallback={<div className="p-8 text-center text-xs font-bold opacity-70">{TRANSLATIONS[language].loadingSection}</div>}>
+              <AsmaWaSifatSection theme={theme} language={language} />
+            </React.Suspense>
+          </div>
         )}
 
         {currentView === 'hadith-encyclopedia' && (
