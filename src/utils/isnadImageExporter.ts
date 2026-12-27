@@ -70,6 +70,8 @@ export interface ExportIsnadCardInput {
   edges: ExportTreeEdge[];
   /** Suggested slug for filename `isnad-<slug>.png` */
   fileSlug: string;
+  /** Current app theme: true = night, false/undefined = daytime (default). */
+  isDark?: boolean;
 }
 
 export interface ExportCardRenderResult {
@@ -252,45 +254,46 @@ function drawCornerOrnaments(
 function drawBrandedTreeNode(
   ctx: CanvasRenderingContext2D,
   node: ExportTreeNode,
-  showDetails: boolean
+  showDetails: boolean,
+  isDark: boolean
 ) {
   const { x, y, width: w, height: h } = node;
   const radius = 14;
 
-  // Card palette anchored to Turjuman Al-Quran dark emerald + gold identity
-  let bgTop = '#0F261E';
-  let bgBottom = '#0A1A14';
-  let borderColor = 'rgba(212, 175, 55, 0.45)';
+  // Card palette follows the current app theme (daytime default, night when chosen)
+  let bgTop = isDark ? '#0F261E' : '#FFFFFF';
+  let bgBottom = isDark ? '#0A1A14' : '#EEF6F1';
+  let borderColor = isDark ? 'rgba(212, 175, 55, 0.45)' : 'rgba(6, 104, 78, 0.45)';
   let borderWidth = 1.6;
-  let titleColor = '#F8F4E8';
-  let subColor = '#B6D0C4';
+  let titleColor = isDark ? '#F8F4E8' : '#123B2E';
+  let subColor = isDark ? '#B6D0C4' : '#3E6B5B';
 
   if (node.isRoot) {
-    bgTop = '#2D200A';
-    bgBottom = '#1C1305';
+    bgTop = isDark ? '#2D200A' : '#FFF7DE';
+    bgBottom = isDark ? '#1C1305' : '#F7E9BC';
     borderColor = '#E6B84C';
     borderWidth = 2.4;
-    titleColor = '#FFF3CC';
-    subColor = '#E5C67A';
+    titleColor = isDark ? '#FFF3CC' : '#5C430A';
+    subColor = isDark ? '#E5C67A' : '#8A6A1F';
   } else if (node.isCollector) {
-    bgTop = '#0D3028';
-    bgBottom = '#071E19';
+    bgTop = isDark ? '#0D3028' : '#E6F7EE';
+    bgBottom = isDark ? '#071E19' : '#CDEBDA';
     borderColor = '#34D399';
     borderWidth = 2.2;
-    titleColor = '#ECFDF5';
-    subColor = '#8EE4C3';
+    titleColor = isDark ? '#ECFDF5' : '#064E3B';
+    subColor = isDark ? '#8EE4C3' : '#047857';
   } else if (node.isPivot) {
-    bgTop = '#221E0E';
-    bgBottom = '#15140A';
+    bgTop = isDark ? '#221E0E' : '#FFF9E8';
+    bgBottom = isDark ? '#15140A' : '#F3E5BE';
     borderColor = '#E5B243';
     borderWidth = 2.2;
-    titleColor = '#FDF2CE';
-    subColor = '#DEC78A';
+    titleColor = isDark ? '#FDF2CE' : '#5C430A';
+    subColor = isDark ? '#DEC78A' : '#8A6A1F';
   }
 
   // Soft shadow + gradient fill
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+  ctx.shadowColor = isDark ? 'rgba(0, 0, 0, 0.42)' : 'rgba(6, 60, 44, 0.18)';
   ctx.shadowBlur = 14;
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = 5;
@@ -356,7 +359,7 @@ function drawBrandedTreeNode(
   const badgeX = x + 9;
   const badgeY = topRowY - 11;
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(6, 104, 78, 0.08)';
   ctx.strokeStyle = `${node.jarhSolidHex}99`;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -370,7 +373,7 @@ function drawBrandedTreeNode(
   ctx.fill();
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#F3F4F6';
+  ctx.fillStyle = isDark ? '#F3F4F6' : '#123B2E';
   ctx.font = `700 9.5px ${FONT_FAMILY}`;
   ctx.fillText(jarhText, badgeX + badgeW - 12, badgeY + 12, badgeW - 15);
 
@@ -391,7 +394,7 @@ function drawBrandedTreeNode(
 
   if (roleTag) {
     ctx.textAlign = 'right';
-    ctx.fillStyle = node.isCollector ? '#6EE7B7' : '#F3CA6B';
+    ctx.fillStyle = node.isCollector ? (isDark ? '#6EE7B7' : '#047857') : (isDark ? '#F3CA6B' : '#92600A');
     ctx.font = `700 9.5px ${FONT_FAMILY}`;
     ctx.fillText(roleTag, x + w - 10, badgeY + 12, Math.max(48, w - badgeW - 24));
   }
@@ -521,14 +524,15 @@ export async function renderBrandedIsnadCardCanvas(
   if (!ctx) return null;
 
   ctx.scale(dpr, dpr);
+  const isDark = input.isDark === true;
 
   // ---------------------------------------------------------------------------
   // 1. BACKGROUND & ORNAMENTAL APP FRAME (Dark / Gold / Emerald Identity)
   // ---------------------------------------------------------------------------
   const bgGrad = ctx.createLinearGradient(0, 0, 0, cardH);
-  bgGrad.addColorStop(0, '#061510');
-  bgGrad.addColorStop(0.45, '#0A1E17');
-  bgGrad.addColorStop(1, '#05110D');
+  bgGrad.addColorStop(0, isDark ? '#061510' : '#FDFBF4');
+  bgGrad.addColorStop(0.45, isDark ? '#0A1E17' : '#F3F8F2');
+  bgGrad.addColorStop(1, isDark ? '#05110D' : '#EAF3EC');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, cardW, cardH);
 
@@ -564,7 +568,7 @@ export async function renderBrandedIsnadCardCanvas(
 
   // Ornamental gold top kicker: «شجرة إسناد الحديث»
   const kickerY = headerTopPad + 14;
-  ctx.fillStyle = '#E5C168';
+  ctx.fillStyle = isDark ? '#E5C168' : '#92600A';
   ctx.font = `700 15px ${FONT_FAMILY}`;
   ctx.fillText('شجرة إسناد الحديث الشريف', cardW / 2, kickerY);
 
@@ -582,7 +586,7 @@ export async function renderBrandedIsnadCardCanvas(
   ctx.stroke();
 
   // Main Hadith Title
-  ctx.fillStyle = '#FAF5E8';
+  ctx.fillStyle = isDark ? '#FAF5E8' : '#123B2E';
   ctx.font = `800 25px ${FONT_FAMILY}`;
   let curY = kickerY + 34;
   titleLines.forEach((line) => {
@@ -601,7 +605,7 @@ export async function renderBrandedIsnadCardCanvas(
   if (input.gradeLabel) metaParts.push(`الدرجة: ${input.gradeLabel}`);
   if (input.routeCountLabel) metaParts.push(input.routeCountLabel);
 
-  ctx.fillStyle = '#B8D4C7';
+  ctx.fillStyle = isDark ? '#B8D4C7' : '#3E6B5B';
   ctx.font = `600 14px ${FONT_FAMILY}`;
   ctx.fillText(metaParts.join('   ·   '), cardW / 2, curY + 4, cardW - 110);
   curY += headerMetaH;
@@ -620,7 +624,7 @@ export async function renderBrandedIsnadCardCanvas(
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#F2E7CA';
+    ctx.fillStyle = isDark ? '#F2E7CA' : '#3B341F';
     ctx.font = `600 15.5px ${FONT_FAMILY}`;
     matnLines.forEach((line, idx) => {
       ctx.fillText(line, cardW / 2, boxY + 25 + idx * 24, boxW - 36);
@@ -673,7 +677,7 @@ export async function renderBrandedIsnadCardCanvas(
       const pillW = Math.max(28, Math.min(76, ctx.measureText(lbl).width + 16));
       const pillH = 18;
 
-      ctx.fillStyle = edge.isExplicitSima ? '#063B2C' : '#0B1C16';
+      ctx.fillStyle = isDark ? (edge.isExplicitSima ? '#063B2C' : '#0B1C16') : (edge.isExplicitSima ? '#D1FAE5' : '#FFFFFF');
       ctx.strokeStyle = edge.isExplicitSima ? '#34D399' : edge.color;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -682,7 +686,7 @@ export async function renderBrandedIsnadCardCanvas(
       ctx.stroke();
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = edge.isExplicitSima ? '#A7F3D0' : '#F3E8C8';
+      ctx.fillStyle = isDark ? (edge.isExplicitSima ? '#A7F3D0' : '#F3E8C8') : (edge.isExplicitSima ? '#065F46' : '#5C430A');
       ctx.fillText(lbl, midX, midY + 3.8, pillW - 8);
       ctx.restore();
     }
@@ -690,7 +694,7 @@ export async function renderBrandedIsnadCardCanvas(
 
   // 3B. Draw all uniform-width narrator & collector cards
   for (const node of input.nodes) {
-    drawBrandedTreeNode(ctx, node, input.showDetails);
+    drawBrandedTreeNode(ctx, node, input.showDetails, isDark);
   }
 
   ctx.restore();
@@ -707,9 +711,9 @@ export async function renderBrandedIsnadCardCanvas(
   const footerBandY = footerTopY + 4;
 
   const footGrad = ctx.createLinearGradient(footerBandX, footerBandY, footerBandX + footerBandW, footerBandY);
-  footGrad.addColorStop(0, 'rgba(13, 46, 36, 0.72)');
-  footGrad.addColorStop(0.5, 'rgba(10, 32, 24, 0.88)');
-  footGrad.addColorStop(1, 'rgba(13, 46, 36, 0.72)');
+  footGrad.addColorStop(0, isDark ? 'rgba(13, 46, 36, 0.72)' : 'rgba(220, 240, 228, 0.85)');
+  footGrad.addColorStop(0.5, isDark ? 'rgba(10, 32, 24, 0.88)' : 'rgba(238, 248, 241, 0.95)');
+  footGrad.addColorStop(1, isDark ? 'rgba(13, 46, 36, 0.72)' : 'rgba(220, 240, 228, 0.85)');
   ctx.fillStyle = footGrad;
   ctx.beginPath();
   ctx.roundRect(footerBandX, footerBandY, footerBandW, footerBandH, 14);
@@ -728,7 +732,7 @@ export async function renderBrandedIsnadCardCanvas(
   ctx.stroke();
 
   // Central ornamental gold diamond on divider
-  ctx.fillStyle = '#E5C168';
+  ctx.fillStyle = isDark ? '#E5C168' : '#B8860B';
   ctx.beginPath();
   ctx.moveTo(cardW / 2, footerBandY - 5);
   ctx.lineTo(cardW / 2 + 5, footerBandY);
@@ -782,7 +786,7 @@ export async function renderBrandedIsnadCardCanvas(
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#F7DF9C';
+  ctx.fillStyle = isDark ? '#F7DF9C' : '#064E3B';
   ctx.font = `800 26px ${FONT_FAMILY}`;
   ctx.fillText(APP_STAMP_TEXT_AR, stampTextRightX, stampCenterY, maxStampTextW);
 
