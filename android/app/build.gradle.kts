@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "com.turjuman.quran"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.turjuman.quran"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 4
-        versionName = "4.0.0"
+        targetSdk = 36
+        versionCode = 4014
+        versionName = "4.1.4"
     }
 
     compileOptions {
