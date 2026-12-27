@@ -230,6 +230,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
       lightGradient: 'from-emerald-50/90 to-teal-50/60 border-emerald-300/80'
     },
     {
+      id: 'asma-sifat' as ViewType,
+      testId: 'home-card-asma-sifat',
+      title: language === 'en' ? 'Names & Attributes of Allah' : language === 'tr' ? 'Esmâ-i Hüsnâ ve Yüce Sıfatlar' : language === 'ku' ? 'ناوە جوانەکانی خودا و سیفەتە بەرزەکانی' : 'أسماء الله الحسنى وصفاته العُلى',
+      desc: language === 'en' ? 'Scholarly cards encyclopedia following Ahlus Sunnah' : language === 'tr' ? 'Ehl-i Sünnet vel-Cemaat metoduna uygun kartlı ansiklopedi' : language === 'ku' ? 'ئینسایکڵۆپیدیای زانستی بە کارت لەسەر ڕێبازی ئەهلی سوننە' : 'موسوعة علمية بالبطاقات على منهج أهل السنة والجماعة',
+      icon: <ScrollText className={`w-6 h-6 ${theme === 'dark' ? 'text-emerald-300' : 'text-[#06684E]'}`} />,
+      darkGradient: 'from-[#131d1b] via-[#15201b] to-[#101816] border-emerald-500/30',
+      lightGradient: 'from-[#f1f8f6] to-[#e7f3ef] border-emerald-300/80'
+    },
+    {
       id: 'adhkar' as ViewType,
       title: t.adhkar,
       desc: t.adhkarDesc,
@@ -966,6 +975,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               key={feat.id}
               type="button"
+              data-testid={(feat as { testId?: string }).testId}
               onClick={() => setCurrentView(feat.id)}
               className={`relative z-10 pointer-events-auto p-4 rounded-2xl border hover:scale-[1.02] active:scale-95 transition-all ${isRtl ? 'text-right' : 'text-left'} group flex flex-col justify-between shadow-lg h-36 cursor-pointer ${
                 theme === 'dark' 
