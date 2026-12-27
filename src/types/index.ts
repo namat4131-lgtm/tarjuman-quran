@@ -15,6 +15,7 @@ export type ViewType =
   | 'quiz' 
   | 'dhikr-group' 
   | 'channels'
+  | 'asma-sifat'
   | 'hadith-encyclopedia'
   | 'islamic-library'
   | 'profile'
