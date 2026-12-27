@@ -19,8 +19,7 @@ import {
   Scale,
   LayoutGrid,
   BookOpen,
-  ShieldAlert,
-  ScrollText
+  ShieldAlert
 } from 'lucide-react';
 import { AlBayanLogo } from '../components/AlBayanLogo';
 import { Theme, Language } from '../types';
@@ -56,12 +55,6 @@ const Bidah100Section = React.lazy(() =>
   }))
 );
 
-const AsmaWaSifatSection = React.lazy(() =>
-  import('./AsmaWaSifatSection').then((m) => ({
-    default: m.AsmaWaSifatSection
-  }))
-);
-
 interface ChannelsViewProps {
   theme: Theme;
   language?: Language;
@@ -74,8 +67,7 @@ type MunawaatServiceTab =
   | 'zakat-calculator'
   | 'al-bayan'
   | 'sunnah-100'
-  | 'bidah-100'
-  | 'asma-sifat';
+  | 'bidah-100';
 type PlaybackMode =
   | 'idle'
   | 'youtube-primary'
@@ -447,12 +439,12 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                 <LayoutGrid className="w-5 h-5 text-amber-500" />
                 <h1 className="text-lg sm:text-xl font-extrabold tracking-tight">
                   {language === 'en'
-                    ? 'Islamic Varieties (Channels, Zakat, Al-Bayan, Sunnah, Bidah & Asma wa Sifat)'
+                    ? 'Islamic Varieties (Channels, Zakat, Al-Bayan, Sunnah & Bidah)'
                     : language === 'tr'
-                    ? 'Çeşitli Bölümler (Kanallar, Zekât, El-Beyan, 100 Sünnet, 100 Bid’at ve Esmâ-i Hüsnâ)'
+                    ? 'Çeşitli Bölümler (Kanallar, Zekât, El-Beyan, 100 Sünnet ve 100 Bid’at)'
                     : language === 'ku'
-                    ? 'جۆراوجۆرەکان (کەناڵەکان، زەکات، بەیان، ١٠٠ سوننەت، ١٠٠ بیدعە و ناو و سیفەتەکانی خودا)'
-                    : 'قسم منوعات — القنوات والزكاة والبيان والسُّنن والبدع والأسماء والصفات'}
+                    ? 'جۆراوجۆرەکان (کەناڵەکان، زەکات، بەیان، ١٠٠ سوننەت و ١٠٠ بیدعە)'
+                    : 'قسم منوعات — القنوات والزكاة والبيان والسُّنن والبدع'}
                 </h1>
               </div>
               <p
@@ -461,12 +453,12 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                 }`}
               >
                 {language === 'en'
-                  ? 'Live Haramain channels, 4-Madhhab Zakat calculator, Al-Bayan Q&A, 100 Sunnahs, 100 Bidahs & Encyclopedia of Allah’s Names and Attributes.'
+                  ? 'Live Haramain channels, 4-Madhhab Zakat calculator, Al-Bayan Q&A, 100 Sunnahs & 100 Bidahs.'
                   : language === 'tr'
-                  ? 'Haremeyn canlı yayınları, 4 mezhep Zekât hesaplayıcı, El-Beyan soru-cevap, 100 Sünnet, 100 Bid’at ve Esmâ-i Hüsnâ Ansiklopedisi.'
+                  ? 'Haremeyn canlı yayınları, 4 mezhep Zekât hesaplayıcı, El-Beyan soru-cevap, 100 Sünnet ve 100 Bid’at.'
                   : language === 'ku'
-                  ? 'پەخشی ڕاستەوخۆی حەرەمەین، حاسیبەی زەکات، بەیان، ١٠٠ سوننەت، ١٠٠ بیدعە و ئینسکلۆپیدیای ناوە جوانەکان و سیفەتەکانی خوا.'
-                  : 'يضم بث الحرمين المباشر، وحاسبة الزكاة، وقسم البيان، وموسوعتَي ١٠٠ سُنّة و١٠٠ بدعة، وموسوعة أسماء الله الحسنى وصفاته العُلى.'}
+                  ? 'پەخشی ڕاستەوخۆی حەرەمەین، حاسیبەی زەکات، بەیان، ١٠٠ سوننەت و ١٠٠ بیدعە.'
+                  : 'يضم بث الحرمين المباشر، وحاسبة الزكاة، وقسم البيان، وموسوعتَي ١٠٠ سُنّة و١٠٠ بدعة.'}
               </p>
             </div>
           </div>
@@ -603,8 +595,8 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
           </button>
         </div>
 
-        {/* Encyclopedias Row: «100 سُنّة نبوية مهجورة», «100 بدعة ومحذور شرعي» & «موسوعة أسماء الله الحسنى وصفاته العُلى» */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-2.5">
+        {/* Encyclopedias Row: «100 سُنّة نبوية مهجورة» & «100 بدعة ومحذور شرعي» */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2.5">
           <button
             type="button"
             onClick={() => handleSelectServiceTab('sunnah-100')}
@@ -695,50 +687,6 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             </div>
           </button>
 
-          <button
-            type="button"
-            onClick={() => handleSelectServiceTab('asma-sifat')}
-            data-testid="munawaat-tab-asma-sifat"
-            className={`p-3.5 rounded-2xl border ${language === 'en' || language === 'tr' ? 'text-left' : 'text-right'} flex items-center gap-3 transition-all cursor-pointer ${
-              activeService === 'asma-sifat'
-                ? 'bg-[#06684E] text-white border-[#0a8766] shadow-md'
-                : isDark
-                ? 'bg-[#131d1b] border-emerald-500/30 text-stone-100 hover:border-emerald-400/60'
-                : 'bg-[#f1f8f6] border-emerald-300/80 text-stone-900 hover:border-[#06684E]'
-            }`}
-          >
-            <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                activeService === 'asma-sifat'
-                  ? 'bg-white/15 text-white'
-                  : isDark
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : 'bg-emerald-100 text-[#06684E]'
-              }`}
-            >
-              <ScrollText className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-extrabold">
-                {language === 'en'
-                  ? '6. Names & Attributes of Allah'
-                  : language === 'tr'
-                  ? '6. Esmâ-i Hüsnâ ve Yüce Sıfatlar'
-                  : language === 'ku'
-                  ? '٦. ناوە جوانەکانی خودا و سیفەتە بەرزەکانی'
-                  : '٦. أسماء الله الحسنى وصفاته العُلى'}
-              </div>
-              <div className="text-[11px] opacity-80 line-clamp-1">
-                {language === 'en'
-                  ? 'Scholarly cards encyclopedia following Ahlus Sunnah'
-                  : language === 'tr'
-                  ? 'Ehl-i Sünnet vel-Cemaat metoduna uygun kartlı ansiklopedi'
-                  : language === 'ku'
-                  ? 'ئینسایکڵۆپیدیای زانستی بە کارت لەسەر ڕێبازی ئەهلی سوننە'
-                  : 'موسوعة علمية بالبطاقات على منهج أهل السنة والجماعة'}
-              </div>
-            </div>
-          </button>
         </div>
       </div>
 
@@ -1413,26 +1361,6 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
         </React.Suspense>
       )}
 
-      {/* ===================================================================== */}
-      {/* SERVICE 6: موسوعة أسماء الله الحسنى وصفاته العُلى                       */}
-      {/* ===================================================================== */}
-      {activeService === 'asma-sifat' && (
-        <React.Suspense
-          fallback={
-            <div className="p-8 text-center text-xs font-bold opacity-75">
-              {language === 'en'
-                ? 'Loading Encyclopedia of Allah’s Names & Attributes...'
-                : language === 'tr'
-                ? 'Esmâ-i Hüsnâ ve Yüce Sıfatlar Ansiklopedisi yükleniyor...'
-                : language === 'ku'
-                ? 'ئینسکلۆپیدیای ناوە جوانەکانی خودا و سیفەتە بەرزەکانی باردەکرێت...'
-                : 'جاري تحميل موسوعة أسماء الله الحسنى وصفاته العُلى...'}
-            </div>
-          }
-        >
-          <AsmaWaSifatSection theme={theme} language={language} />
-        </React.Suspense>
-      )}
     </div>
   );
 };
