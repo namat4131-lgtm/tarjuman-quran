@@ -934,7 +934,8 @@ export const IsnadTreeDiagram: React.FC<IsnadTreeDiagramProps> = ({
       layoutHeight: fullLayout.totalHeight,
       nodes: exportNodes,
       edges: exportEdges,
-      fileSlug: hadith.id || hadith.title
+      fileSlug: hadith.id || hadith.title,
+      isDark
     };
   };
 
