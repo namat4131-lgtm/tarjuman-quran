@@ -965,7 +965,7 @@ function stripTashkilPreserveLetters(input: string): string {
 }
 
 const CONJOINED_NARRATOR_STARTERS =
-  '(?:أبو|أبي|ابو|ابي|ابن|أم|ام|محمد|عبد|علي|عمر|عمرو|عثمان|سعيد|سعد|يحيى|يحيي|أحمد|احمد|إبراهيم|ابراهيم|إسحاق|اسحاق|إسماعيل|اسماعيل|خالد|زيد|سليمان|معمر|شعبة|شعبه|سفيان|مالك|قتيبة|قتيبه|مسدد|وكيع|هشام|حماد|عائشة|عايشه|حفصة|حفصه|زهير|هناد|نصر|بشر|الحسن|الحسين|أنس|انس|جابر|عطاء|نافع|عكرمة|عكرمه|قتادة|قتاده|الأعمش|الاعمش|يونس|شعيب|الليث|منصور|جرير|يزيد|عيسى|عيسي|موسى|موسي|هارون|داود|صالح|طلحة|طلحه|الزبير|عبدالله|عبيدالله|عبيد|مخلد|حجاج|عفان|آدم|ادم|روح|صفوان|عاصم|هشيم|يحي|زكريا|الوليد|معاوية|معاويه|شريك|جبارة|أسباط|اسباط|عمران|إدريس|ادريس|سهل|سالم|أبان|ابان|أيوب|ايوب|ثابت|حبيب|حصين|خلف|ربعي|زياد|سلمة|سلمه|سماك|شيبان|طارق|عامر|عباد|عتبة|عتبه|عطية|عطيه|عقبة|عقبه|عمارة|عماره|عوف|غندر|فضيل|قيس|كثير|مجاهد|مسلم|مطرف|مغيرة|مغيره|مكحول|ميمون|نعيم|وهب|وهيب)';
+  '(?:أبو|أبي|ابو|ابي|ابن|أم|ام|محمد|عبد|علي|عمر|عمرو|عثمان|سعيد|سعد|يحيى|يحيي|أحمد|احمد|إبراهيم|ابراهيم|إسحاق|اسحاق|إسماعيل|اسماعيل|خالد|زيد|سليمان|معمر|شعبة|شعبه|سفيان|مالك|قتيبة|قتيبه|مسدد|وكيع|هشام|حماد|عائشة|عايشه|حفصة|حفصه|زهير|هناد|نصر|بشر|الحسن|الحسين|أنس|انس|جابر|عطاء|نافع|عكرمة|عكرمه|قتادة|قتاده|الأعمش|الاعمش|يونس|شعيب|الليث|منصور|جرير|يزيد|عيسى|عيسي|موسى|موسي|هارون|داود|صالح|طلحة|طلحه|الزبير|عبدالله|عبيدالله|عبيد|مخلد|حجاج|عفان|آدم|ادم|روح|صفوان|عاصم|هشيم|يحي|زكريا|الوليد|معاوية|معاويه|شريك|جبارة|أسباط|اسباط|عمران|إدريس|ادريس|سهل|سالم|أبان|ابان|أيوب|ايوب|ثابت|حبيب|حصين|خلف|ربعي|زياد|سلمة|سلمه|سماك|شيبان|طارق|عامر|عباد|عتبة|عتبه|عطية|عطيه|عقبة|عقبه|عمارة|عماره|عوف|غندر|فضيل|قيس|كثير|مجاهد|مسلم|مطرف|مغيرة|مغيره|مكحول|ميمون|نعيم|وهب|وهيب|طاوس|الثوري|إسرائيل|اسرائيل|الزهري|الشعبي|النخعي|الأوزاعي|الاوزاعي|حميد|ابن سيرين|الحسن البصري|عبد الرزاق|ابن جريج|ابن عيينة|ابن المبارك|ابن وهب|ابن مهدي|ابن أبي شيبة|ابن ابي شيبة)';
 
 const CONJOINED_SPLIT_RE = new RegExp(
   `\\s+و(?=${CONJOINED_NARRATOR_STARTERS}(?:\\s|$))`,
@@ -4008,6 +4008,45 @@ export function sanitizePersistedRecordMonotonic(
 
   if (needsStructuralReparse) {
     return refinePersistedIsnadRecord(existing, sourceMeta);
+  }
+
+  // Conjoined-narrator nodes persisted as ONE unmatched card (e.g. «عكرمة والحسن»):
+  // re-parse from rawSegment so each narrator becomes his own parallel route with
+  // his own biography/grade. Guarded: accept only if no previously matched
+  // narrator is lost and no conjoined unmatched node remains.
+  const hasConjoinedUnmatched = (existing.routes || []).some(
+    (rt) =>
+      (rt.rawSegment || '').trim().length >= 8 &&
+      (rt.nodes || []).some(
+        (n) =>
+          n.roleKind !== 'prophet' &&
+          n.roleKind !== 'collector' &&
+          !n.matchedNarratorId &&
+          splitConjoinedNarratorPair(n.name).length > 1
+      )
+  );
+  if (hasConjoinedUnmatched) {
+    const refined = refinePersistedIsnadRecord(existing, sourceMeta);
+    const beforeIds = new Set<string>();
+    for (const rt of existing.routes || [])
+      for (const n of rt.nodes || []) if (n.matchedNarratorId) beforeIds.add(n.matchedNarratorId);
+    const afterIds = new Set<string>();
+    let stillConjoined = false;
+    for (const rt of refined.routes || [])
+      for (const n of rt.nodes || []) {
+        if (n.matchedNarratorId) afterIds.add(n.matchedNarratorId);
+        if (
+          n.roleKind !== 'prophet' &&
+          n.roleKind !== 'collector' &&
+          !n.matchedNarratorId &&
+          splitConjoinedNarratorPair(n.name).length > 1
+        )
+          stillConjoined = true;
+      }
+    const lostAny = [...beforeIds].some((id) => !afterIds.has(id));
+    if (!lostAny && !stillConjoined && (refined.routes || []).length >= (existing.routes || []).length) {
+      return refined;
+    }
   }
 
   const finalRoutes: IndexedIsnadRoute[] = (existing.routes || []).map((rt) => {
