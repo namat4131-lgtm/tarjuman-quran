@@ -3970,6 +3970,250 @@ export function refinePersistedIsnadRecord(
 }
 
 /**
+ * Verified tree corrections for eight Sahih al-Bukhari records whose persisted
+ * routes drop a narrator, leave a proven narrator unmatched, misidentify a
+ * narrator, or carry matn words as ghost nodes (audit 2026-12-29: #12, #14,
+ * #15, #25, #39, #59, #73, #100). Chains are taken from each hadith's own
+ * isnad text; every identification below already exists in the app narrator
+ * registry with its attributed grade (Taqrib al-Tahdhib based), so no grade
+ * or biography is invented here. The one unproven name (عباس in al-Firabri's
+ * route of #100) stays explicitly «غير موثق بعد». Nothing outside these
+ * eight records is touched; if any registry entry is missing the record is
+ * returned unchanged rather than partially corrected.
+ */
+type VerifiedChainNode = {
+  id?: string;
+  unknownNameAr?: string;
+  label?: string;
+  kind?: IndexedIsnadNode['auditionKind'];
+  noteAr?: string;
+};
+type VerifiedRoute = {
+  label: string;
+  rawSegment?: string;
+  collectorId?: string;
+  collectorSubtitleAr?: string;
+  nodes: VerifiedChainNode[];
+};
+const BUKHARI_VERIFIED_TREE_CORRECTIONS: Record<number, VerifiedRoute[]> = {
+  // عن أبي الخير، عن عبد الله بن عمرو — companion was dropped; عمرو بن خالد
+  // is عمرو بن خالد بن فروخ الحراني (student of al-Layth).
+  12: [{ label: 'الطريق 1', nodes: [
+    { id: 'abdullah-ibn-amr' },
+    { id: 'mrthd-ibn-abd-allh-alyzny', label: 'عن', kind: 'ananah' },
+    { id: 'yazid-ibn-abi-habib', label: 'عن', kind: 'ananah' },
+    { id: 'al-layth-ibn-sad', label: 'عن', kind: 'ananah' },
+    { id: 'amrw-ibn-khald-alhrany', label: 'حدثنا', kind: 'explicit-sima' }
+  ]}],
+  // شعيب between أبو اليمان (student) and أبو الزناد (teacher) is
+  // شعيب بن أبي حمزة; the bare name failed strict matching on re-parse.
+  14: [{ label: 'الطريق 1', nodes: [
+    { id: 'abu-hurairah' },
+    { id: 'alaraj-abd-alrahman', label: 'عن', kind: 'ananah' },
+    { id: 'abu-alzinad', label: 'عن', kind: 'ananah' },
+    { id: 'shuayb-ibn-abi-hamzah', label: 'حدثنا', kind: 'explicit-sima' },
+    { id: 'alhakam-ibn-nafi-abu-alyaman', label: 'أخبرنا', kind: 'explicit-sima' }
+  ]}],
+  // ابن علية = إسماعيل بن إبراهيم بن مقسم; آدم (from شعبة) = آدم بن أبي إياس.
+  15: [
+    { label: 'الطريق 1', nodes: [
+      { id: 'anas-ibn-malik', label: 'عن', kind: 'ananah' },
+      { id: 'abd-alaziz-ibn-suhayb', label: 'عن', kind: 'ananah' },
+      { id: 'ismail-ibn-ulayyah', label: 'عن', kind: 'ananah' },
+      { id: 'yaqub-ibn-ibrahim', label: 'حدثنا', kind: 'explicit-sima' }
+    ]},
+    { label: 'الطريق 2', nodes: [
+      { id: 'anas-ibn-malik', label: 'عن', kind: 'ananah' },
+      { id: 'qatadah-ibn-diamah', label: 'عن', kind: 'ananah' },
+      { id: 'shubah-ibn-alhajjaj', label: 'عن', kind: 'ananah' },
+      { id: 'adam-ibn-abi-iyas', label: 'حدثنا', kind: 'explicit-sima' }
+    ]}
+  ],
+  // «سمعت أبي يحدث، عن ابن عمر»: واقد's father is محمد بن زيد بن عبد الله بن
+  // عمر; أبو روح الحرمي بن عمارة is حرمي بن عمارة العتكي.
+  25: [{ label: 'الطريق 1', nodes: [
+    { id: 'ibn-umar', label: 'أن', kind: 'ananah' },
+    { id: 'mhmd-ibn-zyd-alqrshy', label: 'عن', kind: 'ananah',
+      noteAr: 'هو «أبي» في قول واقد بن محمد: «سمعت أبي يحدث، عن ابن عمر»' },
+    { id: 'waqid-ibn-muhammad', label: 'سمعت', kind: 'explicit-sima' },
+    { id: 'shubah-ibn-alhajjaj', label: 'عن', kind: 'ananah' },
+    { id: 'hrmy-ibn-amarh-alatky', label: 'حدثنا', kind: 'explicit-sima' },
+    { id: 'abdullah-ibn-muhammad-almusnadi', label: 'حدثنا', kind: 'explicit-sima' }
+  ]}],
+  // سعيد بن أبي سعيد المقبري (سعيد بن كيسان) was misidentified as the
+  // Companion أبو سعيد الخدري; عمر بن علي (from معن, to عبد السلام) is
+  // عمر بن علي بن عطاء بن مقدم المقدمي, not the unknown الجوهري.
+  39: [{ label: 'الطريق 1', nodes: [
+    { id: 'abu-hurairah', label: 'عن', kind: 'ananah' },
+    { id: 'sayd-ibn-abu-sayd-almqbry', label: 'عن', kind: 'ananah' },
+    { id: 'man-ibn-mhmd-alghfary', label: 'عن', kind: 'ananah' },
+    { id: 'amr-ibn-aly-almqdmy', label: 'عن', kind: 'ananah' },
+    { id: 'abd-alslam-ibn-mthr-alazdy', label: 'حدثنا', kind: 'explicit-sima' }
+  ]}],
+  // Route 1 was truncated at فليح; both routes join at فليح بن سليمان
+  // (محمد بن فليح's «أبي») then هلال بن علي، عطاء بن يسار، أبو هريرة.
+  // Matn words («حتى إذا قضى حديثه» / «بعضهم بل لم ي») are not narrators.
+  59: [
+    { label: 'الطريق 1',
+      rawSegment: 'حدثنا محمد بن سنان، قال حدثنا فليح، قال حدثني هلال بن علي، عن عطاء بن يسار، عن أبي هريرة',
+      nodes: [
+        { id: 'abu-hurairah' },
+        { id: 'ata-ibn-yasar', label: 'عن', kind: 'ananah' },
+        { id: 'hlal-ibn-abu-mymwnh-alqrshy', label: 'عن', kind: 'ananah' },
+        { id: 'flyh-ibn-slyman-alaslmy', label: 'حدثني', kind: 'explicit-sima' },
+        { id: 'mhmd-ibn-snan-albahly', label: 'حدثنا', kind: 'explicit-sima' }
+      ]},
+    { label: 'الطريق 2', nodes: [
+      { id: 'abu-hurairah' },
+      { id: 'ata-ibn-yasar', label: 'عن', kind: 'ananah' },
+      { id: 'hlal-ibn-abu-mymwnh-alqrshy', label: 'عن', kind: 'ananah' },
+      { id: 'flyh-ibn-slyman-alaslmy', label: 'حدثني', kind: 'explicit-sima',
+        noteAr: 'هو «أبي» في قول محمد بن فليح: «حدثني أبي»' },
+      { id: 'mhmd-ibn-flyh-alaslmy', label: 'حدثني', kind: 'explicit-sima' },
+      { id: 'abrahym-ibn-almndhr-alhzamy', label: 'حدثنا', kind: 'explicit-sima' }
+    ]}
+  ],
+  // سفيان: «قال حدثني إسماعيل بن أبي خالد... قال سمعت قيس» — إسماعيل was
+  // dropped, making سفيان narrate from قيس directly.
+  73: [{ label: 'الطريق 1', nodes: [
+    { id: 'abdullah-ibn-masud' },
+    { id: 'qays-ibn-abi-hazim', label: 'سمعت', kind: 'explicit-sima' },
+    { id: 'ismail-ibn-abi-khalid', label: 'سمعت', kind: 'explicit-sima' },
+    { id: 'sufyan-ibn-uyaynah', label: 'حدثني', kind: 'explicit-sima' },
+    { id: 'alhumaydi', label: 'حدثنا', kind: 'explicit-sima' }
+  ]}],
+  // هشام بن عروة، عن أبيه: عروة بن الزبير was dropped. Al-Firabri's second
+  // route (…جرير، عن هشام، نحوه) is represented with al-Firabri as its
+  // collector; his shaykh عباس is not proven in the registry and stays
+  // «غير موثق بعد» without an invented identification or grade.
+  100: [
+    { label: 'الطريق 1', nodes: [
+      { id: 'abdullah-ibn-amr', label: 'سمعت', kind: 'explicit-sima' },
+      { id: 'urwah-ibn-alzubayr', label: 'عن', kind: 'ananah',
+        noteAr: 'هو «أبيه» في قول هشام بن عروة: «عن أبيه، عن عبد الله بن عمرو»' },
+      { id: 'hisham-ibn-urwah', label: 'عن', kind: 'ananah' },
+      { id: 'malik-ibn-anas', label: 'عن', kind: 'ananah' },
+      { id: 'asmaayl-ibn-abu-awys-alasbhy', label: 'حدثني', kind: 'explicit-sima' }
+    ]},
+    { label: 'الطريق 2 — طريق الفربري',
+      rawSegment: 'قال الفربري: حدثنا عباس، قال: حدثنا قتيبة، حدثنا جرير، عن هشام، نحوه',
+      collectorId: 'mhmd-ibn-ywsf-alfrbry',
+      collectorSubtitleAr: 'راوي صحيح البخاري عن الإمام البخاري — طريق الفربري',
+      nodes: [
+        { id: 'abdullah-ibn-amr', label: 'سمعت', kind: 'explicit-sima' },
+        { id: 'urwah-ibn-alzubayr', label: 'عن', kind: 'ananah' },
+        { id: 'hisham-ibn-urwah', label: 'عن', kind: 'ananah' },
+        { id: 'jarir-ibn-abd-alhamid', label: 'عن', kind: 'ananah' },
+        { id: 'qutaybah-ibn-said', label: 'حدثنا', kind: 'explicit-sima' },
+        { unknownNameAr: 'عباس', label: 'حدثنا', kind: 'explicit-sima',
+          noteAr: 'شيخ الفربري في هذا الطريق؛ لم تثبت ترجمته في سجل التطبيق بعد' }
+      ]}
+  ]
+};
+
+function applyVerifiedBukhariTreeCorrections(
+  record: IndexedHadithIsnadRecord,
+  sourceMeta: EngineBookSourceMeta
+): IndexedHadithIsnadRecord {
+  if (record.bookId !== 'bukhari') return record;
+  const correction = BUKHARI_VERIFIED_TREE_CORRECTIONS[record.idInBook];
+  if (!correction) return record;
+  const narratorsMap = getEnrichedNarratorsMap();
+  const prophetNode: IndexedIsnadNode = {
+    name: 'النبي محمد ﷺ',
+    roleKind: 'prophet',
+    subtitle: 'مصدر الوحي ﷺ',
+    matchedNarratorId: 'prophet-muhammad',
+    tabaqah: 'prophet'
+  };
+  const matchedIds = new Set<string>(['prophet-muhammad']);
+  const femaleIds = new Set<string>();
+  let companionName: string | undefined;
+  let companionId: string | undefined;
+  const routes: IndexedIsnadRoute[] = [];
+  for (let i = 0; i < correction.length; i++) {
+    const spec = correction[i];
+    const middle: IndexedIsnadNode[] = [];
+    for (const n of spec.nodes) {
+      if (n.unknownNameAr) {
+        middle.push({
+          name: n.unknownNameAr,
+          roleKind: 'narrator',
+          subtitle: 'غير موثق بعد',
+          resolutionStatus: 'unknown',
+          ...(n.noteAr ? { resolutionNoteAr: n.noteAr } : {}),
+          ...(n.label ? { transmissionLabel: n.label } : {}),
+          ...(n.kind ? { auditionKind: n.kind } : {})
+        });
+        continue;
+      }
+      const rec = n.id ? narratorsMap[n.id] : undefined;
+      if (!rec) return record; // never partially correct / invent
+      matchedIds.add(rec.id);
+      if (rec.gender === 'female') femaleIds.add(rec.id);
+      if (rec.tabaqah === 'sahabi' && !companionId) {
+        companionName = rec.shortName;
+        companionId = rec.id;
+      }
+      middle.push({
+        name: rec.shortName,
+        roleKind: rec.tabaqah === 'sahabi' ? 'sahabi' : 'narrator',
+        subtitle: rec.tabaqahLabel,
+        matchedNarratorId: rec.id,
+        gender: rec.gender || 'male',
+        tabaqah: rec.tabaqah,
+        resolutionStatus: 'verified',
+        ...(n.noteAr ? { resolutionNoteAr: n.noteAr } : {}),
+        ...(n.label ? { transmissionLabel: n.label } : {}),
+        ...(n.kind ? { auditionKind: n.kind } : {})
+      });
+    }
+    const collectorRec = spec.collectorId
+      ? narratorsMap[spec.collectorId]
+      : narratorsMap['muhammad-ibn-ismail-albukhari'];
+    if (!collectorRec) return record;
+    matchedIds.add(collectorRec.id);
+    const collectorNode: IndexedIsnadNode = {
+      name: collectorRec.shortName,
+      roleKind: 'collector',
+      subtitle:
+        spec.collectorSubtitleAr ||
+        `${sourceMeta.bookTitleAr} · حديث ${record.idInBook}`,
+      matchedNarratorId: collectorRec.id,
+      gender: collectorRec.gender || 'male',
+      tabaqah: 'musannif'
+    };
+    const nodes = [prophetNode, ...middle, collectorNode];
+    const seqSignature = nodes
+      .map((n) => n.matchedNarratorId || normalizeArabicIsnadToken(n.name))
+      .join('>');
+    routes.push({
+      routeHash: crypto.createHash('sha1').update(seqSignature).digest('hex').slice(0, 12),
+      label: spec.label,
+      rawSegment: spec.rawSegment || record.routes?.[i]?.rawSegment || '',
+      nodes
+    });
+  }
+  const corrected: IndexedHadithIsnadRecord = {
+    ...record,
+    status: evaluateIsnadCompleteness(routes),
+    routesCount: routes.length,
+    routes,
+    matchedNarratorIds: Array.from(matchedIds),
+    femaleNarratorIds: Array.from(femaleIds),
+    hasFemaleNarrator: femaleIds.size > 0,
+    companionNameAr: companionName || record.companionNameAr,
+    companionId: companionId || record.companionId
+  };
+  const tadlis = analyzePerNarrationTadlis({
+    bookId: corrected.bookId,
+    routes: corrected.routes,
+    narrators: narratorsMap
+  });
+  return tadlis.length > 0 ? { ...corrected, tadlisFindings: tadlis } : corrected;
+}
+
+/**
  * Strictly monotonic, high-speed sanitization and enrichment for persisted Hadith Isnad records:
  * - Preserves ALL valid pre-linked canonical `matchedNarratorId`s (never regresses known links!)
  * - Re-parses ONLY routes with broken matn spillover or missing kinship tokens (e.g. Bukhari #2)
@@ -4007,7 +4251,10 @@ export function sanitizePersistedRecordMonotonic(
   });
 
   if (needsStructuralReparse) {
-    return refinePersistedIsnadRecord(existing, sourceMeta);
+    return applyVerifiedBukhariTreeCorrections(
+      refinePersistedIsnadRecord(existing, sourceMeta),
+      sourceMeta
+    );
   }
 
   // Conjoined-narrator nodes persisted as ONE unmatched card (e.g. «عكرمة والحسن»):
@@ -4045,7 +4292,7 @@ export function sanitizePersistedRecordMonotonic(
       }
     const lostAny = [...beforeIds].some((id) => !afterIds.has(id));
     if (!lostAny && !stillConjoined && (refined.routes || []).length >= (existing.routes || []).length) {
-      return refined;
+      return applyVerifiedBukhariTreeCorrections(refined, sourceMeta);
     }
   }
 
@@ -4302,14 +4549,17 @@ export function sanitizePersistedRecordMonotonic(
     primaryGradeLabelAr = 'مقطوع (أثر تابعي)';
   }
 
-  return {
-    ...mergedRecord,
-    attributes: attribution.updatedAttributes,
-    attributionKind: attribution.attributionKind,
-    attributedSpeakerAr: attribution.attributedSpeakerAr,
-    attributionEvidenceAr: attribution.attributionEvidenceAr,
-    primaryGradeLabelAr
-  };
+  return applyVerifiedBukhariTreeCorrections(
+    {
+      ...mergedRecord,
+      attributes: attribution.updatedAttributes,
+      attributionKind: attribution.attributionKind,
+      attributedSpeakerAr: attribution.attributedSpeakerAr,
+      attributionEvidenceAr: attribution.attributionEvidenceAr,
+      primaryGradeLabelAr
+    },
+    sourceMeta
+  );
 }
 
 /**
@@ -4342,7 +4592,10 @@ export async function getSingleHadithIsnadRecord(opts: {
   if (!found) return null;
 
   const extGrades = gradesMap.get(found.idInBook) || gradesMap.get(found.id);
-  return extractHadithIsnadRecord(found, opts.sourceMeta.collectorShortName, extGrades);
+  return applyVerifiedBukhariTreeCorrections(
+    extractHadithIsnadRecord(found, opts.sourceMeta.collectorShortName, extGrades),
+    opts.sourceMeta
+  );
 }
 
 /**
